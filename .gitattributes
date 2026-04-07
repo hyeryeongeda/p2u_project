@@ -1,0 +1,7 @@
+backend/backend-worker.tar.gz filter=lfs diff=lfs merge=lfs -text
+AI/models/cls_v3_valve_binary.pt filter=lfs diff=lfs merge=lfs -text
+AI/models/cls_v5_fine.pt filter=lfs diff=lfs merge=lfs -text
+AI/models/symbol_detect_v9.pt filter=lfs diff=lfs merge=lfs -text
+AI/models/symbol_essential_v2_yolov8x.pt filter=lfs diff=lfs merge=lfs -text
+backend/models/symbol_cls_v1.pt filter=lfs diff=lfs merge=lfs -text
+backend/models/symbol_detect_v7.pt filter=lfs diff=lfs merge=lfs -text
