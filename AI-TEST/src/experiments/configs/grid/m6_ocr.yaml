@@ -1,0 +1,23 @@
+experiment:
+  name: m6_ocr_grid_search
+  description: M6 OCR — EasyOCR (paddle/tesseract stubbed)
+  module_type: m6_ocr
+  eval_dataset: data/eval_set
+  repeat: 1
+
+grid:
+  model:
+    - name: easyocr
+      display: easyocr_en
+      languages: ["en"]
+      use_gpu: true
+    - name: easyocr
+      display: easyocr_en_ko
+      languages: ["en", "ko"]
+      use_gpu: true
+    - name: paddleocr
+      display: paddleocr_stub
+    - name: tesseract
+      display: tesseract_stub
+
+  # No top-level grid axes — model variants live in model list

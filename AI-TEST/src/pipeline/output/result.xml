@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PIDDocument version="0.1-mockup">
+  <Metadata>
+    <SourceFile>test_pid.dxf</SourceFile>
+    <ParseDate>2026-04-13T09:48:12</ParseDate>
+    <ImageSize width="100.0" height="70.0"/>
+    <TotalSymbols>4</TotalSymbols>
+    <TotalPipes>5</TotalPipes>
+    <TotalTexts>5</TotalTexts>
+    <TotalConnections>3</TotalConnections>
+    <SymbolDetectionModel name="cad_block_mapping" version="1.0" mode="cascade" total_inserts="4" classified_by_block_rule="4" classified_by_layer_hint="0" unclassified="0"/>
+    <TopologyStats num_nodes="4" num_edges="3" edges_added_from_pipes="3" isolated_symbols="0" symbols_with_ports="3" text_mapped_to_symbols="4" text_unmapped="1" snap_tolerance="3.0"/>
+  </Metadata>
+  <Symbols>
+    <Symbol id="SYM_001" class="gate_valve" confidence="1.000">
+      <BoundingBox x="45.0" y="45.0" width="10.0" height="10.0"/>
+      <Center x="50.0" y="50.0"/>
+      <Tag>V-101</Tag>
+    </Symbol>
+    <Symbol id="SYM_002" class="gate_valve" confidence="1.000">
+      <BoundingBox x="145.0" y="45.0" width="10.0" height="10.0"/>
+      <Center x="150.0" y="50.0"/>
+      <Tag>V-102</Tag>
+    </Symbol>
+    <Symbol id="SYM_003" class="centrifugal_pump" confidence="1.000">
+      <BoundingBox x="85.0" y="92.0" width="23.0" height="23.0"/>
+      <Center x="100.0" y="100.0"/>
+      <Tag>P-101A</Tag>
+    </Symbol>
+    <Symbol id="SYM_004" class="flow_transmitter" confidence="1.000">
+      <BoundingBox x="96.0" y="46.0" width="8.0" height="8.0"/>
+      <Center x="100.0" y="50.0"/>
+      <Tag>FT-301</Tag>
+    </Symbol>
+  </Symbols>
+  <Pipes>
+    <Pipe id="PIPE_001" type="solid" length="41.0" angle="0.0">
+      <Start x="55.0" y="50.0"/>
+      <End x="96.0" y="50.0"/>
+      <ConnectedSymbols from="SYM_001" to="SYM_004"/>
+    </Pipe>
+    <Pipe id="PIPE_002" type="solid" length="41.0" angle="0.0">
+      <Start x="104.0" y="50.0"/>
+      <End x="145.0" y="50.0"/>
+      <ConnectedSymbols from="SYM_004" to="SYM_002"/>
+    </Pipe>
+    <Pipe id="PIPE_003" type="solid" length="35.0" angle="0.0">
+      <Start x="150.0" y="80.0"/>
+      <End x="115.0" y="80.0"/>
+    </Pipe>
+    <Pipe id="PIPE_004" type="solid" length="38.0" angle="90.0">
+      <Start x="100.0" y="54.0"/>
+      <End x="100.0" y="92.0"/>
+      <ConnectedSymbols from="SYM_004" to="SYM_003"/>
+    </Pipe>
+    <Pipe id="PIPE_005" type="solid" length="25.0" angle="90.0">
+      <Start x="150.0" y="55.0"/>
+      <End x="150.0" y="80.0"/>
+    </Pipe>
+  </Pipes>
+  <Texts>
+    <Text id="TXT_001" confidence="1.000">
+      <Content>PROCESS LINE 1</Content>
+      <BoundingBox x="60.0" y="28.5" width="25.2" height="3.0"/>
+    </Text>
+    <Text id="TXT_002" confidence="1.000" tag_type="valve">
+      <Content>V-101</Content>
+      <BoundingBox x="50.0" y="48.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_001</MappedTo>
+    </Text>
+    <Text id="TXT_003" confidence="1.000" tag_type="valve">
+      <Content>V-102</Content>
+      <BoundingBox x="150.0" y="48.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_002</MappedTo>
+    </Text>
+    <Text id="TXT_004" confidence="1.000" tag_type="pump">
+      <Content>P-101A</Content>
+      <BoundingBox x="100.0" y="98.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_003</MappedTo>
+    </Text>
+    <Text id="TXT_005" confidence="1.000" tag_type="flow_transmitter">
+      <Content>FT-301</Content>
+      <BoundingBox x="100.0" y="48.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_004</MappedTo>
+    </Text>
+  </Texts>
+  <Topology>
+    <Connection from="SYM_001" to="SYM_004" via="PIPE_001"/>
+    <Connection from="SYM_004" to="SYM_002" via="PIPE_002"/>
+    <Connection from="SYM_004" to="SYM_003" via="PIPE_004"/>
+  </Topology>
+</PIDDocument>

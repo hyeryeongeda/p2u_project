@@ -1,0 +1,40 @@
+experiment:
+  name: m10_qwen_vl_lora_v1
+  description: |
+    Qwen2.5-VL 7B LoRA fine-tuning for P&ID symbol classification.
+    Requires 24+ GB VRAM. Uses YOLO labels to extract symbol crops + class labels.
+  module_type: m10_vlm
+  tags: ["m10", "qwen_vl", "lora", "classification"]
+
+model:
+  name: qwen_vl_lora
+  base_model: Qwen/Qwen2.5-VL-7B-Instruct     # ~16 GB download
+
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules:
+      - q_proj
+      - k_proj
+      - v_proj
+      - o_proj
+
+dataset:
+  config: configs/data/digitize_pid_v1.yaml
+  crop_padding_px: 8                # extra px around each YOLO bbox
+  max_samples_per_class: 100        # cap to keep dataset balanced
+  prompt_template: |
+    What kind of P&ID symbol is shown in this image?
+    Answer with a single class name only.
+
+training:
+  epochs: 5
+  batch_size: 2                     # multimodal is heavy
+  gradient_accumulation_steps: 8    # effective batch = 16
+  learning_rate: 0.0002
+  warmup_ratio: 0.1
+  bf16: true
+
+device: cuda
+seed: 42

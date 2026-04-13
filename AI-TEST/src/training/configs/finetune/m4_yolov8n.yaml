@@ -1,0 +1,39 @@
+experiment:
+  name: m4_yolov8n_pid_v1
+  description: YOLOv8n P&ID symbol detection finetuning (RTX 4050 6GB compatible)
+  module_type: m4_detection
+  tags: ["m4", "yolov8", "symbol_detection"]
+
+model:
+  name: yolov8
+  base_weights: yolov8n.pt          # COCO pretrained, ~6 MB. ultralytics auto-downloads if missing.
+  architecture: yolov8n             # informational only
+
+dataset:
+  config: configs/data/digitize_pid_v1.yaml
+
+training:
+  epochs: 50
+  batch_size: 8                     # 4050 6GB friendly. Bigger GPU? Override via --batch
+  image_size: 640
+  optimizer: auto                   # ultralytics picks AdamW for small models
+  lr0: 0.01
+  lrf: 0.01
+  warmup_epochs: 3
+  weight_decay: 0.0005
+  workers: 4
+
+  freeze_backbone: null             # don't freeze; full finetune
+
+  early_stopping:
+    monitor: val/mAP50
+    patience: 20
+    min_delta: 0.001
+
+  checkpoint:
+    save_period: 10
+    save_best: true
+    save_last: true
+
+device: cuda                        # auto-falls back inside ultralytics if no CUDA
+seed: 42

@@ -1,0 +1,19 @@
+experiment:
+  name: m7_topology_grid_search
+  description: M7 topology — rule-based pipe_buffer & text_map_threshold sweep
+  module_type: m7_topology
+  eval_dataset: data/eval_set
+  repeat: 1
+
+grid:
+  model:
+    - name: rule_based
+      display: rule_based_default
+    - name: relationformer
+      display: relationformer_stub
+
+  pipe_buffer: [10, 15, 20, 30]
+  text_map_threshold: [50, 80, 120]
+
+# Total: 2 × 4 × 3 = 24
+# relationformer entries → status=skipped

@@ -1,0 +1,53 @@
+dataset:
+  name: digitize_pid
+  version: 1.0.0
+  description: HuggingFace hamzas/digitize-pid-yolo, 500 images, 32 P&ID classes
+  created: "2026-04-08"
+
+# Source location — relative to repo root via training/_bootstrap.py paths
+source:
+  format: yolo
+  images_dir: ../mockup/datasets/digitize_pid/images
+  labels_dir: ../mockup/datasets/digitize_pid/labels
+  data_yaml: ../mockup/datasets/digitize_pid/data.yaml
+
+# Already-split dataset (digitize_pid ships with images/{train,val})
+split:
+  use_existing: true             # don't re-split, use the on-disk train/val
+  train_subdir: train
+  val_subdir: val
+
+num_classes: 32
+class_names:
+  - class_0
+  - class_1
+  - class_2
+  - class_3
+  - class_4
+  - class_5
+  - class_6
+  - class_7
+  - class_8
+  - class_9
+  - class_10
+  - class_11
+  - class_12
+  - class_13
+  - class_14
+  - class_15
+  - class_16
+  - class_17
+  - class_18
+  - class_19
+  - class_20
+  - class_21
+  - class_22
+  - class_23
+  - class_24
+  - class_25
+  - class_26
+  - class_27
+  - class_28
+  - class_29
+  - class_30
+  - class_31

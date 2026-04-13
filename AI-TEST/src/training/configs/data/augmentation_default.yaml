@@ -1,0 +1,45 @@
+# Default augmentation strategy for P&ID datasets.
+# Loaded by data_pipeline/augmentor.py.
+# Optional dependency: albumentations. If missing, falls back to PIL/cv2 basic ops.
+
+augmentation:
+  # Basic geometric / photometric (always available)
+  basic:
+    horizontal_flip: 0.5
+    vertical_flip: 0.0          # P&ID drawings have semantic up/down — never flip
+    rotate_90: 0.3              # Drawings sometimes scanned 90° rotated
+    brightness_contrast: 0.2
+    gaussian_noise: 0.1         # Scanner noise
+    jpeg_compression:
+      quality_range: [60, 95]
+      p: 0.2
+
+  # P&ID domain-specific (requires albumentations for full effect)
+  domain:
+    line_thickness_jitter:      # Line weight varies between drawing standards
+      range: [0.8, 1.5]
+      p: 0.3
+
+    symbol_scale_jitter:        # Symbol size differs by drafter
+      range: [0.85, 1.15]
+      p: 0.2
+
+    background_grid:            # Some drawings have a faint grid
+      grid_spacing_px: [20, 50]
+      grid_alpha: [0.05, 0.15]
+      p: 0.2
+
+    scan_artifact:              # Edge shadow + slight skew (folded paper)
+      shadow_p: 0.1
+      skew_degree: [-2, 2]
+      p: 0.15
+
+    partial_occlusion:          # Stamps, folds, marks
+      max_area_ratio: 0.05
+      p: 0.1
+
+  # Class imbalance correction
+  minority_oversample:
+    enabled: false              # Off by default — turn on if validator warns
+    target_min_count: 100
+    strategy: mosaic

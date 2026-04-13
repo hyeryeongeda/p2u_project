@@ -1,0 +1,25 @@
+experiment:
+  name: m5_pipe_grid_search
+  description: M5 line/pipe detection — Hough parameter sweep
+  module_type: m5_line
+  eval_dataset: data/eval_set
+  repeat: 1
+
+grid:
+  model:
+    - name: hough
+      display: hough_default
+    - name: deep_hough
+      display: deep_hough_stub
+    - name: skeleton
+      display: skeleton_stub
+
+  canny_low: [30, 50, 80]
+  canny_high: [100, 150, 200]
+  hough_threshold: [40, 80, 120]
+  min_line_length: [30, 50]
+  max_line_gap: [10, 15]
+
+# Total combinations: 3 models × 3 × 3 × 3 × 2 × 2 = 324
+# deep_hough/skeleton entries → status=skipped
+# Run with --limit during exploration.

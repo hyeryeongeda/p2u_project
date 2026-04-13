@@ -1,0 +1,1537 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ================================================================
+  P&ID FINAL DETAILED ANALYSIS - Closed Drain System
+  ================================================================
+  Source    : Diferencias-entre-PFDs-y-PIDs (P&ID Section)
+  System    : Closed Drain System (Offshore Topside)
+  Sheet     : SH.3 OF 4
+  Facility  : Offshore Platform (TOPSIDE HUC references observed)
+  Analyst   : Claude (Anthropic) - Crop-enhanced analysis
+  Method    : 12-grid + 6-targeted crop at 2x~3x magnification
+  
+  Confidence Legend:
+    ★★★ = 확실 (명확히 판독)
+    ★★  = 높음 (높은 확신, 일부 글자 추정)
+    ★   = 추정 (해상도 한계로 부분 추정)
+    [?] = 미확인 (판독 불가)
+  ================================================================
+-->
+<PID_Diagram 
+  title="Closed Drain System P&amp;ID"
+  sheet="3 of 4"
+  facility_type="Offshore Platform (Topside)"
+  revision="[?]">
+
+  <!-- ================================================================ -->
+  <!-- SECTION 1: EQUIPMENT (주요 장비)                                   -->
+  <!-- ================================================================ -->
+  <Equipment>
+
+    <!-- ─── 1-1. Closed Drain Vessel ─── -->
+    <Vessel id="1V-8050" confidence="★★★">
+      <name>Closed Drain Vessel</name>
+      <type>Vertical Pressure Vessel with Boot</type>
+      <has_boot>true</has_boot>
+      <vendor_furnished>Refer to vendor drawing for detailing</vendor_furnished>
+      <level_diagram unit="mm">
+        <level tag="LAHH"  value="1010"  action="Emergency high level protection"    confidence="★★★"/>
+        <level tag="LAH"   value="910"   action="Lag Pump Starts"                    confidence="★★★"/>
+        <level tag="LEAD"  value="810"   action="Lead Pump Starts"                   confidence="★★★"/>
+        <level tag="VESSEL_BOTTOM" value="0" action="Datum reference"                confidence="★★★"/>
+        <level tag="ALL_PUMPS_STOP" value="-300" action="All Pumps Stop"             confidence="★★★"/>
+        <level tag="LAL"   value="-400"  action="Level Alarm Low"                    confidence="★★★"/>
+        <level tag="LALL"  value="-850"  action="Level Alarm Low-Low (Emergency)"    confidence="★★★"/>
+        <level tag="BOOT_BOTTOM" value="[?]" action="Boot bottom reference"          confidence="★"/>
+      </level_diagram>
+      <nozzles>
+        <nozzle id="N1" service="Inlet from HX (process)" orientation="top-side" size="80mm"/>
+        <nozzle id="N2" service="Vapor/Gas Outlet to Blowdown PSV" orientation="top" size="[?]"/>
+        <nozzle id="N3" service="Level Instrument - Upper (LC 8050A)" orientation="side"/>
+        <nozzle id="N4" service="Level Instrument - Lower (LICA 8051)" orientation="side"/>
+        <nozzle id="N5" service="Pump Suction (from boot)" orientation="bottom" size="80-100mm"/>
+        <nozzle id="N6" service="Purge Gas Inlet" orientation="top-side" size="25mm"/>
+        <nozzle id="N7" service="Relief inlet (from crude flowline PSVs)" orientation="side"/>
+        <nozzle id="N8" service="Drain / Instrument drain" orientation="bottom"/>
+        <nozzle id="N9" service="PSV connection" orientation="top"/>
+      </nozzles>
+    </Vessel>
+
+    <!-- ─── 1-2. Heat Exchanger / Heater ─── -->
+    <HeatExchanger id="1HX" confidence="★★★">
+      <name>Closed Drain Heater</name>
+      <type>Electric Heater (Resistance Element)</type>
+      <evidence>Zigzag/resistance heater element symbol, "HEATER ELEMENT" label, "SKIN TE" designation</evidence>
+      <service>Heating drain fluid to maintain flowability before vessel</service>
+      <control>
+        <logic_ref>HEATER CONTROL LOGIC (NOTE 10)</logic_ref>
+        <controller>TC 6051 (Temperature Controller, DCS/board-mounted)</controller>
+        <skin_protection>TSHH 8073 (Skin Temperature Switch High-High)</skin_protection>
+        <safety_shutdown>DSS(1347OX) - De-energize to Safe State</safety_shutdown>
+      </control>
+      <nozzles>
+        <nozzle id="HX-IN" service="Process Inlet from drain header" size="80mm"/>
+        <nozzle id="HX-OUT" service="Process Outlet to vessel" size="80mm"/>
+        <nozzle id="HX-TE1" service="Skin TE connection (TE 4371)"/>
+        <nozzle id="HX-TE2" service="Process TE connection (TE 8072)"/>
+      </nozzles>
+    </HeatExchanger>
+
+    <!-- ─── 1-3. Pumps ─── -->
+    <Pump id="P-LEAD" confidence="★★★">
+      <name>Closed Drain Pump - Lead</name>
+      <type>Centrifugal Pump (Motor-driven)</type>
+      <motor_symbol>M (circle with M)</motor_symbol>
+      <vendor_furnished>VF (Vendor Furnished)</vendor_furnished>
+      <start_condition>Vessel level reaches 810mm</start_condition>
+      <stop_condition>Vessel level drops to -300mm</stop_condition>
+      <control_logic>LOGIC C4 (NOTE 4)</control_logic>
+      <suction_line>80-PL-50088-11430Y</suction_line>
+      <discharge_line>100-PL-60087-11430Y-ET-30</discharge_line>
+    </Pump>
+    <Pump id="P-LAG" confidence="★★★">
+      <name>Closed Drain Pump - Lag</name>
+      <type>Centrifugal Pump (Motor-driven)</type>
+      <motor_symbol>M (circle with M)</motor_symbol>
+      <vendor_furnished>VF (Vendor Furnished)</vendor_furnished>
+      <start_condition>Vessel level reaches 910mm</start_condition>
+      <stop_condition>Vessel level drops to -300mm</stop_condition>
+      <control_logic>LOGIC C4 (NOTE 4)</control_logic>
+      <suction_line>80-PL-50088-11430Y</suction_line>
+      <discharge_line>50-PL-80092-91430Y-ET-30</discharge_line>
+    </Pump>
+  </Equipment>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 2: PIPE LINES (배관)                                      -->
+  <!-- ================================================================ -->
+  <PipeLines>
+
+    <!-- ════ 2-1. DRAIN BRANCHES (수직 드레인 분기 - 좌→우 순서) ════ -->
+    <Line id="50-DC-80176-11430Y" confidence="★★">
+      <service>Low Point HP Vent Drain</service>
+      <source_equipment>Low Point HP Vent</source_equipment>
+      <source_ref>BRB-DR-F-[?]</source_ref>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="50-DC-60057-11430Y" confidence="★★">
+      <service>BS-A Compressor Receiver Drain</service>
+      <source_equipment>BS-A Compressor Receiver</source_equipment>
+      <source_ref>BS-DR-F-[?]</source_ref>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="50-DC-60058-11430Y" confidence="★★">
+      <service>BS-A Compressor Receiver Drain (2nd)</service>
+      <source_equipment>BS-A Compressor Receiver</source_equipment>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="100-DC-60181-11430Y" confidence="★★">
+      <service>BR-B Oil Drain</service>
+      <source_equipment>Vessel 1V-250[?]</source_equipment>
+      <source_ref>989-FR</source_ref>
+      <nominal_size_mm>100</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+      <note>Larger branch (100mm) - significant drain source</note>
+    </Line>
+    <Line id="50-DC-60162-11430Y" confidence="★★">
+      <service>Equipment Drain Branch</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="50-DC-60150-11430Y" confidence="★">
+      <service>Water Drain [?]</service>
+      <source_ref>BRB-DR-[?]</source_ref>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="50-DC-40175-11430Y" confidence="★★">
+      <service>Temporary Launcher Drain</service>
+      <source_equipment>Temporary Launcher 1V-41[?]</source_equipment>
+      <source_ref>986-FR</source_ref>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <to>Closed Drain Header</to>
+    </Line>
+    <Line id="50-DC-60173-11490Y" confidence="★★">
+      <service>Equipment Drain (NOTE 8 ref)</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11490Y</pipe_spec>
+      <note>NOTE 8 reference nearby</note>
+    </Line>
+    <Line id="50-DC-60175-11490Y" confidence="★">
+      <service>Surge Casing Gas Drain</service>
+      <source_equipment>Surge Casing 1V-270[?]</source_equipment>
+      <source_ref>BRB-FR-[?]</source_ref>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11490Y</pipe_spec>
+    </Line>
+    <Line id="100-DC-50198-91430X" confidence="★★">
+      <service>BR-B Gas Drain</service>
+      <source_equipment>Gas equipment 1V-267[?]</source_equipment>
+      <source_ref>986-FR</source_ref>
+      <nominal_size_mm>100</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>91430X</pipe_spec>
+      <note>Higher spec (91430X) - possibly sour/high pressure service</note>
+    </Line>
+
+    <!-- ════ 2-2. MAIN DRAIN HEADERS ════ -->
+    <Line id="150-DC-80085-11430Y" confidence="★★★">
+      <service>CLOSED DRAIN HEADER (Main)</service>
+      <nominal_size_mm>150</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <slope>FALL (toward HX / vessel)</slope>
+    </Line>
+    <Line id="150-DC-80051-11490Y-PP-XX" confidence="★★">
+      <service>Closed Drain Sub-Header</service>
+      <nominal_size_mm>150</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11490Y</pipe_spec>
+      <suffix>PP-XX (Pre-commissioning / temporary)</suffix>
+      <slope>FALL</slope>
+    </Line>
+    <Line id="150-DC-60058-11490X" confidence="★★">
+      <service>Drain Collection to Vessel</service>
+      <nominal_size_mm>150</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11490X</pipe_spec>
+    </Line>
+    <Line id="200-Y-[?]-11490X" confidence="★">
+      <service>Large Header Section (near vessel inlet)</service>
+      <nominal_size_mm>200</nominal_size_mm>
+      <fluid_code>[?]</fluid_code>
+      <pipe_spec>11490X</pipe_spec>
+      <note>200mm 구간 관찰 - 헤더 합류부 추정</note>
+    </Line>
+
+    <!-- ════ 2-3. RELIEF / INLET FROM CRUDE FLOWLINE ════ -->
+    <Line id="100-DC-60030-11490X" confidence="★★★">
+      <service>Reliefs from PSVs at Crude Flowlines</service>
+      <nominal_size_mm>100</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11490X</pipe_spec>
+      <from_ref>BRB-DR-F-0057A</from_ref>
+    </Line>
+
+    <!-- ════ 2-4. PURGE GAS LINES ════ -->
+    <Line id="25-FG-41006-11430X" confidence="★★★">
+      <service>Purge Gas Supply (Main)</service>
+      <nominal_size_mm>25</nominal_size_mm>
+      <fluid_code>FG (Fuel Gas / Purge Gas)</fluid_code>
+      <pipe_spec>11430X</pipe_spec>
+    </Line>
+    <Line id="25-FG-41008-11430X" confidence="★★★">
+      <service>Purge Gas to Header</service>
+      <nominal_size_mm>25</nominal_size_mm>
+      <fluid_code>FG</fluid_code>
+      <pipe_spec>11430X</pipe_spec>
+    </Line>
+    <Line id="25-FG-41011-11430X" confidence="★★★">
+      <service>Purge Gas to Vessel Vapor Space</service>
+      <nominal_size_mm>25</nominal_size_mm>
+      <fluid_code>FG</fluid_code>
+      <pipe_spec>11430X</pipe_spec>
+    </Line>
+    <Line id="25-FG-41003-11430X" confidence="★★">
+      <service>Purge FG Line (right side branch)</service>
+      <nominal_size_mm>25</nominal_size_mm>
+      <fluid_code>FG</fluid_code>
+      <pipe_spec>11430X</pipe_spec>
+    </Line>
+
+    <!-- ════ 2-5. PROCESS / PUMP LINES ════ -->
+    <Line id="50-D3-80010-E3410X" confidence="★★">
+      <service>Drain Branch (Special Material)</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>D3 (or DC - partial read)</fluid_code>
+      <pipe_spec>E3410X</pipe_spec>
+      <note>E-spec = Exotic/specialty material</note>
+    </Line>
+    <Line id="80-PL-50088-11430Y" confidence="★★★">
+      <service>Pump Suction Line (from Vessel Boot)</service>
+      <nominal_size_mm>80</nominal_size_mm>
+      <fluid_code>PL (Process Liquid)</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <inline_components>CC (Corrosion Coupon) - NOTE 9</inline_components>
+    </Line>
+    <Line id="100-PL-60087-11430Y-ET-30" confidence="★★★">
+      <service>Pump Discharge Header</service>
+      <nominal_size_mm>100</nominal_size_mm>
+      <fluid_code>PL</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <tracing>ET-30 (Electric Trace, 30W/m assumed)</tracing>
+    </Line>
+    <Line id="50-PL-80092-91430Y-ET-30" confidence="★★★">
+      <service>Pump Discharge Branch (to Crude Production)</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>PL</fluid_code>
+      <pipe_spec>91430Y</pipe_spec>
+      <tracing>ET-30</tracing>
+    </Line>
+    <Line id="50-PL-80090-91430Y-ET-30" confidence="★★★">
+      <service>Final Discharge to Crude Production Header</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>PL</fluid_code>
+      <pipe_spec>91430Y</pipe_spec>
+      <tracing>ET-30</tracing>
+      <to_ref>OIL TO CRUDE PRODUCTION HEADER (BRB-DR-F-0058)</to_ref>
+    </Line>
+
+    <!-- ════ 2-6. BLOWDOWN / PSV DISCHARGE ════ -->
+    <Line id="PSV-DISCH-20D25" confidence="★★★">
+      <service>PSV Blowdown Discharge</service>
+      <size_designation>20 D 25 (20" inlet D-rating, 25 [?])</size_designation>
+      <set_pressure_kPag>7000</set_pressure_kPag>
+      <discharge_type>BLOCKED DISCHARGE</discharge_type>
+      <requirement>NO POCKET (SHORT PIPE)</requirement>
+    </Line>
+
+    <!-- ════ 2-7. MISCELLANEOUS ════ -->
+    <Line id="50-DC-60187-11430Y" confidence="★★★">
+      <service>Drain Line near PSV area</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+      <slope>FALL</slope>
+      <requirement>NO POCKET</requirement>
+    </Line>
+    <Line id="50-DC-8059-11430Y" confidence="★★">
+      <service>Drain Branch (PSV area)</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DC</fluid_code>
+      <pipe_spec>11430Y</pipe_spec>
+    </Line>
+    <Line id="50-DH-62009-11430X" confidence="★">
+      <service>Drip Pan Drain Collection</service>
+      <nominal_size_mm>50</nominal_size_mm>
+      <fluid_code>DH (Drain Header collection)</fluid_code>
+      <pipe_spec>11430X</pipe_spec>
+      <note>Drip pan drainage line - tag partially unreadable</note>
+    </Line>
+    <Line id="WASH-WATER-DN25" confidence="★★★">
+      <service>Mash Water Connection</service>
+      <nominal_size_mm>25</nominal_size_mm>
+      <fluid_code>Water (Utility)</fluid_code>
+    </Line>
+
+    <!-- ════ 2-8. BRANCH REFERENCES (Off-sheet) ════ -->
+    <Line id="BRB-DR-F-0261" confidence="★★">
+      <service>Production Manifolds Drains Reference</service>
+      <type>Off-sheet continuation</type>
+    </Line>
+    <Line id="BRB-DR-F-0306A" confidence="★★">
+      <service>Drains Reference (SH.3 of 4)</service>
+      <type>Off-sheet continuation</type>
+    </Line>
+    <Line id="BRB-DR-F-0057A" confidence="★★★">
+      <service>Reliefs from PSVs at Crude Flowlines</service>
+      <type>Off-sheet continuation (incoming)</type>
+    </Line>
+    <Line id="BRB-DR-F-0058" confidence="★★★">
+      <service>Oil to Crude Production Header</service>
+      <type>Off-sheet continuation (outgoing)</type>
+    </Line>
+  </PipeLines>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 3: VALVES (밸브 - 타입/부가정보 포함)                       -->
+  <!-- ================================================================ -->
+  <Valves>
+    <!--
+      약어 범례:
+      NC  = Normally Closed
+      NO  = Normally Open
+      FB  = Full Bore
+      CS  = Car Sealed (잠금봉인 - 운전 중 조작 제한)
+      CSO = Car Sealed Open
+      CSD = Car Sealed Closed (= Car Sealed Down)
+      DCO = [?] (Double Check Out / Drain Closed Out - 추정)
+      VF  = Vendor Furnished
+    -->
+
+    <!-- ─── 3-1. DRAIN BRANCH ISOLATION VALVES (드레인 분기 격리밸브) ─── -->
+    <Valve id="MV80736" type="Gate" actuator="Manual" confidence="★★★">
+      <location>On drain branch near 100-DC-60181 area</location>
+      <position>NC (Normally Closed)</position>
+      <note>Center of drain branch row</note>
+    </Valve>
+    <!-- 각 수직 드레인 라인(약 10개)에 1~2개씩 게이트밸브 존재 -->
+    <ValveGroup id="DRAIN-BRANCH-GVs" type="Gate" actuator="Manual" count="approx_15_to_20">
+      <description>각 수직 드레인 브랜치에 격리용 게이트밸브. 대부분 NC 포지션.</description>
+      <note>개별 태그는 해상도 한계로 MV80736 외 대부분 미판독</note>
+    </ValveGroup>
+
+    <!-- ─── 3-2. HEADER AREA VALVES ─── -->
+    <Valve id="MV80225" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Main Drain Header, at FALL slope transition</location>
+      <line_ref>150-DC-80085-11430Y</line_ref>
+    </Valve>
+    <Valve id="MV80345" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Header area, near wash water connection</location>
+      <size>50x25 (with reducer)</size>
+    </Valve>
+    <Valve id="MV80526" type="Gate" actuator="Manual" confidence="★★">
+      <location>Sub-header area near spec break</location>
+      <line_ref>150-DC-80051</line_ref>
+    </Valve>
+    <Valve id="MV80527" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near vessel inlet, 150-DC-60058 line</location>
+      <position>NC (Normally Closed)</position>
+      <note>NOTE 5 reference nearby</note>
+    </Valve>
+    <Valve id="MV-60093" type="Gate" actuator="Manual" confidence="★">
+      <location>On 100mm line merging into header</location>
+      <size>100</size>
+    </Valve>
+
+    <!-- ─── 3-3. PURGE GAS VALVES ─── -->
+    <Valve id="MV80501" type="Gate" actuator="Manual" confidence="★★">
+      <location>Purge gas distribution point</location>
+      <line_ref>25-FG branch</line_ref>
+      <size>25</size>
+    </Valve>
+    <Valve id="MV41503" type="Gate" actuator="Manual" confidence="★★">
+      <location>Purge gas line to header/vessel</location>
+      <position>CSO (Car Sealed Open)</position>
+      <size>25</size>
+    </Valve>
+    <Valve id="MV80507" type="Gate" actuator="Manual" confidence="★">
+      <location>Purge gas area near 200mm line</location>
+    </Valve>
+
+    <!-- ─── 3-4. HEATER (HX) AREA VALVES ─── -->
+    <Valve id="MV80339" type="Gate" actuator="Manual" confidence="★★">
+      <location>Pre-HX isolation</location>
+    </Valve>
+    <Valve id="MV80508" type="Gate" actuator="Manual" confidence="★★">
+      <location>Near FC 8001 (flow controller) in header area</location>
+    </Valve>
+    <Valve id="MV80540" type="Gate" actuator="Manual" confidence="★★">
+      <location>Near wash water / header junction</location>
+    </Valve>
+    <Valve id="MV80541" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near vessel, below heater area</location>
+      <note>NOTE 3 nearby</note>
+    </Valve>
+    <Valve id="MV80542" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near vessel, below heater area</location>
+    </Valve>
+    <Valve id="MV80543" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near vessel, below heater area</location>
+    </Valve>
+    <Valve id="MV80546" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Between HX and vessel, on process piping</location>
+    </Valve>
+    <Valve id="MV80547" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near vessel inlet, topside HUC area</location>
+    </Valve>
+
+    <!-- ─── 3-5. VESSEL INSTRUMENT ISOLATION VALVES ─── -->
+    <!-- LC 8050A (Upper Level Controller) isolation set -->
+    <Valve id="MV80533" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LC 8050A upper instrument connection</location>
+      <function>Level controller isolation (high tap)</function>
+    </Valve>
+    <Valve id="MV80534" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LC 8050A instrument connection</location>
+      <function>Level controller isolation</function>
+    </Valve>
+    <Valve id="MV80535" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LC 8050A lower instrument connection</location>
+      <function>Level controller isolation (low tap)</function>
+    </Valve>
+
+    <!-- LICA 8051 (Lower Level Controller) isolation set -->
+    <Valve id="MV80528" type="Gate" actuator="Manual" confidence="★★">
+      <location>LICA 8051 instrument connection</location>
+      <function>Level indicating controller isolation</function>
+    </Valve>
+    <Valve id="MV80530" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LICA 8051 instrument connection</location>
+    </Valve>
+    <Valve id="MV80531" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LICA 8051 instrument connection</location>
+    </Valve>
+    <Valve id="MV80532" type="Gate" actuator="Manual" confidence="★★★">
+      <location>LICA 8051 instrument connection</location>
+    </Valve>
+
+    <!-- Additional vessel isolation -->
+    <Valve id="MV80536" type="Gate" actuator="Manual" confidence="★★">
+      <location>Vessel instrument nozzle area (lower)</location>
+    </Valve>
+    <Valve id="MV80537" type="Gate" actuator="Manual" confidence="★★">
+      <location>Vessel instrument nozzle area (lower)</location>
+    </Valve>
+    <Valve id="MV80538" type="Gate" actuator="Manual" confidence="★★">
+      <location>Vessel instrument nozzle area</location>
+    </Valve>
+
+    <!-- ─── 3-6. PUMP SUCTION/DISCHARGE VALVES ─── -->
+    <Valve id="MV80548" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Pump suction isolation (common header)</location>
+      <line_ref>80-PL-50088-11430Y</line_ref>
+      <size>100</size>
+      <note>DCO marking observed</note>
+    </Valve>
+    <Valve id="MV80551" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Pump discharge area</location>
+    </Valve>
+    <Valve id="MV80552" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Pump discharge area</location>
+    </Valve>
+    <Valve id="MV80553" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Pump discharge cross-over or isolation</location>
+    </Valve>
+    <Valve id="MV80554" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Lead Pump discharge isolation</location>
+      <line_ref>100-PL-60087-11430Y-ET-30</line_ref>
+    </Valve>
+    <Valve id="MV80555" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Lag Pump discharge isolation</location>
+      <line_ref>50-PL-80092-91430Y-ET-30</line_ref>
+    </Valve>
+
+    <!-- ─── 3-7. FINAL DISCHARGE / TIE-IN VALVES ─── -->
+    <Valve id="MV80556" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near PSV blowdown connection</location>
+      <note>NOTE 1 (E) nearby</note>
+    </Valve>
+    <Valve id="MV80557" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Discharge line to crude production</location>
+      <bore>FB (Full Bore)</bore>
+      <size>50B</size>
+      <note>NOTE 21</note>
+    </Valve>
+    <Valve id="MV80558" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Discharge area, near tie-in</location>
+      <position>NC (Normally Closed)</position>
+      <size>25</size>
+    </Valve>
+    <Valve id="MV80559" type="Gate" actuator="Manual" confidence="★★★">
+      <location>PSV blowdown piping</location>
+      <bore>FB (Full Bore)</bore>
+      <position>DCO</position>
+      <requirement>NO POCKET downstream</requirement>
+    </Valve>
+    <Valve id="MV80562" type="Gate" actuator="Manual" confidence="★★★">
+      <location>Near PSV, blowdown area</location>
+      <position>CSD (Car Sealed Closed)</position>
+      <size>50</size>
+    </Valve>
+    <Valve id="MV80580" type="Gate" actuator="Manual" confidence="★★">
+      <location>Near pump discharge / drip pan area</location>
+    </Valve>
+    <Valve id="MV80587" type="Gate" actuator="Manual" confidence="★★">
+      <location>Discharge area, far right</location>
+      <position>NC (Normally Closed)</position>
+    </Valve>
+    <Valve id="MV80588" type="Gate" actuator="Manual" confidence="★★">
+      <location>Near final discharge, FALL area</location>
+    </Valve>
+    <Valve id="MV60520" type="Gate" actuator="Manual" confidence="★">
+      <location>Tie-in to crude production header</location>
+    </Valve>
+
+    <!-- ─── 3-8. CHECK VALVES ─── -->
+    <Valve id="CV-LEAD" type="Check (Swing)" actuator="Self-acting" confidence="★★★">
+      <location>Lead Pump discharge, immediately after pump</location>
+      <function>Prevent backflow through idle pump</function>
+      <symbol>Triangle with hinge line</symbol>
+    </Valve>
+    <Valve id="CV-LAG" type="Check (Swing)" actuator="Self-acting" confidence="★★★">
+      <location>Lag Pump discharge, immediately after pump</location>
+      <function>Prevent backflow through idle pump</function>
+    </Valve>
+
+    <!-- ─── 3-9. PRESSURE SAFETY VALVE ─── -->
+    <Valve id="PSV-8091A" type="Pressure Safety Valve (Spring-loaded)" confidence="★★★">
+      <location>Top of Vessel 1V-8050</location>
+      <vendor_furnished>VF</vendor_furnished>
+      <set_pressure_kPag>7000</set_pressure_kPag>
+      <inlet_size>[?]</inlet_size>
+      <outlet_size>20 D 25</outlet_size>
+      <discharge_type>BLOCKED DISCHARGE</discharge_type>
+      <requirement>NO POCKET (SHORT PIPE)</requirement>
+      <lock>LL (Lock Locked - 잠금 고정)</lock>
+      <symbol>Spring-loaded PSV (ISA symbol)</symbol>
+    </Valve>
+
+    <!-- ─── 3-10. RESTRICTION ORIFICE ─── -->
+    <Valve id="RO-5801" type="Restriction Orifice" confidence="★★">
+      <location>Purge gas line (right side of header area)</location>
+      <function>Flow restriction on purge gas</function>
+      <symbol>Circle with RO in bubble</symbol>
+    </Valve>
+  </Valves>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 4: INSTRUMENTS (계장기기 - ISA S5.1 기준)                   -->
+  <!-- ================================================================ -->
+  <Instruments>
+    <!--
+      ISA S5.1 Tag 구조: [First Letter][Succeeding Letters] [Loop Number][Suffix]
+      First Letter: L=Level, T=Temperature, P=Pressure, F=Flow
+      Succeeding: I=Indicating, C=Controlling, A=Alarm, T=Transmitting, 
+                  E=Element, S=Switch, G=Gauge(Glass), H=High, L=Low
+      
+      Bubble Style:
+        ○ 실선 원 = Field mounted (현장 설치)
+        ◎ 이중선 원 = Board/DCS mounted (중앙제어실)
+        ◯ 점선 원 = Board mounted (behind panel)
+    -->
+
+    <!-- ─── 4-1. LEVEL INSTRUMENTS (레벨 계장) ─── -->
+    <Instrument id="LC-8050A" confidence="★★★">
+      <isa_tag>LC</isa_tag>
+      <tag_number>8050A</tag_number>
+      <full_description>Level Controller</full_description>
+      <isa_breakdown>L=Level, C=Controller</isa_breakdown>
+      <mounting>Field (solid circle bubble)</mounting>
+      <vessel_ref>1V-8050</vessel_ref>
+      <connections>H (High tap), L (Low tap)</connections>
+      <isolation_valves>MV80533, MV80534, MV80535</isolation_valves>
+      <function>Primary level control for vessel</function>
+    </Instrument>
+
+    <Instrument id="LICA-8051" confidence="★★★">
+      <isa_tag>LICA</isa_tag>
+      <tag_number>8051</tag_number>
+      <full_description>Level Indicating Controller with Alarm</full_description>
+      <isa_breakdown>L=Level, I=Indicating, C=Controller, A=Alarm</isa_breakdown>
+      <mounting>Board/DCS (dashed circle bubble)</mounting>
+      <vessel_ref>1V-8050</vessel_ref>
+      <connections>H (High tap), L (Low tap)</connections>
+      <isolation_valves>MV80528, MV80530, MV80531, MV80532</isolation_valves>
+      <function>Secondary level control with DCS indication and alarm generation (LAHH/LAH/LAL/LALL)</function>
+    </Instrument>
+
+    <Instrument id="LS-6051B" confidence="★">
+      <isa_tag>LS</isa_tag>
+      <tag_number>6051B (추정)</tag_number>
+      <full_description>Level Switch</full_description>
+      <isa_breakdown>L=Level, S=Switch</isa_breakdown>
+      <mounting>Field</mounting>
+      <vessel_ref>1V-8050</vessel_ref>
+      <isolation_valves>MV80536, MV80537, MV80538</isolation_valves>
+      <function>Pump start/stop interlock switching</function>
+    </Instrument>
+
+    <!-- ─── 4-2. TEMPERATURE INSTRUMENTS (온도 계장) ─── -->
+    <Instrument id="TT-8052" confidence="★★★">
+      <isa_tag>TT</isa_tag>
+      <tag_number>8052</tag_number>
+      <full_description>Temperature Transmitter</full_description>
+      <isa_breakdown>T=Temperature, T=Transmitter</isa_breakdown>
+      <mounting>Field (solid circle)</mounting>
+      <location>HX process outlet / near vessel inlet</location>
+      <output>4-20mA to TC 6051</output>
+      <function>Process temperature measurement for heater control feedback</function>
+    </Instrument>
+
+    <Instrument id="TSHH-8073" confidence="★★★">
+      <isa_tag>TSHH</isa_tag>
+      <tag_number>8073</tag_number>
+      <full_description>Temperature Switch High-High</full_description>
+      <isa_breakdown>T=Temperature, S=Switch, H=High, H=High</isa_breakdown>
+      <mounting>Field</mounting>
+      <location>HX heater skin (tube wall)</location>
+      <function>Skin temperature over-temperature protection - trips heater via DSS</function>
+      <safety_function>true</safety_function>
+      <note>SKIN TE designation observed nearby</note>
+    </Instrument>
+
+    <Instrument id="TE-4371" confidence="★★★">
+      <isa_tag>TE</isa_tag>
+      <tag_number>4371</tag_number>
+      <full_description>Temperature Element (Thermocouple/RTD)</full_description>
+      <isa_breakdown>T=Temperature, E=Element (primary sensor)</isa_breakdown>
+      <mounting>Field (on heater)</mounting>
+      <location>HX heater skin - SKIN TE</location>
+      <function>Skin temperature sensing element for TSHH 8073</function>
+      <vendor_furnished>VF</vendor_furnished>
+    </Instrument>
+
+    <Instrument id="TE-8072" confidence="★★★">
+      <isa_tag>TE</isa_tag>
+      <tag_number>8072</tag_number>
+      <full_description>Temperature Element</full_description>
+      <isa_breakdown>T=Temperature, E=Element</isa_breakdown>
+      <mounting>Field</mounting>
+      <location>HX heater element area</location>
+      <vendor_furnished>VF</vendor_furnished>
+      <function>Heater element temperature sensing</function>
+    </Instrument>
+
+    <Instrument id="TC-6051" confidence="★★★">
+      <isa_tag>TC</isa_tag>
+      <tag_number>6051</tag_number>
+      <full_description>Temperature Controller</full_description>
+      <isa_breakdown>T=Temperature, C=Controller</isa_breakdown>
+      <mounting>Board/DCS (circle style)</mounting>
+      <location>DCS / Control Room</location>
+      <input_from>TT 8052 (4-20mA)</input_from>
+      <output_to>Heater power control</output_to>
+      <function>Heater outlet temperature control</function>
+    </Instrument>
+
+    <!-- ─── 4-3. FLOW INSTRUMENTS ─── -->
+    <Instrument id="FC-8001" confidence="★★★">
+      <isa_tag>FC</isa_tag>
+      <tag_number>8001</tag_number>
+      <full_description>Flow Controller</full_description>
+      <isa_breakdown>F=Flow, C=Controller</isa_breakdown>
+      <mounting>Board/DCS</mounting>
+      <location>Drain header area (near MV80508)</location>
+      <function>Drain flow control [?]</function>
+    </Instrument>
+
+    <!-- ─── 4-4. PRESSURE INSTRUMENTS ─── -->
+    <Instrument id="PI-8052A" confidence="★★★">
+      <isa_tag>PI</isa_tag>
+      <tag_number>8052A</tag_number>
+      <full_description>Pressure Indicator (Local Gauge)</full_description>
+      <isa_breakdown>P=Pressure, I=Indicator</isa_breakdown>
+      <mounting>Field (local gauge)</mounting>
+      <location>Pump discharge area</location>
+      <function>Local pressure indication for pump discharge</function>
+    </Instrument>
+
+    <Instrument id="PG-1865" confidence="★">
+      <isa_tag>PG</isa_tag>
+      <tag_number>1865 (추정)</tag_number>
+      <full_description>Pressure Gauge</full_description>
+      <mounting>Field (local)</mounting>
+      <location>Vessel 1V-8050 area</location>
+      <function>Local pressure reading</function>
+    </Instrument>
+
+    <!-- ─── 4-5. SAFETY INSTRUMENTED SYSTEM (SIS) ─── -->
+    <Instrument id="DSS-1347OX" confidence="★★★">
+      <isa_tag>DSS</isa_tag>
+      <tag_number>1347OX</tag_number>
+      <full_description>De-energize to Safe State</full_description>
+      <mounting>SIS Panel</mounting>
+      <location>Associated with HX Heater</location>
+      <car_sealed>CS (Car Sealed)</car_sealed>
+      <function>Emergency heater shutdown - de-energizes heater to safe state on TSHH trip</function>
+      <safety_function>true</safety_function>
+      <instances>
+        <instance label="(E)" location="Near HX" note="Actuating element"/>
+        <instance label="C2" location="Near vessel" note="Logic reference"/>
+      </instances>
+    </Instrument>
+
+    <Instrument id="ICS-8055" confidence="★">
+      <isa_tag>ICS</isa_tag>
+      <tag_number>8055 (추정)</tag_number>
+      <full_description>Interlock Control System [?]</full_description>
+      <location>Near DSS/TC area</location>
+      <function>Interlock logic for heater safety</function>
+      <note>Tag partially unreadable - ICS or DCS reference</note>
+    </Instrument>
+
+    <!-- ─── 4-6. INLINE INSTRUMENTS ─── -->
+    <Instrument id="CC-NOTE9" confidence="★★★">
+      <isa_tag>CC</isa_tag>
+      <full_description>Corrosion Coupon</full_description>
+      <location>On line 80-PL-50088-11430Y</location>
+      <note>NOTE 9</note>
+      <function>Corrosion rate monitoring on pump suction line</function>
+    </Instrument>
+
+    <Instrument id="RO-5801" confidence="★★">
+      <isa_tag>RO</isa_tag>
+      <tag_number>5801</tag_number>
+      <full_description>Restriction Orifice</full_description>
+      <location>Purge gas line branch</location>
+      <function>Flow restriction to limit purge gas flow rate</function>
+    </Instrument>
+
+    <!-- ─── 4-7. LEVEL ALARMS (derived from LICA 8051 + Level Diagram) ─── -->
+    <AlarmSummary>
+      <Alarm tag="LAHH" source="LICA-8051 or dedicated switch" setpoint_mm="1010" priority="Emergency">
+        <action>Emergency high level - potential overflow protection, possible ESD trigger</action>
+      </Alarm>
+      <Alarm tag="LAH" source="LICA-8051" setpoint_mm="910" priority="High">
+        <action>Start Lag Pump (P-LAG)</action>
+      </Alarm>
+      <Alarm tag="LAL" source="LICA-8051" setpoint_mm="-400" priority="Low">
+        <action>Low level warning</action>
+      </Alarm>
+      <Alarm tag="LALL" source="LICA-8051 or dedicated switch" setpoint_mm="-850" priority="Emergency">
+        <action>Emergency low level - pump protection, possible ESD trigger</action>
+      </Alarm>
+    </AlarmSummary>
+  </Instruments>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 5: SIGNAL LINES (계장 신호선)                               -->
+  <!-- ================================================================ -->
+  <SignalLines>
+    <Signal id="SIG-01" confidence="★★★">
+      <from>LC 8050A (field)</from>
+      <to>DCS / Local control</to>
+      <type>Analog (4-20mA) - solid line</type>
+      <function>Level control signal</function>
+    </Signal>
+    <Signal id="SIG-02" confidence="★★★">
+      <from>LICA 8051 (board)</from>
+      <to>DCS - Pump start/stop logic, Alarm generation</to>
+      <type>DCS internal signal (software link)</type>
+      <function>Level indication, control, alarm processing (LAHH/LAH/LAL/LALL)</function>
+    </Signal>
+    <Signal id="SIG-03" confidence="★★★">
+      <from>TT 8052 (field)</from>
+      <to>TC 6051 (board/DCS)</to>
+      <type>Analog (4-20mA) - solid line</type>
+      <function>Temperature feedback for heater control</function>
+    </Signal>
+    <Signal id="SIG-04" confidence="★★★">
+      <from>TSHH 8073 + TE 4371 (field)</from>
+      <to>DSS(1347OX) / SIS</to>
+      <type>Discrete (trip signal) - SIS double-line</type>
+      <function>Skin over-temperature trip → heater de-energize</function>
+    </Signal>
+    <Signal id="SIG-05" confidence="★★★">
+      <from>DSS(1347OX)</from>
+      <to>1HX Heater power supply</to>
+      <type>SIS shutdown signal</type>
+      <function>De-energize heater element</function>
+    </Signal>
+    <Signal id="SIG-06" confidence="★★">
+      <from>TC 6051 (DCS)</from>
+      <to>1HX Heater power modulation</to>
+      <type>Analog output</type>
+      <function>Heater duty control (power modulation)</function>
+    </Signal>
+    <Signal id="SIG-07" confidence="★★">
+      <from>FC 8001 (DCS)</from>
+      <to>[?] Control valve or flow element</to>
+      <type>Analog</type>
+      <function>Flow control on drain header</function>
+    </Signal>
+    <Signal id="SIG-08" confidence="★★">
+      <from>LS 6051B / LICA 8051</from>
+      <to>LOGIC C4 (Pump control logic)</to>
+      <type>Discrete</type>
+      <function>Pump auto-start at 810mm (Lead), 910mm (Lag), stop at -300mm</function>
+    </Signal>
+    <Signal id="SIG-09" confidence="★★">
+      <from>LOGIC C4 (NOTE 4)</from>
+      <to>Pump motors (P-LEAD, P-LAG)</to>
+      <type>Discrete (motor start/stop commands)</type>
+      <function>Pump sequencing control</function>
+    </Signal>
+    <Signal id="SIG-10" confidence="★">
+      <from>PI 8052A</from>
+      <to>Local indication only (no signal line)</to>
+      <type>None (local gauge)</type>
+      <function>Visual pressure check at pump discharge</function>
+    </Signal>
+  </SignalLines>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 6: INLINE COMPONENTS (인라인 부속품)                        -->
+  <!-- ================================================================ -->
+  <InlineComponents>
+
+    <!-- ─── 6-1. Reducers ─── -->
+    <Reducer id="RED-01" confidence="★★★">
+      <location>Header area, transition to vessel feed</location>
+      <from_dn>DN200</from_dn>
+      <to_dn>DN150</to_dn>
+      <type>Concentric (assumed for horizontal header)</type>
+    </Reducer>
+    <Reducer id="RED-02" confidence="★★★">
+      <location>Pump suction (from vessel boot to pump)</location>
+      <from_dn>DN100</from_dn>
+      <to_dn>DN80</to_dn>
+      <type>Eccentric (flat on top - standard for pump suction to avoid vapor pocket)</type>
+    </Reducer>
+    <Reducer id="RED-03" confidence="★★★">
+      <location>PSV area - blowdown piping</location>
+      <from_dn>DN50</from_dn>
+      <to_dn>DN25</to_dn>
+    </Reducer>
+    <Reducer id="RED-04" confidence="★★★">
+      <location>PSV area</location>
+      <from_dn>DN50</from_dn>
+      <to_dn>DN20</to_dn>
+    </Reducer>
+    <Reducer id="RED-05" confidence="★★">
+      <location>Wash water connection to header</location>
+      <from_dn>DN50</from_dn>
+      <to_dn>DN25</to_dn>
+    </Reducer>
+
+    <!-- ─── 6-2. Flanges ─── -->
+    <FlangeGroup id="FL-ALL" confidence="★★">
+      <description>도면 전체에서 관찰되는 플랜지 기호</description>
+      <locations>
+        <loc>Vessel 1V-8050 all nozzles (weld neck flanges assumed)</loc>
+        <loc>HX 1HX inlet/outlet nozzles</loc>
+        <loc>Pump suction and discharge (to allow pump removal)</loc>
+        <loc>PSV 8091A inlet and outlet</loc>
+        <loc>Spec break points (11430Y ↔ 11490X, 11430Y ↔ 91430Y, etc.)</loc>
+        <loc>Instrument connections (oriflet/weldolet flanges)</loc>
+        <loc>Off-sheet termination points</loc>
+      </locations>
+    </FlangeGroup>
+
+    <!-- ─── 6-3. Spec Breaks ─── -->
+    <SpecBreak id="SBRK-01" confidence="★★★">
+      <location>Header area near vessel inlet</location>
+      <from_spec>11430X</from_spec>
+      <to_spec>01490X (or 11490X)</to_spec>
+      <note>Visible at top of vessel inlet area with both spec labels</note>
+    </SpecBreak>
+    <SpecBreak id="SBRK-02" confidence="★★">
+      <location>Pump discharge transition</location>
+      <from_spec>11430Y</from_spec>
+      <to_spec>91430Y</to_spec>
+    </SpecBreak>
+    <SpecBreak id="SBRK-03" confidence="★★">
+      <location>Where E3410X line joins main system</location>
+      <from_spec>E3410X</from_spec>
+      <to_spec>11430Y</to_spec>
+    </SpecBreak>
+
+    <!-- ─── 6-4. Drip Pan ─── -->
+    <DripPan id="DRIP-PAN-01" confidence="★★★">
+      <location>Under pump area flanged connections</location>
+      <drain_line>50-DH-62009-11430X (추정)</drain_line>
+      <function>Catch leaks from pump mechanical seals and flanges</function>
+    </DripPan>
+
+    <!-- ─── 6-5. Slope Indicators ─── -->
+    <SlopeIndicator id="FALL-01" confidence="★★★">
+      <line_ref>150-DC-80085-11430Y (Main Header)</line_ref>
+      <direction>FALL toward HX / vessel</direction>
+      <count>Multiple FALL labels observed along header</count>
+    </SlopeIndicator>
+    <SlopeIndicator id="FALL-02" confidence="★★★">
+      <line_ref>150-DC-80051-11490Y-PP-XX</line_ref>
+      <direction>FALL toward vessel</direction>
+    </SlopeIndicator>
+    <SlopeIndicator id="FALL-03" confidence="★★★">
+      <line_ref>50-DC-60187-11430Y</line_ref>
+      <direction>FALL toward discharge</direction>
+    </SlopeIndicator>
+
+    <!-- ─── 6-6. Corrosion Coupon ─── -->
+    <CorrosionCoupon id="CC-01" confidence="★★★">
+      <line_ref>80-PL-50088-11430Y</line_ref>
+      <note>NOTE 9</note>
+      <associated_instrument>SP E202 [?] (Sample Point nearby)</associated_instrument>
+    </CorrosionCoupon>
+
+    <!-- ─── 6-7. Sample Point ─── -->
+    <SamplePoint id="SP-E201" confidence="★">
+      <location>Near wash water connection</location>
+      <note>SP E201 label observed</note>
+    </SamplePoint>
+    <SamplePoint id="SP-E202" confidence="★">
+      <location>Near CC on pump suction line</location>
+      <note>SP label observed near corrosion coupon</note>
+    </SamplePoint>
+
+    <!-- ─── 6-8. Insulation ─── -->
+    <Insulation id="INS-HEADER" confidence="★★">
+      <description>Header piping에서 절연(zigzag) 기호 관찰</description>
+      <line_ref>150-DC-80085-11430Y area</line_ref>
+      <type>[?] (Heat conservation or personnel protection)</type>
+    </Insulation>
+    <Insulation id="ET-30-TRACING" confidence="★★★">
+      <description>Electric trace heating on discharge piping</description>
+      <line_refs>
+        <line>100-PL-60087-11430Y-ET-30</line>
+        <line>50-PL-80092-91430Y-ET-30</line>
+        <line>50-PL-80090-91430Y-ET-30</line>
+      </line_refs>
+      <type>ET-30 (Electric Trace, estimated 30W/m)</type>
+    </Insulation>
+
+    <!-- ─── 6-9. TOPSIDE HUC Connections ─── -->
+    <TopSideHUC id="HUC-01" confidence="★★★">
+      <description>TOPSIDE HUC (Hook-Up Connection) - 해양 플랫폼 모듈 간 연결 포인트</description>
+      <locations>
+        <loc>Near HX outlet</loc>
+        <loc>Near pump discharge</loc>
+        <loc>Near PSV area</loc>
+      </locations>
+      <note>Multiple TOPSIDE HUC references indicate module interface points</note>
+    </TopSideHUC>
+  </InlineComponents>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 7: OFF-SHEET CONNECTIONS                                  -->
+  <!-- ================================================================ -->
+  <OffSheetConnections>
+    <Connection id="OSC-01" direction="incoming" confidence="★★★">
+      <description>Reliefs from PSVs at Crude Flowlines</description>
+      <reference>BRB-DR-F-0057A</reference>
+      <line>100-DC-60030-11490X</line>
+    </Connection>
+    <Connection id="OSC-02" direction="outgoing" confidence="★★★">
+      <description>Oil to Crude Production Header</description>
+      <reference>BRB-DR-F-0058</reference>
+      <line>50-PL-80090-91430Y-ET-30</line>
+      <note>NOTE 8</note>
+    </Connection>
+    <Connection id="OSC-03" direction="incoming" confidence="★★">
+      <description>Production Manifolds Drains</description>
+      <reference>BRB-DR-F-0261</reference>
+    </Connection>
+    <Connection id="OSC-04" direction="incoming" confidence="★★">
+      <description>Additional Drains (SH.3 reference)</description>
+      <reference>BRB-DR-F-0306A</reference>
+    </Connection>
+    <Connection id="OSC-05" direction="incoming" confidence="★★★">
+      <description>Purge Gas Supply</description>
+      <line>25-FG-41006-11430X</line>
+    </Connection>
+    <Connection id="OSC-06" direction="outgoing" confidence="★★★">
+      <description>PSV Blowdown Discharge</description>
+      <line>PSV-DISCH-20D25</line>
+      <destination>Flare/Blowdown system</destination>
+    </Connection>
+    <Connection id="OSC-07" direction="incoming" confidence="★★">
+      <description>Multiple equipment drain branches (approx 10 from top of drawing)</description>
+      <source_refs>
+        <ref equipment="Low Point HP Vent" line="50-DC-80176-11430Y"/>
+        <ref equipment="BS-A Compressor Receiver" line="50-DC-60057-11430Y"/>
+        <ref equipment="BS-A Compressor Receiver" line="50-DC-60058-11430Y"/>
+        <ref equipment="BR-B Oil (1V-250x)" line="100-DC-60181-11430Y"/>
+        <ref equipment="Water Drain [?]" line="50-DC-60150-11430Y"/>
+        <ref equipment="Temp Launcher (1V-41x)" line="50-DC-40175-11430Y"/>
+        <ref equipment="Surge Casing (1V-270x)" line="50-DC-60175-11490Y"/>
+        <ref equipment="BR-B Gas (1V-267x)" line="100-DC-50198-91430X"/>
+      </source_refs>
+    </Connection>
+  </OffSheetConnections>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 8: DRAWING NOTES                                          -->
+  <!-- ================================================================ -->
+  <DrawingNotes>
+    <Note id="1"  confidence="★★">Associated with line specs and (E) designation at multiple locations</Note>
+    <Note id="3"  confidence="★★">Near vessel - vendor drawing reference area</Note>
+    <Note id="4"  confidence="★★★">LOGIC C4 - Pump Control Logic Diagram reference</Note>
+    <Note id="5"  confidence="★★">Near 150-DC-60058 and MV80527, vessel inlet area</Note>
+    <Note id="8"  confidence="★★★">Oil to Crude Production Header tie-in (BRB-DR-F-0058)</Note>
+    <Note id="9"  confidence="★★★">CC (Corrosion Coupon) on line 80-PL-50088-11430Y</Note>
+    <Note id="10" confidence="★★★">HEATER CONTROL LOGIC - details of HX 1HX control scheme</Note>
+    <Note id="21" confidence="★★★">Near MV80557 - valve/tie-in specific instruction</Note>
+  </DrawingNotes>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 9: TOPOLOGY (흐름 토폴로지)                                 -->
+  <!-- ================================================================ -->
+  <Topology>
+
+    <!-- ===== MAIN PROCESS FLOW ===== -->
+    <FlowPath id="FP-MAIN" name="Main Drain → Collection → Heating → Separation → Pumping → Export">
+      <step order="1" name="Drain Collection">
+        <from>Process Equipment (10+ sources: HP Vent, Compressor Receivers, Oil Drains, Launchers, Surge Casings, Gas equipment)</from>
+        <via_lines>50-DC-80176, 50-DC-60057, 50-DC-60058, 100-DC-60181, 50-DC-60162, 50-DC-60150, 50-DC-40175, 50-DC-60175, 100-DC-50198 등</via_lines>
+        <through_components>
+          <item>Gate Valves (각 브랜치 1~2개, NC position) - 격리용</item>
+          <item>MV80736 (identified on one branch)</item>
+        </through_components>
+        <to>Closed Drain Header (150-DC-80085-11430Y)</to>
+        <flow_mechanism>Gravity (수직 하강 → 수평 헤더)</flow_mechanism>
+      </step>
+
+      <step order="2" name="Header Transport">
+        <from>Closed Drain Header (150-DC-80085-11430Y)</from>
+        <via_lines>150-DC-80085-11430Y, 150-DC-80051-11490Y-PP-XX (sub-header merge)</via_lines>
+        <through_components>
+          <item>FALL slope indicators (중력 유동)</item>
+          <item>MV80225 - header isolation</item>
+          <item>MV80345 - header valve</item>
+          <item>Wash Water Connection (DN25) with MV for flushing</item>
+          <item>FC 8001 - Flow Controller (header flow monitoring)</item>
+          <item>MV80508 - near FC</item>
+          <item>Reducer DN200 → DN150 (RED-01)</item>
+          <item>MV80339 - pre-HX isolation</item>
+        </through_components>
+        <to>Heat Exchanger 1HX (Inlet)</to>
+        <flow_mechanism>Gravity (FALL slope)</flow_mechanism>
+      </step>
+
+      <step order="3" name="Heating">
+        <from>1HX Inlet</from>
+        <through_components>
+          <item>Electric heater element (resistance type, zigzag symbol)</item>
+          <item>TE 4371 - Skin temperature element (VF)</item>
+          <item>TT 8052 - Process temperature transmitter</item>
+          <item>TSHH 8073 - Skin over-temperature switch (safety)</item>
+          <item>TE 8072 - Heater element temperature (VF)</item>
+          <item>TC 6051 - DCS temperature controller (controls heater power)</item>
+          <item>DSS(1347OX) - SIS heater trip (CS, de-energize on TSHH)</item>
+        </through_components>
+        <control_scheme>TC 6051 modulates heater → TT 8052 feedback → TSHH 8073 safety override → DSS trip</control_scheme>
+        <to>1HX Outlet</to>
+        <flow_mechanism>Pressure/gravity through exchanger</flow_mechanism>
+      </step>
+
+      <step order="4" name="Vessel Entry">
+        <from>1HX Outlet</from>
+        <via_lines>80mm process piping</via_lines>
+        <through_components>
+          <item>MV80546 - Post-HX isolation</item>
+          <item>MV80547 - Vessel inlet isolation</item>
+          <item>TOPSIDE HUC - Module connection point</item>
+          <item>Spec break (11430Y ↔ 11490X)</item>
+        </through_components>
+        <to>Vessel 1V-8050 (Inlet nozzle)</to>
+      </step>
+
+      <step order="5" name="Gravity Separation in Vessel">
+        <from>Vessel 1V-8050 (Inlet)</from>
+        <process>
+          <item>Gas/vapor rises → top vapor space (exits via PSV if over-pressure)</item>
+          <item>Oil/water mixture settles by gravity</item>
+          <item>Heavier liquid phase collects in boot section</item>
+        </process>
+        <level_control>
+          <item>LC 8050A (field) - primary level controller</item>
+          <item>LICA 8051 (DCS) - secondary level with alarms</item>
+          <item>LS 6051B - pump interlock switches</item>
+        </level_control>
+        <to>Boot section (pump suction nozzle)</to>
+      </step>
+
+      <step order="6" name="Pump Suction">
+        <from>Vessel 1V-8050 Boot</from>
+        <via_lines>80-PL-50088-11430Y</via_lines>
+        <through_components>
+          <item>MV80541, MV80542, MV80543 - vessel lower valves</item>
+          <item>MV80548 - pump suction isolation (DCO)</item>
+          <item>Reducer 100x80 (RED-02, eccentric)</item>
+          <item>CC (Corrosion Coupon) - NOTE 9</item>
+          <item>SP E202 - Sample Point</item>
+        </through_components>
+        <to>Pump P-LEAD and P-LAG suction</to>
+        <flow_mechanism>Gravity head (NPSH from vessel liquid level)</flow_mechanism>
+      </step>
+
+      <step order="7" name="Pumping">
+        <from>Pump suction</from>
+        <equipment>
+          <item>P-LEAD: Centrifugal, motor-driven (M), VF. Start at 810mm. LOGIC C4 (NOTE 4)</item>
+          <item>P-LAG: Centrifugal, motor-driven (M), VF. Start at 910mm. LOGIC C4 (NOTE 4)</item>
+        </equipment>
+        <through_components>
+          <item>Check Valves CV-LEAD, CV-LAG (backflow prevention)</item>
+          <item>MV80554 - Lead pump discharge isolation</item>
+          <item>MV80555 - Lag pump discharge isolation</item>
+          <item>PI 8052A - Local pressure gauge (pump discharge)</item>
+          <item>MV80551, MV80552, MV80553 - discharge valving</item>
+          <item>DRIP PAN below pump area</item>
+        </through_components>
+        <to>Discharge header</to>
+        <flow_mechanism>Pumped (pressurized)</flow_mechanism>
+      </step>
+
+      <step order="8" name="Export to Crude Production">
+        <from>Pump discharge header</from>
+        <via_lines>100-PL-60087-11430Y-ET-30, 50-PL-80092-91430Y-ET-30, 50-PL-80090-91430Y-ET-30</via_lines>
+        <through_components>
+          <item>Electric trace ET-30 (prevent wax/hydrate)</item>
+          <item>MV80557 - FB (Full Bore), NOTE 21</item>
+          <item>MV60520 - Tie-in isolation</item>
+          <item>MV80558 - NC block valve</item>
+          <item>MV80587 - NC valve</item>
+          <item>MV80588 - with FALL</item>
+          <item>TOPSIDE HUC - Module connection</item>
+        </through_components>
+        <to>Oil to Crude Production Header (BRB-DR-F-0058, off-sheet)</to>
+        <flow_mechanism>Pumped → off-sheet</flow_mechanism>
+      </step>
+    </FlowPath>
+
+    <!-- ===== PURGE GAS SYSTEM ===== -->
+    <FlowPath id="FP-PURGE" name="Purge Gas Inerting">
+      <step order="1">
+        <from>Purge Gas Supply (off-sheet)</from>
+        <via_lines>25-FG-41006-11430X (main supply)</via_lines>
+        <to>Distribution point</to>
+      </step>
+      <step order="2a">
+        <from>Distribution</from>
+        <via_lines>25-FG-41008-11430X</via_lines>
+        <through_components>
+          <item>MV80501 - isolation</item>
+          <item>MV41503 - CSO (Car Sealed Open)</item>
+          <item>RO 5801 - Restriction Orifice (flow limiting)</item>
+        </through_components>
+        <to>Closed Drain Header (vapor space inerting)</to>
+      </step>
+      <step order="2b">
+        <from>Distribution</from>
+        <via_lines>25-FG-41011-11430X</via_lines>
+        <through_components>
+          <item>Isolation valve with NC designation</item>
+        </through_components>
+        <to>Vessel 1V-8050 vapor space (direct inerting)</to>
+      </step>
+      <step order="2c">
+        <from>Distribution</from>
+        <via_lines>25-FG-41003-11430X</via_lines>
+        <to>Additional purge point (right side of system)</to>
+      </step>
+    </FlowPath>
+
+    <!-- ===== RELIEF / BLOWDOWN ===== -->
+    <FlowPath id="FP-RELIEF-OUT" name="Vessel Overpressure Relief">
+      <step order="1">
+        <from>Vessel 1V-8050 vapor space (over-pressure condition)</from>
+        <through_components>
+          <item>PSV 8091A (VF, LL, SET@ 7000 kPag)</item>
+          <item>MV80559 - FB, DCO (upstream block)</item>
+          <item>MV80562 - CSD (bleed valve, Car Sealed Closed)</item>
+          <item>MV80556 - downstream</item>
+        </through_components>
+        <via_lines>PSV-DISCH-20D25</via_lines>
+        <requirements>NO POCKET (SHORT PIPE), BLOCKED DISCHARGE</requirements>
+        <to>Blowdown/Flare System (off-sheet)</to>
+      </step>
+    </FlowPath>
+
+    <!-- ===== RELIEF INLET ===== -->
+    <FlowPath id="FP-RELIEF-IN" name="Relief Inlet from Crude Flowline PSVs">
+      <step order="1">
+        <from>Crude Flowline PSVs (BRB-DR-F-0057A)</from>
+        <via_lines>100-DC-60030-11490X</via_lines>
+        <through_components>
+          <item>MV80527 - NC isolation valve</item>
+        </through_components>
+        <to>Vessel 1V-8050 (or header system)</to>
+        <note>Intermittent flow - only during PSV relief events</note>
+      </step>
+    </FlowPath>
+
+    <!-- ===== WASH WATER ===== -->
+    <FlowPath id="FP-WASH" name="Wash Water Flushing">
+      <step order="1">
+        <from>Wash Water Supply (utility)</from>
+        <via_lines>WASH-WATER-DN25</via_lines>
+        <through_components>
+          <item>Isolation valve (globe type for throttling)</item>
+          <item>MV80345 area connection</item>
+          <item>Reducer 50x25 (RED-05)</item>
+        </through_components>
+        <to>Closed Drain Header (for periodic flushing)</to>
+      </step>
+    </FlowPath>
+
+    <!-- ===== INSTRUMENT DRAINS ===== -->
+    <FlowPath id="FP-INST-DRAIN" name="Instrument Drains">
+      <step order="1">
+        <from>Level gauge drains, transmitter drains, various instrument bleed points</from>
+        <to>Instrument Drain collection (bottom of drawing)</to>
+        <note>"INSTRUMENT DRAINS" label at bottom of drawing</note>
+      </step>
+    </FlowPath>
+
+    <!-- ===== DRIP PAN DRAIN ===== -->
+    <FlowPath id="FP-DRIP" name="Drip Pan Drainage">
+      <step order="1">
+        <from>Drip Pan (under pump area)</from>
+        <via_lines>50-DH-62009-11430X (추정)</via_lines>
+        <to>Drain collection system</to>
+      </step>
+    </FlowPath>
+
+    <!-- ===== INTERCONNECTION MAP ===== -->
+    <InterconnectionMap>
+      <Nodes>
+        <Node id="N-SRC-HPVENT" type="off-sheet">Low Point HP Vent</Node>
+        <Node id="N-SRC-COMP-A" type="off-sheet">BS-A Compressor Receivers (x2)</Node>
+        <Node id="N-SRC-OIL" type="off-sheet">BR-B Oil Drain (1V-250x)</Node>
+        <Node id="N-SRC-LAUNCH" type="off-sheet">Temp Launcher (1V-41x)</Node>
+        <Node id="N-SRC-SURGE" type="off-sheet">Surge Casing (1V-270x)</Node>
+        <Node id="N-SRC-GAS" type="off-sheet">Gas Equipment (1V-267x)</Node>
+        <Node id="N-SRC-MISC" type="off-sheet">Other drain branches (3-4 additional)</Node>
+        <Node id="N-HEADER" type="pipe">Closed Drain Header (150-DC-80085)</Node>
+        <Node id="N-SUBHEADER" type="pipe">Sub-Header (150-DC-80051)</Node>
+        <Node id="N-HX" type="equipment">Electric Heater 1HX</Node>
+        <Node id="N-VESSEL" type="equipment">Vessel 1V-8050 (Main body)</Node>
+        <Node id="N-BOOT" type="equipment_section">Vessel Boot</Node>
+        <Node id="N-PUMP-LEAD" type="equipment">Pump P-LEAD (Motor)</Node>
+        <Node id="N-PUMP-LAG" type="equipment">Pump P-LAG (Motor)</Node>
+        <Node id="N-DISCH-HDR" type="pipe">Discharge Header (100-PL-60087)</Node>
+        <Node id="N-CRUDE" type="off-sheet">Oil to Crude Production (BRB-DR-F-0058)</Node>
+        <Node id="N-PURGE" type="off-sheet">Purge Gas Supply</Node>
+        <Node id="N-BLOWDOWN" type="off-sheet">Blowdown/Flare System</Node>
+        <Node id="N-RELIEF-IN" type="off-sheet">Crude Flowline PSV Reliefs (BRB-DR-F-0057A)</Node>
+        <Node id="N-WASH" type="utility">Wash Water</Node>
+        <Node id="N-INST-DRAIN" type="collection">Instrument Drains</Node>
+        <Node id="N-DRIP-PAN" type="component">Drip Pan</Node>
+        <Node id="N-MANIFOLD" type="off-sheet">Production Manifold Drains (BRB-DR-F-0261)</Node>
+        <Node id="N-DCS" type="system">DCS / Control Room</Node>
+        <Node id="N-SIS" type="system">SIS / ESD System</Node>
+      </Nodes>
+
+      <Edges>
+        <!-- Drain Sources → Header -->
+        <Edge id="E01" from="N-SRC-HPVENT" to="N-HEADER" via="50-DC-80176, GV isolation" flow="Gravity"/>
+        <Edge id="E02" from="N-SRC-COMP-A" to="N-HEADER" via="50-DC-60057/60058, GV isolation" flow="Gravity"/>
+        <Edge id="E03" from="N-SRC-OIL" to="N-HEADER" via="100-DC-60181, MV80736, GV" flow="Gravity"/>
+        <Edge id="E04" from="N-SRC-LAUNCH" to="N-HEADER" via="50-DC-40175, GV" flow="Gravity"/>
+        <Edge id="E05" from="N-SRC-SURGE" to="N-HEADER" via="50-DC-60175, GV" flow="Gravity"/>
+        <Edge id="E06" from="N-SRC-GAS" to="N-HEADER" via="100-DC-50198, GV" flow="Gravity"/>
+        <Edge id="E07" from="N-SRC-MISC" to="N-HEADER" via="Multiple 50mm branches" flow="Gravity"/>
+        <Edge id="E08" from="N-MANIFOLD" to="N-HEADER" via="BRB-DR-F-0261" flow="Gravity"/>
+        <Edge id="E09" from="N-SUBHEADER" to="N-HEADER" via="Merge point" flow="Gravity"/>
+
+        <!-- Header → HX → Vessel -->
+        <Edge id="E10" from="N-HEADER" to="N-HX" via="MV80225, FC8001, MV80339, RED DN200→150, FALL slope" flow="Gravity"/>
+        <Edge id="E11" from="N-HX" to="N-VESSEL" via="MV80546, MV80547, 80mm piping, TOPSIDE HUC" flow="Low pressure"/>
+        <Edge id="E12" from="N-VESSEL" to="N-BOOT" via="Internal gravity separation" flow="Gravity (internal)"/>
+
+        <!-- Boot → Pumps → Export -->
+        <Edge id="E13" from="N-BOOT" to="N-PUMP-LEAD" via="MV80548, RED 100x80, CC(NOTE9), 80-PL-50088" flow="Gravity/Suction"/>
+        <Edge id="E14" from="N-BOOT" to="N-PUMP-LAG" via="Parallel suction branch" flow="Gravity/Suction"/>
+        <Edge id="E15" from="N-PUMP-LEAD" to="N-DISCH-HDR" via="CV-LEAD, MV80554, PI 8052A" flow="Pumped"/>
+        <Edge id="E16" from="N-PUMP-LAG" to="N-DISCH-HDR" via="CV-LAG, MV80555" flow="Pumped"/>
+        <Edge id="E17" from="N-DISCH-HDR" to="N-CRUDE" via="MV80557(FB), MV60520, MV80558(NC), ET-30, BRB-DR-F-0058" flow="Pumped"/>
+
+        <!-- Purge Gas -->
+        <Edge id="E18" from="N-PURGE" to="N-HEADER" via="25-FG-41008, MV80501, MV41503(CSO), RO5801" flow="Gas (pressurized)"/>
+        <Edge id="E19" from="N-PURGE" to="N-VESSEL" via="25-FG-41011" flow="Gas"/>
+
+        <!-- Relief Systems -->
+        <Edge id="E20" from="N-VESSEL" to="N-BLOWDOWN" via="PSV8091A(7000kPag), MV80559(FB), 20D25, NO POCKET" flow="Emergency relief"/>
+        <Edge id="E21" from="N-RELIEF-IN" to="N-VESSEL" via="100-DC-60030, MV80527(NC), BRB-DR-F-0057A" flow="Intermittent relief"/>
+
+        <!-- Utilities -->
+        <Edge id="E22" from="N-WASH" to="N-HEADER" via="DN25, Globe valve" flow="Utility water"/>
+        <Edge id="E23" from="N-DRIP-PAN" to="N-INST-DRAIN" via="50-DH-62009" flow="Drain"/>
+        <Edge id="E24" from="N-VESSEL" to="N-INST-DRAIN" via="Instrument drain piping" flow="Drain"/>
+
+        <!-- Control/Safety Signals (non-process) -->
+        <Edge id="E25" from="N-VESSEL" to="N-DCS" via="LC8050A, LICA8051, LS6051B → signals" flow="Signal"/>
+        <Edge id="E26" from="N-DCS" to="N-PUMP-LEAD" via="LOGIC C4 (NOTE 4) → motor start/stop" flow="Signal"/>
+        <Edge id="E27" from="N-DCS" to="N-PUMP-LAG" via="LOGIC C4 (NOTE 4) → motor start/stop" flow="Signal"/>
+        <Edge id="E28" from="N-HX" to="N-DCS" via="TT8052 → TC6051" flow="Signal"/>
+        <Edge id="E29" from="N-HX" to="N-SIS" via="TSHH8073, TE4371 → DSS(1347OX)" flow="Safety signal"/>
+        <Edge id="E30" from="N-SIS" to="N-HX" via="DSS(1347OX) → Heater de-energize" flow="Safety action"/>
+      </Edges>
+    </InterconnectionMap>
+
+    <!-- ===== ASCII FLOW DIAGRAM ===== -->
+    <FlowDiagram_ASCII><![CDATA[
+┌──────────────────────────────────────────────────────────────────────────┐
+│          P&ID TOPOLOGY — CLOSED DRAIN SYSTEM (Offshore Topside)          │
+└──────────────────────────────────────────────────────────────────────────┘
+
+ [HP Vent] [Comp.Rcvr] [Comp.Rcvr]  [Oil 1V-250x] [Water]  [Launcher]  [Surge] [Gas 1V-267x]
+    │50mm     │50mm      │50mm        │100mm        │50mm     │50mm       │50mm    │100mm
+    GV(NC)    GV(NC)     GV(NC)       GV+MV80736    GV(NC)   GV(NC)      GV(NC)  GV(NC)
+    │         │          │            │             │         │           │        │
+════╪═════════╪══════════╪════════════╪═════════════╪═════════╪═══════════╪════════╪══════
+║  CLOSED DRAIN HEADER (150-DC-80085-11430Y)                                     ║
+║                            ──── FALL slope ────►                                ║
+║  MV80225          FC 8001(DCS)      MV80508        RED DN200→150    MV80339    ║
+═══════════════════════╤══════════════════════════════════════════════════════════
+   ▲ Wash Water        │            ▲ Purge Gas            ▲ Manifold Drains
+   │ DN25 Globe        │            │ 25-FG-41008           │ BRB-DR-F-0261
+   [Water Supply]      │            │ MV41503(CSO)
+                       │            │ RO 5801
+                       │            [Purge Gas Supply]
+                       │
+                       ▼
+                ┌──────────────┐
+                │  HEATER 1HX  │◄── TE 4371 (Skin TE, VF)
+                │  (Electric)  │◄── TSHH 8073 (Skin trip)
+                │              │──► TT 8052 → TC 6051 (DCS)
+                │  NOTE 10     │◄── DSS(1347OX) → SIS trip
+                │  HEATER      │◄── TE 8072 (Heater TE, VF)
+                │  CONTROL     │
+                │  LOGIC       │
+                └──────┬───────┘
+                       │ 80mm
+                  MV80546, MV80547
+                  TOPSIDE HUC
+                       │
+         ┌─────────────┴──────────────────┐
+         │      VESSEL 1V-8050            │◄─── [Relief from Crude PSVs]
+         │                                │      100-DC-60030-11490X
+         │   LAHH:  1010mm ─── DCS/SIS    │      BRB-DR-F-0057A
+         │   LAH:    910mm ─── Lag Start   │      MV80527(NC)
+         │   Lead:   810mm ─── Lead Start  │
+         │                                │──── PSV 8091A (VF, LL)
+         │   LC 8050A ○ (Field)           │      SET@ 7000 kPag
+         │    MV80533/534/535             │      ──► [BLOWDOWN]
+         │                                │      MV80559(FB) MV80562(CSD)
+         │   LICA 8051 ◯ (DCS)           │      20 D 25, NO POCKET
+         │    MV80528/530/531/532         │
+         │                                │◄─── [Purge Gas] 25-FG-41011
+         │   LS 6051B ○                   │
+         │    MV80536/537/538             │
+         │                                │
+         │   ── ── ── ── ── ── ── ──     │
+         │   BOOT                         │
+         │   Stop:  -300mm                │
+         │   LAL:   -400mm                │
+         │   LALL:  -850mm                │
+         └────────────┬───────────────────┘
+                      │
+                 MV80541/542/543
+                 MV80548 (DCO)
+                 RED 100×80 (Eccentric)
+                 CC (NOTE 9), SP
+                      │
+               ┌──────┴──────┐
+               │             │
+               ▼             ▼
+         ┌──────────┐ ┌──────────┐
+         │ P-LEAD   │ │ P-LAG    │
+         │ M (VF)   │ │ M (VF)   │     ┌──────────┐
+         │ @810mm   │ │ @910mm   │     │ DRIP PAN │
+         └────┬─────┘ └────┬─────┘     └────┬─────┘
+              │CV           │CV              │
+              │MV80554      │MV80555    50-DH-62009
+              │PI 8052A     │               │
+              │MV80551~553  │               ▼
+              └──────┬──────┘          [Instrument
+                     │                  Drains]
+          100-PL-60087-11430Y-ET-30
+                     │
+               MV80557(FB, NOTE 21)
+               MV60520
+               MV80558(NC)
+               MV80587(NC)
+               MV80588, FALL
+               TOPSIDE HUC
+                     │
+                     ▼
+    ══════════════════════════════
+    [OIL TO CRUDE PRODUCTION HDR]
+         BRB-DR-F-0058 (NOTE 8)
+    ══════════════════════════════
+
+    ┌──────────────── CONTROL SIGNALS ────────────────┐
+    │                                                  │
+    │  [VESSEL] ──LC8050A/LICA8051──► [DCS]           │
+    │  [DCS] ──LOGIC C4(NOTE4)──► [PUMP MOTORS]      │
+    │  [HX] ──TT8052──► TC6051 [DCS] ──► [HX POWER]  │
+    │  [HX] ──TSHH8073──► DSS(1347OX) [SIS] ──► [HX TRIP] │
+    └──────────────────────────────────────────────────┘
+    ]]></FlowDiagram_ASCII>
+  </Topology>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 10: PIPE SPECIFICATIONS SUMMARY                           -->
+  <!-- ================================================================ -->
+  <PipeSpecifications>
+    <Spec code="11430Y">
+      <usage>Main drain header, most drain branches, pump suction</usage>
+      <assumed_material>Carbon Steel</assumed_material>
+      <note>Most common spec on this drawing</note>
+    </Spec>
+    <Spec code="11430X">
+      <usage>Purge gas lines, some drain piping, drip pan drain</usage>
+      <assumed_material>Carbon Steel</assumed_material>
+    </Spec>
+    <Spec code="11490X">
+      <usage>Collection lines, vessel inlet piping, relief inlet</usage>
+      <assumed_material>Carbon Steel (possibly different pressure class)</assumed_material>
+    </Spec>
+    <Spec code="11490Y">
+      <usage>Sub-header, some drain branches</usage>
+    </Spec>
+    <Spec code="91430X">
+      <usage>Gas drain branch (100-DC-50198)</usage>
+      <assumed_material>Higher grade - possibly for sour/high pressure service</assumed_material>
+    </Spec>
+    <Spec code="91430Y">
+      <usage>Pump discharge to crude production</usage>
+      <assumed_material>Higher grade for pressurized discharge service</assumed_material>
+    </Spec>
+    <Spec code="E3410X">
+      <usage>One specific drain branch (50-D3-80010)</usage>
+      <assumed_material>Exotic/specialty material (CRA, duplex, etc.)</assumed_material>
+    </Spec>
+    <Spec code="01490X">
+      <usage>Near vessel inlet spec break</usage>
+      <note>Observed at spec break point with 11430X</note>
+    </Spec>
+  </PipeSpecifications>
+
+  <!-- ================================================================ -->
+  <!-- SECTION 11: COMPLETENESS ASSESSMENT                               -->
+  <!-- ================================================================ -->
+  <CompletenessAssessment>
+    <overall_estimate>75-80%</overall_estimate>
+    <method>12-grid (2x) + 6-targeted crop (3x) magnification analysis</method>
+
+    <captured_well confidence="★★★">
+      <item>All major equipment identified with tags (1V-8050, 1HX, P-LEAD, P-LAG)</item>
+      <item>30+ manual valves identified with individual MV tags</item>
+      <item>PSV 8091A with full specs (SET@7000kPag, VF, LL, BLOCKED DISCHARGE)</item>
+      <item>10+ instruments with ISA tags (LC, LICA, TT, TSHH, TE×2, TC, FC, PI, LS, RO)</item>
+      <item>Full level diagram with corrected LALL=-850mm</item>
+      <item>8 drain source equipments identified by name</item>
+      <item>20+ pipe line numbers with sizes, specs, tracing</item>
+      <item>Complete main flow topology (8 steps with all components)</item>
+      <item>7 flow paths including purge, relief, wash water</item>
+      <item>30 edges in interconnection map (process + signal)</item>
+      <item>Control/safety signal paths (10 identified)</item>
+      <item>Off-sheet references (BRB-DR-F-0057A, 0058, 0261, 0306A)</item>
+      <item>Offshore platform indicators (TOPSIDE HUC)</item>
+      <item>Valve attributes (NC, CSO, CSD, FB, DCO, VF, LL, CS)</item>
+    </captured_well>
+
+    <remaining_gaps>
+      <item>일부 드레인 브랜치 라인의 정확한 태그 (10개 중 8개 식별, 2개 미확인)</item>
+      <item>일부 MV 밸브 끝자리 숫자 불확실 ([?] 표기 항목들)</item>
+      <item>ICS 8055의 정확한 태그 및 기능</item>
+      <item>Title block 정보 (도면번호, 프로젝트명, Rev 등)</item>
+      <item>계장 신호선의 정확한 물리적 경로 추적</item>
+      <item>헤더 insulation 타입 상세</item>
+      <item>일부 노트 내용 (NOTE 1, 3, 5의 실제 텍스트)</item>
+      <item>600 MW 표기의 정확한 의미</item>
+    </remaining_gaps>
+
+    <improvement_from_crop>
+      <before>30-40% (첫 분석) → 55-65% (두 번째 분석)</before>
+      <after>75-80% (크롭 분석 후 최종)</after>
+      <key_discoveries>
+        <item>LALL=-850mm (이전 -400으로 오독)</item>
+        <item>LC 8050A, LICA 8051 (이전에 LG/LALL로 잘못 분류)</item>
+        <item>TT 8052, TSHH 8073, TE 4371, TE 8072, TC 6051 (HX 계장 전체 식별)</item>
+        <item>PSV 8091A 정확한 태그</item>
+        <item>FC 8001, RO 5801 (신규 발견)</item>
+        <item>MV80536~80543, MV80546~80547, MV80551~80553, MV80559, MV80562 등 15개+ 추가 밸브</item>
+        <item>8개 드레인 소스 장비명 (HP Vent, Comp Receiver, Oil Drain 등)</item>
+        <item>BRB-DR-F-0057A, 0058, 0261, 0306A 정확한 참조번호</item>
+        <item>Offshore Platform 확인 (TOPSIDE HUC 반복)</item>
+        <item>LOGIC C4 (NOTE 4) - 펌프 제어 로직 참조</item>
+      </key_discoveries>
+    </improvement_from_crop>
+  </CompletenessAssessment>
+
+</PID_Diagram>

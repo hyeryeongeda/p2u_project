@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P&amp;ID Experiments</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <header>
+    <h1>P&amp;ID Experiments</h1>
+    <nav id="tabs">
+      <button data-tab="run" class="active">Run</button>
+      <button data-tab="train">Train</button>
+      <button data-tab="jobs">Jobs</button>
+      <button data-tab="leaderboards">Leaderboards</button>
+    </nav>
+    <div id="status-bar"></div>
+  </header>
+
+  <main>
+    <!-- ============================================================ -->
+    <!-- Run tab — M-stage one-click launcher                          -->
+    <!-- ============================================================ -->
+    <section id="tab-run" class="tab active">
+      <aside id="module-list">
+        <h2>Modules</h2>
+        <div id="module-buttons">loading…</div>
+        <button id="refresh-modules">↻ refresh</button>
+      </aside>
+      <div id="run-panel">
+        <div id="run-empty" class="muted">Pick a module on the left.</div>
+        <div id="run-body" class="hidden">
+          <div id="run-header">
+            <h2 id="run-title"></h2>
+            <p id="run-description" class="muted"></p>
+            <p class="muted small">
+              config: <code id="run-config-path"></code> ·
+              experiment: <code id="run-experiment-name"></code>
+            </p>
+          </div>
+
+          <div class="section">
+            <h3>1. Pick models</h3>
+            <p class="hint">Only checked models will be included in this run. Greyed-out items are not installed.</p>
+            <div class="section-body" id="run-models"></div>
+          </div>
+
+          <div class="section">
+            <h3>2. Run options</h3>
+            <div class="section-body">
+              <div class="field">
+                <label for="opt-data">Eval dataset</label>
+                <input type="text" id="opt-data" placeholder="data/eval_set or data/samples" />
+              </div>
+              <div class="field">
+                <label for="opt-limit">Limit (combinations)</label>
+                <input type="number" id="opt-limit" placeholder="empty = all" min="1" />
+              </div>
+              <div class="field">
+                <label for="opt-device">Device</label>
+                <select id="opt-device">
+                  <option value="cuda">cuda</option>
+                  <option value="cpu">cpu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="opt-skip">Skip existing</label>
+                <input type="checkbox" id="opt-skip" />
+                <span class="hint inline">re-use cached metrics.json (idempotent re-runs)</span>
+              </div>
+              <p class="hint">
+                <span id="run-summary"></span>
+              </p>
+            </div>
+          </div>
+
+          <div class="run-actions">
+            <button id="run-go" class="primary">▶ Run</button>
+            <button id="run-dry">Dry-run (preview combos)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- Train tab — fine-tune models with training/ infra            -->
+    <!-- ============================================================ -->
+    <section id="tab-train" class="tab">
+      <aside id="train-list">
+        <h2>Configs</h2>
+        <div id="train-buttons">loading…</div>
+        <button id="refresh-train">↻ refresh</button>
+      </aside>
+      <div id="train-panel">
+        <div id="train-empty" class="muted">Pick a config on the left.</div>
+        <div id="train-body" class="hidden">
+          <div id="train-header">
+            <h2 id="train-title"></h2>
+            <p id="train-description" class="muted"></p>
+            <p class="muted small">
+              config: <code id="train-config-path"></code> ·
+              experiment: <code id="train-experiment-name"></code>
+            </p>
+          </div>
+
+          <div class="section">
+            <h3>1. Trainer status</h3>
+            <div class="section-body">
+              <div class="field">
+                <label>Trainer</label>
+                <code id="train-trainer-name"></code>
+                <span id="train-trainer-status" class="mdl-status"></span>
+              </div>
+              <div class="field">
+                <label>Base model</label>
+                <code id="train-base-model"></code>
+              </div>
+              <div class="field">
+                <label>Module type</label>
+                <code id="train-module-type"></code>
+              </div>
+              <p id="train-hint" class="hint hidden"></p>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>2. Run name &amp; save path</h3>
+            <div class="section-body">
+              <div class="field">
+                <label for="t-name">Run name</label>
+                <input type="text" id="t-name" placeholder="(auto: <config>_<timestamp>)" />
+              </div>
+              <p class="hint">
+                Output → <code id="t-save-path">training/runs/&lt;name&gt;/</code>
+              </p>
+              <p class="hint">
+                Empty → automatic timestamp suffix is added so existing runs are never overwritten.
+                Type a name to make this run easy to find later.
+              </p>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>3. Training options (override)</h3>
+            <div class="section-body">
+              <div class="field">
+                <label for="t-epochs">Epochs</label>
+                <input type="number" id="t-epochs" placeholder="(use config default)" min="1" />
+              </div>
+              <div class="field">
+                <label for="t-batch">Batch size</label>
+                <input type="number" id="t-batch" placeholder="(use config default)" min="1" />
+              </div>
+              <div class="field">
+                <label for="t-device">Device</label>
+                <select id="t-device">
+                  <option value="">(use config default)</option>
+                  <option value="cuda">cuda</option>
+                  <option value="cpu">cpu</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="t-no-register">Skip auto-register</label>
+                <input type="checkbox" id="t-no-register" />
+                <span class="hint inline">do not append result to experiments grid yaml</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="run-actions">
+            <button id="train-go" class="primary">▶ Train</button>
+            <button id="train-dry">Dry-run (verify config)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- Jobs tab                                                      -->
+    <!-- ============================================================ -->
+    <section id="tab-jobs" class="tab">
+      <div class="panel-header">
+        <h2>Background Jobs</h2>
+        <button id="refresh-jobs">↻ refresh</button>
+      </div>
+      <div class="jobs-layout">
+        <div id="jobs-list">loading…</div>
+        <div id="job-detail">
+          <p class="muted">Select a job on the left to see its output.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- Leaderboards tab                                              -->
+    <!-- ============================================================ -->
+    <section id="tab-leaderboards" class="tab">
+      <div class="panel-header">
+        <h2>Leaderboards</h2>
+        <button id="refresh-leaderboards">↻ refresh</button>
+      </div>
+      <div class="lb-layout">
+        <div id="lb-list">loading…</div>
+        <div id="lb-detail">
+          <p class="muted">Select an experiment on the left.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

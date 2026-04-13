@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PIDDocument version="0.1-mockup">
+  <Metadata>
+    <SourceFile>bgela014.dxf</SourceFile>
+    <ParseDate>2026-04-13T09:52:01</ParseDate>
+    <ImageSize width="80.22846607387055" height="125.01111637725381"/>
+    <TotalSymbols>0</TotalSymbols>
+    <TotalPipes>35</TotalPipes>
+    <TotalTexts>2</TotalTexts>
+    <TotalConnections>0</TotalConnections>
+    <SymbolDetectionModel name="cad_block_mapping" version="1.0" mode="cascade" total_inserts="0" classified_by_block_rule="0" classified_by_layer_hint="0" unclassified="0"/>
+    <TopologyStats num_nodes="0" num_edges="0" edges_added_from_pipes="0" isolated_symbols="0" symbols_with_ports="0" text_mapped_to_symbols="0" text_unmapped="2" snap_tolerance="3.0"/>
+  </Metadata>
+  <Symbols/>
+  <Pipes>
+    <Pipe id="PIPE_001" type="solid" length="25.0" angle="0.0">
+      <Start x="60.4" y="53.1"/>
+      <End x="85.4" y="53.1"/>
+    </Pipe>
+    <Pipe id="PIPE_002" type="solid" length="20.0" angle="0.0">
+      <Start x="62.9" y="71.1"/>
+      <End x="82.9" y="71.1"/>
+    </Pipe>
+    <Pipe id="PIPE_003" type="solid" length="6.0" angle="0.0">
+      <Start x="69.9" y="52.1"/>
+      <End x="75.9" y="52.1"/>
+    </Pipe>
+    <Pipe id="PIPE_004" type="solid" length="6.0" angle="0.0">
+      <Start x="69.9" y="72.1"/>
+      <End x="75.9" y="72.1"/>
+    </Pipe>
+    <Pipe id="PIPE_005" type="solid" length="4.9" angle="0.0">
+      <Start x="70.5" y="33.1"/>
+      <End x="75.4" y="33.1"/>
+    </Pipe>
+    <Pipe id="PIPE_006" type="solid" length="4.9" angle="0.0">
+      <Start x="70.5" y="91.1"/>
+      <End x="75.4" y="91.1"/>
+    </Pipe>
+    <Pipe id="PIPE_007" type="solid" length="6.0" angle="0.0">
+      <Start x="75.9" y="33.6"/>
+      <End x="69.9" y="33.6"/>
+    </Pipe>
+    <Pipe id="PIPE_008" type="solid" length="6.0" angle="0.0">
+      <Start x="75.9" y="90.6"/>
+      <End x="69.9" y="90.6"/>
+    </Pipe>
+    <Pipe id="PIPE_009" type="solid" length="20.0" angle="0.0">
+      <Start x="82.9" y="69.1"/>
+      <End x="62.9" y="69.1"/>
+    </Pipe>
+    <Pipe id="PIPE_010" type="solid" length="25.0" angle="0.0">
+      <Start x="85.4" y="55.1"/>
+      <End x="60.4" y="55.1"/>
+    </Pipe>
+    <Pipe id="PIPE_011" type="solid" length="0.8" angle="45.0">
+      <Start x="70.5" y="33.1"/>
+      <End x="69.9" y="33.6"/>
+    </Pipe>
+    <Pipe id="PIPE_012" type="solid" length="0.8" angle="45.0">
+      <Start x="70.5" y="91.1"/>
+      <End x="69.9" y="90.6"/>
+    </Pipe>
+    <Pipe id="PIPE_013" type="solid" length="0.8" angle="45.0">
+      <Start x="75.9" y="90.6"/>
+      <End x="75.4" y="91.1"/>
+    </Pipe>
+    <Pipe id="PIPE_014" type="solid" length="0.8" angle="45.0">
+      <Start x="75.9" y="33.6"/>
+      <End x="75.4" y="33.1"/>
+    </Pipe>
+    <Pipe id="PIPE_015" type="solid" length="1.1" angle="60.0">
+      <Start x="70.5" y="72.1"/>
+      <End x="69.9" y="71.2"/>
+    </Pipe>
+    <Pipe id="PIPE_016" type="solid" length="1.1" angle="60.0">
+      <Start x="75.4" y="72.1"/>
+      <End x="75.9" y="71.2"/>
+    </Pipe>
+    <Pipe id="PIPE_017" type="solid" length="1.1" angle="60.0">
+      <Start x="70.5" y="52.1"/>
+      <End x="69.9" y="53.0"/>
+    </Pipe>
+    <Pipe id="PIPE_018" type="solid" length="1.1" angle="60.0">
+      <Start x="75.4" y="52.1"/>
+      <End x="75.9" y="53.0"/>
+    </Pipe>
+    <Pipe id="PIPE_019" type="solid" length="14.2" angle="79.9">
+      <Start x="62.9" y="69.1"/>
+      <End x="60.4" y="55.1"/>
+    </Pipe>
+    <Pipe id="PIPE_020" type="solid" length="14.2" angle="79.9">
+      <Start x="85.4" y="55.1"/>
+      <End x="82.9" y="69.1"/>
+    </Pipe>
+    <Pipe id="PIPE_021" type="solid" length="19.5" angle="90.0">
+      <Start x="75.9" y="33.6"/>
+      <End x="75.9" y="53.1"/>
+    </Pipe>
+    <Pipe id="PIPE_022" type="solid" length="19.5" angle="90.0">
+      <Start x="75.9" y="90.6"/>
+      <End x="75.9" y="71.1"/>
+    </Pipe>
+    <Pipe id="PIPE_023" type="solid" length="19.5" angle="90.0">
+      <Start x="69.9" y="33.6"/>
+      <End x="69.9" y="53.1"/>
+    </Pipe>
+    <Pipe id="PIPE_024" type="solid" length="19.5" angle="90.0">
+      <Start x="69.9" y="90.6"/>
+      <End x="69.9" y="71.1"/>
+    </Pipe>
+    <Pipe id="PIPE_025" type="solid" length="19.0" angle="90.0">
+      <Start x="75.4" y="33.1"/>
+      <End x="75.4" y="52.1"/>
+    </Pipe>
+    <Pipe id="PIPE_026" type="solid" length="19.0" angle="90.0">
+      <Start x="70.5" y="33.1"/>
+      <End x="70.5" y="52.1"/>
+    </Pipe>
+    <Pipe id="PIPE_027" type="solid" length="2.0" angle="90.0">
+      <Start x="60.4" y="55.1"/>
+      <End x="60.4" y="53.1"/>
+    </Pipe>
+    <Pipe id="PIPE_028" type="solid" length="2.0" angle="90.0">
+      <Start x="62.9" y="69.1"/>
+      <End x="62.9" y="71.1"/>
+    </Pipe>
+    <Pipe id="PIPE_029" type="solid" length="19.0" angle="90.0">
+      <Start x="70.5" y="91.1"/>
+      <End x="70.5" y="72.1"/>
+    </Pipe>
+    <Pipe id="PIPE_030" type="solid" length="19.0" angle="90.0">
+      <Start x="75.4" y="91.1"/>
+      <End x="75.4" y="72.1"/>
+    </Pipe>
+    <Pipe id="PIPE_031" type="solid" length="2.0" angle="90.0">
+      <Start x="82.9" y="71.1"/>
+      <End x="82.9" y="69.1"/>
+    </Pipe>
+    <Pipe id="PIPE_032" type="solid" length="2.0" angle="90.0">
+      <Start x="85.4" y="53.1"/>
+      <End x="85.4" y="55.1"/>
+    </Pipe>
+    <Pipe id="PIPE_033" type="center" length="34.6" angle="0.0">
+      <Start x="55.7" y="117.7"/>
+      <End x="90.2" y="117.7"/>
+    </Pipe>
+    <Pipe id="PIPE_034" type="center" length="63.3" angle="90.0">
+      <Start x="72.9" y="94.4"/>
+      <End x="72.9" y="31.2"/>
+    </Pipe>
+    <Pipe id="PIPE_035" type="center" length="34.6" angle="90.0">
+      <Start x="72.9" y="135.0"/>
+      <End x="72.9" y="100.4"/>
+    </Pipe>
+  </Pipes>
+  <Texts>
+    <Text id="TXT_001" confidence="1.000">
+      <Content>BGELA014</Content>
+      <BoundingBox x="10.0" y="8.0" width="19.2" height="4.0"/>
+    </Text>
+    <Text id="TXT_002" confidence="1.000">
+      <Content>BGELA014</Content>
+      <BoundingBox x="10.0" y="23.0" width="19.2" height="4.0"/>
+    </Text>
+  </Texts>
+  <Topology/>
+</PIDDocument>

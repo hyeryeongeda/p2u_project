@@ -1,0 +1,17 @@
+{
+  "name": "digitize_pid_val",
+  "description": "Digitize-PID val split (100 images, 32 classes, 7168x4561). Used as the primary evaluation set for M4 symbol detection.",
+  "images_dir": "../../../mockup/datasets/digitize_pid/images/val",
+  "labels_dir": "../../../mockup/datasets/digitize_pid/labels/val",
+  "data_yaml": "../../../mockup/datasets/digitize_pid/data.yaml",
+  "format": "yolo",
+  "num_classes": 32,
+  "class_names": [
+    "class_0", "class_1", "class_2", "class_3", "class_4", "class_5", "class_6", "class_7",
+    "class_8", "class_9", "class_10", "class_11", "class_12", "class_13", "class_14", "class_15",
+    "class_16", "class_17", "class_18", "class_19", "class_20", "class_21", "class_22", "class_23",
+    "class_24", "class_25", "class_26", "class_27", "class_28", "class_29", "class_30", "class_31"
+  ],
+  "image_glob": "*.jpg",
+  "use_full_val": true
+}
