@@ -1,0 +1,26 @@
+experiment:
+  name: m10_vlm_grid_search
+  description: M10 VLM — Qwen2.5-VL prompt variants (skeleton, requires labeled crops)
+  module_type: m10_vlm
+  eval_dataset: data/eval_set
+  repeat: 1
+
+grid:
+  model:
+    - name: qwen2.5_vl_3b
+      display: qwen25_vl_3b
+      model_path: Qwen/Qwen2.5-VL-3B-Instruct
+    - name: qwen2.5_vl_7b
+      display: qwen25_vl_7b
+      model_path: Qwen/Qwen2.5-VL-7B-Instruct
+    - name: paligemma2
+      display: paligemma2_stub
+
+  prompt_template:
+    - "What type of P&ID symbol is this? Answer with the class name only."
+    - "Classify this engineering symbol. Choose from: valve, pump, tank, gauge, instrument."
+
+# NOTE: Phase 4 stub — VLMEvaluator needs labeled symbol crops as input. The
+# eval_dataset metadata.json must include {"crops_dir": ..., "crop_labels": ...}
+# for this grid to actually compute accuracy. Currently this YAML is provided
+# as a template only.

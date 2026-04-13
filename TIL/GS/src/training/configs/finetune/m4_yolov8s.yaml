@@ -1,0 +1,39 @@
+experiment:
+  name: m4_yolov8s_pid_v1
+  description: YOLOv8-S P&ID symbol detection (requires 12+ GB VRAM)
+  module_type: m4_detection
+  tags: ["m4", "yolov8s", "symbol_detection"]
+
+model:
+  name: yolov8
+  base_weights: yolov8s.pt
+  architecture: yolov8s
+
+dataset:
+  config: configs/data/digitize_pid_v1.yaml
+
+training:
+  epochs: 150
+  batch_size: 16
+  image_size: 1280                  # higher resolution for small symbols
+  optimizer: AdamW
+  lr0: 0.001
+  lrf: 0.01
+  warmup_epochs: 5
+  weight_decay: 0.0005
+  workers: 8
+
+  freeze_backbone: 10               # freeze first 10 epochs
+
+  early_stopping:
+    monitor: val/mAP50
+    patience: 25
+    min_delta: 0.001
+
+  checkpoint:
+    save_period: 25
+    save_best: true
+    save_last: true
+
+device: cuda
+seed: 42

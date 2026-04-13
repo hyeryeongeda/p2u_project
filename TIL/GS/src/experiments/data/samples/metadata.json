@@ -1,0 +1,16 @@
+{
+  "name": "digitize_pid_smoke",
+  "description": "5-image smoke test subset. Use --quick mode and never trigger ultralytics full val on this.",
+  "images_dir": "../../../mockup/datasets/digitize_pid/images/val",
+  "labels_dir": "../../../mockup/datasets/digitize_pid/labels/val",
+  "format": "yolo",
+  "num_classes": 32,
+  "class_names": [
+    "class_0", "class_1", "class_2", "class_3", "class_4", "class_5", "class_6", "class_7",
+    "class_8", "class_9", "class_10", "class_11", "class_12", "class_13", "class_14", "class_15",
+    "class_16", "class_17", "class_18", "class_19", "class_20", "class_21", "class_22", "class_23",
+    "class_24", "class_25", "class_26", "class_27", "class_28", "class_29", "class_30", "class_31"
+  ],
+  "image_files": ["100.jpg", "109.jpg", "11.jpg", "111.jpg", "112.jpg"],
+  "use_full_val": false
+}

@@ -1,0 +1,6 @@
+results/
+configs/runs/
+__pycache__/
+.pytest_cache/
+*.pyc
+ul_val/

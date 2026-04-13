@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PIDDocument version="0.1-mockup">
+  <Metadata>
+    <SourceFile>sample_pid_process.dxf</SourceFile>
+    <ParseDate>2026-04-13T10:09:55</ParseDate>
+    <ImageSize width="400.0" height="250.0"/>
+    <TotalSymbols>15</TotalSymbols>
+    <TotalPipes>22</TotalPipes>
+    <TotalTexts>27</TotalTexts>
+    <TotalConnections>12</TotalConnections>
+    <SymbolDetectionModel name="cad_block_mapping" version="1.0" mode="cascade" total_inserts="15" classified_by_block_rule="15" classified_by_layer_hint="0" unclassified="0"/>
+    <TopologyStats num_nodes="15" num_edges="12" edges_added_from_pipes="12" isolated_symbols="2" symbols_with_ports="15" text_mapped_to_symbols="24" text_unmapped="3" snap_tolerance="10.0"/>
+  </Metadata>
+  <Symbols>
+    <Symbol id="SYM_001" class="tank" confidence="1.000">
+      <BoundingBox x="40.0" y="75.0" width="35.0" height="60.0"/>
+      <Center x="60.0" y="80.0"/>
+      <Tag>T-101</Tag>
+    </Symbol>
+    <Symbol id="SYM_002" class="strainer" confidence="1.000">
+      <BoundingBox x="86.0" y="50.0" width="28.0" height="10.0"/>
+      <Center x="100.0" y="60.0"/>
+      <Tag>ST-101</Tag>
+    </Symbol>
+    <Symbol id="SYM_003" class="centrifugal_pump" confidence="1.000">
+      <BoundingBox x="130.0" y="50.0" width="28.0" height="28.0"/>
+      <Center x="148.0" y="60.0"/>
+      <Tag>P-101A</Tag>
+    </Symbol>
+    <Symbol id="SYM_004" class="check_valve" confidence="1.000">
+      <BoundingBox x="158.0" y="94.0" width="24.0" height="12.0"/>
+      <Center x="170.0" y="100.0"/>
+      <Tag>V-101</Tag>
+    </Symbol>
+    <Symbol id="SYM_005" class="gate_valve" confidence="1.000">
+      <BoundingBox x="188.0" y="94.0" width="24.0" height="16.0"/>
+      <Center x="200.0" y="100.0"/>
+      <Tag>V-102</Tag>
+    </Symbol>
+    <Symbol id="SYM_006" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="243.0" y="88.0" width="14.0" height="19.0"/>
+      <Center x="250.0" y="100.0"/>
+      <Tag>FT-301</Tag>
+    </Symbol>
+    <Symbol id="SYM_007" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="243.0" y="48.0" width="14.0" height="19.0"/>
+      <Center x="250.0" y="60.0"/>
+      <Tag>FI-301</Tag>
+    </Symbol>
+    <Symbol id="SYM_008" class="heat_exchanger" confidence="1.000">
+      <BoundingBox x="288.0" y="78.0" width="44.0" height="44.0"/>
+      <Center x="310.0" y="100.0"/>
+      <Tag>E-101</Tag>
+    </Symbol>
+    <Symbol id="SYM_009" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="343.0" y="88.0" width="14.0" height="19.0"/>
+      <Center x="350.0" y="100.0"/>
+      <Tag>TT-401</Tag>
+    </Symbol>
+    <Symbol id="SYM_010" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="343.0" y="48.0" width="14.0" height="19.0"/>
+      <Center x="350.0" y="60.0"/>
+      <Tag>TI-401</Tag>
+    </Symbol>
+    <Symbol id="SYM_011" class="control_valve" confidence="1.000">
+      <BoundingBox x="348.0" y="168.0" width="28.0" height="24.0"/>
+      <Center x="370.0" y="180.0"/>
+      <Tag>FCV-301</Tag>
+    </Symbol>
+    <Symbol id="SYM_012" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="293.0" y="198.0" width="14.0" height="19.0"/>
+      <Center x="300.0" y="210.0"/>
+      <Tag>PI-501</Tag>
+    </Symbol>
+    <Symbol id="SYM_013" class="instrument_generic" confidence="1.000">
+      <BoundingBox x="223.0" y="198.0" width="14.0" height="19.0"/>
+      <Center x="230.0" y="210.0"/>
+      <Tag>LT-601</Tag>
+    </Symbol>
+    <Symbol id="SYM_014" class="tank" confidence="1.000">
+      <BoundingBox x="180.0" y="150.0" width="35.0" height="60.0"/>
+      <Center x="200.0" y="155.0"/>
+      <Tag>T-102</Tag>
+    </Symbol>
+    <Symbol id="SYM_015" class="gate_valve" confidence="1.000">
+      <BoundingBox x="190.0" y="118.0" width="16.0" height="24.0"/>
+      <Center x="200.0" y="130.0"/>
+      <Tag>V-103</Tag>
+    </Symbol>
+  </Symbols>
+  <Pipes>
+    <Pipe id="PIPE_001" type="solid" length="400.0" angle="0.0">
+      <Start x="0.0" y="0.0"/>
+      <End x="400.0" y="0.0"/>
+    </Pipe>
+    <Pipe id="PIPE_002" type="solid" length="120.0" angle="0.0">
+      <Start x="280.0" y="40.0"/>
+      <End x="400.0" y="40.0"/>
+    </Pipe>
+    <Pipe id="PIPE_003" type="solid" length="400.0" angle="0.0">
+      <Start x="400.0" y="250.0"/>
+      <End x="0.0" y="250.0"/>
+    </Pipe>
+    <Pipe id="PIPE_004" type="solid" length="250.0" angle="90.0">
+      <Start x="0.0" y="250.0"/>
+      <End x="0.0" y="0.0"/>
+    </Pipe>
+    <Pipe id="PIPE_005" type="solid" length="40.0" angle="90.0">
+      <Start x="280.0" y="0.0"/>
+      <End x="280.0" y="40.0"/>
+    </Pipe>
+    <Pipe id="PIPE_006" type="solid" length="250.0" angle="90.0">
+      <Start x="400.0" y="0.0"/>
+      <End x="400.0" y="250.0"/>
+    </Pipe>
+    <Pipe id="PIPE_007" type="solid" length="70.0" angle="0.0">
+      <Start x="60.0" y="60.0"/>
+      <End x="130.0" y="60.0"/>
+      <ConnectedSymbols from="SYM_001" to="SYM_003"/>
+    </Pipe>
+    <Pipe id="PIPE_008" type="solid" length="52.0" angle="0.0">
+      <Start x="148.0" y="100.0"/>
+      <End x="200.0" y="100.0"/>
+      <ConnectedSymbols from="SYM_004" to="SYM_005"/>
+    </Pipe>
+    <Pipe id="PIPE_009" type="solid" length="68.0" angle="0.0">
+      <Start x="212.0" y="100.0"/>
+      <End x="280.0" y="100.0"/>
+      <ConnectedSymbols from="SYM_005" to="SYM_008"/>
+    </Pipe>
+    <Pipe id="PIPE_010" type="solid" length="68.0" angle="0.0">
+      <Start x="332.0" y="100.0"/>
+      <End x="400.0" y="100.0"/>
+      <ConnectedSymbols from="SYM_008" to="SYM_009"/>
+    </Pipe>
+    <Pipe id="PIPE_011" type="solid" length="170.0" angle="0.0">
+      <Start x="370.0" y="210.0"/>
+      <End x="200.0" y="210.0"/>
+      <ConnectedSymbols from="SYM_011" to="SYM_013"/>
+    </Pipe>
+    <Pipe id="PIPE_012" type="solid" length="15.0" angle="90.0">
+      <Start x="60.0" y="75.0"/>
+      <End x="60.0" y="60.0"/>
+      <ConnectedSymbols from="SYM_001" to="SYM_001"/>
+    </Pipe>
+    <Pipe id="PIPE_013" type="solid" length="22.0" angle="90.0">
+      <Start x="148.0" y="78.0"/>
+      <End x="148.0" y="100.0"/>
+      <ConnectedSymbols from="SYM_003" to="SYM_004"/>
+    </Pipe>
+    <Pipe id="PIPE_014" type="solid" length="8.0" angle="90.0">
+      <Start x="200.0" y="118.0"/>
+      <End x="200.0" y="110.0"/>
+      <ConnectedSymbols from="SYM_015" to="SYM_005"/>
+    </Pipe>
+    <Pipe id="PIPE_015" type="solid" length="10.0" angle="90.0">
+      <Start x="200.0" y="150.0"/>
+      <End x="200.0" y="140.0"/>
+      <ConnectedSymbols from="SYM_014" to="SYM_015"/>
+    </Pipe>
+    <Pipe id="PIPE_016" type="solid" length="10.0" angle="90.0">
+      <Start x="200.0" y="210.0"/>
+      <End x="200.0" y="200.0"/>
+      <ConnectedSymbols from="SYM_013" to="SYM_013"/>
+    </Pipe>
+    <Pipe id="PIPE_017" type="solid" length="23.0" angle="90.0">
+      <Start x="310.0" y="78.0"/>
+      <End x="310.0" y="55.0"/>
+      <ConnectedSymbols from="SYM_008" to="SYM_010"/>
+    </Pipe>
+    <Pipe id="PIPE_018" type="solid" length="23.0" angle="90.0">
+      <Start x="310.0" y="122.0"/>
+      <End x="310.0" y="145.0"/>
+      <ConnectedSymbols from="SYM_008" to="SYM_008"/>
+    </Pipe>
+    <Pipe id="PIPE_019" type="solid" length="80.0" angle="90.0">
+      <Start x="370.0" y="100.0"/>
+      <End x="370.0" y="180.0"/>
+      <ConnectedSymbols from="SYM_009" to="SYM_011"/>
+    </Pipe>
+    <Pipe id="PIPE_020" type="solid" length="18.0" angle="90.0">
+      <Start x="370.0" y="192.0"/>
+      <End x="370.0" y="210.0"/>
+      <ConnectedSymbols from="SYM_011" to="SYM_011"/>
+    </Pipe>
+    <Pipe id="PIPE_021" type="solid" length="18.0" angle="90.0">
+      <Start x="250.0" y="88.0"/>
+      <End x="250.0" y="70.0"/>
+      <ConnectedSymbols from="SYM_006" to="SYM_007"/>
+    </Pipe>
+    <Pipe id="PIPE_022" type="solid" length="18.0" angle="90.0">
+      <Start x="350.0" y="88.0"/>
+      <End x="350.0" y="70.0"/>
+      <ConnectedSymbols from="SYM_009" to="SYM_010"/>
+    </Pipe>
+  </Pipes>
+  <Texts>
+    <Text id="TXT_001" confidence="1.000">
+      <Content>P&amp;ID - SAMPLE PROCESS UNIT</Content>
+      <BoundingBox x="285.0" y="22.5" width="78.0" height="5.0"/>
+      <MappedTo>SYM_010</MappedTo>
+    </Text>
+    <Text id="TXT_002" confidence="1.000">
+      <Content>DWG NO: PID-001-A</Content>
+      <BoundingBox x="285.0" y="13.5" width="30.6" height="3.0"/>
+    </Text>
+    <Text id="TXT_003" confidence="1.000">
+      <Content>REV: 0</Content>
+      <BoundingBox x="285.0" y="6.5" width="10.8" height="3.0"/>
+    </Text>
+    <Text id="TXT_004" confidence="1.000">
+      <Content>FEED TANK</Content>
+      <BoundingBox x="45.0" y="133.5" width="16.2" height="3.0"/>
+    </Text>
+    <Text id="TXT_005" confidence="1.000">
+      <Content>FEED PREHEATER</Content>
+      <BoundingBox x="295.0" y="73.5" width="25.2" height="3.0"/>
+      <MappedTo>SYM_008</MappedTo>
+    </Text>
+    <Text id="TXT_006" confidence="1.000">
+      <Content>CW SUPPLY</Content>
+      <BoundingBox x="315.0" y="138.8" width="13.5" height="2.5"/>
+      <MappedTo>SYM_008</MappedTo>
+    </Text>
+    <Text id="TXT_007" confidence="1.000">
+      <Content>CW RETURN</Content>
+      <BoundingBox x="315.0" y="53.8" width="13.5" height="2.5"/>
+      <MappedTo>SYM_010</MappedTo>
+    </Text>
+    <Text id="TXT_008" confidence="1.000">
+      <Content>PRODUCT TANK</Content>
+      <BoundingBox x="183.0" y="213.5" width="21.6" height="3.0"/>
+      <MappedTo>SYM_013</MappedTo>
+    </Text>
+    <Text id="TXT_009" confidence="1.000">
+      <Content>TO PROCESS</Content>
+      <BoundingBox x="205.0" y="108.8" width="15.0" height="2.5"/>
+      <MappedTo>SYM_005</MappedTo>
+    </Text>
+    <Text id="TXT_010" confidence="1.000">
+      <Content>2&quot;-P-001-CS-150#</Content>
+      <BoundingBox x="80.0" y="63.8" width="24.0" height="2.5"/>
+      <MappedTo>SYM_002</MappedTo>
+    </Text>
+    <Text id="TXT_011" confidence="1.000">
+      <Content>3&quot;-P-002-CS-150#</Content>
+      <BoundingBox x="220.0" y="103.8" width="24.0" height="2.5"/>
+      <MappedTo>SYM_006</MappedTo>
+    </Text>
+    <Text id="TXT_012" confidence="1.000">
+      <Content>3&quot;-P-003-CS-150#</Content>
+      <BoundingBox x="270.0" y="213.8" width="24.0" height="2.5"/>
+      <MappedTo>SYM_012</MappedTo>
+    </Text>
+    <Text id="TXT_013" confidence="1.000" tag_type="tank">
+      <Content>T-101</Content>
+      <BoundingBox x="60.0" y="78.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_001</MappedTo>
+    </Text>
+    <Text id="TXT_014" confidence="1.000">
+      <Content>ST-101</Content>
+      <BoundingBox x="100.0" y="58.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_002</MappedTo>
+    </Text>
+    <Text id="TXT_015" confidence="1.000" tag_type="pump">
+      <Content>P-101A</Content>
+      <BoundingBox x="148.0" y="58.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_003</MappedTo>
+    </Text>
+    <Text id="TXT_016" confidence="1.000" tag_type="valve">
+      <Content>V-101</Content>
+      <BoundingBox x="170.0" y="98.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_004</MappedTo>
+    </Text>
+    <Text id="TXT_017" confidence="1.000" tag_type="valve">
+      <Content>V-102</Content>
+      <BoundingBox x="200.0" y="98.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_005</MappedTo>
+    </Text>
+    <Text id="TXT_018" confidence="1.000" tag_type="flow_transmitter">
+      <Content>FT-301</Content>
+      <BoundingBox x="250.0" y="98.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_006</MappedTo>
+    </Text>
+    <Text id="TXT_019" confidence="1.000" tag_type="flow_indicator">
+      <Content>FI-301</Content>
+      <BoundingBox x="250.0" y="58.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_007</MappedTo>
+    </Text>
+    <Text id="TXT_020" confidence="1.000" tag_type="heat_exchanger">
+      <Content>E-101</Content>
+      <BoundingBox x="310.0" y="98.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_008</MappedTo>
+    </Text>
+    <Text id="TXT_021" confidence="1.000" tag_type="temperature_transmitter">
+      <Content>TT-401</Content>
+      <BoundingBox x="350.0" y="98.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_009</MappedTo>
+    </Text>
+    <Text id="TXT_022" confidence="1.000" tag_type="temperature_indicator">
+      <Content>TI-401</Content>
+      <BoundingBox x="350.0" y="58.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_010</MappedTo>
+    </Text>
+    <Text id="TXT_023" confidence="1.000">
+      <Content>FCV-301</Content>
+      <BoundingBox x="370.0" y="178.8" width="10.5" height="2.5"/>
+      <MappedTo>SYM_011</MappedTo>
+    </Text>
+    <Text id="TXT_024" confidence="1.000" tag_type="pressure_indicator">
+      <Content>PI-501</Content>
+      <BoundingBox x="300.0" y="208.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_012</MappedTo>
+    </Text>
+    <Text id="TXT_025" confidence="1.000" tag_type="level_transmitter">
+      <Content>LT-601</Content>
+      <BoundingBox x="230.0" y="208.8" width="9.0" height="2.5"/>
+      <MappedTo>SYM_013</MappedTo>
+    </Text>
+    <Text id="TXT_026" confidence="1.000" tag_type="tank">
+      <Content>T-102</Content>
+      <BoundingBox x="200.0" y="153.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_014</MappedTo>
+    </Text>
+    <Text id="TXT_027" confidence="1.000" tag_type="valve">
+      <Content>V-103</Content>
+      <BoundingBox x="200.0" y="128.8" width="7.5" height="2.5"/>
+      <MappedTo>SYM_015</MappedTo>
+    </Text>
+  </Texts>
+  <Topology>
+    <Connection from="SYM_001" to="SYM_003" via="PIPE_007"/>
+    <Connection from="SYM_004" to="SYM_005" via="PIPE_008"/>
+    <Connection from="SYM_005" to="SYM_008" via="PIPE_009"/>
+    <Connection from="SYM_008" to="SYM_009" via="PIPE_010"/>
+    <Connection from="SYM_011" to="SYM_013" via="PIPE_011"/>
+    <Connection from="SYM_003" to="SYM_004" via="PIPE_013"/>
+    <Connection from="SYM_015" to="SYM_005" via="PIPE_014"/>
+    <Connection from="SYM_014" to="SYM_015" via="PIPE_015"/>
+    <Connection from="SYM_008" to="SYM_010" via="PIPE_017"/>
+    <Connection from="SYM_009" to="SYM_011" via="PIPE_019"/>
+    <Connection from="SYM_006" to="SYM_007" via="PIPE_021"/>
+    <Connection from="SYM_009" to="SYM_010" via="PIPE_022"/>
+  </Topology>
+</PIDDocument>

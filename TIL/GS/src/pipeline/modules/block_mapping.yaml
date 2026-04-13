@@ -1,0 +1,167 @@
+# P&ID Block Name → Class Mapping Rules
+# 패턴: fnmatch 글로브 (대소문자 무시), first-match-wins
+# 구체적 패턴 먼저, 일반 패턴 나중
+
+version: "1.0"
+
+rules:
+  # ── Valves (밸브) ─────────────────────────────
+  - pattern: "*GATE*VALVE*"
+    class: "gate_valve"
+    class_id: 0
+  - pattern: "*GLOBE*VALVE*"
+    class: "globe_valve"
+    class_id: 1
+  - pattern: "*BALL*VALVE*"
+    class: "ball_valve"
+    class_id: 2
+  - pattern: "*CHECK*VALVE*"
+    class: "check_valve"
+    class_id: 3
+  - pattern: "*BUTTERFLY*VALVE*"
+    class: "butterfly_valve"
+    class_id: 4
+  - pattern: "*CONTROL*VALVE*"
+    class: "control_valve"
+    class_id: 5
+  - pattern: "*RELIEF*VALVE*"
+    class: "relief_valve"
+    class_id: 6
+  - pattern: "VLV*"
+    class: "valve_generic"
+    class_id: 7
+  - pattern: "*VALVE*"
+    class: "valve_generic"
+    class_id: 7
+
+  # ── Pumps (펌프) ──────────────────────────────
+  - pattern: "*CENTRIFUGAL*PUMP*"
+    class: "centrifugal_pump"
+    class_id: 8
+  - pattern: "*POS*DISP*PUMP*"
+    class: "positive_displacement_pump"
+    class_id: 9
+  - pattern: "PMP*"
+    class: "pump_generic"
+    class_id: 10
+  - pattern: "*PUMP*"
+    class: "pump_generic"
+    class_id: 10
+
+  # ── Vessels / Tanks (용기/탱크) ────────────────
+  - pattern: "*TANK*"
+    class: "tank"
+    class_id: 11
+  - pattern: "*VESSEL*"
+    class: "vessel"
+    class_id: 12
+  - pattern: "*DRUM*"
+    class: "vessel"
+    class_id: 12
+  - pattern: "*COLUMN*"
+    class: "column"
+    class_id: 13
+  - pattern: "*TOWER*"
+    class: "column"
+    class_id: 13
+  - pattern: "*REACTOR*"
+    class: "reactor"
+    class_id: 14
+
+  # ── Heat Exchangers (열교환기) ─────────────────
+  - pattern: "*HEAT*EXCH*"
+    class: "heat_exchanger"
+    class_id: 15
+  - pattern: "*HX*"
+    class: "heat_exchanger"
+    class_id: 15
+  - pattern: "*COOLER*"
+    class: "cooler"
+    class_id: 16
+  - pattern: "*CONDENSER*"
+    class: "condenser"
+    class_id: 17
+  - pattern: "*BOILER*"
+    class: "boiler"
+    class_id: 18
+
+  # ── Instruments (계기) ─────────────────────────
+  - pattern: "FT*"
+    class: "flow_transmitter"
+    class_id: 19
+  - pattern: "FI*"
+    class: "flow_indicator"
+    class_id: 20
+  - pattern: "PT*"
+    class: "pressure_transmitter"
+    class_id: 21
+  - pattern: "PI*"
+    class: "pressure_indicator"
+    class_id: 22
+  - pattern: "LT*"
+    class: "level_transmitter"
+    class_id: 23
+  - pattern: "LI*"
+    class: "level_indicator"
+    class_id: 24
+  - pattern: "TT*"
+    class: "temperature_transmitter"
+    class_id: 25
+  - pattern: "TI*"
+    class: "temperature_indicator"
+    class_id: 26
+  - pattern: "*TRANSMITTER*"
+    class: "instrument_generic"
+    class_id: 27
+  - pattern: "*INDICATOR*"
+    class: "instrument_generic"
+    class_id: 27
+  - pattern: "*INSTRUMENT*"
+    class: "instrument_generic"
+    class_id: 27
+
+  # ── Compressors / Blowers (압축기) ─────────────
+  - pattern: "*COMPRESSOR*"
+    class: "compressor"
+    class_id: 28
+  - pattern: "*BLOWER*"
+    class: "blower"
+    class_id: 29
+  - pattern: "*FAN*"
+    class: "fan"
+    class_id: 29
+
+  # ── Pipe fittings (배관 부속) ──────────────────
+  - pattern: "*FLANGE*"
+    class: "flange"
+    class_id: 30
+  - pattern: "*REDUCER*"
+    class: "reducer"
+    class_id: 31
+  - pattern: "*STRAINER*"
+    class: "strainer"
+    class_id: 31
+
+# ── Layer-based hints (보조 분류, 블록명 매칭 실패 시) ──
+layer_hints:
+  - pattern: "*VALVE*"
+    class: "valve_generic"
+    class_id: 7
+  - pattern: "*PUMP*"
+    class: "pump_generic"
+    class_id: 10
+  - pattern: "*INST*"
+    class: "instrument_generic"
+    class_id: 27
+  - pattern: "*EQUIP*"
+    class: "vessel"
+    class_id: 12
+  - pattern: "*PIPE*"
+    entity_type: "pipe"
+
+# ── Port overrides (수동 포트 좌표 정의) ──────────
+# 특정 블록의 연결 포트를 블록 원점 기준 상대 좌표로 지정
+# port_overrides:
+#   "GATE_VALVE_01":
+#     ports: [[-11, 0], [11, 0]]
+port_overrides: {}

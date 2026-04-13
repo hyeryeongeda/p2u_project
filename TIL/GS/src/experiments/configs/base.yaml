@@ -1,0 +1,16 @@
+# Common defaults for all experiments. Per-grid YAMLs override these.
+defaults:
+  device: cuda           # auto-falls back to cpu if torch.cuda.is_available() == False
+  output_root: results
+  repeat: 1              # YOLO inference is deterministic; only raise to measure timing variance
+  eval_dataset: data/eval_set
+
+paths:
+  mockup_root: ../mockup
+  weights_dir: ../mockup
+  yolov8n_coco: ../mockup/yolov8n.pt
+  yolov8n_pid_finetuned: ../mockup/runs/finetune_local_4050/weights/best.pt
+
+logging:
+  level: INFO
+  save_predictions: false   # set to true to dump per-image prediction PNGs (~50MB per exp)

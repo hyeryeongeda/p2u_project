@@ -1,0 +1,34 @@
+experiment:
+  name: m6_trocr_pid_v1
+  description: TrOCR fine-tuning for P&ID tag recognition (synthetic data)
+  module_type: m6_ocr
+  tags: ["m6", "trocr", "ocr"]
+
+model:
+  name: trocr
+  base_model: microsoft/trocr-base-printed     # ~334M params, ~1.4 GB download
+
+dataset:
+  synthetic:
+    enabled: true
+    count: 5000
+    patterns:
+      - valve
+      - flow_indicator
+      - pressure_indicator
+      - temp_indicator
+      - level_indicator
+      - flow_controller
+      - line_number
+  real:
+    enabled: false                  # set true and provide path to use real OCR data
+    path: data/ocr_real
+
+training:
+  epochs: 5
+  batch_size: 8                     # 6 GB friendly. Smaller GPU? --batch 4
+  learning_rate: 5e-5
+  warmup_ratio: 0.1
+
+device: cuda
+seed: 42

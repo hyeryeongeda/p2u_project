@@ -1,0 +1,46 @@
+# NOTE: This is a STUB config. The Relationformer trainer is structurally
+# in place but cannot run because:
+#   1. We have no GT graph annotations (PID2Graph format).
+#   2. The relationformer model implementation requires a separate setup.
+#
+# Calling `python train.py train --config configs/finetune/m7_relationformer.yaml`
+# will exit with a clear DataNotFoundError message.
+
+experiment:
+  name: m7_relationformer_pid_v1
+  description: |
+    Relationformer training for P&ID topology graph extraction.
+    REQUIRES GT graph annotations in data/graph_annotations/<image>.json.
+    See training/README.md for the expected schema.
+  module_type: m7_topology
+  tags: ["m7", "relationformer", "topology", "stub"]
+
+model:
+  name: relationformer
+  base_weights: weights/relationformer_pretrained.pth   # not provided
+  backbone: resnet50
+
+dataset:
+  config: configs/data/digitize_pid_v1.yaml
+  graph_annotations_dir: data/graph_annotations
+  format: pid2graph
+  node_classes: 32
+  edge_types:
+    - pipe_solid
+    - pipe_dashed
+    - signal_line
+
+training:
+  epochs: 100
+  batch_size: 4
+  image_size: 1024
+  optimizer: AdamW
+  lr: 0.0001
+  backbone_lr: 0.00001
+  loss_weights:
+    node_loss: 1.0
+    edge_loss: 2.0
+    class_loss: 1.0
+
+device: cuda
+seed: 42

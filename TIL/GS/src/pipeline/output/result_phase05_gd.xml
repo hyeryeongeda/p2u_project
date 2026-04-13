@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PIDDocument version="0.1-mockup">
+  <Metadata>
+    <SourceFile>_normalized_input.png</SourceFile>
+    <ParseDate>2026-04-07T15:19:13</ParseDate>
+    <ImageSize width="1920" height="1358"/>
+    <TotalSymbols>16</TotalSymbols>
+    <TotalPipes>0</TotalPipes>
+    <TotalTexts>42</TotalTexts>
+    <TotalConnections>0</TotalConnections>
+    <SymbolDetectionModel name="grounding-dino-tiny" source="IDEA-Research (HuggingFace)" mode="zero_shot" prompts="valve|pump|tank|gauge|motor|meter|arrow|circle instrument|flange" box_threshold="0.15" text_threshold="0.1" device="cuda" num_classes="9"/>
+    <TopologyStats num_nodes="16" num_edges="0" edges_added_from_pipes="0" isolated_symbols="16" text_mapped_to_symbols="8" text_unmapped="34"/>
+  </Metadata>
+  <Symbols>
+    <Symbol id="SYM_001" class="gauge circle instrument" confidence="0.334">
+      <BoundingBox x="494" y="534" width="276" height="491"/>
+      <Center x="632" y="779"/>
+    </Symbol>
+    <Symbol id="SYM_002" class="gauge circle instrument" confidence="0.346">
+      <BoundingBox x="899" y="1029" width="107" height="105"/>
+      <Center x="953" y="1081"/>
+    </Symbol>
+    <Symbol id="SYM_003" class="gauge circle instrument" confidence="0.259">
+      <BoundingBox x="917" y="926" width="74" height="80"/>
+      <Center x="953" y="966"/>
+    </Symbol>
+    <Symbol id="SYM_004" class="gauge circle instrument" confidence="0.290">
+      <BoundingBox x="1175" y="866" width="202" height="109"/>
+      <Center x="1276" y="920"/>
+    </Symbol>
+    <Symbol id="SYM_005" class="arrow" confidence="0.283">
+      <BoundingBox x="529" y="455" width="71" height="90"/>
+      <Center x="564" y="500"/>
+    </Symbol>
+    <Symbol id="SYM_006" class="gauge circle instrument" confidence="0.260">
+      <BoundingBox x="610" y="349" width="203" height="110"/>
+      <Center x="711" y="404"/>
+    </Symbol>
+    <Symbol id="SYM_007" class="arrow" confidence="0.234">
+      <BoundingBox x="529" y="455" width="70" height="43"/>
+      <Center x="564" y="477"/>
+    </Symbol>
+    <Symbol id="SYM_008" class="gauge circle instrument flange" confidence="0.166">
+      <BoundingBox x="1175" y="865" width="203" height="110"/>
+      <Center x="1276" y="921"/>
+    </Symbol>
+    <Symbol id="SYM_009" class="pump tank gauge motor circle instrument fl" confidence="0.162">
+      <BoundingBox x="493" y="533" width="279" height="492"/>
+      <Center x="632" y="779"/>
+    </Symbol>
+    <Symbol id="SYM_010" class="valve pump" confidence="0.215">
+      <BoundingBox x="606" y="1125" width="46" height="79"/>
+      <Center x="629" y="1165"/>
+    </Symbol>
+    <Symbol id="SYM_011" class="gauge circle instrument" confidence="0.217">
+      <BoundingBox x="221" y="899" width="203" height="108"/>
+      <Center x="322" y="953"/>
+    </Symbol>
+    <Symbol id="SYM_012" class="tank" confidence="0.162">
+      <BoundingBox x="8" y="8" width="1904" height="1342"/>
+      <Center x="960" y="679"/>
+    </Symbol>
+    <Symbol id="SYM_013" class="arrow" confidence="0.179">
+      <BoundingBox x="335" y="595" width="71" height="70"/>
+      <Center x="370" y="629"/>
+    </Symbol>
+    <Symbol id="SYM_014" class="gauge circle instrument" confidence="0.163">
+      <BoundingBox x="609" y="349" width="204" height="110"/>
+      <Center x="711" y="404"/>
+    </Symbol>
+    <Symbol id="SYM_015" class="arrow" confidence="0.165">
+      <BoundingBox x="1110" y="785" width="42" height="47"/>
+      <Center x="1131" y="808"/>
+    </Symbol>
+    <Symbol id="SYM_016" class="valve pump" confidence="0.170">
+      <BoundingBox x="1093" y="829" width="58" height="64"/>
+      <Center x="1122" y="861"/>
+    </Symbol>
+  </Symbols>
+  <Pipes/>
+  <Texts>
+    <Text id="TXT_001" confidence="0.297">
+      <Content>TOO1</Content>
+      <BoundingBox x="340" y="50" width="80" height="32"/>
+    </Text>
+    <Text id="TXT_002" confidence="0.443">
+      <Content>POQ1</Content>
+      <BoundingBox x="584" y="50" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_003" confidence="1.000">
+      <Content>SERVICE</Content>
+      <BoundingBox x="59" y="84" width="83" height="20"/>
+    </Text>
+    <Text id="TXT_004" confidence="0.662">
+      <Content>STORAGE TANK</Content>
+      <BoundingBox x="265" y="85" width="148" height="20"/>
+    </Text>
+    <Text id="TXT_005" confidence="1.000">
+      <Content>FEED PUMP</Content>
+      <BoundingBox x="507" y="83" width="114" height="20"/>
+    </Text>
+    <Text id="TXT_006" confidence="1.000">
+      <Content>DATA</Content>
+      <BoundingBox x="59" y="117" width="50" height="20"/>
+    </Text>
+    <Text id="TXT_007" confidence="0.746">
+      <Content>DIAMETER: 1000 mm</Content>
+      <BoundingBox x="264" y="117" width="191" height="20"/>
+    </Text>
+    <Text id="TXT_008" confidence="0.748">
+      <Content>FLOW RATE: 5 m3/h</Content>
+      <BoundingBox x="509" y="117" width="180" height="20"/>
+    </Text>
+    <Text id="TXT_009" confidence="0.961">
+      <Content>HEIGHT: 3000 mm</Content>
+      <BoundingBox x="264" y="140" width="164" height="24"/>
+    </Text>
+    <Text id="TXT_010" confidence="0.937">
+      <Content>DIFF PRESSURE: 2.5 bar</Content>
+      <BoundingBox x="508" y="140" width="228" height="24"/>
+    </Text>
+    <Text id="TXT_011" confidence="0.800">
+      <Content>CAPACITY: 2.4 m3</Content>
+      <BoundingBox x="266" y="166" width="164" height="24"/>
+    </Text>
+    <Text id="TXT_012" confidence="0.994">
+      <Content>DESIGN PRESSURE</Content>
+      <BoundingBox x="59" y="201" width="184" height="20"/>
+    </Text>
+    <Text id="TXT_013" confidence="0.676">
+      <Content>10 barg</Content>
+      <BoundingBox x="264" y="199" width="71" height="25"/>
+    </Text>
+    <Text id="TXT_014" confidence="0.884">
+      <Content>10 barg</Content>
+      <BoundingBox x="506" y="198" width="71" height="26"/>
+    </Text>
+    <Text id="TXT_015" confidence="0.884">
+      <Content>DESIGN TEMP:</Content>
+      <BoundingBox x="59" y="233" width="134" height="20"/>
+    </Text>
+    <Text id="TXT_016" confidence="0.394">
+      <Content>50 PC</Content>
+      <BoundingBox x="265" y="233" width="52" height="20"/>
+    </Text>
+    <Text id="TXT_017" confidence="0.537">
+      <Content>50 *C</Content>
+      <BoundingBox x="507" y="233" width="52" height="20"/>
+    </Text>
+    <Text id="TXT_018" confidence="0.938">
+      <Content>SH-</Content>
+      <BoundingBox x="810" y="344" width="38" height="24"/>
+    </Text>
+    <Text id="TXT_019" confidence="1.000">
+      <Content>0011</Content>
+      <BoundingBox x="673" y="411" width="80" height="36"/>
+      <MappedTo>SYM_006</MappedTo>
+    </Text>
+    <Text id="TXT_020" confidence="0.993">
+      <Content>N4</Content>
+      <BoundingBox x="542" y="562" width="48" height="32"/>
+      <MappedTo>SYM_005</MappedTo>
+    </Text>
+    <Text id="TXT_021" confidence="0.462">
+      <Content>N5</Content>
+      <BoundingBox x="678" y="562" width="50" height="32"/>
+    </Text>
+    <Text id="TXT_022" confidence="0.981">
+      <Content>SOLVENT</Content>
+      <BoundingBox x="105" y="587" width="164" height="36"/>
+    </Text>
+    <Text id="TXT_023" confidence="0.720">
+      <Content>N1</Content>
+      <BoundingBox x="512" y="614" width="46" height="32"/>
+    </Text>
+    <Text id="TXT_024" confidence="0.831">
+      <Content>N2</Content>
+      <BoundingBox x="702" y="606" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_025" confidence="0.954">
+      <Content>FROM UNIT 1</Content>
+      <BoundingBox x="82" y="636" width="216" height="32"/>
+    </Text>
+    <Text id="TXT_026" confidence="0.902">
+      <Content>01-100-PE-N</Content>
+      <BoundingBox x="171" y="719" width="206" height="36"/>
+    </Text>
+    <Text id="TXT_027" confidence="0.367">
+      <Content>Too1</Content>
+      <BoundingBox x="594" y="744" width="82" height="32"/>
+      <MappedTo>SYM_001</MappedTo>
+    </Text>
+    <Text id="TXT_028" confidence="0.934">
+      <Content>PA: 6</Content>
+      <BoundingBox x="1048" y="750" width="82" height="32"/>
+      <MappedTo>SYM_015</MappedTo>
+    </Text>
+    <Text id="TXT_029" confidence="0.880">
+      <Content>M1</Content>
+      <BoundingBox x="704" y="894" width="50" height="30"/>
+    </Text>
+    <Text id="TXT_030" confidence="0.969">
+      <Content>PI</Content>
+      <BoundingBox x="1258" y="884" width="36" height="30"/>
+      <MappedTo>SYM_004</MappedTo>
+    </Text>
+    <Text id="TXT_031" confidence="1.000">
+      <Content>N6</Content>
+      <BoundingBox x="508" y="938" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_032" confidence="1.000">
+      <Content>0013</Content>
+      <BoundingBox x="1238" y="930" width="80" height="32"/>
+      <MappedTo>SYM_008</MappedTo>
+    </Text>
+    <Text id="TXT_033" confidence="1.000">
+      <Content>0012</Content>
+      <BoundingBox x="283" y="959" width="85" height="39"/>
+      <MappedTo>SYM_011</MappedTo>
+    </Text>
+    <Text id="TXT_034" confidence="1.000">
+      <Content>AL</Content>
+      <BoundingBox x="420" y="974" width="34" height="24"/>
+    </Text>
+    <Text id="TXT_035" confidence="1.000">
+      <Content>N3</Content>
+      <BoundingBox x="610" y="976" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_036" confidence="0.992">
+      <Content>100/50</Content>
+      <BoundingBox x="790" y="1024" width="108" height="32"/>
+    </Text>
+    <Text id="TXT_037" confidence="1.000">
+      <Content>100/50</Content>
+      <BoundingBox x="1018" y="1024" width="108" height="32"/>
+    </Text>
+    <Text id="TXT_038" confidence="1.000">
+      <Content>SOLVENT</Content>
+      <BoundingBox x="1682" y="1042" width="160" height="32"/>
+    </Text>
+    <Text id="TXT_039" confidence="0.664">
+      <Content>TO UNIT 3</Content>
+      <BoundingBox x="1676" y="1090" width="168" height="32"/>
+    </Text>
+    <Text id="TXT_040" confidence="0.778">
+      <Content>02-100-PE-N</Content>
+      <BoundingBox x="1105" y="1113" width="206" height="36"/>
+    </Text>
+    <Text id="TXT_041" confidence="0.965">
+      <Content>POO1</Content>
+      <BoundingBox x="922" y="1154" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_042" confidence="1.000">
+      <Content>barg</Content>
+      <BoundingBox x="1131" y="744" width="81" height="46"/>
+      <MappedTo>SYM_015</MappedTo>
+    </Text>
+  </Texts>
+  <Topology/>
+</PIDDocument>

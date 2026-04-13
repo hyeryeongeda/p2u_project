@@ -1,0 +1,2740 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PIDDocument version="0.1-mockup">
+  <Metadata>
+    <SourceFile>_normalized_input.png</SourceFile>
+    <ParseDate>2026-04-07T14:54:13</ParseDate>
+    <ImageSize width="1920" height="1358"/>
+    <TotalSymbols>0</TotalSymbols>
+    <TotalPipes>638</TotalPipes>
+    <TotalTexts>42</TotalTexts>
+    <TotalConnections>0</TotalConnections>
+    <SymbolDetectionModel name="yolov8n.pt" num_classes="80" conf_threshold="0.25"/>
+    <TopologyStats num_nodes="0" num_edges="0" edges_added_from_pipes="0" isolated_symbols="0" text_mapped_to_symbols="0" text_unmapped="42"/>
+  </Metadata>
+  <Symbols/>
+  <Pipes>
+    <Pipe id="PIPE_001" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="112"/>
+      <End x="744" y="112"/>
+    </Pipe>
+    <Pipe id="PIPE_002" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="49"/>
+      <End x="744" y="49"/>
+    </Pipe>
+    <Pipe id="PIPE_003" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="260"/>
+      <End x="744" y="260"/>
+    </Pipe>
+    <Pipe id="PIPE_004" type="solid" length="213.0" angle="0.0">
+      <Start x="1097" y="1081"/>
+      <End x="1310" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_005" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="114"/>
+      <End x="744" y="114"/>
+    </Pipe>
+    <Pipe id="PIPE_006" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="79"/>
+      <End x="744" y="79"/>
+    </Pipe>
+    <Pipe id="PIPE_007" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="262"/>
+      <End x="744" y="262"/>
+    </Pipe>
+    <Pipe id="PIPE_008" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="228"/>
+      <End x="744" y="228"/>
+    </Pipe>
+    <Pipe id="PIPE_009" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="196"/>
+      <End x="744" y="196"/>
+    </Pipe>
+    <Pipe id="PIPE_010" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="230"/>
+      <End x="744" y="230"/>
+    </Pipe>
+    <Pipe id="PIPE_011" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="82"/>
+      <End x="744" y="82"/>
+    </Pipe>
+    <Pipe id="PIPE_012" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="198"/>
+      <End x="744" y="198"/>
+    </Pipe>
+    <Pipe id="PIPE_013" type="solid" length="412.0" angle="90.0">
+      <Start x="760" y="985"/>
+      <End x="760" y="573"/>
+    </Pipe>
+    <Pipe id="PIPE_014" type="solid" length="582.0" angle="90.0">
+      <Start x="954" y="938"/>
+      <End x="954" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_015" type="solid" length="697.0" angle="0.0">
+      <Start x="47" y="47"/>
+      <End x="744" y="47"/>
+    </Pipe>
+    <Pipe id="PIPE_016" type="solid" length="209.0" angle="90.0">
+      <Start x="502" y="259"/>
+      <End x="502" y="50"/>
+    </Pipe>
+    <Pipe id="PIPE_017" type="solid" length="418.0" angle="90.0">
+      <Start x="757" y="988"/>
+      <End x="757" y="570"/>
+    </Pipe>
+    <Pipe id="PIPE_018" type="solid" length="67.0" angle="0.0">
+      <Start x="628" y="1083"/>
+      <End x="695" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_019" type="solid" length="34.0" angle="0.0">
+      <Start x="612" y="1132"/>
+      <End x="646" y="1132"/>
+    </Pipe>
+    <Pipe id="PIPE_020" type="solid" length="276.0" angle="0.0">
+      <Start x="1615" y="1033"/>
+      <End x="1891" y="1033"/>
+    </Pipe>
+    <Pipe id="PIPE_021" type="solid" length="567.0" angle="90.0">
+      <Start x="952" y="921"/>
+      <End x="952" y="354"/>
+    </Pipe>
+    <Pipe id="PIPE_022" type="solid" length="293.0" angle="0.0">
+      <Start x="47" y="629"/>
+      <End x="340" y="629"/>
+    </Pipe>
+    <Pipe id="PIPE_023" type="solid" length="412.0" angle="90.0">
+      <Start x="499" y="985"/>
+      <End x="499" y="573"/>
+    </Pipe>
+    <Pipe id="PIPE_024" type="solid" length="62.0" angle="0.0">
+      <Start x="1317" y="1065"/>
+      <End x="1379" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_025" type="solid" length="277.0" angle="0.0">
+      <Start x="1614" y="1130"/>
+      <End x="1891" y="1130"/>
+    </Pipe>
+    <Pipe id="PIPE_026" type="solid" length="245.0" angle="0.0">
+      <Start x="773" y="619"/>
+      <End x="1018" y="619"/>
+    </Pipe>
+    <Pipe id="PIPE_027" type="solid" length="149.0" angle="0.0">
+      <Start x="400" y="631"/>
+      <End x="549" y="631"/>
+    </Pipe>
+    <Pipe id="PIPE_028" type="solid" length="324.0" angle="0.0">
+      <Start x="224" y="952"/>
+      <End x="548" y="952"/>
+    </Pipe>
+    <Pipe id="PIPE_029" type="solid" length="56.0" angle="90.0">
+      <Start x="1132" y="847"/>
+      <End x="1132" y="791"/>
+    </Pipe>
+    <Pipe id="PIPE_030" type="solid" length="78.0" angle="0.0">
+      <Start x="1302" y="1100"/>
+      <End x="1380" y="1100"/>
+    </Pipe>
+    <Pipe id="PIPE_031" type="solid" length="277.0" angle="0.0">
+      <Start x="47" y="679"/>
+      <End x="324" y="679"/>
+    </Pipe>
+    <Pipe id="PIPE_032" type="solid" length="325.0" angle="0.0">
+      <Start x="224" y="954"/>
+      <End x="549" y="954"/>
+    </Pipe>
+    <Pipe id="PIPE_033" type="solid" length="277.0" angle="0.0">
+      <Start x="47" y="582"/>
+      <End x="324" y="582"/>
+    </Pipe>
+    <Pipe id="PIPE_034" type="solid" length="276.0" angle="0.0">
+      <Start x="47" y="580"/>
+      <End x="323" y="580"/>
+    </Pipe>
+    <Pipe id="PIPE_035" type="solid" length="109.0" angle="0.0">
+      <Start x="656" y="354"/>
+      <End x="765" y="354"/>
+    </Pipe>
+    <Pipe id="PIPE_036" type="solid" length="79.0" angle="1.5">
+      <Start x="687" y="1066"/>
+      <End x="766" y="1068"/>
+    </Pipe>
+    <Pipe id="PIPE_037" type="solid" length="236.0" angle="90.0">
+      <Start x="1016" y="857"/>
+      <End x="1016" y="621"/>
+    </Pipe>
+    <Pipe id="PIPE_038" type="solid" length="213.0" angle="90.0">
+      <Start x="744" y="261"/>
+      <End x="744" y="48"/>
+    </Pipe>
+    <Pipe id="PIPE_039" type="solid" length="37.1" angle="3.1">
+      <Start x="1343" y="1068"/>
+      <End x="1380" y="1070"/>
+    </Pipe>
+    <Pipe id="PIPE_040" type="solid" length="196.0" angle="90.0">
+      <Start x="1129" y="1083"/>
+      <End x="1129" y="887"/>
+    </Pipe>
+    <Pipe id="PIPE_041" type="solid" length="236.0" angle="90.0">
+      <Start x="1019" y="857"/>
+      <End x="1019" y="621"/>
+    </Pipe>
+    <Pipe id="PIPE_042" type="solid" length="209.0" angle="90.0">
+      <Start x="49" y="259"/>
+      <End x="49" y="50"/>
+    </Pipe>
+    <Pipe id="PIPE_043" type="solid" length="278.0" angle="0.0">
+      <Start x="1614" y="1035"/>
+      <End x="1892" y="1035"/>
+    </Pipe>
+    <Pipe id="PIPE_044" type="solid" length="186.0" angle="0.0">
+      <Start x="860" y="1084"/>
+      <End x="1046" y="1084"/>
+    </Pipe>
+    <Pipe id="PIPE_045" type="solid" length="67.2" angle="4.3">
+      <Start x="1735" y="1096"/>
+      <End x="1802" y="1101"/>
+    </Pipe>
+    <Pipe id="PIPE_046" type="solid" length="273.0" angle="0.0">
+      <Start x="1619" y="1083"/>
+      <End x="1892" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_047" type="solid" length="276.0" angle="0.0">
+      <Start x="1615" y="1132"/>
+      <End x="1891" y="1132"/>
+    </Pipe>
+    <Pipe id="PIPE_048" type="solid" length="79.0" angle="0.0">
+      <Start x="687" y="1097"/>
+      <End x="766" y="1097"/>
+    </Pipe>
+    <Pipe id="PIPE_049" type="solid" length="134.0" angle="0.0">
+      <Start x="817" y="356"/>
+      <End x="951" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_050" type="solid" length="52.2" angle="4.4">
+      <Start x="290" y="984"/>
+      <End x="342" y="988"/>
+    </Pipe>
+    <Pipe id="PIPE_051" type="solid" length="277.0" angle="0.0">
+      <Start x="47" y="677"/>
+      <End x="324" y="677"/>
+    </Pipe>
+    <Pipe id="PIPE_052" type="solid" length="50.0" angle="178.9">
+      <Start x="758" y="1085"/>
+      <End x="808" y="1084"/>
+    </Pipe>
+    <Pipe id="PIPE_053" type="solid" length="209.0" angle="90.0">
+      <Start x="257" y="259"/>
+      <End x="257" y="50"/>
+    </Pipe>
+    <Pipe id="PIPE_054" type="solid" length="89.3" angle="4.5">
+      <Start x="1026" y="1042"/>
+      <End x="1115" y="1049"/>
+    </Pipe>
+    <Pipe id="PIPE_055" type="solid" length="213.0" angle="90.0">
+      <Start x="47" y="261"/>
+      <End x="47" y="48"/>
+    </Pipe>
+    <Pipe id="PIPE_056" type="solid" length="113.0" angle="0.0">
+      <Start x="260" y="761"/>
+      <End x="373" y="761"/>
+    </Pipe>
+    <Pipe id="PIPE_057" type="solid" length="161.0" angle="0.0">
+      <Start x="500" y="151"/>
+      <End x="661" y="151"/>
+    </Pipe>
+    <Pipe id="PIPE_058" type="solid" length="136.0" angle="0.0">
+      <Start x="238" y="759"/>
+      <End x="374" y="759"/>
+    </Pipe>
+    <Pipe id="PIPE_059" type="solid" length="238.0" angle="0.0">
+      <Start x="777" y="621"/>
+      <End x="1015" y="621"/>
+    </Pipe>
+    <Pipe id="PIPE_060" type="solid" length="33.0" angle="0.0">
+      <Start x="662" y="1081"/>
+      <End x="695" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_061" type="solid" length="39.0" angle="0.0">
+      <Start x="1415" y="1065"/>
+      <End x="1454" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_062" type="solid" length="38.0" angle="0.0">
+      <Start x="1455" y="1100"/>
+      <End x="1493" y="1100"/>
+    </Pipe>
+    <Pipe id="PIPE_063" type="solid" length="209.0" angle="90.0">
+      <Start x="259" y="259"/>
+      <End x="259" y="50"/>
+    </Pipe>
+    <Pipe id="PIPE_064" type="solid" length="77.2" angle="4.5">
+      <Start x="814" y="1028"/>
+      <End x="891" y="1034"/>
+    </Pipe>
+    <Pipe id="PIPE_065" type="solid" length="84.0" angle="1.4">
+      <Start x="1718" y="1105"/>
+      <End x="1802" y="1107"/>
+    </Pipe>
+    <Pipe id="PIPE_066" type="solid" length="75.1" angle="3.1">
+      <Start x="580" y="1014"/>
+      <End x="655" y="1018"/>
+    </Pipe>
+    <Pipe id="PIPE_067" type="solid" length="51.0" angle="0.0">
+      <Start x="1097" y="1083"/>
+      <End x="1148" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_068" type="solid" length="68.0" angle="0.8">
+      <Start x="856" y="1080"/>
+      <End x="924" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_069" type="solid" length="183.0" angle="0.0">
+      <Start x="268" y="125"/>
+      <End x="451" y="125"/>
+    </Pipe>
+    <Pipe id="PIPE_070" type="solid" length="125.3" angle="4.1">
+      <Start x="1677" y="1095"/>
+      <End x="1802" y="1104"/>
+    </Pipe>
+    <Pipe id="PIPE_071" type="solid" length="111.4" angle="5.1">
+      <Start x="1021" y="1032"/>
+      <End x="1132" y="1042"/>
+    </Pipe>
+    <Pipe id="PIPE_072" type="solid" length="79.0" angle="1.5">
+      <Start x="1414" y="1097"/>
+      <End x="1493" y="1099"/>
+    </Pipe>
+    <Pipe id="PIPE_073" type="solid" length="207.0" angle="90.0">
+      <Start x="500" y="258"/>
+      <End x="500" y="51"/>
+    </Pipe>
+    <Pipe id="PIPE_074" type="solid" length="88.3" angle="4.5">
+      <Start x="1026" y="1043"/>
+      <End x="1114" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_075" type="solid" length="58.2" angle="4.9">
+      <Start x="833" y="1028"/>
+      <End x="891" y="1033"/>
+    </Pipe>
+    <Pipe id="PIPE_076" type="solid" length="193.0" angle="90.0">
+      <Start x="1132" y="1080"/>
+      <End x="1132" y="887"/>
+    </Pipe>
+    <Pipe id="PIPE_077" type="solid" length="231.0" angle="0.0">
+      <Start x="511" y="156"/>
+      <End x="742" y="156"/>
+    </Pipe>
+    <Pipe id="PIPE_078" type="solid" length="51.1" angle="3.4">
+      <Start x="1485" y="1079"/>
+      <End x="1536" y="1082"/>
+    </Pipe>
+    <Pipe id="PIPE_079" type="solid" length="65.2" angle="4.4">
+      <Start x="289" y="983"/>
+      <End x="354" y="988"/>
+    </Pipe>
+    <Pipe id="PIPE_080" type="solid" length="127.0" angle="0.0">
+      <Start x="647" y="451"/>
+      <End x="774" y="451"/>
+    </Pipe>
+    <Pipe id="PIPE_081" type="solid" length="32.0" angle="0.0">
+      <Start x="987" y="1094"/>
+      <End x="1019" y="1094"/>
+    </Pipe>
+    <Pipe id="PIPE_082" type="solid" length="180.0" angle="0.0">
+      <Start x="268" y="122"/>
+      <End x="448" y="122"/>
+    </Pipe>
+    <Pipe id="PIPE_083" type="solid" length="143.3" angle="176.0">
+      <Start x="1687" y="1055"/>
+      <End x="1830" y="1045"/>
+    </Pipe>
+    <Pipe id="PIPE_084" type="solid" length="209.0" angle="90.0">
+      <Start x="742" y="259"/>
+      <End x="742" y="50"/>
+    </Pipe>
+    <Pipe id="PIPE_085" type="solid" length="33.0" angle="178.3">
+      <Start x="628" y="1082"/>
+      <End x="661" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_086" type="solid" length="155.0" angle="0.0">
+      <Start x="268" y="158"/>
+      <End x="423" y="158"/>
+    </Pipe>
+    <Pipe id="PIPE_087" type="solid" length="74.0" angle="0.0">
+      <Start x="195" y="639"/>
+      <End x="269" y="639"/>
+    </Pipe>
+    <Pipe id="PIPE_088" type="solid" length="98.0" angle="1.2">
+      <Start x="177" y="743"/>
+      <End x="275" y="745"/>
+    </Pipe>
+    <Pipe id="PIPE_089" type="solid" length="128.0" angle="0.0">
+      <Start x="258" y="906"/>
+      <End x="386" y="906"/>
+    </Pipe>
+    <Pipe id="PIPE_090" type="solid" length="51.0" angle="0.0">
+      <Start x="1372" y="1081"/>
+      <End x="1423" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_091" type="solid" length="172.0" angle="0.0">
+      <Start x="511" y="132"/>
+      <End x="683" y="132"/>
+    </Pipe>
+    <Pipe id="PIPE_092" type="solid" length="74.0" angle="0.8">
+      <Start x="1021" y="1049"/>
+      <End x="1095" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_093" type="solid" length="41.0" angle="0.0">
+      <Start x="62" y="120"/>
+      <End x="103" y="120"/>
+    </Pipe>
+    <Pipe id="PIPE_094" type="solid" length="174.0" angle="0.0">
+      <Start x="511" y="130"/>
+      <End x="685" y="130"/>
+    </Pipe>
+    <Pipe id="PIPE_095" type="solid" length="92.0" angle="0.0">
+      <Start x="268" y="127"/>
+      <End x="360" y="127"/>
+    </Pipe>
+    <Pipe id="PIPE_096" type="solid" length="101.0" angle="1.1">
+      <Start x="1735" y="1095"/>
+      <End x="1836" y="1097"/>
+    </Pipe>
+    <Pipe id="PIPE_097" type="solid" length="112.0" angle="0.0">
+      <Start x="1220" y="970"/>
+      <End x="1332" y="970"/>
+    </Pipe>
+    <Pipe id="PIPE_098" type="solid" length="72.0" angle="0.8">
+      <Start x="1820" y="1081"/>
+      <End x="1892" y="1082"/>
+    </Pipe>
+    <Pipe id="PIPE_099" type="solid" length="117.3" angle="3.9">
+      <Start x="1685" y="1106"/>
+      <End x="1802" y="1114"/>
+    </Pipe>
+    <Pipe id="PIPE_100" type="solid" length="32.1" angle="5.4">
+      <Start x="1685" y="1111"/>
+      <End x="1717" y="1114"/>
+    </Pipe>
+    <Pipe id="PIPE_101" type="solid" length="77.0" angle="0.0">
+      <Start x="64" y="98"/>
+      <End x="141" y="98"/>
+    </Pipe>
+    <Pipe id="PIPE_102" type="solid" length="32.0" angle="0.0">
+      <Start x="1026" y="1046"/>
+      <End x="1058" y="1046"/>
+    </Pipe>
+    <Pipe id="PIPE_103" type="solid" length="41.0" angle="177.2">
+      <Start x="1414" y="1075"/>
+      <End x="1455" y="1073"/>
+    </Pipe>
+    <Pipe id="PIPE_104" type="solid" length="45.0" angle="0.0">
+      <Start x="729" y="356"/>
+      <End x="774" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_105" type="solid" length="75.2" angle="175.4">
+      <Start x="1754" y="1059"/>
+      <End x="1829" y="1053"/>
+    </Pipe>
+    <Pipe id="PIPE_106" type="solid" length="51.0" angle="178.9">
+      <Start x="1372" y="1084"/>
+      <End x="1423" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_107" type="solid" length="33.0" angle="0.0">
+      <Start x="937" y="1000"/>
+      <End x="970" y="1000"/>
+    </Pipe>
+    <Pipe id="PIPE_108" type="solid" length="79.0" angle="179.3">
+      <Start x="1414" y="1069"/>
+      <End x="1493" y="1068"/>
+    </Pipe>
+    <Pipe id="PIPE_109" type="solid" length="68.0" angle="0.8">
+      <Start x="1708" y="1051"/>
+      <End x="1776" y="1052"/>
+    </Pipe>
+    <Pipe id="PIPE_110" type="solid" length="101.0" angle="0.0">
+      <Start x="1686" y="1047"/>
+      <End x="1787" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_111" type="solid" length="111.0" angle="0.0">
+      <Start x="655" y="453"/>
+      <End x="766" y="453"/>
+    </Pipe>
+    <Pipe id="PIPE_112" type="solid" length="99.2" angle="4.0">
+      <Start x="793" y="1032"/>
+      <End x="892" y="1039"/>
+    </Pipe>
+    <Pipe id="PIPE_113" type="solid" length="79.0" angle="0.0">
+      <Start x="62" y="100"/>
+      <End x="141" y="100"/>
+    </Pipe>
+    <Pipe id="PIPE_114" type="solid" length="128.0" angle="0.0">
+      <Start x="1212" y="968"/>
+      <End x="1340" y="968"/>
+    </Pipe>
+    <Pipe id="PIPE_115" type="solid" length="108.0" angle="0.0">
+      <Start x="1222" y="871"/>
+      <End x="1330" y="871"/>
+    </Pipe>
+    <Pipe id="PIPE_116" type="solid" length="90.2" angle="12.8">
+      <Start x="1181" y="1119"/>
+      <End x="1269" y="1139"/>
+    </Pipe>
+    <Pipe id="PIPE_117" type="solid" length="178.0" angle="0.0">
+      <Start x="62" y="206"/>
+      <End x="240" y="206"/>
+    </Pipe>
+    <Pipe id="PIPE_118" type="solid" length="183.0" angle="178.7">
+      <Start x="268" y="132"/>
+      <End x="451" y="128"/>
+    </Pipe>
+    <Pipe id="PIPE_119" type="solid" length="64.1" angle="2.7">
+      <Start x="1738" y="1096"/>
+      <End x="1802" y="1099"/>
+    </Pipe>
+    <Pipe id="PIPE_120" type="solid" length="31.0" angle="178.2">
+      <Start x="988" y="1093"/>
+      <End x="1019" y="1092"/>
+    </Pipe>
+    <Pipe id="PIPE_121" type="solid" length="98.0" angle="0.0">
+      <Start x="273" y="903"/>
+      <End x="371" y="903"/>
+    </Pipe>
+    <Pipe id="PIPE_122" type="solid" length="44.0" angle="0.0">
+      <Start x="511" y="238"/>
+      <End x="555" y="238"/>
+    </Pipe>
+    <Pipe id="PIPE_123" type="solid" length="52.1" angle="3.3">
+      <Start x="1686" y="1061"/>
+      <End x="1738" y="1064"/>
+    </Pipe>
+    <Pipe id="PIPE_124" type="solid" length="66.0" angle="0.0">
+      <Start x="67" y="95"/>
+      <End x="133" y="95"/>
+    </Pipe>
+    <Pipe id="PIPE_125" type="solid" length="83.7" angle="172.5">
+      <Start x="1754" y="1058"/>
+      <End x="1837" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_126" type="solid" length="149.0" angle="178.8">
+      <Start x="511" y="148"/>
+      <End x="660" y="145"/>
+    </Pipe>
+    <Pipe id="PIPE_127" type="solid" length="53.8" angle="9.6">
+      <Start x="1046" y="1087"/>
+      <End x="1099" y="1096"/>
+    </Pipe>
+    <Pipe id="PIPE_128" type="solid" length="117.3" angle="3.9">
+      <Start x="1685" y="1098"/>
+      <End x="1802" y="1106"/>
+    </Pipe>
+    <Pipe id="PIPE_129" type="solid" length="47.2" angle="4.9">
+      <Start x="402" y="987"/>
+      <End x="449" y="991"/>
+    </Pipe>
+    <Pipe id="PIPE_130" type="solid" length="44.0" angle="0.0">
+      <Start x="1212" y="1083"/>
+      <End x="1256" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_131" type="solid" length="64.0" angle="0.9">
+      <Start x="1050" y="758"/>
+      <End x="1114" y="759"/>
+    </Pipe>
+    <Pipe id="PIPE_132" type="solid" length="126.0" angle="0.0">
+      <Start x="1213" y="873"/>
+      <End x="1339" y="873"/>
+    </Pipe>
+    <Pipe id="PIPE_133" type="solid" length="35.4" angle="8.1">
+      <Start x="406" y="984"/>
+      <End x="441" y="989"/>
+    </Pipe>
+    <Pipe id="PIPE_134" type="solid" length="218.0" angle="0.0">
+      <Start x="511" y="153"/>
+      <End x="729" y="153"/>
+    </Pipe>
+    <Pipe id="PIPE_135" type="solid" length="42.0" angle="0.0">
+      <Start x="62" y="123"/>
+      <End x="104" y="123"/>
+    </Pipe>
+    <Pipe id="PIPE_136" type="solid" length="58.0" angle="0.0">
+      <Start x="270" y="211"/>
+      <End x="328" y="211"/>
+    </Pipe>
+    <Pipe id="PIPE_137" type="solid" length="72.0" angle="0.8">
+      <Start x="61" y="89"/>
+      <End x="133" y="90"/>
+    </Pipe>
+    <Pipe id="PIPE_138" type="solid" length="67.0" angle="0.0">
+      <Start x="322" y="613"/>
+      <End x="389" y="613"/>
+    </Pipe>
+    <Pipe id="PIPE_139" type="solid" length="109.0" angle="90.0">
+      <Start x="1277" y="1080"/>
+      <End x="1277" y="971"/>
+    </Pipe>
+    <Pipe id="PIPE_140" type="solid" length="70.0" angle="0.0">
+      <Start x="166" y="762"/>
+      <End x="236" y="762"/>
+    </Pipe>
+    <Pipe id="PIPE_141" type="solid" length="177.0" angle="0.0">
+      <Start x="62" y="209"/>
+      <End x="239" y="209"/>
+    </Pipe>
+    <Pipe id="PIPE_142" type="solid" length="73.0" angle="0.0">
+      <Start x="378" y="126"/>
+      <End x="451" y="126"/>
+    </Pipe>
+    <Pipe id="PIPE_143" type="solid" length="139.0" angle="0.0">
+      <Start x="115" y="615"/>
+      <End x="254" y="615"/>
+    </Pipe>
+    <Pipe id="PIPE_144" type="solid" length="72.2" angle="4.0">
+      <Start x="798" y="1044"/>
+      <End x="870" y="1049"/>
+    </Pipe>
+    <Pipe id="PIPE_145" type="solid" length="153.2" angle="7.1">
+      <Start x="1051" y="753"/>
+      <End x="1203" y="772"/>
+    </Pipe>
+    <Pipe id="PIPE_146" type="solid" length="103.0" angle="0.0">
+      <Start x="271" y="1003"/>
+      <End x="374" y="1003"/>
+    </Pipe>
+    <Pipe id="PIPE_147" type="solid" length="41.0" angle="177.2">
+      <Start x="1796" y="1048"/>
+      <End x="1837" y="1046"/>
+    </Pipe>
+    <Pipe id="PIPE_148" type="solid" length="88.0" angle="0.7">
+      <Start x="110" y="611"/>
+      <End x="198" y="612"/>
+    </Pipe>
+    <Pipe id="PIPE_149" type="solid" length="41.2" angle="5.6">
+      <Start x="590" y="1016"/>
+      <End x="631" y="1020"/>
+    </Pipe>
+    <Pipe id="PIPE_150" type="solid" length="50.0" angle="178.9">
+      <Start x="1161" y="1121"/>
+      <End x="1211" y="1120"/>
+    </Pipe>
+    <Pipe id="PIPE_151" type="solid" length="142.4" angle="4.0">
+      <Start x="1161" y="1122"/>
+      <End x="1303" y="1132"/>
+    </Pipe>
+    <Pipe id="PIPE_152" type="solid" length="138.0" angle="0.0">
+      <Start x="268" y="93"/>
+      <End x="406" y="93"/>
+    </Pipe>
+    <Pipe id="PIPE_153" type="solid" length="88.0" angle="179.3">
+      <Start x="111" y="595"/>
+      <End x="199" y="594"/>
+    </Pipe>
+    <Pipe id="PIPE_154" type="solid" length="49.0" angle="2.3">
+      <Start x="1534" y="1099"/>
+      <End x="1583" y="1101"/>
+    </Pipe>
+    <Pipe id="PIPE_155" type="solid" length="78.0" angle="1.5">
+      <Start x="1698" y="1048"/>
+      <End x="1776" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_156" type="solid" length="72.0" angle="0.0">
+      <Start x="165" y="760"/>
+      <End x="237" y="760"/>
+    </Pipe>
+    <Pipe id="PIPE_157" type="solid" length="122.1" angle="1.9">
+      <Start x="175" y="735"/>
+      <End x="297" y="739"/>
+    </Pipe>
+    <Pipe id="PIPE_158" type="solid" length="155.1" angle="177.8">
+      <Start x="106" y="654"/>
+      <End x="261" y="648"/>
+    </Pipe>
+    <Pipe id="PIPE_159" type="solid" length="46.0" angle="2.5">
+      <Start x="932" y="1037"/>
+      <End x="978" y="1039"/>
+    </Pipe>
+    <Pipe id="PIPE_160" type="solid" length="99.0" angle="1.2">
+      <Start x="510" y="97"/>
+      <End x="609" y="99"/>
+    </Pipe>
+    <Pipe id="PIPE_161" type="solid" length="36.1" angle="3.2">
+      <Start x="853" y="1027"/>
+      <End x="889" y="1029"/>
+    </Pipe>
+    <Pipe id="PIPE_162" type="solid" length="35.0" angle="0.0">
+      <Start x="612" y="1039"/>
+      <End x="647" y="1039"/>
+    </Pipe>
+    <Pipe id="PIPE_163" type="solid" length="53.0" angle="2.2">
+      <Start x="798" y="1041"/>
+      <End x="851" y="1043"/>
+    </Pipe>
+    <Pipe id="PIPE_164" type="solid" length="31.1" angle="5.5">
+      <Start x="1302" y="1074"/>
+      <End x="1333" y="1077"/>
+    </Pipe>
+    <Pipe id="PIPE_165" type="solid" length="40.0" angle="0.0">
+      <Start x="1228" y="1118"/>
+      <End x="1268" y="1118"/>
+    </Pipe>
+    <Pipe id="PIPE_166" type="solid" length="74.1" angle="2.3">
+      <Start x="181" y="610"/>
+      <End x="255" y="613"/>
+    </Pipe>
+    <Pipe id="PIPE_167" type="solid" length="59.0" angle="0.0">
+      <Start x="269" y="214"/>
+      <End x="328" y="214"/>
+    </Pipe>
+    <Pipe id="PIPE_168" type="solid" length="139.0" angle="0.0">
+      <Start x="269" y="88"/>
+      <End x="408" y="88"/>
+    </Pipe>
+    <Pipe id="PIPE_169" type="solid" length="69.1" angle="3.3">
+      <Start x="798" y="1046"/>
+      <End x="867" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_170" type="solid" length="72.2" angle="4.8">
+      <Start x="289" y="981"/>
+      <End x="361" y="987"/>
+    </Pipe>
+    <Pipe id="PIPE_171" type="solid" length="40.2" angle="174.3">
+      <Start x="1228" y="1123"/>
+      <End x="1268" y="1119"/>
+    </Pipe>
+    <Pipe id="PIPE_172" type="solid" length="168.0" angle="179.0">
+      <Start x="64" y="217"/>
+      <End x="232" y="214"/>
+    </Pipe>
+    <Pipe id="PIPE_173" type="solid" length="72.2" angle="176.0">
+      <Start x="1757" y="1067"/>
+      <End x="1829" y="1062"/>
+    </Pipe>
+    <Pipe id="PIPE_174" type="solid" length="91.4" angle="5.0">
+      <Start x="1026" y="1040"/>
+      <End x="1117" y="1048"/>
+    </Pipe>
+    <Pipe id="PIPE_175" type="solid" length="41.0" angle="0.0">
+      <Start x="271" y="87"/>
+      <End x="312" y="87"/>
+    </Pipe>
+    <Pipe id="PIPE_176" type="solid" length="122.6" angle="174.4">
+      <Start x="1136" y="1139"/>
+      <End x="1258" y="1127"/>
+    </Pipe>
+    <Pipe id="PIPE_177" type="solid" length="183.0" angle="0.0">
+      <Start x="268" y="124"/>
+      <End x="451" y="124"/>
+    </Pipe>
+    <Pipe id="PIPE_178" type="solid" length="73.0" angle="179.2">
+      <Start x="378" y="128"/>
+      <End x="451" y="127"/>
+    </Pipe>
+    <Pipe id="PIPE_179" type="solid" length="100.3" angle="4.6">
+      <Start x="1685" y="1107"/>
+      <End x="1785" y="1115"/>
+    </Pipe>
+    <Pipe id="PIPE_180" type="solid" length="178.0" angle="0.0">
+      <Start x="62" y="204"/>
+      <End x="240" y="204"/>
+    </Pipe>
+    <Pipe id="PIPE_181" type="solid" length="92.0" angle="90.0">
+      <Start x="322" y="676"/>
+      <End x="322" y="584"/>
+    </Pipe>
+    <Pipe id="PIPE_182" type="solid" length="34.0" angle="90.0">
+      <Start x="783" y="638"/>
+      <End x="783" y="604"/>
+    </Pipe>
+    <Pipe id="PIPE_183" type="solid" length="87.0" angle="0.0">
+      <Start x="522" y="97"/>
+      <End x="609" y="97"/>
+    </Pipe>
+    <Pipe id="PIPE_184" type="solid" length="45.0" angle="0.0">
+      <Start x="1022" y="1047"/>
+      <End x="1067" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_185" type="solid" length="98.4" angle="5.2">
+      <Start x="1021" y="1033"/>
+      <End x="1119" y="1042"/>
+    </Pipe>
+    <Pipe id="PIPE_186" type="solid" length="69.0" angle="178.3">
+      <Start x="1241" y="937"/>
+      <End x="1310" y="935"/>
+    </Pipe>
+    <Pipe id="PIPE_187" type="solid" length="134.1" angle="172.7">
+      <Start x="1111" y="1136"/>
+      <End x="1244" y="1119"/>
+    </Pipe>
+    <Pipe id="PIPE_188" type="solid" length="69.0" angle="0.8">
+      <Start x="597" y="748"/>
+      <End x="666" y="749"/>
+    </Pipe>
+    <Pipe id="PIPE_189" type="solid" length="62.0" angle="179.1">
+      <Start x="1305" y="1099"/>
+      <End x="1367" y="1098"/>
+    </Pipe>
+    <Pipe id="PIPE_190" type="solid" length="65.0" angle="1.8">
+      <Start x="232" y="741"/>
+      <End x="297" y="743"/>
+    </Pipe>
+    <Pipe id="PIPE_191" type="solid" length="109.0" angle="90.0">
+      <Start x="1275" y="1080"/>
+      <End x="1275" y="971"/>
+    </Pipe>
+    <Pipe id="PIPE_192" type="solid" length="33.1" angle="176.5">
+      <Start x="1796" y="1060"/>
+      <End x="1829" y="1058"/>
+    </Pipe>
+    <Pipe id="PIPE_193" type="solid" length="52.1" angle="176.7">
+      <Start x="1685" y="1064"/>
+      <End x="1737" y="1061"/>
+    </Pipe>
+    <Pipe id="PIPE_194" type="solid" length="32.2" angle="97.1">
+      <Start x="613" y="1203"/>
+      <End x="617" y="1171"/>
+    </Pipe>
+    <Pipe id="PIPE_195" type="solid" length="78.0" angle="0.7">
+      <Start x="476" y="637"/>
+      <End x="554" y="638"/>
+    </Pipe>
+    <Pipe id="PIPE_196" type="solid" length="134.0" angle="90.0">
+      <Start x="712" y="588"/>
+      <End x="712" y="454"/>
+    </Pipe>
+    <Pipe id="PIPE_197" type="solid" length="44.0" angle="0.0">
+      <Start x="722" y="1091"/>
+      <End x="766" y="1091"/>
+    </Pipe>
+    <Pipe id="PIPE_198" type="solid" length="57.0" angle="0.0">
+      <Start x="1735" y="1094"/>
+      <End x="1792" y="1094"/>
+    </Pipe>
+    <Pipe id="PIPE_199" type="solid" length="34.0" angle="90.0">
+      <Start x="780" y="638"/>
+      <End x="780" y="604"/>
+    </Pipe>
+    <Pipe id="PIPE_200" type="solid" length="154.0" angle="0.0">
+      <Start x="268" y="150"/>
+      <End x="422" y="150"/>
+    </Pipe>
+    <Pipe id="PIPE_201" type="solid" length="45.0" angle="178.7">
+      <Start x="268" y="246"/>
+      <End x="313" y="245"/>
+    </Pipe>
+    <Pipe id="PIPE_202" type="solid" length="39.1" angle="4.4">
+      <Start x="1679" y="1093"/>
+      <End x="1718" y="1096"/>
+    </Pipe>
+    <Pipe id="PIPE_203" type="solid" length="81.0" angle="1.4">
+      <Start x="268" y="89"/>
+      <End x="349" y="91"/>
+    </Pipe>
+    <Pipe id="PIPE_204" type="solid" length="53.1" angle="3.2">
+      <Start x="333" y="735"/>
+      <End x="386" y="738"/>
+    </Pipe>
+    <Pipe id="PIPE_205" type="solid" length="44.0" angle="0.0">
+      <Start x="687" y="1074"/>
+      <End x="731" y="1074"/>
+    </Pipe>
+    <Pipe id="PIPE_206" type="solid" length="40.0" angle="0.0">
+      <Start x="512" y="236"/>
+      <End x="552" y="236"/>
+    </Pipe>
+    <Pipe id="PIPE_207" type="solid" length="147.0" angle="0.0">
+      <Start x="115" y="593"/>
+      <End x="262" y="593"/>
+    </Pipe>
+    <Pipe id="PIPE_208" type="solid" length="45.0" angle="0.0">
+      <Start x="721" y="1090"/>
+      <End x="766" y="1090"/>
+    </Pipe>
+    <Pipe id="PIPE_209" type="solid" length="58.0" angle="0.0">
+      <Start x="270" y="210"/>
+      <End x="328" y="210"/>
+    </Pipe>
+    <Pipe id="PIPE_210" type="solid" length="32.0" angle="14.5">
+      <Start x="1200" y="1126"/>
+      <End x="1231" y="1134"/>
+    </Pipe>
+    <Pipe id="PIPE_211" type="solid" length="58.0" angle="179.0">
+      <Start x="354" y="152"/>
+      <End x="412" y="151"/>
+    </Pipe>
+    <Pipe id="PIPE_212" type="solid" length="107.0" angle="90.0">
+      <Start x="630" y="1128"/>
+      <End x="630" y="1021"/>
+    </Pipe>
+    <Pipe id="PIPE_213" type="solid" length="167.1" angle="177.9">
+      <Start x="511" y="127"/>
+      <End x="678" y="121"/>
+    </Pipe>
+    <Pipe id="PIPE_214" type="solid" length="92.0" angle="1.9">
+      <Start x="227" y="727"/>
+      <End x="319" y="730"/>
+    </Pipe>
+    <Pipe id="PIPE_215" type="solid" length="293.0" angle="0.0">
+      <Start x="47" y="631"/>
+      <End x="340" y="631"/>
+    </Pipe>
+    <Pipe id="PIPE_216" type="solid" length="44.0" angle="1.3">
+      <Start x="511" y="99"/>
+      <End x="555" y="100"/>
+    </Pipe>
+    <Pipe id="PIPE_217" type="solid" length="47.0" angle="0.0">
+      <Start x="185" y="212"/>
+      <End x="232" y="212"/>
+    </Pipe>
+    <Pipe id="PIPE_218" type="solid" length="34.2" angle="173.3">
+      <Start x="1166" y="1134"/>
+      <End x="1200" y="1130"/>
+    </Pipe>
+    <Pipe id="PIPE_219" type="solid" length="40.0" angle="177.1">
+      <Start x="1687" y="1066"/>
+      <End x="1727" y="1064"/>
+    </Pipe>
+    <Pipe id="PIPE_220" type="solid" length="43.0" angle="2.7">
+      <Start x="367" y="96"/>
+      <End x="410" y="98"/>
+    </Pipe>
+    <Pipe id="PIPE_221" type="solid" length="88.6" angle="6.5">
+      <Start x="91" y="639"/>
+      <End x="179" y="649"/>
+    </Pipe>
+    <Pipe id="PIPE_222" type="solid" length="93.0" angle="90.0">
+      <Start x="1892" y="1129"/>
+      <End x="1892" y="1036"/>
+    </Pipe>
+    <Pipe id="PIPE_223" type="solid" length="130.0" angle="0.0">
+      <Start x="257" y="1000"/>
+      <End x="387" y="1000"/>
+    </Pipe>
+    <Pipe id="PIPE_224" type="solid" length="67.0" angle="0.0">
+      <Start x="324" y="645"/>
+      <End x="391" y="645"/>
+    </Pipe>
+    <Pipe id="PIPE_225" type="solid" length="93.0" angle="179.4">
+      <Start x="1023" y="1029"/>
+      <End x="1116" y="1028"/>
+    </Pipe>
+    <Pipe id="PIPE_226" type="solid" length="70.0" angle="179.2">
+      <Start x="1242" y="954"/>
+      <End x="1312" y="953"/>
+    </Pipe>
+    <Pipe id="PIPE_227" type="solid" length="44.0" angle="2.6">
+      <Start x="1414" y="1072"/>
+      <End x="1458" y="1074"/>
+    </Pipe>
+    <Pipe id="PIPE_228" type="solid" length="58.0" angle="0.0">
+      <Start x="513" y="213"/>
+      <End x="571" y="213"/>
+    </Pipe>
+    <Pipe id="PIPE_229" type="solid" length="104.0" angle="0.0">
+      <Start x="1017" y="857"/>
+      <End x="1121" y="857"/>
+    </Pipe>
+    <Pipe id="PIPE_230" type="solid" length="105.0" angle="178.9">
+      <Start x="511" y="129"/>
+      <End x="616" y="127"/>
+    </Pipe>
+    <Pipe id="PIPE_231" type="solid" length="51.0" angle="0.0">
+      <Start x="1596" y="1081"/>
+      <End x="1647" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_232" type="solid" length="51.0" angle="90.0">
+      <Start x="710" y="505"/>
+      <End x="710" y="454"/>
+    </Pipe>
+    <Pipe id="PIPE_233" type="solid" length="170.0" angle="0.0">
+      <Start x="62" y="207"/>
+      <End x="232" y="207"/>
+    </Pipe>
+    <Pipe id="PIPE_234" type="solid" length="73.0" angle="179.2">
+      <Start x="350" y="153"/>
+      <End x="423" y="152"/>
+    </Pipe>
+    <Pipe id="PIPE_235" type="solid" length="45.0" angle="0.0">
+      <Start x="511" y="247"/>
+      <End x="556" y="247"/>
+    </Pipe>
+    <Pipe id="PIPE_236" type="solid" length="155.0" angle="0.0">
+      <Start x="268" y="157"/>
+      <End x="423" y="157"/>
+    </Pipe>
+    <Pipe id="PIPE_237" type="solid" length="31.0" angle="0.0">
+      <Start x="988" y="1071"/>
+      <End x="1019" y="1071"/>
+    </Pipe>
+    <Pipe id="PIPE_238" type="solid" length="38.0" angle="1.5">
+      <Start x="1455" y="1065"/>
+      <End x="1493" y="1066"/>
+    </Pipe>
+    <Pipe id="PIPE_239" type="solid" length="110.4" angle="14.2">
+      <Start x="521" y="996"/>
+      <End x="628" y="1023"/>
+    </Pipe>
+    <Pipe id="PIPE_240" type="solid" length="48.0" angle="1.2">
+      <Start x="1114" y="774"/>
+      <End x="1162" y="775"/>
+    </Pipe>
+    <Pipe id="PIPE_241" type="solid" length="156.2" angle="7.0">
+      <Start x="106" y="639"/>
+      <End x="261" y="658"/>
+    </Pipe>
+    <Pipe id="PIPE_242" type="solid" length="55.0" angle="0.0">
+      <Start x="1149" y="1083"/>
+      <End x="1204" y="1083"/>
+    </Pipe>
+    <Pipe id="PIPE_243" type="solid" length="30.0" angle="0.0">
+      <Start x="806" y="1093"/>
+      <End x="836" y="1093"/>
+    </Pipe>
+    <Pipe id="PIPE_244" type="solid" length="54.0" angle="1.1">
+      <Start x="798" y="1039"/>
+      <End x="852" y="1040"/>
+    </Pipe>
+    <Pipe id="PIPE_245" type="solid" length="35.1" angle="20.0">
+      <Start x="613" y="990"/>
+      <End x="646" y="1002"/>
+    </Pipe>
+    <Pipe id="PIPE_246" type="solid" length="56.0" angle="0.0">
+      <Start x="675" y="148"/>
+      <End x="731" y="148"/>
+    </Pipe>
+    <Pipe id="PIPE_247" type="solid" length="39.0" angle="0.0">
+      <Start x="727" y="1100"/>
+      <End x="766" y="1100"/>
+    </Pipe>
+    <Pipe id="PIPE_248" type="solid" length="106.0" angle="0.0">
+      <Start x="510" y="95"/>
+      <End x="616" y="95"/>
+    </Pipe>
+    <Pipe id="PIPE_249" type="solid" length="46.0" angle="2.5">
+      <Start x="1050" y="772"/>
+      <End x="1096" y="774"/>
+    </Pipe>
+    <Pipe id="PIPE_250" type="solid" length="107.0" angle="0.0">
+      <Start x="510" y="94"/>
+      <End x="617" y="94"/>
+    </Pipe>
+    <Pipe id="PIPE_251" type="solid" length="55.2" angle="5.2">
+      <Start x="836" y="1027"/>
+      <End x="891" y="1032"/>
+    </Pipe>
+    <Pipe id="PIPE_252" type="solid" length="81.0" angle="0.0">
+      <Start x="268" y="92"/>
+      <End x="349" y="92"/>
+    </Pipe>
+    <Pipe id="PIPE_253" type="solid" length="39.1" angle="177.1">
+      <Start x="980" y="1101"/>
+      <End x="1019" y="1099"/>
+    </Pipe>
+    <Pipe id="PIPE_254" type="solid" length="90.0" angle="1.9">
+      <Start x="1113" y="773"/>
+      <End x="1203" y="776"/>
+    </Pipe>
+    <Pipe id="PIPE_255" type="solid" length="31.6" angle="11.0">
+      <Start x="1113" y="1119"/>
+      <End x="1144" y="1125"/>
+    </Pipe>
+    <Pipe id="PIPE_256" type="solid" length="93.0" angle="90.0">
+      <Start x="1614" y="1129"/>
+      <End x="1614" y="1036"/>
+    </Pipe>
+    <Pipe id="PIPE_257" type="solid" length="128.0" angle="90.0">
+      <Start x="628" y="1129"/>
+      <End x="628" y="1001"/>
+    </Pipe>
+    <Pipe id="PIPE_258" type="solid" length="108.2" angle="166.1">
+      <Start x="994" y="1091"/>
+      <End x="1099" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_259" type="solid" length="97.0" angle="90.0">
+      <Start x="324" y="678"/>
+      <End x="324" y="581"/>
+    </Pipe>
+    <Pipe id="PIPE_260" type="solid" length="46.0" angle="1.2">
+      <Start x="230" y="725"/>
+      <End x="276" y="726"/>
+    </Pipe>
+    <Pipe id="PIPE_261" type="solid" length="79.0" angle="0.7">
+      <Start x="511" y="123"/>
+      <End x="590" y="124"/>
+    </Pipe>
+    <Pipe id="PIPE_262" type="solid" length="41.0" angle="178.6">
+      <Start x="1773" y="1046"/>
+      <End x="1814" y="1045"/>
+    </Pipe>
+    <Pipe id="PIPE_263" type="solid" length="64.0" angle="0.0">
+      <Start x="268" y="154"/>
+      <End x="332" y="154"/>
+    </Pipe>
+    <Pipe id="PIPE_264" type="solid" length="91.2" angle="3.8">
+      <Start x="798" y="1042"/>
+      <End x="889" y="1048"/>
+    </Pipe>
+    <Pipe id="PIPE_265" type="solid" length="44.0" angle="1.3">
+      <Start x="338" y="739"/>
+      <End x="382" y="740"/>
+    </Pipe>
+    <Pipe id="PIPE_266" type="solid" length="67.0" angle="178.3">
+      <Start x="1242" y="936"/>
+      <End x="1309" y="934"/>
+    </Pipe>
+    <Pipe id="PIPE_267" type="solid" length="33.0" angle="0.0">
+      <Start x="986" y="1095"/>
+      <End x="1019" y="1095"/>
+    </Pipe>
+    <Pipe id="PIPE_268" type="solid" length="54.0" angle="0.0">
+      <Start x="675" y="155"/>
+      <End x="729" y="155"/>
+    </Pipe>
+    <Pipe id="PIPE_269" type="solid" length="30.0" angle="1.9">
+      <Start x="1050" y="756"/>
+      <End x="1080" y="757"/>
+    </Pipe>
+    <Pipe id="PIPE_270" type="solid" length="51.0" angle="25.6">
+      <Start x="157" y="639"/>
+      <End x="203" y="661"/>
+    </Pipe>
+    <Pipe id="PIPE_271" type="solid" length="112.3" angle="13.9">
+      <Start x="990" y="1073"/>
+      <End x="1099" y="1100"/>
+    </Pipe>
+    <Pipe id="PIPE_272" type="solid" length="170.0" angle="0.0">
+      <Start x="62" y="208"/>
+      <End x="232" y="208"/>
+    </Pipe>
+    <Pipe id="PIPE_273" type="solid" length="170.0" angle="179.0">
+      <Start x="62" y="216"/>
+      <End x="232" y="213"/>
+    </Pipe>
+    <Pipe id="PIPE_274" type="solid" length="154.0" angle="0.0">
+      <Start x="268" y="149"/>
+      <End x="422" y="149"/>
+    </Pipe>
+    <Pipe id="PIPE_275" type="solid" length="71.0" angle="179.2">
+      <Start x="289" y="973"/>
+      <End x="360" y="972"/>
+    </Pipe>
+    <Pipe id="PIPE_276" type="solid" length="93.0" angle="90.0">
+      <Start x="1617" y="1129"/>
+      <End x="1617" y="1036"/>
+    </Pipe>
+    <Pipe id="PIPE_277" type="solid" length="153.2" angle="3.0">
+      <Start x="232" y="732"/>
+      <End x="385" y="740"/>
+    </Pipe>
+    <Pipe id="PIPE_278" type="solid" length="144.0" angle="179.2">
+      <Start x="95" y="212"/>
+      <End x="239" y="210"/>
+    </Pipe>
+    <Pipe id="PIPE_279" type="solid" length="35.0" angle="0.0">
+      <Start x="511" y="241"/>
+      <End x="546" y="241"/>
+    </Pipe>
+    <Pipe id="PIPE_280" type="solid" length="62.0" angle="0.9">
+      <Start x="1140" y="758"/>
+      <End x="1202" y="759"/>
+    </Pipe>
+    <Pipe id="PIPE_281" type="solid" length="61.0" angle="1.9">
+      <Start x="605" y="753"/>
+      <End x="666" y="755"/>
+    </Pipe>
+    <Pipe id="PIPE_282" type="solid" length="164.0" angle="90.0">
+      <Start x="953" y="612"/>
+      <End x="953" y="448"/>
+    </Pipe>
+    <Pipe id="PIPE_283" type="solid" length="44.0" angle="0.0">
+      <Start x="648" y="356"/>
+      <End x="692" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_284" type="solid" length="37.1" angle="175.4">
+      <Start x="546" y="583"/>
+      <End x="583" y="580"/>
+    </Pipe>
+    <Pipe id="PIPE_285" type="solid" length="36.0" angle="0.0">
+      <Start x="268" y="241"/>
+      <End x="304" y="241"/>
+    </Pipe>
+    <Pipe id="PIPE_286" type="solid" length="69.0" angle="179.2">
+      <Start x="290" y="969"/>
+      <End x="359" y="968"/>
+    </Pipe>
+    <Pipe id="PIPE_287" type="solid" length="92.0" angle="0.0">
+      <Start x="268" y="120"/>
+      <End x="360" y="120"/>
+    </Pipe>
+    <Pipe id="PIPE_288" type="solid" length="107.0" angle="0.0">
+      <Start x="510" y="89"/>
+      <End x="617" y="89"/>
+    </Pipe>
+    <Pipe id="PIPE_289" type="solid" length="86.9" angle="168.0">
+      <Start x="640" y="1019"/>
+      <End x="725" y="1001"/>
+    </Pipe>
+    <Pipe id="PIPE_290" type="solid" length="94.0" angle="0.0">
+      <Start x="180" y="746"/>
+      <End x="274" y="746"/>
+    </Pipe>
+    <Pipe id="PIPE_291" type="solid" length="73.0" angle="0.0">
+      <Start x="106" y="661"/>
+      <End x="179" y="661"/>
+    </Pipe>
+    <Pipe id="PIPE_292" type="solid" length="56.6" angle="135.0">
+      <Start x="890" y="1078"/>
+      <End x="930" y="1038"/>
+    </Pipe>
+    <Pipe id="PIPE_293" type="solid" length="93.0" angle="90.0">
+      <Start x="1889" y="1129"/>
+      <End x="1889" y="1036"/>
+    </Pipe>
+    <Pipe id="PIPE_294" type="solid" length="96.4" angle="5.4">
+      <Start x="796" y="1029"/>
+      <End x="892" y="1038"/>
+    </Pipe>
+    <Pipe id="PIPE_295" type="solid" length="155.1" angle="177.8">
+      <Start x="106" y="656"/>
+      <End x="261" y="650"/>
+    </Pipe>
+    <Pipe id="PIPE_296" type="solid" length="39.0" angle="1.5">
+      <Start x="124" y="607"/>
+      <End x="163" y="608"/>
+    </Pipe>
+    <Pipe id="PIPE_297" type="solid" length="101.0" angle="0.0">
+      <Start x="1020" y="855"/>
+      <End x="1121" y="855"/>
+    </Pipe>
+    <Pipe id="PIPE_298" type="solid" length="48.0" angle="90.0">
+      <Start x="566" y="540"/>
+      <End x="566" y="492"/>
+    </Pipe>
+    <Pipe id="PIPE_299" type="solid" length="48.0" angle="1.2">
+      <Start x="334" y="745"/>
+      <End x="382" y="746"/>
+    </Pipe>
+    <Pipe id="PIPE_300" type="solid" length="45.0" angle="2.5">
+      <Start x="62" y="128"/>
+      <End x="107" y="130"/>
+    </Pipe>
+    <Pipe id="PIPE_301" type="solid" length="126.0" angle="0.0">
+      <Start x="62" y="243"/>
+      <End x="188" y="243"/>
+    </Pipe>
+    <Pipe id="PIPE_302" type="solid" length="104.0" angle="0.6">
+      <Start x="609" y="157"/>
+      <End x="713" y="158"/>
+    </Pipe>
+    <Pipe id="PIPE_303" type="solid" length="49.0" angle="178.8">
+      <Start x="1534" y="1065"/>
+      <End x="1583" y="1064"/>
+    </Pipe>
+    <Pipe id="PIPE_304" type="solid" length="33.1" angle="176.5">
+      <Start x="1796" y="1063"/>
+      <End x="1829" y="1061"/>
+    </Pipe>
+    <Pipe id="PIPE_305" type="solid" length="132.0" angle="179.1">
+      <Start x="275" y="96"/>
+      <End x="407" y="94"/>
+    </Pipe>
+    <Pipe id="PIPE_306" type="solid" length="418.0" angle="90.0">
+      <Start x="502" y="988"/>
+      <End x="502" y="570"/>
+    </Pipe>
+    <Pipe id="PIPE_307" type="solid" length="33.1" angle="174.8">
+      <Start x="612" y="1195"/>
+      <End x="645" y="1192"/>
+    </Pipe>
+    <Pipe id="PIPE_308" type="solid" length="46.1" angle="3.7">
+      <Start x="290" y="970"/>
+      <End x="336" y="973"/>
+    </Pipe>
+    <Pipe id="PIPE_309" type="solid" length="127.0" angle="0.0">
+      <Start x="62" y="238"/>
+      <End x="189" y="238"/>
+    </Pipe>
+    <Pipe id="PIPE_310" type="solid" length="31.1" angle="3.7">
+      <Start x="830" y="1047"/>
+      <End x="861" y="1049"/>
+    </Pipe>
+    <Pipe id="PIPE_311" type="solid" length="51.1" angle="176.6">
+      <Start x="1485" y="1084"/>
+      <End x="1536" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_312" type="solid" length="52.3" angle="173.4">
+      <Start x="925" y="1163"/>
+      <End x="977" y="1157"/>
+    </Pipe>
+    <Pipe id="PIPE_313" type="solid" length="38.0" angle="178.5">
+      <Start x="935" y="1129"/>
+      <End x="973" y="1128"/>
+    </Pipe>
+    <Pipe id="PIPE_314" type="solid" length="96.0" angle="90.6">
+      <Start x="562" y="588"/>
+      <End x="563" y="492"/>
+    </Pipe>
+    <Pipe id="PIPE_315" type="solid" length="46.0" angle="0.0">
+      <Start x="720" y="1089"/>
+      <End x="766" y="1089"/>
+    </Pipe>
+    <Pipe id="PIPE_316" type="solid" length="39.1" angle="4.4">
+      <Start x="613" y="993"/>
+      <End x="652" y="996"/>
+    </Pipe>
+    <Pipe id="PIPE_317" type="solid" length="53.2" angle="174.6">
+      <Start x="1685" y="1103"/>
+      <End x="1738" y="1098"/>
+    </Pipe>
+    <Pipe id="PIPE_318" type="solid" length="140.7" angle="134.1">
+      <Start x="954" y="1132"/>
+      <End x="1052" y="1031"/>
+    </Pipe>
+    <Pipe id="PIPE_319" type="solid" length="47.0" angle="178.8">
+      <Start x="1241" y="950"/>
+      <End x="1288" y="949"/>
+    </Pipe>
+    <Pipe id="PIPE_320" type="solid" length="47.0" angle="2.4">
+      <Start x="1414" y="1074"/>
+      <End x="1461" y="1076"/>
+    </Pipe>
+    <Pipe id="PIPE_321" type="solid" length="60.2" angle="4.8">
+      <Start x="832" y="1035"/>
+      <End x="892" y="1040"/>
+    </Pipe>
+    <Pipe id="PIPE_322" type="solid" length="92.1" angle="176.9">
+      <Start x="563" y="545"/>
+      <End x="655" y="540"/>
+    </Pipe>
+    <Pipe id="PIPE_323" type="solid" length="46.1" angle="3.7">
+      <Start x="1447" y="1089"/>
+      <End x="1493" y="1092"/>
+    </Pipe>
+    <Pipe id="PIPE_324" type="solid" length="144.2" angle="2.8">
+      <Start x="111" y="597"/>
+      <End x="255" y="604"/>
+    </Pipe>
+    <Pipe id="PIPE_325" type="solid" length="92.0" angle="1.9">
+      <Start x="1111" y="768"/>
+      <End x="1203" y="771"/>
+    </Pipe>
+    <Pipe id="PIPE_326" type="solid" length="84.1" angle="2.0">
+      <Start x="1718" y="1106"/>
+      <End x="1802" y="1109"/>
+    </Pipe>
+    <Pipe id="PIPE_327" type="solid" length="139.1" angle="177.9">
+      <Start x="543" y="127"/>
+      <End x="682" y="122"/>
+    </Pipe>
+    <Pipe id="PIPE_328" type="solid" length="116.2" angle="177.0">
+      <Start x="106" y="646"/>
+      <End x="222" y="640"/>
+    </Pipe>
+    <Pipe id="PIPE_329" type="solid" length="95.0" angle="178.2">
+      <Start x="510" y="93"/>
+      <End x="605" y="90"/>
+    </Pipe>
+    <Pipe id="PIPE_330" type="solid" length="63.6" angle="12.7">
+      <Start x="806" y="1066"/>
+      <End x="868" y="1080"/>
+    </Pipe>
+    <Pipe id="PIPE_331" type="solid" length="47.1" angle="176.3">
+      <Start x="85" y="652"/>
+      <End x="132" y="649"/>
+    </Pipe>
+    <Pipe id="PIPE_332" type="solid" length="69.0" angle="0.8">
+      <Start x="597" y="750"/>
+      <End x="666" y="751"/>
+    </Pipe>
+    <Pipe id="PIPE_333" type="solid" length="150.0" angle="119.1">
+      <Start x="374" y="760"/>
+      <End x="447" y="629"/>
+    </Pipe>
+    <Pipe id="PIPE_334" type="solid" length="32.1" angle="174.6">
+      <Start x="1745" y="1067"/>
+      <End x="1777" y="1064"/>
+    </Pipe>
+    <Pipe id="PIPE_335" type="solid" length="41.0" angle="0.0">
+      <Start x="62" y="121"/>
+      <End x="103" y="121"/>
+    </Pipe>
+    <Pipe id="PIPE_336" type="solid" length="141.0" angle="0.0">
+      <Start x="511" y="152"/>
+      <End x="652" y="152"/>
+    </Pipe>
+    <Pipe id="PIPE_337" type="solid" length="65.2" angle="4.4">
+      <Start x="288" y="976"/>
+      <End x="353" y="981"/>
+    </Pipe>
+    <Pipe id="PIPE_338" type="solid" length="41.2" angle="5.6">
+      <Start x="693" y="1072"/>
+      <End x="734" y="1076"/>
+    </Pipe>
+    <Pipe id="PIPE_339" type="solid" length="51.0" angle="15.9">
+      <Start x="528" y="999"/>
+      <End x="577" y="1013"/>
+    </Pipe>
+    <Pipe id="PIPE_340" type="solid" length="83.0" angle="178.6">
+      <Start x="331" y="132"/>
+      <End x="414" y="130"/>
+    </Pipe>
+    <Pipe id="PIPE_341" type="solid" length="68.0" angle="179.2">
+      <Start x="1243" y="955"/>
+      <End x="1311" y="954"/>
+    </Pipe>
+    <Pipe id="PIPE_342" type="solid" length="48.1" angle="133.3">
+      <Start x="370" y="663"/>
+      <End x="403" y="628"/>
+    </Pipe>
+    <Pipe id="PIPE_343" type="solid" length="52.0" angle="0.0">
+      <Start x="63" y="236"/>
+      <End x="115" y="236"/>
+    </Pipe>
+    <Pipe id="PIPE_344" type="solid" length="35.5" angle="9.7">
+      <Start x="613" y="995"/>
+      <End x="648" y="1001"/>
+    </Pipe>
+    <Pipe id="PIPE_345" type="solid" length="60.0" angle="0.0">
+      <Start x="512" y="87"/>
+      <End x="572" y="87"/>
+    </Pipe>
+    <Pipe id="PIPE_346" type="solid" length="30.1" angle="5.7">
+      <Start x="1114" y="1118"/>
+      <End x="1144" y="1121"/>
+    </Pipe>
+    <Pipe id="PIPE_347" type="solid" length="70.7" angle="135.0">
+      <Start x="1097" y="868"/>
+      <End x="1147" y="818"/>
+    </Pipe>
+    <Pipe id="PIPE_348" type="solid" length="71.0" angle="0.8">
+      <Start x="352" y="154"/>
+      <End x="423" y="155"/>
+    </Pipe>
+    <Pipe id="PIPE_349" type="solid" length="105.0" angle="0.0">
+      <Start x="511" y="121"/>
+      <End x="616" y="121"/>
+    </Pipe>
+    <Pipe id="PIPE_350" type="solid" length="91.0" angle="1.9">
+      <Start x="1112" y="771"/>
+      <End x="1203" y="774"/>
+    </Pipe>
+    <Pipe id="PIPE_351" type="solid" length="119.0" angle="179.0">
+      <Start x="62" y="247"/>
+      <End x="181" y="245"/>
+    </Pipe>
+    <Pipe id="PIPE_352" type="solid" length="37.1" angle="176.9">
+      <Start x="449" y="629"/>
+      <End x="486" y="627"/>
+    </Pipe>
+    <Pipe id="PIPE_353" type="solid" length="71.0" angle="179.2">
+      <Start x="547" y="93"/>
+      <End x="618" y="92"/>
+    </Pipe>
+    <Pipe id="PIPE_354" type="solid" length="93.1" angle="176.9">
+      <Start x="133" y="599"/>
+      <End x="226" y="594"/>
+    </Pipe>
+    <Pipe id="PIPE_355" type="solid" length="51.0" angle="0.0">
+      <Start x="64" y="249"/>
+      <End x="115" y="249"/>
+    </Pipe>
+    <Pipe id="PIPE_356" type="solid" length="31.1" angle="3.7">
+      <Start x="1272" y="1131"/>
+      <End x="1303" y="1133"/>
+    </Pipe>
+    <Pipe id="PIPE_357" type="solid" length="70.0" angle="178.4">
+      <Start x="1241" y="939"/>
+      <End x="1311" y="937"/>
+    </Pipe>
+    <Pipe id="PIPE_358" type="solid" length="99.3" angle="4.6">
+      <Start x="793" y="1033"/>
+      <End x="892" y="1041"/>
+    </Pipe>
+    <Pipe id="PIPE_359" type="solid" length="78.0" angle="0.7">
+      <Start x="61" y="93"/>
+      <End x="139" y="94"/>
+    </Pipe>
+    <Pipe id="PIPE_360" type="solid" length="44.3" angle="173.5">
+      <Start x="1166" y="1132"/>
+      <End x="1210" y="1127"/>
+    </Pipe>
+    <Pipe id="PIPE_361" type="solid" length="152.0" angle="0.0">
+      <Start x="268" y="148"/>
+      <End x="420" y="148"/>
+    </Pipe>
+    <Pipe id="PIPE_362" type="solid" length="89.1" angle="1.9">
+      <Start x="230" y="728"/>
+      <End x="319" y="731"/>
+    </Pipe>
+    <Pipe id="PIPE_363" type="solid" length="39.0" angle="0.0">
+      <Start x="1328" y="1068"/>
+      <End x="1367" y="1068"/>
+    </Pipe>
+    <Pipe id="PIPE_364" type="solid" length="56.0" angle="0.0">
+      <Start x="1726" y="1081"/>
+      <End x="1782" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_365" type="solid" length="106.6" angle="174.1">
+      <Start x="1161" y="1138"/>
+      <End x="1267" y="1127"/>
+    </Pipe>
+    <Pipe id="PIPE_366" type="solid" length="63.0" angle="0.0">
+      <Start x="1245" y="956"/>
+      <End x="1308" y="956"/>
+    </Pipe>
+    <Pipe id="PIPE_367" type="solid" length="63.0" angle="1.8">
+      <Start x="1140" y="762"/>
+      <End x="1203" y="764"/>
+    </Pipe>
+    <Pipe id="PIPE_368" type="solid" length="91.9" angle="171.9">
+      <Start x="111" y="613"/>
+      <End x="202" y="600"/>
+    </Pipe>
+    <Pipe id="PIPE_369" type="solid" length="45.0" angle="0.0">
+      <Start x="268" y="239"/>
+      <End x="313" y="239"/>
+    </Pipe>
+    <Pipe id="PIPE_370" type="solid" length="52.1" angle="3.3">
+      <Start x="1151" y="770"/>
+      <End x="1203" y="773"/>
+    </Pipe>
+    <Pipe id="PIPE_371" type="solid" length="112.9" angle="119.7">
+      <Start x="372" y="758"/>
+      <End x="428" y="660"/>
+    </Pipe>
+    <Pipe id="PIPE_372" type="solid" length="118.0" angle="0.0">
+      <Start x="268" y="147"/>
+      <End x="386" y="147"/>
+    </Pipe>
+    <Pipe id="PIPE_373" type="solid" length="31.1" angle="174.5">
+      <Start x="925" y="1160"/>
+      <End x="956" y="1157"/>
+    </Pipe>
+    <Pipe id="PIPE_374" type="solid" length="64.1" angle="10.8">
+      <Start x="653" y="542"/>
+      <End x="716" y="554"/>
+    </Pipe>
+    <Pipe id="PIPE_375" type="solid" length="67.3" angle="5.1">
+      <Start x="1735" y="1097"/>
+      <End x="1802" y="1103"/>
+    </Pipe>
+    <Pipe id="PIPE_376" type="solid" length="51.0" angle="0.0">
+      <Start x="338" y="647"/>
+      <End x="389" y="647"/>
+    </Pipe>
+    <Pipe id="PIPE_377" type="solid" length="33.1" angle="3.5">
+      <Start x="1460" y="1089"/>
+      <End x="1493" y="1091"/>
+    </Pipe>
+    <Pipe id="PIPE_378" type="solid" length="95.0" angle="0.0">
+      <Start x="1114" y="1139"/>
+      <End x="1209" y="1139"/>
+    </Pipe>
+    <Pipe id="PIPE_379" type="solid" length="35.0" angle="90.0">
+      <Start x="708" y="391"/>
+      <End x="708" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_380" type="solid" length="73.0" angle="0.8">
+      <Start x="106" y="658"/>
+      <End x="179" y="659"/>
+    </Pipe>
+    <Pipe id="PIPE_381" type="solid" length="112.0" angle="179.5">
+      <Start x="839" y="355"/>
+      <End x="951" y="354"/>
+    </Pipe>
+    <Pipe id="PIPE_382" type="solid" length="35.0" angle="0.0">
+      <Start x="511" y="242"/>
+      <End x="546" y="242"/>
+    </Pipe>
+    <Pipe id="PIPE_383" type="solid" length="68.1" angle="2.5">
+      <Start x="289" y="975"/>
+      <End x="357" y="978"/>
+    </Pipe>
+    <Pipe id="PIPE_384" type="solid" length="52.1" angle="176.7">
+      <Start x="1251" y="1139"/>
+      <End x="1303" y="1136"/>
+    </Pipe>
+    <Pipe id="PIPE_385" type="solid" length="48.1" angle="176.4">
+      <Start x="1689" y="1056"/>
+      <End x="1737" y="1053"/>
+    </Pipe>
+    <Pipe id="PIPE_386" type="solid" length="147.0" angle="179.2">
+      <Start x="561" y="148"/>
+      <End x="708" y="146"/>
+    </Pipe>
+    <Pipe id="PIPE_387" type="solid" length="38.0" angle="1.5">
+      <Start x="1050" y="768"/>
+      <End x="1088" y="769"/>
+    </Pipe>
+    <Pipe id="PIPE_388" type="solid" length="37.7" angle="148.0">
+      <Start x="925" y="951"/>
+      <End x="957" y="931"/>
+    </Pipe>
+    <Pipe id="PIPE_389" type="solid" length="61.7" angle="114.9">
+      <Start x="986" y="1120"/>
+      <End x="1012" y="1064"/>
+    </Pipe>
+    <Pipe id="PIPE_390" type="solid" length="56.0" angle="90.0">
+      <Start x="47" y="609"/>
+      <End x="47" y="665"/>
+    </Pipe>
+    <Pipe id="PIPE_391" type="solid" length="36.0" angle="0.0">
+      <Start x="511" y="964"/>
+      <End x="547" y="964"/>
+    </Pipe>
+    <Pipe id="PIPE_392" type="solid" length="46.0" angle="88.8">
+      <Start x="780" y="885"/>
+      <End x="781" y="931"/>
+    </Pipe>
+    <Pipe id="PIPE_393" type="solid" length="35.0" angle="90.0">
+      <Start x="705" y="391"/>
+      <End x="705" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_394" type="solid" length="54.0" angle="0.0">
+      <Start x="631" y="129"/>
+      <End x="685" y="129"/>
+    </Pipe>
+    <Pipe id="PIPE_395" type="solid" length="34.1" angle="3.4">
+      <Start x="1685" y="1110"/>
+      <End x="1719" y="1112"/>
+    </Pipe>
+    <Pipe id="PIPE_396" type="solid" length="43.0" angle="90.0">
+      <Start x="776" y="885"/>
+      <End x="776" y="928"/>
+    </Pipe>
+    <Pipe id="PIPE_397" type="solid" length="40.0" angle="0.0">
+      <Start x="726" y="1092"/>
+      <End x="766" y="1092"/>
+    </Pipe>
+    <Pipe id="PIPE_398" type="solid" length="81.1" angle="177.9">
+      <Start x="268" y="99"/>
+      <End x="349" y="96"/>
+    </Pipe>
+    <Pipe id="PIPE_399" type="solid" length="31.1" angle="5.5">
+      <Start x="1272" y="1132"/>
+      <End x="1303" y="1135"/>
+    </Pipe>
+    <Pipe id="PIPE_400" type="solid" length="33.0" angle="1.7">
+      <Start x="695" y="527"/>
+      <End x="728" y="528"/>
+    </Pipe>
+    <Pipe id="PIPE_401" type="solid" length="33.1" angle="176.5">
+      <Start x="516" y="623"/>
+      <End x="549" y="621"/>
+    </Pipe>
+    <Pipe id="PIPE_402" type="solid" length="53.0" angle="1.1">
+      <Start x="268" y="129"/>
+      <End x="321" y="130"/>
+    </Pipe>
+    <Pipe id="PIPE_403" type="solid" length="30.1" angle="3.8">
+      <Start x="133" y="600"/>
+      <End x="163" y="602"/>
+    </Pipe>
+    <Pipe id="PIPE_404" type="solid" length="58.1" angle="3.0">
+      <Start x="1756" y="1064"/>
+      <End x="1814" y="1067"/>
+    </Pipe>
+    <Pipe id="PIPE_405" type="solid" length="157.0" angle="0.0">
+      <Start x="269" y="182"/>
+      <End x="426" y="182"/>
+    </Pipe>
+    <Pipe id="PIPE_406" type="solid" length="30.0" angle="0.0">
+      <Start x="1685" y="1115"/>
+      <End x="1715" y="1115"/>
+    </Pipe>
+    <Pipe id="PIPE_407" type="solid" length="63.0" angle="133.1">
+      <Start x="1097" y="861"/>
+      <End x="1140" y="815"/>
+    </Pipe>
+    <Pipe id="PIPE_408" type="solid" length="47.2" angle="4.9">
+      <Start x="289" y="971"/>
+      <End x="336" y="975"/>
+    </Pipe>
+    <Pipe id="PIPE_409" type="solid" length="46.7" angle="45.0">
+      <Start x="565" y="458"/>
+      <End x="598" y="491"/>
+    </Pipe>
+    <Pipe id="PIPE_410" type="solid" length="30.1" angle="174.3">
+      <Start x="1796" y="1057"/>
+      <End x="1826" y="1054"/>
+    </Pipe>
+    <Pipe id="PIPE_411" type="solid" length="46.0" angle="44.1">
+      <Start x="373" y="597"/>
+      <End x="406" y="629"/>
+    </Pipe>
+    <Pipe id="PIPE_412" type="solid" length="77.3" angle="130.3">
+      <Start x="936" y="1038"/>
+      <End x="986" y="979"/>
+    </Pipe>
+    <Pipe id="PIPE_413" type="solid" length="42.0" angle="0.0">
+      <Start x="1078" y="1036"/>
+      <End x="1120" y="1036"/>
+    </Pipe>
+    <Pipe id="PIPE_414" type="solid" length="96.0" angle="0.0">
+      <Start x="194" y="642"/>
+      <End x="290" y="642"/>
+    </Pipe>
+    <Pipe id="PIPE_415" type="solid" length="64.1" angle="2.7">
+      <Start x="1738" y="1108"/>
+      <End x="1802" y="1111"/>
+    </Pipe>
+    <Pipe id="PIPE_416" type="solid" length="37.1" angle="176.9">
+      <Start x="1689" y="1067"/>
+      <End x="1726" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_417" type="solid" length="38.1" angle="150.1">
+      <Start x="1106" y="872"/>
+      <End x="1139" y="853"/>
+    </Pipe>
+    <Pipe id="PIPE_418" type="solid" length="69.0" angle="0.0">
+      <Start x="340" y="56"/>
+      <End x="409" y="56"/>
+    </Pipe>
+    <Pipe id="PIPE_419" type="solid" length="74.7" angle="15.5">
+      <Start x="799" y="1028"/>
+      <End x="871" y="1048"/>
+    </Pipe>
+    <Pipe id="PIPE_420" type="solid" length="32.1" angle="5.4">
+      <Start x="409" y="980"/>
+      <End x="441" y="983"/>
+    </Pipe>
+    <Pipe id="PIPE_421" type="solid" length="32.0" angle="20.1">
+      <Start x="511" y="951"/>
+      <End x="541" y="962"/>
+    </Pipe>
+    <Pipe id="PIPE_422" type="solid" length="69.3" angle="175.0">
+      <Start x="925" y="1171"/>
+      <End x="994" y="1165"/>
+    </Pipe>
+    <Pipe id="PIPE_423" type="solid" length="47.0" angle="1.2">
+      <Start x="687" y="1076"/>
+      <End x="734" y="1077"/>
+    </Pipe>
+    <Pipe id="PIPE_424" type="solid" length="38.0" angle="0.0">
+      <Start x="294" y="724"/>
+      <End x="332" y="724"/>
+    </Pipe>
+    <Pipe id="PIPE_425" type="solid" length="74.0" angle="90.0">
+      <Start x="615" y="1204"/>
+      <End x="615" y="1130"/>
+    </Pipe>
+    <Pipe id="PIPE_426" type="solid" length="35.0" angle="178.4">
+      <Start x="984" y="1067"/>
+      <End x="1019" y="1066"/>
+    </Pipe>
+    <Pipe id="PIPE_427" type="solid" length="35.0" angle="1.6">
+      <Start x="616" y="749"/>
+      <End x="651" y="750"/>
+    </Pipe>
+    <Pipe id="PIPE_428" type="solid" length="43.0" angle="2.7">
+      <Start x="1759" y="1096"/>
+      <End x="1802" y="1098"/>
+    </Pipe>
+    <Pipe id="PIPE_429" type="solid" length="75.8" angle="171.7">
+      <Start x="180" y="608"/>
+      <End x="255" y="597"/>
+    </Pipe>
+    <Pipe id="PIPE_430" type="solid" length="65.5" angle="7.0">
+      <Start x="1166" y="1128"/>
+      <End x="1231" y="1136"/>
+    </Pipe>
+    <Pipe id="PIPE_431" type="solid" length="50.1" angle="176.6">
+      <Start x="376" y="176"/>
+      <End x="426" y="173"/>
+    </Pipe>
+    <Pipe id="PIPE_432" type="solid" length="35.0" angle="0.0">
+      <Start x="693" y="1073"/>
+      <End x="728" y="1073"/>
+    </Pipe>
+    <Pipe id="PIPE_433" type="solid" length="62.0" angle="90.0">
+      <Start x="966" y="1001"/>
+      <End x="966" y="939"/>
+    </Pipe>
+    <Pipe id="PIPE_434" type="solid" length="57.5" angle="166.9">
+      <Start x="1043" y="1081"/>
+      <End x="1099" y="1068"/>
+    </Pipe>
+    <Pipe id="PIPE_435" type="solid" length="94.8" angle="135.0">
+      <Start x="949" y="1132"/>
+      <End x="1016" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_436" type="solid" length="38.1" angle="177.0">
+      <Start x="705" y="621"/>
+      <End x="743" y="619"/>
+    </Pipe>
+    <Pipe id="PIPE_437" type="solid" length="59.0" angle="0.0">
+      <Start x="268" y="91"/>
+      <End x="327" y="91"/>
+    </Pipe>
+    <Pipe id="PIPE_438" type="solid" length="38.1" angle="4.5">
+      <Start x="613" y="989"/>
+      <End x="651" y="992"/>
+    </Pipe>
+    <Pipe id="PIPE_439" type="solid" length="88.9" angle="163.0">
+      <Start x="668" y="1016"/>
+      <End x="753" y="990"/>
+    </Pipe>
+    <Pipe id="PIPE_440" type="solid" length="65.2" angle="4.4">
+      <Start x="605" y="765"/>
+      <End x="670" y="770"/>
+    </Pipe>
+    <Pipe id="PIPE_441" type="solid" length="49.2" angle="175.3">
+      <Start x="1727" y="1057"/>
+      <End x="1776" y="1053"/>
+    </Pipe>
+    <Pipe id="PIPE_442" type="solid" length="72.3" angle="174.4">
+      <Start x="1757" y="1058"/>
+      <End x="1829" y="1051"/>
+    </Pipe>
+    <Pipe id="PIPE_443" type="solid" length="34.1" angle="3.4">
+      <Start x="221" y="608"/>
+      <End x="255" y="610"/>
+    </Pipe>
+    <Pipe id="PIPE_444" type="solid" length="94.8" angle="135.0">
+      <Start x="950" y="1132"/>
+      <End x="1017" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_445" type="solid" length="36.2" angle="6.3">
+      <Start x="511" y="947"/>
+      <End x="547" y="951"/>
+    </Pipe>
+    <Pipe id="PIPE_446" type="solid" length="32.0" angle="0.0">
+      <Start x="987" y="1070"/>
+      <End x="1019" y="1070"/>
+    </Pipe>
+    <Pipe id="PIPE_447" type="solid" length="38.1" angle="3.0">
+      <Start x="613" y="983"/>
+      <End x="651" y="985"/>
+    </Pipe>
+    <Pipe id="PIPE_448" type="solid" length="44.6" angle="134.1">
+      <Start x="532" y="490"/>
+      <End x="563" y="458"/>
+    </Pipe>
+    <Pipe id="PIPE_449" type="solid" length="37.2" angle="149.3">
+      <Start x="1097" y="865"/>
+      <End x="1129" y="846"/>
+    </Pipe>
+    <Pipe id="PIPE_450" type="solid" length="127.0" angle="0.9">
+      <Start x="62" y="240"/>
+      <End x="189" y="242"/>
+    </Pipe>
+    <Pipe id="PIPE_451" type="solid" length="112.0" angle="0.0">
+      <Start x="272" y="184"/>
+      <End x="384" y="184"/>
+    </Pipe>
+    <Pipe id="PIPE_452" type="solid" length="55.0" angle="0.0">
+      <Start x="1670" y="1081"/>
+      <End x="1725" y="1081"/>
+    </Pipe>
+    <Pipe id="PIPE_453" type="solid" length="58.1" angle="176.1">
+      <Start x="1696" y="1055"/>
+      <End x="1754" y="1051"/>
+    </Pipe>
+    <Pipe id="PIPE_454" type="solid" length="56.0" angle="90.0">
+      <Start x="49" y="590"/>
+      <End x="49" y="646"/>
+    </Pipe>
+    <Pipe id="PIPE_455" type="solid" length="59.0" angle="1.0">
+      <Start x="510" y="216"/>
+      <End x="569" y="217"/>
+    </Pipe>
+    <Pipe id="PIPE_456" type="solid" length="72.0" angle="179.2">
+      <Start x="379" y="132"/>
+      <End x="451" y="131"/>
+    </Pipe>
+    <Pipe id="PIPE_457" type="solid" length="64.0" angle="0.9">
+      <Start x="268" y="151"/>
+      <End x="332" y="152"/>
+    </Pipe>
+    <Pipe id="PIPE_458" type="solid" length="56.0" angle="179.0">
+      <Start x="513" y="212"/>
+      <End x="569" y="211"/>
+    </Pipe>
+    <Pipe id="PIPE_459" type="solid" length="56.3" angle="160.3">
+      <Start x="513" y="565"/>
+      <End x="566" y="546"/>
+    </Pipe>
+    <Pipe id="PIPE_460" type="solid" length="34.1" angle="5.0">
+      <Start x="407" y="982"/>
+      <End x="441" y="985"/>
+    </Pipe>
+    <Pipe id="PIPE_461" type="solid" length="124.3" angle="175.8">
+      <Start x="269" y="181"/>
+      <End x="393" y="172"/>
+    </Pipe>
+    <Pipe id="PIPE_462" type="solid" length="43.0" angle="177.3">
+      <Start x="1735" y="1105"/>
+      <End x="1778" y="1103"/>
+    </Pipe>
+    <Pipe id="PIPE_463" type="solid" length="45.3" angle="135.0">
+      <Start x="709" y="454"/>
+      <End x="741" y="422"/>
+    </Pipe>
+    <Pipe id="PIPE_464" type="solid" length="32.4" angle="8.9">
+      <Start x="577" y="1011"/>
+      <End x="609" y="1016"/>
+    </Pipe>
+    <Pipe id="PIPE_465" type="solid" length="51.0" angle="0.0">
+      <Start x="610" y="73"/>
+      <End x="661" y="73"/>
+    </Pipe>
+    <Pipe id="PIPE_466" type="solid" length="38.0" angle="178.5">
+      <Start x="511" y="960"/>
+      <End x="549" y="959"/>
+    </Pipe>
+    <Pipe id="PIPE_467" type="solid" length="41.0" angle="178.6">
+      <Start x="210" y="641"/>
+      <End x="251" y="640"/>
+    </Pipe>
+    <Pipe id="PIPE_468" type="solid" length="37.1" angle="3.1">
+      <Start x="798" y="1045"/>
+      <End x="835" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_469" type="solid" length="52.0" angle="177.8">
+      <Start x="1685" y="1050"/>
+      <End x="1737" y="1048"/>
+    </Pipe>
+    <Pipe id="PIPE_470" type="solid" length="60.0" angle="1.0">
+      <Start x="268" y="216"/>
+      <End x="328" y="217"/>
+    </Pipe>
+    <Pipe id="PIPE_471" type="solid" length="89.0" angle="1.3">
+      <Start x="110" y="612"/>
+      <End x="199" y="614"/>
+    </Pipe>
+    <Pipe id="PIPE_472" type="solid" length="46.0" angle="134.1">
+      <Start x="952" y="1017"/>
+      <End x="984" y="984"/>
+    </Pipe>
+    <Pipe id="PIPE_473" type="solid" length="33.0" angle="90.0">
+      <Start x="806" y="420"/>
+      <End x="806" y="387"/>
+    </Pipe>
+    <Pipe id="PIPE_474" type="solid" length="178.0" angle="0.0">
+      <Start x="62" y="205"/>
+      <End x="240" y="205"/>
+    </Pipe>
+    <Pipe id="PIPE_475" type="solid" length="38.0" angle="0.0">
+      <Start x="516" y="639"/>
+      <End x="554" y="639"/>
+    </Pipe>
+    <Pipe id="PIPE_476" type="solid" length="50.2" angle="175.4">
+      <Start x="1534" y="1069"/>
+      <End x="1584" y="1065"/>
+    </Pipe>
+    <Pipe id="PIPE_477" type="solid" length="62.5" angle="7.4">
+      <Start x="1166" y="1126"/>
+      <End x="1228" y="1134"/>
+    </Pipe>
+    <Pipe id="PIPE_478" type="solid" length="37.4" angle="15.5">
+      <Start x="513" y="948"/>
+      <End x="549" y="958"/>
+    </Pipe>
+    <Pipe id="PIPE_479" type="solid" length="63.2" angle="4.5">
+      <Start x="288" y="978"/>
+      <End x="351" y="983"/>
+    </Pipe>
+    <Pipe id="PIPE_480" type="solid" length="33.1" angle="176.5">
+      <Start x="1796" y="1058"/>
+      <End x="1829" y="1056"/>
+    </Pipe>
+    <Pipe id="PIPE_481" type="solid" length="37.0" angle="0.0">
+      <Start x="511" y="963"/>
+      <End x="548" y="963"/>
+    </Pipe>
+    <Pipe id="PIPE_482" type="solid" length="53.1" angle="160.2">
+      <Start x="500" y="572"/>
+      <End x="550" y="554"/>
+    </Pipe>
+    <Pipe id="PIPE_483" type="solid" length="88.6" angle="6.5">
+      <Start x="85" y="642"/>
+      <End x="173" y="652"/>
+    </Pipe>
+    <Pipe id="PIPE_484" type="solid" length="38.1" angle="175.5">
+      <Start x="1749" y="1048"/>
+      <End x="1787" y="1045"/>
+    </Pipe>
+    <Pipe id="PIPE_485" type="solid" length="48.1" angle="45.0">
+      <Start x="370" y="598"/>
+      <End x="404" y="632"/>
+    </Pipe>
+    <Pipe id="PIPE_486" type="solid" length="69.0" angle="0.0">
+      <Start x="587" y="54"/>
+      <End x="656" y="54"/>
+    </Pipe>
+    <Pipe id="PIPE_487" type="solid" length="35.1" angle="175.1">
+      <Start x="1800" y="1050"/>
+      <End x="1835" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_488" type="solid" length="42.4" angle="145.6">
+      <Start x="795" y="373"/>
+      <End x="830" y="349"/>
+    </Pipe>
+    <Pipe id="PIPE_489" type="solid" length="112.8" angle="12.8">
+      <Start x="989" y="1072"/>
+      <End x="1099" y="1097"/>
+    </Pipe>
+    <Pipe id="PIPE_490" type="solid" length="34.1" angle="5.0">
+      <Start x="798" y="1036"/>
+      <End x="832" y="1039"/>
+    </Pipe>
+    <Pipe id="PIPE_491" type="solid" length="38.0" angle="178.5">
+      <Start x="511" y="961"/>
+      <End x="549" y="960"/>
+    </Pipe>
+    <Pipe id="PIPE_492" type="solid" length="46.0" angle="2.5">
+      <Start x="797" y="1029"/>
+      <End x="843" y="1031"/>
+    </Pipe>
+    <Pipe id="PIPE_493" type="solid" length="72.0" angle="0.0">
+      <Start x="511" y="146"/>
+      <End x="583" y="146"/>
+    </Pipe>
+    <Pipe id="PIPE_494" type="solid" length="73.2" angle="3.9">
+      <Start x="246" y="733"/>
+      <End x="319" y="738"/>
+    </Pipe>
+    <Pipe id="PIPE_495" type="solid" length="44.6" angle="132.3">
+      <Start x="952" y="1015"/>
+      <End x="982" y="982"/>
+    </Pipe>
+    <Pipe id="PIPE_496" type="solid" length="99.0" angle="178.3">
+      <Start x="511" y="125"/>
+      <End x="610" y="122"/>
+    </Pipe>
+    <Pipe id="PIPE_497" type="solid" length="47.2" angle="148.0">
+      <Start x="941" y="975"/>
+      <End x="981" y="950"/>
+    </Pipe>
+    <Pipe id="PIPE_498" type="solid" length="49.9" angle="147.3">
+      <Start x="1097" y="842"/>
+      <End x="1139" y="815"/>
+    </Pipe>
+    <Pipe id="PIPE_499" type="solid" length="33.0" angle="1.7">
+      <Start x="693" y="530"/>
+      <End x="726" y="531"/>
+    </Pipe>
+    <Pipe id="PIPE_500" type="solid" length="97.1" angle="3.0">
+      <Start x="1022" y="1030"/>
+      <End x="1119" y="1035"/>
+    </Pipe>
+    <Pipe id="PIPE_501" type="solid" length="84.5" angle="26.0">
+      <Start x="1301" y="1061"/>
+      <End x="1377" y="1098"/>
+    </Pipe>
+    <Pipe id="PIPE_502" type="solid" length="38.0" angle="178.5">
+      <Start x="613" y="987"/>
+      <End x="651" y="986"/>
+    </Pipe>
+    <Pipe id="PIPE_503" type="solid" length="112.0" angle="0.0">
+      <Start x="268" y="155"/>
+      <End x="380" y="155"/>
+    </Pipe>
+    <Pipe id="PIPE_504" type="solid" length="128.0" angle="0.0">
+      <Start x="63" y="248"/>
+      <End x="191" y="248"/>
+    </Pipe>
+    <Pipe id="PIPE_505" type="solid" length="121.3" angle="176.2">
+      <Start x="272" y="181"/>
+      <End x="393" y="173"/>
+    </Pipe>
+    <Pipe id="PIPE_506" type="solid" length="125.0" angle="0.0">
+      <Start x="63" y="237"/>
+      <End x="188" y="237"/>
+    </Pipe>
+    <Pipe id="PIPE_507" type="solid" length="92.0" angle="0.0">
+      <Start x="268" y="128"/>
+      <End x="360" y="128"/>
+    </Pipe>
+    <Pipe id="PIPE_508" type="solid" length="61.2" angle="4.7">
+      <Start x="289" y="979"/>
+      <End x="350" y="984"/>
+    </Pipe>
+    <Pipe id="PIPE_509" type="solid" length="38.2" angle="6.0">
+      <Start x="613" y="994"/>
+      <End x="651" y="998"/>
+    </Pipe>
+    <Pipe id="PIPE_510" type="solid" length="54.2" angle="5.3">
+      <Start x="1026" y="1035"/>
+      <End x="1080" y="1040"/>
+    </Pipe>
+    <Pipe id="PIPE_511" type="solid" length="83.1" angle="2.8">
+      <Start x="1111" y="769"/>
+      <End x="1194" y="773"/>
+    </Pipe>
+    <Pipe id="PIPE_512" type="solid" length="43.0" angle="178.7">
+      <Start x="1418" y="1078"/>
+      <End x="1461" y="1077"/>
+    </Pipe>
+    <Pipe id="PIPE_513" type="solid" length="55.8" angle="165.5">
+      <Start x="1029" y="1041"/>
+      <End x="1083" y="1027"/>
+    </Pipe>
+    <Pipe id="PIPE_514" type="solid" length="92.0" angle="1.9">
+      <Start x="228" y="730"/>
+      <End x="320" y="733"/>
+    </Pipe>
+    <Pipe id="PIPE_515" type="solid" length="45.1" angle="3.8">
+      <Start x="794" y="1047"/>
+      <End x="839" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_516" type="solid" length="34.0" angle="90.0">
+      <Start x="476" y="971"/>
+      <End x="476" y="937"/>
+    </Pipe>
+    <Pipe id="PIPE_517" type="solid" length="32.0" angle="0.0">
+      <Start x="697" y="154"/>
+      <End x="729" y="154"/>
+    </Pipe>
+    <Pipe id="PIPE_518" type="solid" length="66.1" angle="176.5">
+      <Start x="131" y="657"/>
+      <End x="197" y="653"/>
+    </Pipe>
+    <Pipe id="PIPE_519" type="solid" length="64.1" angle="2.7">
+      <Start x="1738" y="1099"/>
+      <End x="1802" y="1102"/>
+    </Pipe>
+    <Pipe id="PIPE_520" type="solid" length="34.0" angle="1.7">
+      <Start x="1700" y="1060"/>
+      <End x="1734" y="1061"/>
+    </Pipe>
+    <Pipe id="PIPE_521" type="solid" length="39.0" angle="178.5">
+      <Start x="546" y="584"/>
+      <End x="585" y="583"/>
+    </Pipe>
+    <Pipe id="PIPE_522" type="solid" length="60.1" angle="3.8">
+      <Start x="798" y="1043"/>
+      <End x="858" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_523" type="solid" length="52.5" angle="59.0">
+      <Start x="375" y="55"/>
+      <End x="402" y="100"/>
+    </Pipe>
+    <Pipe id="PIPE_524" type="solid" length="38.0" angle="178.5">
+      <Start x="605" y="540"/>
+      <End x="643" y="539"/>
+    </Pipe>
+    <Pipe id="PIPE_525" type="solid" length="47.0" angle="0.0">
+      <Start x="1164" y="1137"/>
+      <End x="1211" y="1137"/>
+    </Pipe>
+    <Pipe id="PIPE_526" type="solid" length="45.2" angle="18.0">
+      <Start x="500" y="987"/>
+      <End x="543" y="1001"/>
+    </Pipe>
+    <Pipe id="PIPE_527" type="solid" length="34.0" angle="1.7">
+      <Start x="693" y="536"/>
+      <End x="727" y="537"/>
+    </Pipe>
+    <Pipe id="PIPE_528" type="solid" length="61.8" angle="166.0">
+      <Start x="1026" y="1045"/>
+      <End x="1086" y="1030"/>
+    </Pipe>
+    <Pipe id="PIPE_529" type="solid" length="46.0" angle="90.0">
+      <Start x="783" y="885"/>
+      <End x="783" y="931"/>
+    </Pipe>
+    <Pipe id="PIPE_530" type="solid" length="48.0" angle="177.6">
+      <Start x="1718" y="1104"/>
+      <End x="1766" y="1102"/>
+    </Pipe>
+    <Pipe id="PIPE_531" type="solid" length="65.8" angle="133.2">
+      <Start x="1097" y="864"/>
+      <End x="1142" y="816"/>
+    </Pipe>
+    <Pipe id="PIPE_532" type="solid" length="50.0" angle="2.3">
+      <Start x="152" y="604"/>
+      <End x="202" y="606"/>
+    </Pipe>
+    <Pipe id="PIPE_533" type="solid" length="65.0" angle="178.2">
+      <Start x="291" y="968"/>
+      <End x="356" y="966"/>
+    </Pipe>
+    <Pipe id="PIPE_534" type="solid" length="58.0" angle="0.0">
+      <Start x="270" y="213"/>
+      <End x="328" y="213"/>
+    </Pipe>
+    <Pipe id="PIPE_535" type="solid" length="36.1" angle="4.8">
+      <Start x="613" y="997"/>
+      <End x="649" y="1000"/>
+    </Pipe>
+    <Pipe id="PIPE_536" type="solid" length="49.0" angle="163.4">
+      <Start x="684" y="1013"/>
+      <End x="731" y="999"/>
+    </Pipe>
+    <Pipe id="PIPE_537" type="solid" length="74.0" angle="1.5">
+      <Start x="181" y="604"/>
+      <End x="255" y="606"/>
+    </Pipe>
+    <Pipe id="PIPE_538" type="solid" length="34.0" angle="0.0">
+      <Start x="548" y="532"/>
+      <End x="582" y="532"/>
+    </Pipe>
+    <Pipe id="PIPE_539" type="solid" length="57.0" angle="1.0">
+      <Start x="328" y="145"/>
+      <End x="385" y="146"/>
+    </Pipe>
+    <Pipe id="PIPE_540" type="solid" length="91.0" angle="0.0">
+      <Start x="95" y="244"/>
+      <End x="186" y="244"/>
+    </Pipe>
+    <Pipe id="PIPE_541" type="solid" length="38.1" angle="3.0">
+      <Start x="294" y="725"/>
+      <End x="332" y="727"/>
+    </Pipe>
+    <Pipe id="PIPE_542" type="solid" length="112.2" angle="176.9">
+      <Start x="149" y="650"/>
+      <End x="261" y="644"/>
+    </Pipe>
+    <Pipe id="PIPE_543" type="solid" length="67.0" angle="179.1">
+      <Start x="164" y="217"/>
+      <End x="231" y="216"/>
+    </Pipe>
+    <Pipe id="PIPE_544" type="solid" length="40.8" angle="144.0">
+      <Start x="927" y="948"/>
+      <End x="960" y="924"/>
+    </Pipe>
+    <Pipe id="PIPE_545" type="solid" length="40.0" angle="90.0">
+      <Start x="773" y="891"/>
+      <End x="773" y="931"/>
+    </Pipe>
+    <Pipe id="PIPE_546" type="solid" length="33.1" angle="176.5">
+      <Start x="516" y="637"/>
+      <End x="549" y="635"/>
+    </Pipe>
+    <Pipe id="PIPE_547" type="solid" length="41.1" angle="175.8">
+      <Start x="221" y="597"/>
+      <End x="262" y="594"/>
+    </Pipe>
+    <Pipe id="PIPE_548" type="solid" length="34.0" angle="1.7">
+      <Start x="221" y="611"/>
+      <End x="255" y="612"/>
+    </Pipe>
+    <Pipe id="PIPE_549" type="solid" length="37.1" angle="176.9">
+      <Start x="613" y="984"/>
+      <End x="650" y="982"/>
+    </Pipe>
+    <Pipe id="PIPE_550" type="solid" length="40.1" angle="175.7">
+      <Start x="939" y="1128"/>
+      <End x="979" y="1125"/>
+    </Pipe>
+    <Pipe id="PIPE_551" type="solid" length="31.0" angle="178.2">
+      <Start x="1110" y="1126"/>
+      <End x="1141" y="1125"/>
+    </Pipe>
+    <Pipe id="PIPE_552" type="solid" length="33.0" angle="0.0">
+      <Start x="516" y="618"/>
+      <End x="549" y="618"/>
+    </Pipe>
+    <Pipe id="PIPE_553" type="solid" length="53.2" angle="4.3">
+      <Start x="1026" y="1039"/>
+      <End x="1079" y="1043"/>
+    </Pipe>
+    <Pipe id="PIPE_554" type="solid" length="59.9" angle="14.5">
+      <Start x="806" y="1067"/>
+      <End x="864" y="1082"/>
+    </Pipe>
+    <Pipe id="PIPE_555" type="solid" length="71.1" angle="2.4">
+      <Start x="1047" y="1028"/>
+      <End x="1118" y="1031"/>
+    </Pipe>
+    <Pipe id="PIPE_556" type="solid" length="100.0" angle="0.0">
+      <Start x="510" y="96"/>
+      <End x="610" y="96"/>
+    </Pipe>
+    <Pipe id="PIPE_557" type="solid" length="79.1" angle="177.1">
+      <Start x="269" y="175"/>
+      <End x="348" y="171"/>
+    </Pipe>
+    <Pipe id="PIPE_558" type="solid" length="109.2" angle="176.3">
+      <Start x="152" y="653"/>
+      <End x="261" y="646"/>
+    </Pipe>
+    <Pipe id="PIPE_559" type="solid" length="39.0" angle="178.5">
+      <Start x="600" y="155"/>
+      <End x="639" y="154"/>
+    </Pipe>
+    <Pipe id="PIPE_560" type="solid" length="55.7" angle="162.2">
+      <Start x="1254" y="953"/>
+      <End x="1307" y="936"/>
+    </Pipe>
+    <Pipe id="PIPE_561" type="solid" length="34.0" angle="28.1">
+      <Start x="947" y="1163"/>
+      <End x="977" y="1179"/>
+    </Pipe>
+    <Pipe id="PIPE_562" type="solid" length="32.1" angle="176.4">
+      <Start x="613" y="981"/>
+      <End x="645" y="979"/>
+    </Pipe>
+    <Pipe id="PIPE_563" type="solid" length="92.0" angle="1.9">
+      <Start x="1111" y="766"/>
+      <End x="1203" y="769"/>
+    </Pipe>
+    <Pipe id="PIPE_564" type="solid" length="46.0" angle="2.5">
+      <Start x="1050" y="770"/>
+      <End x="1096" y="772"/>
+    </Pipe>
+    <Pipe id="PIPE_565" type="solid" length="35.0" angle="0.0">
+      <Start x="693" y="356"/>
+      <End x="728" y="356"/>
+    </Pipe>
+    <Pipe id="PIPE_566" type="solid" length="33.0" angle="1.7">
+      <Start x="516" y="621"/>
+      <End x="549" y="622"/>
+    </Pipe>
+    <Pipe id="PIPE_567" type="solid" length="46.5" angle="118.2">
+      <Start x="1115" y="890"/>
+      <End x="1137" y="849"/>
+    </Pipe>
+    <Pipe id="PIPE_568" type="solid" length="30.0" angle="0.0">
+      <Start x="1111" y="1122"/>
+      <End x="1141" y="1122"/>
+    </Pipe>
+    <Pipe id="PIPE_569" type="solid" length="44.4" angle="165.7">
+      <Start x="951" y="1179"/>
+      <End x="994" y="1168"/>
+    </Pipe>
+    <Pipe id="PIPE_570" type="solid" length="53.3" angle="173.5">
+      <Start x="925" y="1164"/>
+      <End x="978" y="1158"/>
+    </Pipe>
+    <Pipe id="PIPE_571" type="solid" length="93.3" angle="175.1">
+      <Start x="1685" y="1062"/>
+      <End x="1778" y="1054"/>
+    </Pipe>
+    <Pipe id="PIPE_572" type="solid" length="56.8" angle="116.1">
+      <Start x="893" y="1097"/>
+      <End x="918" y="1046"/>
+    </Pipe>
+    <Pipe id="PIPE_573" type="solid" length="98.0" angle="0.6">
+      <Start x="561" y="157"/>
+      <End x="659" y="158"/>
+    </Pipe>
+    <Pipe id="PIPE_574" type="solid" length="58.0" angle="179.0">
+      <Start x="270" y="208"/>
+      <End x="328" y="207"/>
+    </Pipe>
+    <Pipe id="PIPE_575" type="solid" length="35.0" angle="0.0">
+      <Start x="293" y="209"/>
+      <End x="328" y="209"/>
+    </Pipe>
+    <Pipe id="PIPE_576" type="solid" length="34.1" angle="5.0">
+      <Start x="1685" y="1108"/>
+      <End x="1719" y="1111"/>
+    </Pipe>
+    <Pipe id="PIPE_577" type="solid" length="30.0" angle="0.0">
+      <Start x="1116" y="890"/>
+      <End x="1146" y="890"/>
+    </Pipe>
+    <Pipe id="PIPE_578" type="solid" length="36.1" angle="4.8">
+      <Start x="613" y="988"/>
+      <End x="649" y="991"/>
+    </Pipe>
+    <Pipe id="PIPE_579" type="solid" length="45.3" angle="173.7">
+      <Start x="925" y="1162"/>
+      <End x="970" y="1157"/>
+    </Pipe>
+    <Pipe id="PIPE_580" type="solid" length="68.1" angle="177.5">
+      <Start x="175" y="646"/>
+      <End x="243" y="643"/>
+    </Pipe>
+    <Pipe id="PIPE_581" type="solid" length="51.1" angle="3.4">
+      <Start x="1534" y="1096"/>
+      <End x="1585" y="1099"/>
+    </Pipe>
+    <Pipe id="PIPE_582" type="solid" length="47.0" angle="2.4">
+      <Start x="151" y="600"/>
+      <End x="198" y="602"/>
+    </Pipe>
+    <Pipe id="PIPE_583" type="solid" length="68.0" angle="17.1">
+      <Start x="693" y="550"/>
+      <End x="758" y="570"/>
+    </Pipe>
+    <Pipe id="PIPE_584" type="solid" length="69.0" angle="0.0">
+      <Start x="587" y="57"/>
+      <End x="656" y="57"/>
+    </Pipe>
+    <Pipe id="PIPE_585" type="solid" length="53.2" angle="5.4">
+      <Start x="1026" y="1036"/>
+      <End x="1079" y="1041"/>
+    </Pipe>
+    <Pipe id="PIPE_586" type="solid" length="66.0" angle="0.9">
+      <Start x="231" y="743"/>
+      <End x="297" y="744"/>
+    </Pipe>
+    <Pipe id="PIPE_587" type="solid" length="85.5" angle="174.0">
+      <Start x="1166" y="1133"/>
+      <End x="1251" y="1124"/>
+    </Pipe>
+    <Pipe id="PIPE_588" type="solid" length="30.0" angle="0.0">
+      <Start x="1113" y="756"/>
+      <End x="1143" y="756"/>
+    </Pipe>
+    <Pipe id="PIPE_589" type="solid" length="46.0" angle="1.2">
+      <Start x="94" y="88"/>
+      <End x="140" y="89"/>
+    </Pipe>
+    <Pipe id="PIPE_590" type="solid" length="85.4" angle="115.7">
+      <Start x="1110" y="873"/>
+      <End x="1147" y="796"/>
+    </Pipe>
+    <Pipe id="PIPE_591" type="solid" length="122.1" angle="1.9">
+      <Start x="175" y="736"/>
+      <End x="297" y="740"/>
+    </Pipe>
+    <Pipe id="PIPE_592" type="solid" length="65.2" angle="147.5">
+      <Start x="925" y="984"/>
+      <End x="980" y="949"/>
+    </Pipe>
+    <Pipe id="PIPE_593" type="solid" length="174.0" angle="0.0">
+      <Start x="511" y="131"/>
+      <End x="685" y="131"/>
+    </Pipe>
+    <Pipe id="PIPE_594" type="solid" length="39.0" angle="1.5">
+      <Start x="705" y="629"/>
+      <End x="744" y="630"/>
+    </Pipe>
+    <Pipe id="PIPE_595" type="solid" length="43.9" angle="133.2">
+      <Start x="375" y="661"/>
+      <End x="405" y="629"/>
+    </Pipe>
+    <Pipe id="PIPE_596" type="solid" length="33.0" angle="90.0">
+      <Start x="1097" y="873"/>
+      <End x="1097" y="840"/>
+    </Pipe>
+    <Pipe id="PIPE_597" type="solid" length="62.0" angle="0.0">
+      <Start x="683" y="439"/>
+      <End x="745" y="439"/>
+    </Pipe>
+    <Pipe id="PIPE_598" type="solid" length="37.0" angle="178.5">
+      <Start x="707" y="902"/>
+      <End x="744" y="901"/>
+    </Pipe>
+    <Pipe id="PIPE_599" type="solid" length="118.0" angle="0.0">
+      <Start x="292" y="99"/>
+      <End x="410" y="99"/>
+    </Pipe>
+    <Pipe id="PIPE_600" type="solid" length="33.0" angle="178.3">
+      <Start x="516" y="625"/>
+      <End x="549" y="624"/>
+    </Pipe>
+    <Pipe id="PIPE_601" type="solid" length="92.0" angle="1.2">
+      <Start x="1111" y="764"/>
+      <End x="1203" y="766"/>
+    </Pipe>
+    <Pipe id="PIPE_602" type="solid" length="33.0" angle="178.3">
+      <Start x="1110" y="1128"/>
+      <End x="1143" y="1127"/>
+    </Pipe>
+    <Pipe id="PIPE_603" type="solid" length="35.2" angle="6.5">
+      <Start x="941" y="1034"/>
+      <End x="976" y="1038"/>
+    </Pipe>
+    <Pipe id="PIPE_604" type="solid" length="33.7" angle="12.0">
+      <Start x="986" y="1069"/>
+      <End x="1019" y="1076"/>
+    </Pipe>
+    <Pipe id="PIPE_605" type="solid" length="33.0" angle="0.0">
+      <Start x="1685" y="1113"/>
+      <End x="1718" y="1113"/>
+    </Pipe>
+    <Pipe id="PIPE_606" type="solid" length="62.0" angle="0.9">
+      <Start x="199" y="658"/>
+      <End x="261" y="659"/>
+    </Pipe>
+    <Pipe id="PIPE_607" type="solid" length="50.1" angle="3.4">
+      <Start x="1685" y="1097"/>
+      <End x="1735" y="1100"/>
+    </Pipe>
+    <Pipe id="PIPE_608" type="solid" length="50.0" angle="0.0">
+      <Start x="611" y="75"/>
+      <End x="661" y="75"/>
+    </Pipe>
+    <Pipe id="PIPE_609" type="solid" length="53.9" angle="130.5">
+      <Start x="893" y="1080"/>
+      <End x="928" y="1039"/>
+    </Pipe>
+    <Pipe id="PIPE_610" type="solid" length="53.0" angle="2.2">
+      <Start x="798" y="1040"/>
+      <End x="851" y="1042"/>
+    </Pipe>
+    <Pipe id="PIPE_611" type="solid" length="48.0" angle="178.8">
+      <Start x="1240" y="948"/>
+      <End x="1288" y="947"/>
+    </Pipe>
+    <Pipe id="PIPE_612" type="solid" length="102.2" angle="176.1">
+      <Start x="132" y="659"/>
+      <End x="234" y="652"/>
+    </Pipe>
+    <Pipe id="PIPE_613" type="solid" length="112.0" angle="0.5">
+      <Start x="62" y="246"/>
+      <End x="174" y="247"/>
+    </Pipe>
+    <Pipe id="PIPE_614" type="solid" length="67.2" angle="4.3">
+      <Start x="232" y="733"/>
+      <End x="299" y="738"/>
+    </Pipe>
+    <Pipe id="PIPE_615" type="solid" length="72.1" angle="3.2">
+      <Start x="244" y="731"/>
+      <End x="316" y="735"/>
+    </Pipe>
+    <Pipe id="PIPE_616" type="solid" length="42.0" angle="177.3">
+      <Start x="707" y="918"/>
+      <End x="749" y="916"/>
+    </Pipe>
+    <Pipe id="PIPE_617" type="solid" length="77.0" angle="0.7">
+      <Start x="61" y="91"/>
+      <End x="138" y="92"/>
+    </Pipe>
+    <Pipe id="PIPE_618" type="solid" length="63.0" angle="1.8">
+      <Start x="1140" y="759"/>
+      <End x="1203" y="761"/>
+    </Pipe>
+    <Pipe id="PIPE_619" type="solid" length="57.0" angle="179.0">
+      <Start x="513" y="208"/>
+      <End x="570" y="207"/>
+    </Pipe>
+    <Pipe id="PIPE_620" type="solid" length="69.4" angle="15.0">
+      <Start x="822" y="1029"/>
+      <End x="889" y="1047"/>
+    </Pipe>
+    <Pipe id="PIPE_621" type="solid" length="36.6" angle="125.0">
+      <Start x="398" y="994"/>
+      <End x="419" y="964"/>
+    </Pipe>
+    <Pipe id="PIPE_622" type="solid" length="38.3" angle="15.1">
+      <Start x="511" y="943"/>
+      <End x="548" y="953"/>
+    </Pipe>
+    <Pipe id="PIPE_623" type="solid" length="117.8" angle="120.0">
+      <Start x="387" y="731"/>
+      <End x="446" y="629"/>
+    </Pipe>
+    <Pipe id="PIPE_624" type="solid" length="58.8" angle="162.2">
+      <Start x="700" y="1006"/>
+      <End x="756" y="988"/>
+    </Pipe>
+    <Pipe id="PIPE_625" type="solid" length="141.0" angle="0.0">
+      <Start x="285" y="181"/>
+      <End x="426" y="181"/>
+    </Pipe>
+    <Pipe id="PIPE_626" type="solid" length="62.0" angle="1.8">
+      <Start x="604" y="751"/>
+      <End x="666" y="753"/>
+    </Pipe>
+    <Pipe id="PIPE_627" type="solid" length="130.0" angle="0.9">
+      <Start x="813" y="353"/>
+      <End x="943" y="355"/>
+    </Pipe>
+    <Pipe id="PIPE_628" type="solid" length="37.1" angle="86.9">
+      <Start x="643" y="1133"/>
+      <End x="645" y="1170"/>
+    </Pipe>
+    <Pipe id="PIPE_629" type="solid" length="33.1" angle="3.5">
+      <Start x="1086" y="1031"/>
+      <End x="1119" y="1033"/>
+    </Pipe>
+    <Pipe id="PIPE_630" type="solid" length="35.5" angle="57.7">
+      <Start x="614" y="414"/>
+      <End x="633" y="444"/>
+    </Pipe>
+    <Pipe id="PIPE_631" type="solid" length="31.0" angle="0.0">
+      <Start x="988" y="1098"/>
+      <End x="1019" y="1098"/>
+    </Pipe>
+    <Pipe id="PIPE_632" type="solid" length="43.2" angle="174.7">
+      <Start x="1686" y="1054"/>
+      <End x="1729" y="1050"/>
+    </Pipe>
+    <Pipe id="PIPE_633" type="solid" length="85.0" angle="0.0">
+      <Start x="534" y="145"/>
+      <End x="619" y="145"/>
+    </Pipe>
+    <Pipe id="PIPE_634" type="solid" length="63.0" angle="1.8">
+      <Start x="1140" y="761"/>
+      <End x="1203" y="763"/>
+    </Pipe>
+    <Pipe id="PIPE_635" type="solid" length="38.0" angle="116.6">
+      <Start x="792" y="441"/>
+      <End x="809" y="407"/>
+    </Pipe>
+    <Pipe id="PIPE_636" type="solid" length="48.0" angle="0.0">
+      <Start x="62" y="215"/>
+      <End x="110" y="215"/>
+    </Pipe>
+    <Pipe id="PIPE_637" type="solid" length="69.6" angle="172.6">
+      <Start x="925" y="1169"/>
+      <End x="994" y="1160"/>
+    </Pipe>
+    <Pipe id="PIPE_638" type="solid" length="34.0" angle="90.0">
+      <Start x="1099" y="873"/>
+      <End x="1099" y="839"/>
+    </Pipe>
+  </Pipes>
+  <Texts>
+    <Text id="TXT_001" confidence="0.366">
+      <Content>TOO1</Content>
+      <BoundingBox x="340" y="50" width="80" height="32"/>
+    </Text>
+    <Text id="TXT_002" confidence="0.415">
+      <Content>POQ1</Content>
+      <BoundingBox x="584" y="50" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_003" confidence="0.949">
+      <Content>SERVICE</Content>
+      <BoundingBox x="59" y="84" width="83" height="20"/>
+    </Text>
+    <Text id="TXT_004" confidence="0.636">
+      <Content>STORAGE TANK</Content>
+      <BoundingBox x="265" y="85" width="148" height="20"/>
+    </Text>
+    <Text id="TXT_005" confidence="1.000">
+      <Content>FEED PUMP</Content>
+      <BoundingBox x="507" y="83" width="114" height="20"/>
+    </Text>
+    <Text id="TXT_006" confidence="1.000">
+      <Content>DATA</Content>
+      <BoundingBox x="59" y="117" width="50" height="20"/>
+    </Text>
+    <Text id="TXT_007" confidence="0.795">
+      <Content>DIAMETER: 1000 mm</Content>
+      <BoundingBox x="264" y="117" width="191" height="20"/>
+    </Text>
+    <Text id="TXT_008" confidence="0.800">
+      <Content>FLOW RATE: 5 m3/h</Content>
+      <BoundingBox x="509" y="117" width="180" height="20"/>
+    </Text>
+    <Text id="TXT_009" confidence="0.959">
+      <Content>HEIGHT: 3000 mm</Content>
+      <BoundingBox x="264" y="140" width="164" height="24"/>
+    </Text>
+    <Text id="TXT_010" confidence="0.935">
+      <Content>DIFF PRESSURE: 2.5 bar</Content>
+      <BoundingBox x="508" y="140" width="228" height="24"/>
+    </Text>
+    <Text id="TXT_011" confidence="0.804">
+      <Content>CAPACITY: 2.4 m3</Content>
+      <BoundingBox x="266" y="166" width="164" height="24"/>
+    </Text>
+    <Text id="TXT_012" confidence="0.995">
+      <Content>DESIGN PRESSURE</Content>
+      <BoundingBox x="59" y="201" width="184" height="20"/>
+    </Text>
+    <Text id="TXT_013" confidence="0.910">
+      <Content>10 barg</Content>
+      <BoundingBox x="264" y="199" width="71" height="25"/>
+    </Text>
+    <Text id="TXT_014" confidence="0.924">
+      <Content>10 barg</Content>
+      <BoundingBox x="506" y="198" width="71" height="26"/>
+    </Text>
+    <Text id="TXT_015" confidence="0.839">
+      <Content>DESIGN TEMP:</Content>
+      <BoundingBox x="59" y="233" width="134" height="20"/>
+    </Text>
+    <Text id="TXT_016" confidence="0.410">
+      <Content>50 PC</Content>
+      <BoundingBox x="265" y="233" width="52" height="20"/>
+    </Text>
+    <Text id="TXT_017" confidence="0.524">
+      <Content>50 *C</Content>
+      <BoundingBox x="507" y="233" width="52" height="20"/>
+    </Text>
+    <Text id="TXT_018" confidence="0.940">
+      <Content>SH-</Content>
+      <BoundingBox x="810" y="344" width="38" height="24"/>
+    </Text>
+    <Text id="TXT_019" confidence="1.000">
+      <Content>0011</Content>
+      <BoundingBox x="673" y="411" width="80" height="36"/>
+    </Text>
+    <Text id="TXT_020" confidence="0.993">
+      <Content>N4</Content>
+      <BoundingBox x="542" y="562" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_021" confidence="0.381">
+      <Content>N5</Content>
+      <BoundingBox x="678" y="562" width="50" height="32"/>
+    </Text>
+    <Text id="TXT_022" confidence="0.896">
+      <Content>SOLVENT</Content>
+      <BoundingBox x="105" y="587" width="164" height="36"/>
+    </Text>
+    <Text id="TXT_023" confidence="0.630">
+      <Content>N1</Content>
+      <BoundingBox x="512" y="614" width="46" height="32"/>
+    </Text>
+    <Text id="TXT_024" confidence="0.867">
+      <Content>N2</Content>
+      <BoundingBox x="702" y="606" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_025" confidence="0.950">
+      <Content>FROM UNIT 1</Content>
+      <BoundingBox x="82" y="636" width="216" height="32"/>
+    </Text>
+    <Text id="TXT_026" confidence="0.885">
+      <Content>01-100-PE-N</Content>
+      <BoundingBox x="171" y="719" width="206" height="36"/>
+    </Text>
+    <Text id="TXT_027" confidence="0.322">
+      <Content>Too1</Content>
+      <BoundingBox x="594" y="744" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_028" confidence="0.939">
+      <Content>PA: 6</Content>
+      <BoundingBox x="1048" y="750" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_029" confidence="0.867">
+      <Content>M1</Content>
+      <BoundingBox x="704" y="894" width="50" height="30"/>
+    </Text>
+    <Text id="TXT_030" confidence="0.971">
+      <Content>PI</Content>
+      <BoundingBox x="1258" y="884" width="36" height="30"/>
+    </Text>
+    <Text id="TXT_031" confidence="0.999">
+      <Content>N6</Content>
+      <BoundingBox x="508" y="938" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_032" confidence="1.000">
+      <Content>0013</Content>
+      <BoundingBox x="1238" y="930" width="80" height="32"/>
+    </Text>
+    <Text id="TXT_033" confidence="1.000">
+      <Content>0012</Content>
+      <BoundingBox x="283" y="959" width="85" height="39"/>
+    </Text>
+    <Text id="TXT_034" confidence="1.000">
+      <Content>AL</Content>
+      <BoundingBox x="420" y="974" width="34" height="24"/>
+    </Text>
+    <Text id="TXT_035" confidence="1.000">
+      <Content>N3</Content>
+      <BoundingBox x="610" y="976" width="48" height="32"/>
+    </Text>
+    <Text id="TXT_036" confidence="0.994">
+      <Content>100/50</Content>
+      <BoundingBox x="790" y="1024" width="108" height="32"/>
+    </Text>
+    <Text id="TXT_037" confidence="1.000">
+      <Content>100/50</Content>
+      <BoundingBox x="1018" y="1024" width="108" height="32"/>
+    </Text>
+    <Text id="TXT_038" confidence="1.000">
+      <Content>SOLVENT</Content>
+      <BoundingBox x="1682" y="1042" width="160" height="32"/>
+    </Text>
+    <Text id="TXT_039" confidence="0.663">
+      <Content>TO UNIT 3</Content>
+      <BoundingBox x="1676" y="1090" width="168" height="32"/>
+    </Text>
+    <Text id="TXT_040" confidence="0.828">
+      <Content>02-100-PE-N</Content>
+      <BoundingBox x="1105" y="1113" width="206" height="36"/>
+    </Text>
+    <Text id="TXT_041" confidence="0.898">
+      <Content>POO1</Content>
+      <BoundingBox x="922" y="1154" width="82" height="32"/>
+    </Text>
+    <Text id="TXT_042" confidence="1.000">
+      <Content>barg</Content>
+      <BoundingBox x="1131" y="744" width="81" height="46"/>
+    </Text>
+  </Texts>
+  <Topology/>
+</PIDDocument>
