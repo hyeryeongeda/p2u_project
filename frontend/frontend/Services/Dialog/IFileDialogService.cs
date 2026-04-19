@@ -1,4 +1,4 @@
-namespace frontend.Services.Interfaces;
+namespace frontend.Services.Dialog;
 
 public interface IFileDialogService
 {

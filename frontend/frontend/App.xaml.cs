@@ -1,10 +1,11 @@
 using System.Windows;
-using frontend.Models;
-using frontend.Services;
-using frontend.Services.Interfaces;
-using frontend.ViewModels;
-using frontend.ViewModels.Home;
-using frontend.ViewModels.Upload;
+using frontend.Services.Analysis;
+using frontend.Services.Dialog;
+using frontend.Services.Navigation;
+using frontend.Services.Storage;
+using frontend.State;
+using frontend.ViewModels.Shell;
+using frontend.ViewModels.Workflow;
 
 namespace frontend;
 
@@ -14,13 +15,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        ProjectSession projectSession = new();
+        AppSession appSession = new();
+        ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
-        INavigationService navigationService = new NavigationService();
+        IAnalysisService analysisService = new MockAnalysisService();
+        IResultStorageService resultStorageService = new MockResultStorageService();
+        INavigationService navigationService = new NavigationService(viewModelFactory);
 
-        UploadViewModel uploadViewModel = new(fileDialogService, projectSession);
-        HomeViewModel homeViewModel = new(navigationService, uploadViewModel);
-        MainViewModel mainViewModel = new(navigationService, homeViewModel, uploadViewModel);
+        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService));
+        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
+
+        MainViewModel mainViewModel = new(navigationService, appSession);
 
         MainWindow mainWindow = new()
         {

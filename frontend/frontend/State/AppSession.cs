@@ -1,0 +1,166 @@
+using frontend.Core;
+using frontend.Models;
+
+namespace frontend.State;
+
+public class AppSession : ObservableObject
+{
+    private DrawingFile? _selectedDrawingFile;
+    private WorkflowStep _currentStep = WorkflowStep.Home;
+    private string _statusMessage = "새 작업을 시작할 준비가 되었습니다.";
+    private string _errorMessage = string.Empty;
+    private string _confirmationMessage = string.Empty;
+    private bool _isAnalyzing;
+    private bool _isSaving;
+    private int _analysisProgress;
+    private AnalysisResult? _analysisResult;
+    private SaveResult? _saveResult;
+    private bool _hasUnsavedChanges;
+    private bool _simulateNextAnalysisFailure;
+    private bool _simulateNextSaveFailure;
+
+    public DrawingFile? SelectedDrawingFile
+    {
+        get => _selectedDrawingFile;
+        set
+        {
+            if (SetProperty(ref _selectedDrawingFile, value))
+            {
+                OnPropertyChanged(nameof(SelectedFileSummary));
+            }
+        }
+    }
+
+    public WorkflowStep CurrentStep
+    {
+        get => _currentStep;
+        set
+        {
+            if (SetProperty(ref _currentStep, value))
+            {
+                OnPropertyChanged(nameof(CurrentStepLabel));
+            }
+        }
+    }
+
+    public string CurrentStepLabel => CurrentStep switch
+    {
+        WorkflowStep.Home => "홈",
+        WorkflowStep.Upload => "업로드",
+        WorkflowStep.AnalysisProgress => "분석",
+        WorkflowStep.ResultReview => "검수",
+        WorkflowStep.SaveResult => "저장",
+        _ => "알 수 없음"
+    };
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        set => SetProperty(ref _statusMessage, value);
+    }
+
+    public string ErrorMessage
+    {
+        get => _errorMessage;
+        set => SetProperty(ref _errorMessage, value);
+    }
+
+    public string ConfirmationMessage
+    {
+        get => _confirmationMessage;
+        set => SetProperty(ref _confirmationMessage, value);
+    }
+
+    public bool IsAnalyzing
+    {
+        get => _isAnalyzing;
+        set => SetProperty(ref _isAnalyzing, value);
+    }
+
+    public bool IsSaving
+    {
+        get => _isSaving;
+        set => SetProperty(ref _isSaving, value);
+    }
+
+    public int AnalysisProgress
+    {
+        get => _analysisProgress;
+        set => SetProperty(ref _analysisProgress, value);
+    }
+
+    public AnalysisResult? AnalysisResult
+    {
+        get => _analysisResult;
+        set => SetProperty(ref _analysisResult, value);
+    }
+
+    public SaveResult? SaveResult
+    {
+        get => _saveResult;
+        set => SetProperty(ref _saveResult, value);
+    }
+
+    public bool HasUnsavedChanges
+    {
+        get => _hasUnsavedChanges;
+        set => SetProperty(ref _hasUnsavedChanges, value);
+    }
+
+    public bool SimulateNextAnalysisFailure
+    {
+        get => _simulateNextAnalysisFailure;
+        set => SetProperty(ref _simulateNextAnalysisFailure, value);
+    }
+
+    public bool SimulateNextSaveFailure
+    {
+        get => _simulateNextSaveFailure;
+        set => SetProperty(ref _simulateNextSaveFailure, value);
+    }
+
+    public string SelectedFileSummary =>
+        SelectedDrawingFile is null
+            ? "선택된 도면이 없습니다."
+            : $"{SelectedDrawingFile.FileName} ({SelectedDrawingFile.DisplaySize})";
+
+    public void BeginNewWorkflow()
+    {
+        SelectedDrawingFile = null;
+        ResetResults();
+        CurrentStep = WorkflowStep.Upload;
+        StatusMessage = "도면 파일을 업로드해주세요.";
+        ErrorMessage = string.Empty;
+        ConfirmationMessage = string.Empty;
+    }
+
+    public void PrepareForDrawing(DrawingFile drawingFile)
+    {
+        SelectedDrawingFile = drawingFile;
+        ResetResults();
+        CurrentStep = WorkflowStep.Upload;
+        StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다.";
+        ErrorMessage = string.Empty;
+        ConfirmationMessage = string.Empty;
+    }
+
+    public void ClearDrawingSelection()
+    {
+        SelectedDrawingFile = null;
+        ResetResults();
+        CurrentStep = WorkflowStep.Upload;
+        StatusMessage = "선택된 파일을 제거했습니다.";
+        ErrorMessage = string.Empty;
+        ConfirmationMessage = string.Empty;
+    }
+
+    public void ResetResults()
+    {
+        IsAnalyzing = false;
+        IsSaving = false;
+        AnalysisProgress = 0;
+        AnalysisResult = null;
+        SaveResult = null;
+        HasUnsavedChanges = false;
+    }
+}

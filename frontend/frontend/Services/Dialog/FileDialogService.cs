@@ -1,7 +1,6 @@
 using Microsoft.Win32;
-using frontend.Services.Interfaces;
 
-namespace frontend.Services;
+namespace frontend.Services.Dialog;
 
 public class FileDialogService : IFileDialogService
 {
