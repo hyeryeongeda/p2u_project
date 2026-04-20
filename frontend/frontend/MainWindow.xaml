@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="FRONT"
+        Title="도면 워크플로 셸"
         Width="1200"
         Height="720"
         MinWidth="960"
@@ -15,7 +15,7 @@
             <Setter Property="Margin" Value="0,0,0,12" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Background" Value="#1F3552" />
+            <Setter Property="Background" Value="#17324D" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="15" />
@@ -34,49 +34,103 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#2B4A70" />
+                    <Setter Property="Background" Value="#24496F" />
                 </Trigger>
                 <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#15273C" />
+                    <Setter Property="Background" Value="#102336" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource MenuButtonStyle}">
+            <Setter Property="Background" Value="#2E5C56" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#38746B" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="#22453F" />
                 </Trigger>
             </Style.Triggers>
         </Style>
     </Window.Resources>
 
-    <Grid Background="#EEF2F7">
+    <Grid Background="#EAF0F5">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="280" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Background="#132238"
-                Padding="24">
+        <Border Background="#122236"
+                Padding="24,28">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top"
                             Margin="0,0,0,32">
-                    <TextBlock Text="FRONT"
+                    <TextBlock Text="도면"
                                FontSize="28"
                                FontWeight="Bold"
                                Foreground="White" />
-                    <TextBlock Text="MVVM Shell"
+                    <TextBlock Text="Workflow Shell"
                                Margin="0,6,0,0"
                                Foreground="#B5C4D6" />
                 </StackPanel>
 
-                <StackPanel VerticalAlignment="Top">
-                    <Button Content="Home"
+                <StackPanel DockPanel.Dock="Top"
+                            VerticalAlignment="Top">
+                    <Button Content="홈"
                             Command="{Binding NavigateHomeCommand}"
                             Style="{StaticResource MenuButtonStyle}" />
-                    <Button Content="Upload"
+                    <Button Content="업로드"
                             Command="{Binding NavigateUploadCommand}"
                             Style="{StaticResource MenuButtonStyle}" />
+                    <Button Content="뒤로가기"
+                            Command="{Binding GoBackCommand}"
+                            Style="{StaticResource SubtleButtonStyle}" />
                 </StackPanel>
+
+                <Border Padding="18"
+                        Background="#1B3048"
+                        CornerRadius="16">
+                    <StackPanel>
+                        <TextBlock Text="현재 세션"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="White" />
+                        <TextBlock Margin="0,16,0,0"
+                                   Text="단계"
+                                   FontSize="12"
+                                   Foreground="#9FB2C8" />
+                        <TextBlock Margin="0,4,0,0"
+                                   Text="{Binding CurrentStepLabel}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="White" />
+                        <TextBlock Margin="0,18,0,0"
+                                   Text="선택 파일"
+                                   FontSize="12"
+                                   Foreground="#9FB2C8" />
+                        <TextBlock Margin="0,4,0,0"
+                                   Text="{Binding SelectedFileSummary}"
+                                   FontSize="13"
+                                   Foreground="#E6EDF5"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Margin="0,18,0,0"
+                                   Text="상태"
+                                   FontSize="12"
+                                   Foreground="#9FB2C8" />
+                        <TextBlock Margin="0,4,0,0"
+                                   Text="{Binding StatusMessage}"
+                                   FontSize="13"
+                                   Foreground="#DDE7F1"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
             </DockPanel>
         </Border>
 
         <Border Grid.Column="1"
                 Margin="24"
-                Padding="24"
+                Padding="28"
                 Background="White"
                 CornerRadius="18">
             <ContentControl Content="{Binding CurrentViewModel}" />
