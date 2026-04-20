@@ -1,0 +1,25 @@
+services:
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://ssafy:ssafy@db:5432/mydb
+    volumes:
+      - ./api:/app   # 코드 수정 시 재빌드 없이 반영
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ssafy
+      POSTGRES_USER: ssafy
+      POSTGRES_DB: mydb
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # 데이터 영속화
+
+volumes:
+  postgres_data:
