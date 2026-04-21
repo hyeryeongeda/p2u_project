@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="LightPanelCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource LightPanelBrush}" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <Style x:Key="HeroPanelCardStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource LightPanelCardStyle}">
+        <Setter Property="CornerRadius" Value="18" />
+    </Style>
+
+    <Style x:Key="SurfaceCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <Style x:Key="LargeSurfaceCardStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource SurfaceCardStyle}">
+        <Setter Property="CornerRadius" Value="18" />
+    </Style>
+
+    <Style x:Key="CompactSurfaceCardStyle" TargetType="{x:Type Border}" BasedOn="{StaticResource SurfaceCardStyle}">
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <Style x:Key="SoftCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <Style x:Key="AccentPanelCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource AccentPanelBrush}" />
+        <Setter Property="CornerRadius" Value="12" />
+    </Style>
+
+    <Style x:Key="ShellSessionCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource ShellPanelBrush}" />
+        <Setter Property="CornerRadius" Value="16" />
+    </Style>
+
+    <Style x:Key="ShellContentCardStyle" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="CornerRadius" Value="18" />
+    </Style>
+</ResourceDictionary>

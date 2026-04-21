@@ -10,119 +10,54 @@
         MinWidth="960"
         MinHeight="600"
         WindowStartupLocation="CenterScreen">
-    <Window.Resources>
-        <Style x:Key="MenuButtonStyle" TargetType="Button">
-            <Setter Property="Margin" Value="0,0,0,12" />
-            <Setter Property="Padding" Value="16,12" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Background" Value="#17324D" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="10">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#24496F" />
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#102336" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="SubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource MenuButtonStyle}">
-            <Setter Property="Background" Value="#2E5C56" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#38746B" />
-                </Trigger>
-                <Trigger Property="IsPressed" Value="True">
-                    <Setter Property="Background" Value="#22453F" />
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-    </Window.Resources>
-
-    <Grid Background="#EAF0F5">
+    <Grid Background="{StaticResource AppBackgroundBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="280" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Background="#122236"
+        <Border Background="{StaticResource ShellBackgroundBrush}"
                 Padding="24,28">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top"
                             Margin="0,0,0,32">
                     <TextBlock Text="도면"
-                               FontSize="28"
-                               FontWeight="Bold"
-                               Foreground="White" />
+                               Style="{StaticResource ShellTitleTextStyle}" />
                     <TextBlock Text="Workflow Shell"
-                               Margin="0,6,0,0"
-                               Foreground="#B5C4D6" />
+                               Style="{StaticResource ShellSubtitleTextStyle}" />
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Top"
                             VerticalAlignment="Top">
                     <Button Content="홈"
                             Command="{Binding NavigateHomeCommand}"
-                            Style="{StaticResource MenuButtonStyle}" />
+                            Style="{StaticResource ShellMenuButtonStyle}" />
                     <Button Content="업로드"
                             Command="{Binding NavigateUploadCommand}"
-                            Style="{StaticResource MenuButtonStyle}" />
+                            Style="{StaticResource ShellMenuButtonStyle}" />
                     <Button Content="뒤로가기"
                             Command="{Binding GoBackCommand}"
-                            Style="{StaticResource SubtleButtonStyle}" />
+                            Style="{StaticResource ShellSubtleButtonStyle}" />
                 </StackPanel>
 
                 <Border Padding="18"
-                        Background="#1B3048"
-                        CornerRadius="16">
+                        Style="{StaticResource ShellSessionCardStyle}">
                     <StackPanel>
                         <TextBlock Text="현재 세션"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   Foreground="White" />
-                        <TextBlock Margin="0,16,0,0"
-                                   Text="단계"
-                                   FontSize="12"
-                                   Foreground="#9FB2C8" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding CurrentStepLabel}"
-                                   FontSize="18"
-                                   FontWeight="SemiBold"
-                                   Foreground="White" />
-                        <TextBlock Margin="0,18,0,0"
-                                   Text="선택 파일"
-                                   FontSize="12"
-                                   Foreground="#9FB2C8" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding SelectedFileSummary}"
-                                   FontSize="13"
-                                   Foreground="#E6EDF5"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Margin="0,18,0,0"
-                                   Text="상태"
-                                   FontSize="12"
-                                   Foreground="#9FB2C8" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding StatusMessage}"
-                                   FontSize="13"
-                                   Foreground="#DDE7F1"
-                                   TextWrapping="Wrap" />
+                                   Style="{StaticResource ShellPanelTitleTextStyle}" />
+                        <TextBlock Text="단계"
+                                   Style="{StaticResource ShellPanelFirstLabelTextStyle}" />
+                        <TextBlock Text="{Binding CurrentStepLabel}"
+                                   Style="{StaticResource ShellPanelCurrentStepTextStyle}" />
+                        <TextBlock Text="선택 파일"
+                                   Style="{StaticResource ShellPanelLabelTextStyle}" />
+                        <TextBlock Text="{Binding SelectedFileSummary}"
+                                   Foreground="{StaticResource ShellStrongTextBrush}"
+                                   Style="{StaticResource ShellPanelValueTextStyle}" />
+                        <TextBlock Text="상태"
+                                   Style="{StaticResource ShellPanelLabelTextStyle}" />
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Style="{StaticResource ShellPanelValueTextStyle}" />
                     </StackPanel>
                 </Border>
             </DockPanel>
@@ -131,8 +66,7 @@
         <Border Grid.Column="1"
                 Margin="24"
                 Padding="28"
-                Background="White"
-                CornerRadius="18">
+                Style="{StaticResource ShellContentCardStyle}">
             <ContentControl Content="{Binding CurrentViewModel}" />
         </Border>
     </Grid>

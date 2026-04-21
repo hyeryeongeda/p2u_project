@@ -1,0 +1,43 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WhiteBrush" Color="{StaticResource WhiteColor}" />
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
+    <SolidColorBrush x:Key="ShellBackgroundBrush" Color="{StaticResource ShellBackgroundColor}" />
+    <SolidColorBrush x:Key="ShellPanelBrush" Color="{StaticResource ShellPanelColor}" />
+    <SolidColorBrush x:Key="ShellSubtitleBrush" Color="{StaticResource ShellSubtitleColor}" />
+    <SolidColorBrush x:Key="ShellLabelBrush" Color="{StaticResource ShellLabelColor}" />
+    <SolidColorBrush x:Key="ShellStrongTextBrush" Color="{StaticResource ShellStrongTextColor}" />
+    <SolidColorBrush x:Key="ShellBodyTextBrush" Color="{StaticResource ShellBodyTextColor}" />
+
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+    <SolidColorBrush x:Key="BodyTextBrush" Color="{StaticResource BodyTextColor}" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+    <SolidColorBrush x:Key="LabelTextBrush" Color="{StaticResource LabelTextColor}" />
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="{StaticResource SubtleTextColor}" />
+    <SolidColorBrush x:Key="SoftTextBrush" Color="{StaticResource SoftTextColor}" />
+    <SolidColorBrush x:Key="CheckboxTextBrush" Color="{StaticResource CheckboxTextColor}" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SuccessDarkBrush" Color="{StaticResource SuccessDarkColor}" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+
+    <SolidColorBrush x:Key="LightPanelBrush" Color="{StaticResource LightPanelColor}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="SoftSurfaceBrush" Color="{StaticResource SoftSurfaceColor}" />
+    <SolidColorBrush x:Key="AccentPanelBrush" Color="{StaticResource AccentPanelColor}" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}" />
+
+    <SolidColorBrush x:Key="NavyActionBrush" Color="{StaticResource NavyActionColor}" />
+    <SolidColorBrush x:Key="MenuActionBrush" Color="{StaticResource MenuActionColor}" />
+    <SolidColorBrush x:Key="MenuActionHoverBrush" Color="{StaticResource MenuActionHoverColor}" />
+    <SolidColorBrush x:Key="MenuActionPressedBrush" Color="{StaticResource MenuActionPressedColor}" />
+    <SolidColorBrush x:Key="ShellSubtleActionBrush" Color="{StaticResource ShellSubtleActionColor}" />
+    <SolidColorBrush x:Key="ShellSubtleActionHoverBrush" Color="{StaticResource ShellSubtleActionHoverColor}" />
+    <SolidColorBrush x:Key="ShellSubtleActionPressedBrush" Color="{StaticResource ShellSubtleActionPressedColor}" />
+    <SolidColorBrush x:Key="AccentActionBrush" Color="{StaticResource AccentActionColor}" />
+    <SolidColorBrush x:Key="NeutralActionBrush" Color="{StaticResource NeutralActionColor}" />
+    <SolidColorBrush x:Key="SecondaryActionBrush" Color="{StaticResource SecondaryActionColor}" />
+    <SolidColorBrush x:Key="SecondaryActionTextBrush" Color="{StaticResource SecondaryActionTextColor}" />
+</ResourceDictionary>
