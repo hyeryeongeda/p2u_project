@@ -1,0 +1,19 @@
+<UserControl x:Class="frontend.Components.Common.InfoField"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="60"
+             d:DesignWidth="220">
+    <StackPanel>
+        <TextBlock Text="{Binding Label, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Style="{StaticResource FieldLabelTextStyle}" />
+        <TextBlock Margin="0,6,0,0"
+                   Text="{Binding Value, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   FontSize="{Binding ValueFontSize, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   FontWeight="{Binding ValueFontWeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   Foreground="{Binding ValueForeground, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   TextWrapping="{Binding ValueTextWrapping, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    </StackPanel>
+</UserControl>

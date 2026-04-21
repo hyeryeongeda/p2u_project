@@ -17,29 +17,22 @@
 
         <StackPanel Grid.Row="0">
             <TextBlock Text="{Binding Title}"
-                       FontSize="30"
-                       FontWeight="Bold"
-                       Foreground="#132238" />
-            <TextBlock Margin="0,12,0,0"
-                       Text="더미 분석 서비스를 사용해 진행률과 결과 데이터를 생성합니다."
-                       FontSize="15"
-                       Foreground="#4E6076"
-                       TextWrapping="Wrap" />
+                       Style="{StaticResource PageTitleTextStyle}" />
+            <TextBlock Text="더미 분석 서비스를 사용해 진행률과 결과 데이터를 생성합니다."
+                       Style="{StaticResource PageDescriptionTextStyle}" />
         </StackPanel>
 
         <Border Grid.Row="2"
                 Padding="24"
-                Background="#F7F9FC"
-                CornerRadius="16">
+                Style="{StaticResource LightPanelCardStyle}">
             <StackPanel>
                 <TextBlock Text="현재 상태"
-                           FontSize="14"
                            FontWeight="SemiBold"
-                           Foreground="#132238" />
+                           Style="{StaticResource BodyTextStyle}" />
                 <TextBlock Margin="0,10,0,0"
                            Text="{Binding StatusMessage}"
                            FontSize="16"
-                           Foreground="#29435C"
+                           Foreground="{StaticResource BodyTextBrush}"
                            TextWrapping="Wrap" />
                 <ProgressBar Margin="0,20,0,0"
                              Height="18"
@@ -48,44 +41,26 @@
                              Value="{Binding AnalysisProgress}" />
                 <TextBlock Margin="0,10,0,0"
                            Text="{Binding AnalysisProgress, StringFormat=진행률: {0}%}"
-                           FontSize="14"
-                           Foreground="#29435C" />
+                           Style="{StaticResource BodyTextStyle}" />
                 <TextBlock Margin="0,14,0,0"
                            Text="{Binding ErrorMessage}"
-                           FontSize="14"
-                           Foreground="#B13A3A"
-                           TextWrapping="Wrap" />
+                           Style="{StaticResource ErrorTextStyle}" />
             </StackPanel>
         </Border>
 
         <WrapPanel Grid.Row="4">
             <Button Width="120"
-                    Margin="0,0,12,12"
-                    Padding="14,10"
-                    Background="#285A73"
-                    BorderThickness="0"
                     Command="{Binding RetryCommand}"
                     Content="재시도"
-                    Cursor="Hand"
-                    Foreground="White" />
+                    Style="{StaticResource AccentActionButtonStyle}" />
             <Button Width="120"
-                    Margin="0,0,12,12"
-                    Padding="14,10"
-                    Background="#6B7A89"
-                    BorderThickness="0"
                     Command="{Binding CancelCommand}"
                     Content="취소"
-                    Cursor="Hand"
-                    Foreground="White" />
+                    Style="{StaticResource NeutralActionButtonStyle}" />
             <Button Width="140"
-                    Margin="0,0,12,12"
-                    Padding="14,10"
-                    Background="#1E7A5A"
-                    BorderThickness="0"
                     Command="{Binding ViewResultCommand}"
                     Content="결과 보기"
-                    Cursor="Hand"
-                    Foreground="White" />
+                    Style="{StaticResource PrimaryActionButtonStyle}" />
         </WrapPanel>
     </Grid>
 </UserControl>

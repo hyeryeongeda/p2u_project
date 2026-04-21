@@ -8,24 +8,34 @@
              xmlns:reviewViews="clr-namespace:frontend.Views.ResultReview"
              xmlns:saveViews="clr-namespace:frontend.Views.SaveResult">
     <Application.Resources>
-        <DataTemplate DataType="{x:Type workflowViewModels:HomeViewModel}">
-            <homeViews:HomeView />
-        </DataTemplate>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Colors.xaml" />
+                <ResourceDictionary Source="Resources/Brushes.xaml" />
+                <ResourceDictionary Source="Styles/Typography.xaml" />
+                <ResourceDictionary Source="Styles/Buttons.xaml" />
+                <ResourceDictionary Source="Styles/Cards.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <DataTemplate DataType="{x:Type workflowViewModels:UploadViewModel}">
-            <uploadViews:UploadView />
-        </DataTemplate>
+            <DataTemplate DataType="{x:Type workflowViewModels:HomeViewModel}">
+                <homeViews:HomeView />
+            </DataTemplate>
 
-        <DataTemplate DataType="{x:Type workflowViewModels:AnalysisProgressViewModel}">
-            <analysisViews:AnalysisProgressView />
-        </DataTemplate>
+            <DataTemplate DataType="{x:Type workflowViewModels:UploadViewModel}">
+                <uploadViews:UploadView />
+            </DataTemplate>
 
-        <DataTemplate DataType="{x:Type workflowViewModels:ResultReviewViewModel}">
-            <reviewViews:ResultReviewView />
-        </DataTemplate>
+            <DataTemplate DataType="{x:Type workflowViewModels:AnalysisProgressViewModel}">
+                <analysisViews:AnalysisProgressView />
+            </DataTemplate>
 
-        <DataTemplate DataType="{x:Type workflowViewModels:SaveResultViewModel}">
-            <saveViews:SaveResultView />
-        </DataTemplate>
+            <DataTemplate DataType="{x:Type workflowViewModels:ResultReviewViewModel}">
+                <reviewViews:ResultReviewView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type workflowViewModels:SaveResultViewModel}">
+                <saveViews:SaveResultView />
+            </DataTemplate>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
