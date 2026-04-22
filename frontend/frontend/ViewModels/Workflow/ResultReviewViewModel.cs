@@ -8,6 +8,7 @@ using frontend.Core;
 using frontend.Models;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Diagram;
 
 namespace frontend.ViewModels.Workflow;
 
@@ -15,6 +16,7 @@ public class ResultReviewViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
     private ReviewIssue? _selectedIssue;
+    private DiagramRendererViewModel? _diagramRenderer;
 
     public ResultReviewViewModel(AppSession session, INavigationService navigationService)
         : base(session)
@@ -24,7 +26,7 @@ public class ResultReviewViewModel : ViewModelBase
         BackCommand = new RelayCommand(GoBack);
     }
 
-    public string Summary => Session.AnalysisResult?.Summary ?? "검토할 분석 결과가 없습니다.";
+    public string Summary => Session.AnalysisResult?.Summary ?? "No analysis result is available.";
 
     public IReadOnlyList<ReviewIssue> ReviewIssues => Session.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
 
@@ -44,11 +46,19 @@ public class ResultReviewViewModel : ViewModelBase
 
     public IReadOnlyList<string> ReflectedElements => Session.AnalysisResult?.ReflectedElements ?? Array.Empty<string>();
 
-    public string GeneratedDrawingSummary => Session.AnalysisResult?.GeneratedDrawingSummary ?? "생성 결과가 아직 없습니다.";
+    public string GeneratedDrawingSummary => Session.AnalysisResult?.GeneratedDrawingSummary ?? "No renderer summary is available yet.";
 
-    public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? "분석이 완료되면 생성 결과 시각화 확장 영역이 준비됩니다.";
+    public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? "The automatic renderer is waiting for a scene graph.";
 
     public string StatusMessage => Session.StatusMessage;
+
+    public DiagramRendererViewModel? DiagramRenderer
+    {
+        get => _diagramRenderer;
+        private set => SetProperty(ref _diagramRenderer, value);
+    }
+
+    public bool HasDiagramRenderer => DiagramRenderer is not null;
 
     public ReviewIssue? SelectedIssue
     {
@@ -66,12 +76,14 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (Session.AnalysisResult is null)
         {
-            Session.StatusMessage = "검토할 결과가 없습니다. 분석을 먼저 완료해주세요.";
-            Session.ErrorMessage = "분석 결과가 존재하지 않습니다.";
+            Session.StatusMessage = "No analysis result is available. Run analysis first.";
+            Session.ErrorMessage = "Analysis result is missing.";
+            RefreshDiagramRenderer();
             return;
         }
 
-        Session.StatusMessage = "분석 결과를 검수하고 저장 단계로 이동할 수 있습니다.";
+        RefreshDiagramRenderer();
+        Session.StatusMessage = "The automatic result diagram is ready for review.";
         Session.ErrorMessage = string.Empty;
         SelectedIssue ??= ReviewIssues.FirstOrDefault();
     }
@@ -91,6 +103,8 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(ReflectedElements));
             OnPropertyChanged(nameof(GeneratedDrawingSummary));
             OnPropertyChanged(nameof(VisualizationHint));
+            RefreshDiagramRenderer();
+            OnPropertyChanged(nameof(HasDiagramRenderer));
             SelectedIssue = ReviewIssues.FirstOrDefault();
             ((RelayCommand)NavigateToSaveCommand).RaiseCanExecuteChanged();
         }
@@ -121,5 +135,13 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         _navigationService.NavigateTo<AnalysisProgressViewModel>();
+    }
+
+    private void RefreshDiagramRenderer()
+    {
+        DiagramRenderer = Session.AnalysisResult?.DiagramScene is { } scene
+            ? new DiagramRendererViewModel(scene)
+            : null;
+        OnPropertyChanged(nameof(HasDiagramRenderer));
     }
 }

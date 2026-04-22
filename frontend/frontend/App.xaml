@@ -1,6 +1,8 @@
 <Application x:Class="frontend.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diagramViewModels="clr-namespace:frontend.ViewModels.Diagram"
+             xmlns:diagramViews="clr-namespace:frontend.Views.Diagram"
              xmlns:workflowViewModels="clr-namespace:frontend.ViewModels.Workflow"
              xmlns:homeViews="clr-namespace:frontend.Views.Home"
              xmlns:uploadViews="clr-namespace:frontend.Views.Upload"
@@ -27,6 +29,10 @@
 
             <DataTemplate DataType="{x:Type workflowViewModels:AnalysisProgressViewModel}">
                 <analysisViews:AnalysisProgressView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type diagramViewModels:DiagramRendererViewModel}">
+                <diagramViews:DiagramCanvasView />
             </DataTemplate>
 
             <DataTemplate DataType="{x:Type workflowViewModels:ResultReviewViewModel}">

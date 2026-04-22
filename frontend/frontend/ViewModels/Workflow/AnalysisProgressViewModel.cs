@@ -33,7 +33,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         ViewResultCommand = new RelayCommand(OpenResultReview, () => Session.AnalysisResult is not null && !Session.IsAnalyzing);
     }
 
-    public string Title => "분석 진행";
+    public string Title => "Analysis Progress";
 
     public int AnalysisProgress => Session.AnalysisProgress;
 
@@ -57,8 +57,8 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         if (Session.SelectedDrawingFile is null)
         {
-            Session.StatusMessage = "분석할 파일이 없습니다. 업로드 화면으로 돌아가주세요.";
-            Session.ErrorMessage = "선택된 도면 파일이 없습니다.";
+            Session.StatusMessage = "No drawing file is selected. Go back to upload first.";
+            Session.ErrorMessage = "Selected drawing file is missing.";
             return;
         }
 
@@ -97,9 +97,11 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         if (Session.SelectedDrawingFile is null)
         {
-            Session.ErrorMessage = "분석할 도면 파일이 없습니다.";
+            Session.ErrorMessage = "Selected drawing file is missing.";
             return;
         }
+
+        bool navigateToResult = false;
 
         _analysisCancellationTokenSource?.Cancel();
         _analysisCancellationTokenSource?.Dispose();
@@ -110,7 +112,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         Session.ResetResults();
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
         Session.IsAnalyzing = true;
-        Session.StatusMessage = "분석을 시작합니다.";
+        Session.StatusMessage = "Analysis started.";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
 
@@ -124,13 +126,14 @@ public class AnalysisProgressViewModel : ViewModelBase
 
             Session.AnalysisResult = analysisResult;
             Session.AnalysisProgress = 100;
-            Session.StatusMessage = "분석이 완료되었습니다. 결과를 검수해주세요.";
-            Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검수 필요 항목이 생성되었습니다.";
+            Session.StatusMessage = "Analysis completed. Opening the automatic result view.";
+            Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count} review issues were generated.";
             Session.HasUnsavedChanges = true;
+            navigateToResult = analysisResult.DiagramScene is not null;
         }
         catch (OperationCanceledException)
         {
-            Session.StatusMessage = "분석이 취소되었습니다. 업로드 단계로 돌아갑니다.";
+            Session.StatusMessage = "Analysis was canceled. Returning to upload.";
             Session.ErrorMessage = string.Empty;
             Session.CurrentStep = WorkflowStep.Upload;
 
@@ -146,7 +149,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         catch (Exception ex)
         {
             Session.AnalysisProgress = 0;
-            Session.StatusMessage = "분석에 실패했습니다. 재시도하거나 업로드 화면으로 돌아갈 수 있습니다.";
+            Session.StatusMessage = "Analysis failed. Retry the request or go back to upload.";
             Session.ErrorMessage = ex.Message;
         }
         finally
@@ -155,6 +158,11 @@ public class AnalysisProgressViewModel : ViewModelBase
             _analysisCancellationTokenSource?.Dispose();
             _analysisCancellationTokenSource = null;
             RaiseCommandState();
+        }
+
+        if (navigateToResult && Session.AnalysisResult is not null)
+        {
+            OpenResultReview();
         }
     }
 

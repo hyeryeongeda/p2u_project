@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using frontend.Models;
+using frontend.Models.Diagram;
 using frontend.Services.Api;
 using frontend.Services.Analysis.Dtos;
 
@@ -65,6 +66,7 @@ internal static class DrawingApiResultMapper
     public static AnalysisResult ToAnalysisResult(string drawingId, DrawingResultResponseDto response)
     {
         JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
+        DiagramScene? diagramScene = DiagramSceneMapper.TryMap(response);
 
         IReadOnlyList<AnalysisElement> symbols = FirstElementList(
             MapElements(response.Symbols),
@@ -108,6 +110,7 @@ internal static class DrawingApiResultMapper
         {
             DrawingId = drawingId,
             Summary = summary,
+            DiagramScene = diagramScene,
             Symbols = symbols,
             Pipes = pipes,
             Equipment = equipment,
@@ -117,7 +120,9 @@ internal static class DrawingApiResultMapper
             Connections = connections,
             GeneratedDrawingSummary = summary,
             ReflectedElements = reflectedElements,
-            VisualizationHint = "API result loaded. TODO: bind backend-provided preview/overlay asset when schema is confirmed."
+            VisualizationHint = diagramScene is null
+                ? "API result loaded. TODO: bind backend-provided scene graph when schema is confirmed."
+                : "Scene graph loaded. The renderer can draw nodes, pipes, panels, and labels automatically."
         };
     }
 

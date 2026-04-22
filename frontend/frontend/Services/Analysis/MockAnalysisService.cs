@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using frontend.Models;
+using frontend.Models.Diagram;
 
 namespace frontend.Services.Analysis;
 
@@ -18,10 +19,10 @@ public class MockAnalysisService : IAnalysisService
 
         (int Progress, string Message)[] steps =
         [
-            (0, "도면 파일 유효성을 확인하고 있습니다."),
-            (30, "객체 추출 후보를 정리하고 있습니다."),
-            (60, "연결 관계를 재구성하고 있습니다."),
-            (100, "더미 분석 결과를 정리했습니다.")
+            (0, "Validating the uploaded drawing file."),
+            (30, "Extracting symbols and labels."),
+            (60, "Resolving connections and scene layout."),
+            (100, "Preparing the automatic renderer output.")
         ];
 
         foreach ((int progress, string message) in steps)
@@ -32,7 +33,7 @@ public class MockAnalysisService : IAnalysisService
 
             if (simulateFailure && progress == 60)
             {
-                throw new InvalidOperationException("MockAnalysisService에서 실패 시뮬레이션이 활성화되어 분석을 완료하지 못했습니다.");
+                throw new InvalidOperationException("The mock analysis service failed while preparing the automatic renderer result.");
             }
         }
 
@@ -40,52 +41,224 @@ public class MockAnalysisService : IAnalysisService
 
         return new AnalysisResult
         {
-            Summary = $"{drawingName} 도면에서 12개의 객체와 8개의 연결 관계를 더미 데이터로 구성했습니다.",
+            Summary = $"{drawingName}: the mock pipeline produced an automatic scene graph with nodes, pipes, panels, and review issues.",
+            DiagramScene = CreateMockDiagramScene(),
             ExtractedObjects =
             [
-                "Pump P-101",
+                "Tank T-101",
                 "Valve V-210",
-                "Heat Exchanger E-12",
-                "Instrument Loop I-77"
+                "Pump P-101",
+                "Panel Flow"
             ],
             Connections =
             [
-                "Pump P-101 -> Valve V-210",
-                "Valve V-210 -> Heat Exchanger E-12",
-                "Heat Exchanger E-12 -> Instrument Loop I-77"
+                "tank-1 -> valve-1",
+                "valve-1 -> pump-1"
             ],
             ReviewIssues =
             [
                 new ReviewIssue
                 {
                     Id = "RI-001",
-                    Title = "펌프 주변 라벨 위치 확인 필요",
+                    Title = "Pump discharge label should be verified",
                     Severity = "High",
-                    Description = "Pump P-101 인근 라벨이 배관 라인과 겹쳐 보여 OCR 결과를 다시 확인해야 합니다."
+                    Description = "The OCR confidence near pump P-101 is lower than the rest of the scene."
                 },
                 new ReviewIssue
                 {
                     Id = "RI-002",
-                    Title = "밸브 연결 방향 검토",
+                    Title = "Valve orientation needs confirmation",
                     Severity = "Medium",
-                    Description = "Valve V-210의 연결 방향이 기존 도면 표기와 반대로 해석될 가능성이 있습니다."
+                    Description = "The automatic result inferred a horizontal valve symbol and should be checked against the source drawing."
                 },
                 new ReviewIssue
                 {
                     Id = "RI-003",
-                    Title = "계기 태그 누락 여부 확인",
+                    Title = "Panel threshold is highlighted",
                     Severity = "Low",
-                    Description = "Instrument Loop I-77에 연결된 세부 태그가 일부 축약되어 저장될 수 있습니다."
+                    Description = "The metric panel is rendered with a warning lamp because the value exceeds the sample warning threshold."
                 }
             ],
-            GeneratedDrawingSummary = "추출 객체를 기준으로 배치와 연결 흐름을 재구성한 미리보기용 결과가 생성되었습니다.",
+            GeneratedDrawingSummary = "The automatic renderer built a first-pass HMI/P&ID style scene from the backend-style scene graph without manual placement.",
             ReflectedElements =
             [
-                "주요 장비 4개 반영",
-                "배관 연결선 3개 반영",
-                "검수 필요 포인트 3개 표시"
+                "3 nodes rendered",
+                "2 routed pipes rendered",
+                "1 numeric status panel rendered"
             ],
-            VisualizationHint = "이 영역은 이후 확대/이동, 오버레이, 캔버스 렌더링 기능이 연결될 수 있도록 비워두었습니다."
+            VisualizationHint = "This mock result exercises the new scene graph renderer path. Manual review remains optional and happens after the first automatic output."
+        };
+    }
+
+    private static DiagramScene CreateMockDiagramScene()
+    {
+        return new DiagramScene
+        {
+            Width = 1600,
+            Height = 900,
+            BackgroundStyle = new DiagramStyle
+            {
+                Background = "#10263B"
+            },
+            Nodes =
+            [
+                new DiagramNode
+                {
+                    Id = "tank-1",
+                    Type = "tank",
+                    TemplateKey = "tank",
+                    X = 120,
+                    Y = 150,
+                    Width = 150,
+                    Height = 280,
+                    ZIndex = 20,
+                    Label = "T-101",
+                    FillLevel = 0.68,
+                    State = "normal",
+                    StateColor = "#2DD681",
+                    Style = new DiagramStyle
+                    {
+                        Fill = "#17324D",
+                        Stroke = "#A7D8F0",
+                        StrokeWidth = 3
+                    },
+                    LabelStyle = new DiagramTextStyle
+                    {
+                        Color = "#F4FBFF",
+                        FontSize = 14,
+                        FontWeight = "SemiBold"
+                    }
+                },
+                new DiagramNode
+                {
+                    Id = "valve-1",
+                    Type = "valve",
+                    TemplateKey = "valve",
+                    X = 470,
+                    Y = 250,
+                    Width = 72,
+                    Height = 72,
+                    ZIndex = 25,
+                    Label = "V-210",
+                    AlarmState = "warning",
+                    StateColor = "#FFC857",
+                    Style = new DiagramStyle
+                    {
+                        Fill = "#24496F",
+                        Stroke = "#B9E7F8",
+                        StrokeWidth = 3
+                    },
+                    LabelStyle = new DiagramTextStyle
+                    {
+                        Color = "#F4FBFF",
+                        FontSize = 13,
+                        FontWeight = "SemiBold"
+                    }
+                },
+                new DiagramNode
+                {
+                    Id = "pump-1",
+                    Type = "pump",
+                    TemplateKey = "pump",
+                    X = 660,
+                    Y = 218,
+                    Width = 110,
+                    Height = 110,
+                    ZIndex = 22,
+                    Label = "P-101",
+                    State = "normal",
+                    StateColor = "#36D6FF",
+                    Style = new DiagramStyle
+                    {
+                        Fill = "#17324D",
+                        Stroke = "#8FD8F5",
+                        StrokeWidth = 3
+                    },
+                    LabelStyle = new DiagramTextStyle
+                    {
+                        Color = "#F4FBFF",
+                        FontSize = 13,
+                        FontWeight = "SemiBold"
+                    }
+                }
+            ],
+            Edges =
+            [
+                new DiagramEdge
+                {
+                    Id = "pipe-1",
+                    From = "tank-1",
+                    To = "valve-1",
+                    Color = "#36D6FF",
+                    StrokeWidth = 4,
+                    ZIndex = 5,
+                    Segments =
+                    [
+                        new DiagramSegment { X1 = 270, Y1 = 290, X2 = 410, Y2 = 290 },
+                        new DiagramSegment { X1 = 410, Y1 = 290, X2 = 410, Y2 = 286 },
+                        new DiagramSegment { X1 = 410, Y1 = 286, X2 = 470, Y2 = 286 }
+                    ]
+                },
+                new DiagramEdge
+                {
+                    Id = "pipe-2",
+                    From = "valve-1",
+                    To = "pump-1",
+                    Color = "#36D6FF",
+                    StrokeWidth = 4,
+                    ZIndex = 5,
+                    Segments =
+                    [
+                        new DiagramSegment { X1 = 542, Y1 = 286, X2 = 650, Y2 = 286 }
+                    ]
+                }
+            ],
+            Panels =
+            [
+                new DiagramPanel
+                {
+                    Id = "panel-1",
+                    Title = "Flow",
+                    Value = "23.4",
+                    Unit = "L/min",
+                    PanelStyle = "metric",
+                    AlarmState = "warning",
+                    StateColor = "#FFC857",
+                    X = 920,
+                    Y = 160,
+                    Width = 210,
+                    Height = 110,
+                    ZIndex = 30,
+                    Style = new DiagramStyle
+                    {
+                        Background = "#12324C",
+                        BorderThickness = 2
+                    },
+                    LabelStyle = new DiagramTextStyle
+                    {
+                        Color = "#F4FBFF",
+                        FontSize = 13,
+                        FontWeight = "SemiBold"
+                    }
+                }
+            ],
+            Annotations =
+            [
+                new DiagramAnnotation
+                {
+                    Id = "ann-1",
+                    Text = "AUTO RENDER MVP",
+                    X = 118,
+                    Y = 80,
+                    ZIndex = 40,
+                    Style = new DiagramTextStyle
+                    {
+                        Color = "#D7ECF6",
+                        FontSize = 20,
+                        FontWeight = "Bold"
+                    }
+                }
+            ]
         };
     }
 }
