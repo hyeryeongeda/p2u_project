@@ -17,6 +17,10 @@
             <symbols:ValveSymbolControl />
         </DataTemplate>
 
+        <DataTemplate x:Key="PumpTemplate">
+            <symbols:PumpSymbolControl />
+        </DataTemplate>
+
         <DataTemplate x:Key="DefaultNodeTemplate">
             <Border Width="{Binding Width}"
                     Height="{Binding Height}"
@@ -52,6 +56,7 @@
         <controls:SymbolTemplateSelector x:Key="SymbolTemplateSelector"
                                          TankTemplate="{StaticResource TankTemplate}"
                                          ValveTemplate="{StaticResource ValveTemplate}"
+                                         PumpTemplate="{StaticResource PumpTemplate}"
                                          DefaultTemplate="{StaticResource DefaultNodeTemplate}" />
     </UserControl.Resources>
 

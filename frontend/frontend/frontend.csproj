@@ -8,4 +8,9 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <None Remove="Assets\DiagramSymbols\**\*.png" />
+    <Resource Include="Assets\DiagramSymbols\**\*.png" />
+  </ItemGroup>
+
 </Project>

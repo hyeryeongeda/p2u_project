@@ -15,11 +15,36 @@
             <RotateTransform Angle="{Binding Rotation}" />
         </Grid.RenderTransform>
 
+        <Image Source="{Binding AssetImageSource}"
+               Stretch="Fill">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+        </Image>
+
         <Path Stretch="Fill"
               Stroke="{Binding StrokeBrush}"
               Fill="{Binding BodyBrush}"
               StrokeThickness="{Binding StrokeThickness}"
-              Data="M 0 0 L 0.5 0.5 L 0 1 Z M 1 0 L 0.5 0.5 L 1 1 Z" />
+              Data="M 0 0 L 0.5 0.5 L 0 1 Z M 1 0 L 0.5 0.5 L 1 1 Z">
+            <Path.Style>
+                <Style TargetType="Path">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Path.Style>
+        </Path>
 
         <local:AlarmLampControl HorizontalAlignment="Right"
                                 VerticalAlignment="Top"
