@@ -1,28 +1,49 @@
-from pydantic_settings import BaseSettings
+"""Application settings."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
-    # Database (호스트에서 Docker PostgreSQL 접근)
-    DATABASE_URL: str = "postgresql+asyncpg://user:pass@localhost:5432/app"
-    SYNC_DATABASE_URL: str = "postgresql+psycopg2://user:pass@localhost:5432/app"  # Celery 워커용 (동기)
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # Redis (캐시, JWT 블랙리스트, Celery 결과 백엔드)
-    REDIS_URL: str = "redis://:password@localhost:6379/0"
+    # App
+    APP_NAME: str = "P&ID Detection API"
+    APP_VERSION: str = "1.0.0"
+    DEBUG: bool = False
 
-    # RabbitMQ (Celery 메시지 브로커)
-    RABBITMQ_URL: str = "amqp://admin:password@localhost:5672//"
+    # Database (PostgreSQL 가정)
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pid_app"
 
-    # JWT
-    JWT_SECRET_KEY: str = "your-secret-key-change-in-production"
-    JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # Redis / Session
+    REDIS_URL: str = "redis://redis:6379/0"
+    SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
 
-    # P&ID
-    PID_FILES_DIR: str = "/data/pid-files"
-    MODEL_PATH: str = "/data/models/pid_detector.pt"
+    # CORS
+    CORS_ORIGINS: list[str] = ["*"]
 
-    class Config:
-        env_file = ".env"
+    # File uploads
+    UPLOAD_DIR: Path = Path("./backups/drawings")
+    RESULT_DIR: Path = Path("./backups/results")
+    MAX_UPLOAD_SIZE_MB: int = 50
+    ALLOWED_DRAWING_EXTS: set[str] = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+
+    # ML
+    ML_MODEL_PATH: Path = Path("./models/pid_detector.pt")
+    ML_DEVICE: str = "cpu"
+    ML_CONFIDENCE_THRESHOLD: float = 0.25
+    ML_IOU_THRESHOLD: float = 0.45
+
+    # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
+    SEED_ADMIN_LOGIN_ID: str = "admin"
+    SEED_ADMIN_PASSWORD: str = "change-me-now"
+    SEED_ADMIN_EMPLOYEE_ID: str = "EMP-0000-0000"
 
 
-settings = Settings()
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
