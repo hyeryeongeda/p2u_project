@@ -6,6 +6,7 @@ using frontend.Services.Dialog;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
+using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
 using frontend.ViewModels.Workflow;
 
@@ -29,6 +30,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
+        viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService));
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

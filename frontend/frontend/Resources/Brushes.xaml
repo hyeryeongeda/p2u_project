@@ -29,6 +29,30 @@
     <SolidColorBrush x:Key="AccentPanelBrush" Color="{StaticResource AccentPanelColor}" />
     <SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorderColor}" />
 
+    <!-- Auth / Brand brushes -->
+    <SolidColorBrush x:Key="BrandPrimaryBrush" Color="{StaticResource BrandPrimaryColor}" />
+    <SolidColorBrush x:Key="BrandPrimaryDarkBrush" Color="{StaticResource BrandPrimaryDarkColor}" />
+    <SolidColorBrush x:Key="BrandAccentBrush" Color="{StaticResource BrandAccentColor}" />
+    <SolidColorBrush x:Key="BrandBadgeBackgroundBrush" Color="{StaticResource BrandBadgeBackgroundColor}" />
+
+    <SolidColorBrush x:Key="AuthPageBackgroundBrush" Color="{StaticResource AuthPageBackgroundColor}" />
+    <SolidColorBrush x:Key="AuthCardBackgroundBrush" Color="{StaticResource AuthCardBackgroundColor}" />
+    <SolidColorBrush x:Key="AuthFieldBackgroundBrush" Color="{StaticResource AuthFieldBackgroundColor}" />
+    <SolidColorBrush x:Key="AuthFieldBackgroundHoverBrush" Color="{StaticResource AuthFieldBackgroundHoverColor}" />
+    <SolidColorBrush x:Key="AuthFieldBorderBrush" Color="{StaticResource AuthFieldBorderColor}" />
+    <SolidColorBrush x:Key="AuthPlaceholderBrush" Color="{StaticResource AuthPlaceholderColor}" />
+    <SolidColorBrush x:Key="AuthFieldIconBrush" Color="{StaticResource AuthFieldIconColor}" />
+    <SolidColorBrush x:Key="AuthFieldTextBrush" Color="{StaticResource AuthFieldTextColor}" />
+    <SolidColorBrush x:Key="AuthDividerBrush" Color="{StaticResource AuthDividerColor}" />
+    <SolidColorBrush x:Key="AuthSoftTextBrush" Color="{StaticResource AuthSoftTextColor}" />
+    <SolidColorBrush x:Key="AuthStatusDotBrush" Color="{StaticResource AuthStatusDotColor}" />
+    <SolidColorBrush x:Key="AuthCheckboxBorderBrush" Color="{StaticResource AuthCheckboxBorderColor}" />
+
+    <LinearGradientBrush x:Key="BrandPrimaryGradientBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="{StaticResource BrandAccentColor}" />
+        <GradientStop Offset="1" Color="{StaticResource BrandPrimaryDarkColor}" />
+    </LinearGradientBrush>
+
     <SolidColorBrush x:Key="NavyActionBrush" Color="{StaticResource NavyActionColor}" />
     <SolidColorBrush x:Key="MenuActionBrush" Color="{StaticResource MenuActionColor}" />
     <SolidColorBrush x:Key="MenuActionHoverBrush" Color="{StaticResource MenuActionHoverColor}" />
