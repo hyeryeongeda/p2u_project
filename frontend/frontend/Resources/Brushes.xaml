@@ -40,4 +40,27 @@
     <SolidColorBrush x:Key="NeutralActionBrush" Color="{StaticResource NeutralActionColor}" />
     <SolidColorBrush x:Key="SecondaryActionBrush" Color="{StaticResource SecondaryActionColor}" />
     <SolidColorBrush x:Key="SecondaryActionTextBrush" Color="{StaticResource SecondaryActionTextColor}" />
+
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarDividerBrush" Color="{StaticResource SidebarDividerColor}" />
+    <SolidColorBrush x:Key="SidebarActiveBrush" Color="{StaticResource SidebarActiveColor}" />
+    <SolidColorBrush x:Key="SidebarActiveTextBrush" Color="{StaticResource SidebarActiveTextColor}" />
+    <SolidColorBrush x:Key="SidebarInactiveTextBrush" Color="{StaticResource SidebarInactiveTextColor}" />
+    <SolidColorBrush x:Key="SidebarDisabledTextBrush" Color="{StaticResource SidebarDisabledTextColor}" />
+    <SolidColorBrush x:Key="SidebarBadgeBrush" Color="{StaticResource SidebarBadgeColor}" />
+
+    <SolidColorBrush x:Key="ContentSurfaceBrush" Color="{StaticResource ContentSurfaceColor}" />
+    <SolidColorBrush x:Key="ThumbnailSurfaceBrush" Color="{StaticResource ThumbnailSurfaceColor}" />
+    <SolidColorBrush x:Key="DropZoneFillBrush" Color="{StaticResource DropZoneFillColor}" />
+    <SolidColorBrush x:Key="DropZoneBorderBrush" Color="{StaticResource DropZoneBorderColor}" />
+    <SolidColorBrush x:Key="AccentFillBrush" Color="{StaticResource AccentFillColor}" />
+    <SolidColorBrush x:Key="AccentFillDarkBrush" Color="{StaticResource AccentFillDarkColor}" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentFillSoftColor}" />
+    <SolidColorBrush x:Key="AccentSoftBorderBrush" Color="{StaticResource AccentFillSoftBorderColor}" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="{StaticResource ProgressTrackColor}" />
+    <SolidColorBrush x:Key="ProgressFillBrush" Color="{StaticResource ProgressFillColor}" />
+    <SolidColorBrush x:Key="PillBorderBrush" Color="{StaticResource PillBorderColor}" />
+    <SolidColorBrush x:Key="HintBrush" Color="{StaticResource HintColor}" />
+    <SolidColorBrush x:Key="StatusCompleteBrush" Color="{StaticResource StatusCompleteColor}" />
+    <SolidColorBrush x:Key="StatusCompleteTextBrush" Color="{StaticResource StatusCompleteTextColor}" />
 </ResourceDictionary>

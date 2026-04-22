@@ -4,63 +4,128 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="450"
-             d:DesignWidth="800">
+             d:DesignHeight="900"
+             d:DesignWidth="1280">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="24" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="24" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0">
-            <TextBlock Text="{Binding Title}"
-                       Style="{StaticResource PageTitleTextStyle}" />
-            <TextBlock Text="더미 분석 서비스를 사용해 진행률과 결과 데이터를 생성합니다."
-                       Style="{StaticResource PageDescriptionTextStyle}" />
-        </StackPanel>
+        <Border Grid.Row="0"
+                Style="{StaticResource TopSummaryBarStyle}">
+            <Grid Margin="30,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="2"
-                Padding="24"
-                Style="{StaticResource LightPanelCardStyle}">
-            <StackPanel>
-                <TextBlock Text="현재 상태"
-                           FontWeight="SemiBold"
-                           Style="{StaticResource BodyTextStyle}" />
-                <TextBlock Margin="0,10,0,0"
-                           Text="{Binding StatusMessage}"
-                           FontSize="16"
-                           Foreground="{StaticResource BodyTextBrush}"
-                           TextWrapping="Wrap" />
-                <ProgressBar Margin="0,20,0,0"
-                             Height="18"
+                <Ellipse Width="18"
+                         Height="18"
+                         Margin="0,0,18,0"
+                         VerticalAlignment="Center"
+                         Fill="{StaticResource AccentFillBrush}" />
+
+                <TextBlock Grid.Column="1"
+                           VerticalAlignment="Center"
+                           Style="{StaticResource ProcessingTopStripTextStyle}"
+                           Text="{Binding TopStatusText}" />
+
+                <ProgressBar Grid.Column="2"
+                             Margin="28,0,24,0"
+                             VerticalAlignment="Center"
                              Maximum="100"
                              Minimum="0"
+                             Style="{StaticResource TopStripProgressBarStyle}"
                              Value="{Binding AnalysisProgress}" />
-                <TextBlock Margin="0,10,0,0"
-                           Text="{Binding AnalysisProgress, StringFormat=진행률: {0}%}"
-                           Style="{StaticResource BodyTextStyle}" />
-                <TextBlock Margin="0,14,0,0"
-                           Text="{Binding ErrorMessage}"
-                           Style="{StaticResource ErrorTextStyle}" />
-            </StackPanel>
+
+                <Button Grid.Column="3"
+                        Command="{Binding ViewResultCommand}"
+                        Content="열기"
+                        Style="{StaticResource ToolbarGhostButtonStyle}" />
+
+                <Button Grid.Column="4"
+                        Command="{Binding CancelCommand}"
+                        Content="취소"
+                        Style="{StaticResource TextLinkButtonStyle}"
+                        VerticalAlignment="Center" />
+            </Grid>
         </Border>
 
-        <WrapPanel Grid.Row="4">
-            <Button Width="120"
-                    Command="{Binding RetryCommand}"
-                    Content="재시도"
-                    Style="{StaticResource AccentActionButtonStyle}" />
-            <Button Width="120"
-                    Command="{Binding CancelCommand}"
-                    Content="취소"
-                    Style="{StaticResource NeutralActionButtonStyle}" />
-            <Button Width="140"
-                    Command="{Binding ViewResultCommand}"
-                    Content="결과 보기"
-                    Style="{StaticResource PrimaryActionButtonStyle}" />
-        </WrapPanel>
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto">
+            <Grid Margin="48,60,48,60">
+                <StackPanel HorizontalAlignment="Center"
+                            MaxWidth="980">
+                    <TextBlock Style="{StaticResource ProcessingHeadlineTextStyle}"
+                               Text="{Binding HeaderTitle}" />
+
+                    <TextBlock Margin="0,24,0,0"
+                               Style="{StaticResource ProcessingBodyTextStyle}"
+                               Text="{Binding HeaderDescription}" />
+
+                    <TextBlock Margin="0,56,0,0"
+                               Style="{StaticResource ProcessingPercentTextStyle}"
+                               Text="{Binding ProgressPercentText}" />
+
+                    <ProgressBar Width="720"
+                                 Margin="0,28,0,0"
+                                 Maximum="100"
+                                 Minimum="0"
+                                 Style="{StaticResource HeroProgressBarStyle}"
+                                 Value="{Binding AnalysisProgress}" />
+
+                    <TextBlock Margin="0,30,0,0"
+                               Style="{StaticResource ProcessingStageTextStyle}"
+                               Text="{Binding ProgressStageText}" />
+
+                    <TextBlock Margin="0,14,0,0"
+                               Style="{StaticResource ProcessingFootnoteTextStyle}"
+                               Text="{Binding ProgressDetailsText}" />
+
+                    <Border Margin="0,28,0,0"
+                            Padding="20"
+                            Style="{StaticResource InfoPanelCardStyle}"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Style="{StaticResource ErrorTextStyle}"
+                                       Text="{Binding ErrorMessage}"
+                                       TextAlignment="Center" />
+                            <Button Margin="0,16,0,0"
+                                    Command="{Binding RetryCommand}"
+                                    Content="다시 시도"
+                                    Style="{StaticResource AccentActionButtonStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <WrapPanel Margin="0,48,0,0"
+                               HorizontalAlignment="Center">
+                        <Button Width="306"
+                                Command="{Binding BackgroundRunCommand}"
+                                Content="★ 백그라운드 실행"
+                                Style="{StaticResource PrimaryActionButtonStyle}" />
+                        <Button Width="240"
+                                Command="{Binding DashboardCommand}"
+                                Content="대시보드로"
+                                Style="{StaticResource SecondaryActionButtonStyle}" />
+                        <Button Width="240"
+                                Command="{Binding NewDrawingCommand}"
+                                Content="새 도면 추가"
+                                Style="{StaticResource SecondaryActionButtonStyle}" />
+                    </WrapPanel>
+
+                    <TextBlock Margin="0,34,0,0"
+                               Style="{StaticResource ProcessingFootnoteTextStyle}"
+                               Text="처리는 계속됩니다. 완료되면 우측 하단 토스트로 알려드립니다." />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>

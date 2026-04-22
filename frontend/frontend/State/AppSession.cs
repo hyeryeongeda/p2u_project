@@ -18,6 +18,7 @@ public class AppSession : ObservableObject
     private bool _hasUnsavedChanges;
     private bool _simulateNextAnalysisFailure;
     private bool _simulateNextSaveFailure;
+    private bool _autoOpenResultWhenReady = true;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -45,10 +46,10 @@ public class AppSession : ObservableObject
 
     public string CurrentStepLabel => CurrentStep switch
     {
-        WorkflowStep.Home => "홈",
-        WorkflowStep.Upload => "업로드",
-        WorkflowStep.AnalysisProgress => "분석",
-        WorkflowStep.ResultReview => "검수",
+        WorkflowStep.Home => "대시보드",
+        WorkflowStep.Upload => "새 도면",
+        WorkflowStep.AnalysisProgress => "처리 중",
+        WorkflowStep.ResultReview => "생성된 UI",
         WorkflowStep.SaveResult => "저장",
         _ => "알 수 없음"
     };
@@ -119,6 +120,12 @@ public class AppSession : ObservableObject
         set => SetProperty(ref _simulateNextSaveFailure, value);
     }
 
+    public bool AutoOpenResultWhenReady
+    {
+        get => _autoOpenResultWhenReady;
+        set => SetProperty(ref _autoOpenResultWhenReady, value);
+    }
+
     public string SelectedFileSummary =>
         SelectedDrawingFile is null
             ? "선택된 도면이 없습니다."
@@ -129,9 +136,10 @@ public class AppSession : ObservableObject
         SelectedDrawingFile = null;
         ResetResults();
         CurrentStep = WorkflowStep.Upload;
-        StatusMessage = "도면 파일을 업로드해주세요.";
+        StatusMessage = "도면 파일을 업로드해 주세요.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
+        AutoOpenResultWhenReady = true;
     }
 
     public void PrepareForDrawing(DrawingFile drawingFile)
@@ -142,6 +150,7 @@ public class AppSession : ObservableObject
         StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
+        AutoOpenResultWhenReady = true;
     }
 
     public void ClearDrawingSelection()
@@ -152,6 +161,7 @@ public class AppSession : ObservableObject
         StatusMessage = "선택된 파일을 제거했습니다.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
+        AutoOpenResultWhenReady = true;
     }
 
     public void ResetResults()
