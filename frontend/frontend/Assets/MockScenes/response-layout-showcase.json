@@ -1,0 +1,359 @@
+{
+  "summary": "Utility Loop Retrofit: the mock response JSON produced a renderer-ready scene with explicit symbolAssetKey nodes and fallback nodes so the result screen can be validated without the backend.",
+  "confidence": 0.91,
+  "symbols": [
+    {
+      "id": "valve-feed",
+      "name": "V-310",
+      "type": "valve",
+      "confidence": 0.96,
+      "position": { "x": 412, "y": 230, "width": 98, "height": 98 }
+    },
+    {
+      "id": "valve-recycle",
+      "name": "V-311",
+      "type": "valve",
+      "confidence": 0.94,
+      "position": { "x": 438, "y": 600, "width": 72, "height": 72 }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "line-feed-1",
+      "name": "Feed Line A",
+      "type": "edge",
+      "confidence": 0.93
+    },
+    {
+      "id": "line-feed-2",
+      "name": "Feed Line B",
+      "type": "edge",
+      "confidence": 0.93
+    },
+    {
+      "id": "line-recycle-1",
+      "name": "Recycle Line A",
+      "type": "edge",
+      "confidence": 0.92
+    },
+    {
+      "id": "line-recycle-2",
+      "name": "Recycle Line B",
+      "type": "edge",
+      "confidence": 0.92
+    }
+  ],
+  "equipment": [
+    {
+      "id": "tank-feed",
+      "name": "T-310",
+      "type": "tank",
+      "confidence": 0.97,
+      "position": { "x": 120, "y": 120, "width": 150, "height": 240 }
+    },
+    {
+      "id": "pump-feed",
+      "name": "P-310",
+      "type": "pump",
+      "confidence": 0.95,
+      "position": { "x": 680, "y": 220, "width": 120, "height": 120 }
+    },
+    {
+      "id": "tank-buffer",
+      "name": "T-311",
+      "type": "tank",
+      "confidence": 0.96,
+      "position": { "x": 120, "y": 520, "width": 136, "height": 188 }
+    },
+    {
+      "id": "pump-recycle",
+      "name": "P-311",
+      "type": "pump",
+      "confidence": 0.95,
+      "position": { "x": 700, "y": 554, "width": 96, "height": 120 }
+    }
+  ],
+  "reviewIssues": [
+    {
+      "id": "RI-101",
+      "title": "Explicit symbolAssetKey nodes should render packaged assets",
+      "severity": "Medium",
+      "description": "The feed tank, feed valve, and recycle pump use symbolAssetKey values and should resolve directly to packaged symbol images."
+    },
+    {
+      "id": "RI-102",
+      "title": "Fallback nodes should still render through templateKey/type resolution",
+      "severity": "Medium",
+      "description": "The feed pump, buffer tank, and recycle valve intentionally omit symbolAssetKey so the existing fallback resolver stays under test."
+    },
+    {
+      "id": "RI-103",
+      "title": "Edge, panel, and annotation layers must remain on the current renderer path",
+      "severity": "Low",
+      "description": "This response keeps edges, a numeric panel, and annotations in the same ResultReviewView -> DiagramCanvasView renderer path."
+    }
+  ],
+  "scene": {
+    "width": 1560,
+    "height": 960
+  },
+  "backgroundStyle": {
+    "background": "#12283A"
+  },
+  "nodes": [
+    {
+      "id": "tank-feed",
+      "type": "tank",
+      "templateKey": "tank",
+      "symbolAssetKey": "Assets/DiagramSymbols/Tanks/\uD0F1\uD06C1_m.png",
+      "x": 120,
+      "y": 120,
+      "width": 150,
+      "height": 240,
+      "zIndex": 20,
+      "label": "T-310",
+      "fillLevel": 0.58,
+      "state": "normal",
+      "stateColor": "#44D492",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 14,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-feed",
+      "type": "valve",
+      "templateKey": "valve",
+      "symbolAssetKey": "Valves/Valve_h_blue.png",
+      "x": 412,
+      "y": 230,
+      "width": 98,
+      "height": 98,
+      "zIndex": 24,
+      "label": "V-310",
+      "stateColor": "#42B6FF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 13,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-feed",
+      "type": "pump",
+      "templateKey": "pump",
+      "x": 680,
+      "y": 220,
+      "width": 120,
+      "height": 120,
+      "zIndex": 22,
+      "label": "P-310",
+      "stateColor": "#8C99A7",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 13,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-buffer",
+      "type": "tank",
+      "templateKey": "tank",
+      "x": 120,
+      "y": 520,
+      "width": 136,
+      "height": 188,
+      "zIndex": 20,
+      "label": "T-311",
+      "fillLevel": 0.31,
+      "stateColor": "#36D6FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 14,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-recycle",
+      "type": "valve",
+      "templateKey": "valve",
+      "x": 438,
+      "y": 600,
+      "width": 72,
+      "height": 72,
+      "rotation": 90,
+      "zIndex": 24,
+      "label": "V-311",
+      "alarmState": "warning",
+      "stateColor": "#FFB347",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 13,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-recycle",
+      "type": "pump",
+      "templateKey": "pump",
+      "symbolAssetKey": "Assets/DiagramSymbols/Pumps/Pump_v_red.png",
+      "x": 700,
+      "y": 554,
+      "width": 96,
+      "height": 120,
+      "zIndex": 22,
+      "label": "P-311",
+      "alarmState": "alarm",
+      "stateColor": "#FF6961",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "strokeWidth": 3
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 13,
+        "fontWeight": "SemiBold"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "line-feed-1",
+      "from": "tank-feed",
+      "to": "valve-feed",
+      "color": "#36D6FF",
+      "strokeWidth": 4,
+      "zIndex": 5,
+      "pipeSegments": [
+        { "x1": 270, "y1": 278, "x2": 382, "y2": 278 },
+        { "x1": 382, "y1": 278, "x2": 382, "y2": 279 },
+        { "x1": 382, "y1": 279, "x2": 412, "y2": 279 }
+      ]
+    },
+    {
+      "id": "line-feed-2",
+      "from": "valve-feed",
+      "to": "pump-feed",
+      "color": "#36D6FF",
+      "strokeWidth": 4,
+      "zIndex": 5,
+      "pipeSegments": [
+        { "x1": 510, "y1": 279, "x2": 680, "y2": 279 }
+      ]
+    },
+    {
+      "id": "line-recycle-1",
+      "from": "tank-buffer",
+      "to": "valve-recycle",
+      "color": "#36D6FF",
+      "strokeWidth": 4,
+      "zIndex": 5,
+      "pipeSegments": [
+        { "x1": 256, "y1": 614, "x2": 400, "y2": 614 },
+        { "x1": 400, "y1": 614, "x2": 400, "y2": 636 },
+        { "x1": 400, "y1": 636, "x2": 438, "y2": 636 }
+      ]
+    },
+    {
+      "id": "line-recycle-2",
+      "from": "valve-recycle",
+      "to": "pump-recycle",
+      "color": "#36D6FF",
+      "strokeWidth": 4,
+      "zIndex": 5,
+      "pipeSegments": [
+        { "x1": 510, "y1": 636, "x2": 700, "y2": 636 }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "id": "panel-batch",
+      "title": "Batch Review",
+      "value": "json=2 / nodes=6",
+      "unit": "",
+      "panelStyle": "metric",
+      "alarmState": "warning",
+      "stateColor": "#FFC857",
+      "x": 980,
+      "y": 188,
+      "width": 286,
+      "height": 122,
+      "zIndex": 30,
+      "style": {
+        "background": "#12324C",
+        "borderThickness": 2
+      },
+      "labelStyle": {
+        "color": "#F4FBFF",
+        "fontSize": 13,
+        "fontWeight": "SemiBold"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ann-title",
+      "text": "MOCK RESPONSE DTO: RESULT REVIEW VALIDATION",
+      "x": 96,
+      "y": 48,
+      "zIndex": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "fontSize": 22,
+        "fontWeight": "Bold"
+      }
+    },
+    {
+      "id": "ann-top",
+      "text": "Top row mixes explicit tank/valve assets with a fallback pump",
+      "x": 120,
+      "y": 88,
+      "zIndex": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "fontSize": 15,
+        "fontWeight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-bottom",
+      "text": "Bottom row keeps fallback tank/valve plus an explicit recycle pump",
+      "x": 120,
+      "y": 484,
+      "zIndex": 40,
+      "style": {
+        "color": "#FFD98A",
+        "fontSize": 15,
+        "fontWeight": "Bold"
+      }
+    }
+  ]
+}
