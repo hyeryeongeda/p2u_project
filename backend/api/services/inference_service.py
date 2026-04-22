@@ -1,0 +1,153 @@
+"""Inference 업무 로직: 분석 실행 큐/상태/결과.
+
+명세상 RabbitMQ + GPU 워커 풀 사용을 전제로 함. 현재 구현은:
+- publish_inference_task: 실제 큐 연동 자리 (현재는 FastAPI BackgroundTasks로 대체)
+- run_analysis_inline: 동기 fallback (개발/단일 서버용)
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import BackgroundTasks
+from sqlalchemy.orm import Session
+
+from config import settings
+from database import SessionLocal
+from ml.inference import run_detection
+from ml.model_loader import model_loader
+from models.drawing import Drawing, DrawingStatus
+from models.user import User
+from schemas.drawing import RunAnalysisRequest
+from services.drawing_service import ensure_owner_or_admin, get_drawing_or_404
+from utils.exceptions import (
+    AlreadyProcessing,
+    ResultNotReady,
+    ServiceUnavailable,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def enqueue_analysis(
+    db: Session,
+    drawing_id: uuid.UUID,
+    user: User,
+    payload: RunAnalysisRequest,
+    background_tasks: BackgroundTasks,
+) -> Drawing:
+    drawing = get_drawing_or_404(db, drawing_id)
+    ensure_owner_or_admin(drawing, user, action="run")
+
+    if drawing.status == DrawingStatus.PROCESSING:
+        raise AlreadyProcessing()
+
+    # 워커 가용성 체크 (실제로는 RabbitMQ/Redis ping + 풀 상태)
+    if not _is_worker_available():
+        raise ServiceUnavailable()
+
+    # pipeline_route override
+    if payload.pipeline_route is not None:
+        drawing.pipeline_route = payload.pipeline_route
+
+    drawing.status = DrawingStatus.PROCESSING
+    drawing.queued_at = datetime.now(timezone.utc)
+    drawing.parsed_at = None
+    db.commit()
+    db.refresh(drawing)
+
+    # 큐에 작업 발행 (현재: 백그라운드 태스크)
+    background_tasks.add_task(_run_in_background, drawing.id)
+    return drawing
+
+
+def get_status(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
+    drawing = get_drawing_or_404(db, drawing_id)
+    ensure_owner_or_admin(drawing, user, action="access")
+    return drawing
+
+
+def get_result(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
+    drawing = get_drawing_or_404(db, drawing_id)
+    ensure_owner_or_admin(drawing, user, action="access")
+
+    if drawing.status != DrawingStatus.COMPLETED:
+        raise ResultNotReady(drawing.status.value)
+    return drawing
+
+
+# ---------- 워커/큐 관련 (추후 교체) ----------
+def _is_worker_available() -> bool:
+    """실제 구현: Redis/RabbitMQ ping 및 워커 풀 상태 확인.
+    현재는 로컬 모델만 확인."""
+    # return settings.REDIS_URL is not None and <ping redis> and <check worker pool>
+    return True
+
+
+def _run_in_background(drawing_id: uuid.UUID) -> None:
+    """백그라운드에서 실제 분석 실행. 새 DB 세션 사용."""
+    db = SessionLocal()
+    try:
+        drawing = db.get(Drawing, drawing_id)
+        if drawing is None:
+            logger.warning("drawing not found during background run: %s", drawing_id)
+            return
+
+        try:
+            source = Path(drawing.source_file)
+            inf = run_detection(
+                source,
+                confidence_threshold=settings.ML_CONFIDENCE_THRESHOLD,
+                iou_threshold=settings.ML_IOU_THRESHOLD,
+                output_dir=settings.RESULT_DIR,
+            )
+
+            # 명세 결과 포맷으로 변환
+            result = _format_result(inf.detections)
+            drawing.result = result
+            drawing.status = DrawingStatus.COMPLETED
+            drawing.parsed_at = datetime.now(timezone.utc)
+            db.commit()
+        except Exception:
+            logger.exception("Analysis failed for drawing %s", drawing_id)
+            drawing.status = DrawingStatus.FAILED
+            db.commit()
+    finally:
+        db.close()
+
+
+def _format_result(raw_detections: list[dict]) -> dict:
+    """raw YOLO-style detections → 명세 포맷 {summary, equipment, connections}.
+
+    실제로는 P&ID 해석 파이프라인이 여기서 equipment/connection 추출을 해야 함.
+    지금은 단순 매핑(connections는 빈 리스트).
+    """
+    equipment = []
+    for i, det in enumerate(raw_detections, start=1):
+        equipment.append(
+            {
+                "id": f"E{i}",
+                "type": det.get("class", "Unknown"),
+                "tag": None,
+                "bbox": det.get("bbox", []),
+                "confidence": det.get("confidence", 0.0),
+            }
+        )
+    connections: list[dict] = []
+    conf_avg = (
+        round(sum(d.get("confidence", 0.0) for d in raw_detections) / len(raw_detections), 4)
+        if raw_detections
+        else 0.0
+    )
+    return {
+        "summary": {
+            "equipment_count": len(equipment),
+            "connection_count": len(connections),
+            "confidence_avg": conf_avg,
+            "model_version": model_loader.version,
+        },
+        "equipment": equipment,
+        "connections": connections,
+    }

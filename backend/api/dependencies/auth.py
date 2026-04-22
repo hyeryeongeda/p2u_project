@@ -1,48 +1,68 @@
+"""인증 의존성 (세션 기반)."""
+from __future__ import annotations
+
+from uuid import UUID
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
-from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
-from config import settings
 from database import get_db
-from models.user import User
+from models.user import User, UserStatus
+from utils.security import decode_access_token
 
-security = HTTPBearer()
+# Swagger UI에 Authorize 버튼을 띄워줌. auto_error=False 로 두면
+# 헤더가 없을 때 FastAPI가 먼저 403 띄우지 않고 우리가 401로 처리할 수 있음.
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def get_redis() -> Redis:
-    return Redis.from_url(settings.REDIS_URL, decode_responses=True)
+def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: AsyncSession = Depends(get_db),
-    redis: Redis = Depends(get_redis),
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> User:
+    """Authorization 헤더의 세션 토큰을 검증하고 현재 사용자를 반환."""
+    if credentials is None or not credentials.credentials:
+        raise _unauthorized()
+
     token = credentials.credentials
+    payload = decode_access_token(token)
+    if payload is None:
+        raise _unauthorized("Invalid or expired session")
 
-    # 블랙리스트 확인
-    if await redis.get(f"bl:{token}"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has been revoked",
-        )
+    user_id = payload.get("sub")
+    if not user_id:
+        raise _unauthorized("Malformed session payload")
 
-    # JWT 디코딩
+    # sub 이 UUID 문자열이라면 변환. 프로젝트에서 user.id 타입이 UUID 라고 가정.
     try:
-        payload = jwt.decode(
-            token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
-        )
-        user_id: str = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
+        user_uuid = UUID(str(user_id))
+    except (ValueError, TypeError):
+        raise _unauthorized("Malformed session subject")
 
-    # DB에서 사용자 조회
-    user = await db.get(User, user_id)
+    user: User | None = db.query(User).filter(User.id == user_uuid).first()
     if user is None:
-        raise HTTPException(status_code=401, detail="User not found")
+        raise _unauthorized("User no longer exists")
+    if user.deleted_at is not None:
+        raise _unauthorized("User is deleted")
 
+    return user
+
+
+def get_current_active_user(
+    user: User = Depends(get_current_user),
+) -> User:
+    """PENDING/SUSPENDED 등 비활성 상태를 걸러낸 사용자 반환."""
+    if user.status != UserStatus.ACTIVE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"User is not active (status={user.status})",
+        )
     return user
