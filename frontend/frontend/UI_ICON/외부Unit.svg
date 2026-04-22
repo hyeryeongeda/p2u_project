@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name="레이어 1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 198">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #151515;
+      }
+
+      .cls-1, .cls-2, .cls-3, .cls-4, .cls-5, .cls-6, .cls-7 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: url(#_무제_그라디언트_519-3);
+      }
+
+      .cls-3 {
+        fill: url(#_무제_그라디언트_557);
+      }
+
+      .cls-4 {
+        fill: url(#_무제_그라디언트_519-2);
+      }
+
+      .cls-5 {
+        fill: url(#_무제_그라디언트_519);
+      }
+
+      .cls-6 {
+        fill: #6b7275;
+      }
+
+      .cls-7 {
+        fill: url(#_무제_그라디언트_519-4);
+      }
+    </style>
+    <linearGradient id="_무제_그라디언트_557" data-name="무제 그라디언트 557" x1="0" y1="94" x2="99.9" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1e1e1"/>
+      <stop offset=".3" stop-color="#ececec"/>
+      <stop offset=".5" stop-color="#dadada"/>
+      <stop offset=".8" stop-color="#eaeaea"/>
+      <stop offset="1" stop-color="#dbdbdb"/>
+    </linearGradient>
+    <linearGradient id="_무제_그라디언트_519" data-name="무제 그라디언트 519" x1="10.2" y1="8" x2="10.2" y2="12.7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#cdcdcf"/>
+      <stop offset="1" stop-color="#8b8c8c"/>
+    </linearGradient>
+    <linearGradient id="_무제_그라디언트_519-2" data-name="무제 그라디언트 519" x1="90.1" x2="90.1" xlink:href="#_무제_그라디언트_519"/>
+    <linearGradient id="_무제_그라디언트_519-3" data-name="무제 그라디언트 519" y1="61.5" y2="66.2" xlink:href="#_무제_그라디언트_519"/>
+    <linearGradient id="_무제_그라디언트_519-4" data-name="무제 그라디언트 519" x1="90.1" y1="61.5" x2="90.1" y2="66.2" xlink:href="#_무제_그라디언트_519"/>
+  </defs>
+  <g>
+    <g>
+      <rect class="cls-1" x="14.1" y="185.8" width="9.8" height="7.3"/>
+      <circle class="cls-1" cx="19" cy="193.1" r="4.9"/>
+    </g>
+    <g>
+      <rect class="cls-1" x="76.2" y="185.8" width="9.8" height="7.3"/>
+      <circle class="cls-1" cx="81" cy="193.1" r="4.9"/>
+    </g>
+  </g>
+  <g>
+    <rect class="cls-3" x="0" y="0" width="99.9" height="187.9"/>
+    <path class="cls-6" d="M99.3.6v186.7H.6V.6h98.7M99.9,0H0v187.9h99.9V0h0Z"/>
+  </g>
+  <path class="cls-6" d="M96,69.5H3.6V4.9h92.4v64.6ZM4.2,68.9h91.2V5.5H4.2v63.4Z"/>
+  <g>
+    <g>
+      <circle class="cls-5" cx="10.2" cy="10.3" r="2.4"/>
+      <path class="cls-6" d="M10.2,13c-1.5,0-2.7-1.2-2.7-2.7s1.2-2.7,2.7-2.7,2.7,1.2,2.7,2.7-1.2,2.7-2.7,2.7ZM10.2,8.3c-1.2,0-2.1.9-2.1,2.1s.9,2.1,2.1,2.1,2.1-.9,2.1-2.1-.9-2.1-2.1-2.1Z"/>
+    </g>
+    <g>
+      <circle class="cls-4" cx="90.1" cy="10.3" r="2.4"/>
+      <path class="cls-6" d="M90.1,13c-1.5,0-2.7-1.2-2.7-2.7s1.2-2.7,2.7-2.7,2.7,1.2,2.7,2.7-1.2,2.7-2.7,2.7ZM90.1,8.3c-1.2,0-2.1.9-2.1,2.1s.9,2.1,2.1,2.1,2.1-.9,2.1-2.1-.9-2.1-2.1-2.1Z"/>
+    </g>
+    <g>
+      <circle class="cls-2" cx="10.2" cy="63.9" r="2.4"/>
+      <path class="cls-6" d="M10.2,66.5c-1.5,0-2.7-1.2-2.7-2.7s1.2-2.7,2.7-2.7,2.7,1.2,2.7,2.7-1.2,2.7-2.7,2.7ZM10.2,61.8c-1.2,0-2.1.9-2.1,2.1s.9,2.1,2.1,2.1,2.1-.9,2.1-2.1-.9-2.1-2.1-2.1Z"/>
+    </g>
+    <g>
+      <circle class="cls-7" cx="90.1" cy="63.9" r="2.4"/>
+      <path class="cls-6" d="M90.1,66.5c-1.5,0-2.7-1.2-2.7-2.7s1.2-2.7,2.7-2.7,2.7,1.2,2.7,2.7-1.2,2.7-2.7,2.7ZM90.1,61.8c-1.2,0-2.1.9-2.1,2.1s.9,2.1,2.1,2.1,2.1-.9,2.1-2.1-.9-2.1-2.1-2.1Z"/>
+    </g>
+  </g>
+</svg>

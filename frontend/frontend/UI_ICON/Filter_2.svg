@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name="레이어 1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 79 50">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #717171;
+      }
+
+      .cls-1, .cls-2 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g>
+    <path class="cls-2" d="M24.1,16.3h30.8v28.5c0,2.9-2.3,5.2-5.2,5.2h-20.4c-2.9,0-5.2-2.3-5.2-5.2v-28.5h0Z"/>
+    <path class="cls-1" d="M54.3,16.9v27.9c0,2.5-2.1,4.6-4.6,4.6h-20.4c-2.6,0-4.6-2.1-4.6-4.6v-27.9h29.6M54.9,16.3h-30.8v28.5c0,2.9,2.3,5.2,5.2,5.2h20.4c2.9,0,5.2-2.3,5.2-5.2v-28.5h0Z"/>
+  </g>
+  <polyline class="cls-1" points="0 11.2 0 6.5 78.9 6.5 78.9 11.2"/>
+  <g>
+    <rect class="cls-2" x="16.3" width="46.3" height="17.4"/>
+    <path class="cls-1" d="M62,.6v16.2H16.9V.6h45.1M62.6,0H16.3v17.4h46.3V0h0Z"/>
+  </g>
+</svg>

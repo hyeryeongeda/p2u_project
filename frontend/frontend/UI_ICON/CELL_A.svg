@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name="레이어 1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 50 150">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #717171;
+      }
+
+      .cls-1, .cls-2, .cls-3 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: #abaaaa;
+      }
+
+      .cls-3 {
+        fill: url(#_무제_그라디언트_539);
+      }
+    </style>
+    <linearGradient id="_무제_그라디언트_539" data-name="무제 그라디언트 539" x1="25" y1="0" x2="25" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#dedede"/>
+      <stop offset="1" stop-color="#ccc"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect class="cls-3" width="50" height="150"/>
+    <path class="cls-2" d="M49.4.6v148.8H.6V.6h48.8M50,0H0v150h50V0h0Z"/>
+  </g>
+  <path class="cls-1" d="M12.4,88.6l9.6-27.2h6l9.6,27.2h-5.2l-2.3-6.7h-10.2l-2.3,6.7h-5.2ZM28.8,77.9l-3.7-11h-.2l-3.7,11h7.6Z"/>
+</svg>

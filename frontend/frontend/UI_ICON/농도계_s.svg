@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name="레이어 1" xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #242424;
+      }
+
+      .cls-1, .cls-2, .cls-3, .cls-4, .cls-5, .cls-6, .cls-7, .cls-8, .cls-9, .cls-10 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: #717171;
+      }
+
+      .cls-3 {
+        fill: url(#_무제_그라디언트_392);
+      }
+
+      .cls-4 {
+        fill: #131313;
+      }
+
+      .cls-5 {
+        fill: url(#_무제_그라디언트_389);
+      }
+
+      .cls-6 {
+        fill: #3d3d3d;
+      }
+
+      .cls-7 {
+        fill: #1fb029;
+      }
+
+      .cls-8 {
+        fill: url(#_무제_그라디언트_392-3);
+      }
+
+      .cls-9 {
+        fill: #c3c2c2;
+      }
+
+      .cls-10 {
+        fill: url(#_무제_그라디언트_392-2);
+      }
+    </style>
+    <linearGradient id="_무제_그라디언트_389" data-name="무제 그라디언트 389" x1="49.6" y1="31" x2="49.6" y2="68.7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#363636"/>
+      <stop offset="1" stop-color="#3e3e3e"/>
+    </linearGradient>
+    <linearGradient id="_무제_그라디언트_392" data-name="무제 그라디언트 392" x1="25.4" y1="75.2" x2="25.4" y2="88.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7b7b7b"/>
+      <stop offset="1" stop-color="#444"/>
+    </linearGradient>
+    <linearGradient id="_무제_그라디언트_392-2" data-name="무제 그라디언트 392" x1="49.6" x2="49.6" xlink:href="#_무제_그라디언트_392"/>
+    <linearGradient id="_무제_그라디언트_392-3" data-name="무제 그라디언트 392" x1="73.9" x2="73.9" xlink:href="#_무제_그라디언트_392"/>
+  </defs>
+  <g>
+    <rect class="cls-9" width="100" height="100" rx="2.3" ry="2.3"/>
+    <path class="cls-2" d="M97.7.6c.9,0,1.7.8,1.7,1.7v95.4c0,.9-.8,1.7-1.7,1.7H2.3c-.9,0-1.7-.8-1.7-1.7V2.3c0-.9.8-1.7,1.7-1.7h95.4M97.7,0H2.3C1,0,0,1,0,2.3v95.4c0,1.3,1,2.3,2.3,2.3h95.4c1.3,0,2.3-1,2.3-2.3V2.3c0-1.3-1-2.3-2.3-2.3h0Z"/>
+  </g>
+  <g>
+    <rect class="cls-1" x="5.8" y="5.2" width="89" height="89.6" rx="1.1" ry="1.1"/>
+    <path class="cls-6" d="M93.7,95.1H6.9c-.8,0-1.4-.6-1.4-1.4V6.2c0-.8.6-1.4,1.4-1.4h86.8c.8,0,1.4.6,1.4,1.4v87.5c0,.8-.6,1.4-1.4,1.4ZM6.9,5.5c-.4,0-.8.4-.8.8v87.5c0,.4.4.8.8.8h86.8c.4,0,.8-.4.8-.8V6.2c0-.4-.4-.8-.8-.8H6.9Z"/>
+  </g>
+  <rect class="cls-7" x="14.6" y="14.2" width="9" height="8.7"/>
+  <g>
+    <rect class="cls-5" x="13.3" y="31" width="72.6" height="37.8"/>
+    <path class="cls-4" d="M86.2,69H13V30.7h73.2v38.4ZM13.6,68.5h72V31.3H13.6v37.2Z"/>
+  </g>
+  <g>
+    <g>
+      <rect class="cls-3" x="13.3" y="75.2" width="24.2" height="13"/>
+      <path class="cls-4" d="M37.8,88.5H13v-13.6h24.8v13.6ZM13.6,87.9h23.6v-12.4H13.6v12.4Z"/>
+    </g>
+    <g>
+      <rect class="cls-10" x="37.5" y="75.2" width="24.2" height="13"/>
+      <path class="cls-4" d="M62,88.5h-24.8v-13.6h24.8v13.6ZM37.8,87.9h23.6v-12.4h-23.6v12.4Z"/>
+    </g>
+    <g>
+      <rect class="cls-8" x="61.7" y="75.2" width="24.2" height="13"/>
+      <path class="cls-4" d="M86.3,88.5h-24.8v-13.6h24.8v13.6ZM62,87.9h23.6v-12.4h-23.6v12.4Z"/>
+    </g>
+  </g>
+</svg>
