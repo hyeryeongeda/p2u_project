@@ -1,4 +1,4 @@
-from pydanic_settings import BaseSettings
+from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     # Database (호스트에서 Docker PostgreSQL 접근)
