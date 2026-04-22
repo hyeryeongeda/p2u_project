@@ -1,0 +1,267 @@
+{
+  "scene": {
+    "width": 1680,
+    "height": 980
+  },
+  "background_style": {
+    "background": "#10263B"
+  },
+  "nodes": [
+    {
+      "id": "tank-asset",
+      "type": "tank",
+      "template_key": "tank",
+      "symbol_asset_key": "Tanks/\uD0F1\uD06C2_l.png",
+      "x": 100,
+      "y": 120,
+      "width": 170,
+      "height": 300,
+      "z_index": 20,
+      "label": "T-201",
+      "fill_level": 0.72,
+      "state": "normal",
+      "state_color": "#2DD681",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-asset",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Assets/DiagramSymbols/Valves/Valve_h_green.png",
+      "x": 390,
+      "y": 238,
+      "width": 96,
+      "height": 96,
+      "z_index": 25,
+      "label": "V-201",
+      "state_color": "#30D17A",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-asset",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Pumps/Pump_h_red.svg",
+      "x": 620,
+      "y": 214,
+      "width": 120,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-201",
+      "alarm_state": "alarm",
+      "state_color": "#FF6B5F",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-fallback",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 100,
+      "y": 520,
+      "width": 140,
+      "height": 190,
+      "z_index": 20,
+      "label": "T-202",
+      "fill_level": 0.38,
+      "state": "normal",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-fallback",
+      "type": "valve",
+      "template_key": "valve",
+      "x": 400,
+      "y": 565,
+      "width": 72,
+      "height": 72,
+      "rotation": 90,
+      "z_index": 25,
+      "label": "V-202",
+      "alarm_state": "alarm",
+      "state_color": "#FF5252",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-fallback",
+      "type": "pump",
+      "template_key": "pump",
+      "x": 620,
+      "y": 540,
+      "width": 96,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-202",
+      "state": "normal",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "pipe-top-1",
+      "from": "tank-asset",
+      "to": "valve-asset",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 270, "y1": 290, "x2": 370, "y2": 290 },
+        { "x1": 370, "y1": 290, "x2": 370, "y2": 286 },
+        { "x1": 370, "y1": 286, "x2": 390, "y2": 286 }
+      ]
+    },
+    {
+      "id": "pipe-top-2",
+      "from": "valve-asset",
+      "to": "pump-asset",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 486, "y1": 286, "x2": 620, "y2": 286 }
+      ]
+    },
+    {
+      "id": "pipe-bottom-1",
+      "from": "tank-fallback",
+      "to": "valve-fallback",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 240, "y1": 610, "x2": 360, "y2": 610 },
+        { "x1": 360, "y1": 610, "x2": 360, "y2": 601 },
+        { "x1": 360, "y1": 601, "x2": 400, "y2": 601 }
+      ]
+    },
+    {
+      "id": "pipe-bottom-2",
+      "from": "valve-fallback",
+      "to": "pump-fallback",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 472, "y1": 601, "x2": 620, "y2": 601 }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "id": "panel-dev",
+      "title": "Renderer Dev Scene",
+      "value": "asset=3 / fallback=3",
+      "unit": "",
+      "panel_style": "metric",
+      "alarm_state": "warning",
+      "state_color": "#FFC857",
+      "x": 930,
+      "y": 180,
+      "width": 280,
+      "height": 120,
+      "z_index": 30,
+      "style": {
+        "background": "#12324C",
+        "border_thickness": 2
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ann-title",
+      "text": "DEV SCENE: ASSET LINK + FALLBACK VERIFICATION",
+      "x": 96,
+      "y": 52,
+      "z_index": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "font_size": 22,
+        "font_weight": "Bold"
+      }
+    },
+    {
+      "id": "ann-explicit",
+      "text": "Top row: explicit symbolAssetKey",
+      "x": 100,
+      "y": 92,
+      "z_index": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "font_size": 16,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-fallback",
+      "text": "Bottom row: fallback via templateKey/type",
+      "x": 100,
+      "y": 474,
+      "z_index": 40,
+      "style": {
+        "color": "#FFD98A",
+        "font_size": 16,
+        "font_weight": "Bold"
+      }
+    }
+  ]
+}

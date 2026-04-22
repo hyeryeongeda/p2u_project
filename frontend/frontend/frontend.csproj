@@ -13,4 +13,10 @@
     <Resource Include="Assets\DiagramSymbols\**\*.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Assets\MockScenes\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
