@@ -1,93 +1,152 @@
 <UserControl x:Class="frontend.Views.Home.HomeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:common="clr-namespace:frontend.Components.Common"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="450"
-             d:DesignWidth="800">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="24" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+             d:DesignHeight="900"
+             d:DesignWidth="1280">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="56,52,56,56">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="40" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <Border Grid.Row="0"
-                Padding="32"
-                Style="{StaticResource HeroPanelCardStyle}">
-            <StackPanel MaxWidth="760">
-                <TextBlock Text="{Binding Title}"
-                           Style="{StaticResource HeroTitleTextStyle}" />
-                <TextBlock Text="{Binding Description}"
-                           Style="{StaticResource HeroDescriptionTextStyle}" />
-                <Button Width="170"
-                        Command="{Binding StartNewWorkCommand}"
-                        Content="새 작업 시작"
-                        Style="{StaticResource HeroActionButtonStyle}" />
+            <StackPanel Grid.Row="0">
+                <TextBlock Style="{StaticResource DashboardHeaderTextStyle}"
+                           Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource DashboardDescriptionTextStyle}"
+                           Text="{Binding Description}" />
             </StackPanel>
-        </Border>
 
-        <Border Grid.Row="2"
-                Padding="28"
-                Style="{StaticResource LargeSurfaceCardStyle}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="24" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <WrapPanel Grid.Row="2">
+                <Border Style="{StaticResource ProjectCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="164" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="현재 세션 요약"
-                               FontSize="22"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource PrimaryTextBrush}" />
-                    <common:InfoField Margin="0,22,0,0"
-                                      Label="현재 단계"
-                                      Value="{Binding CurrentStepLabel}"
-                                      ValueFontSize="18"
-                                      ValueForeground="{StaticResource SecondaryTextBrush}" />
-                    <common:InfoField Margin="0,18,0,0"
-                                      Label="선택 파일"
-                                      Value="{Binding SelectedFileSummary}"
-                                      ValueFontSize="15"
-                                      ValueForeground="{StaticResource SecondaryTextBrush}"
-                                      ValueTextWrapping="Wrap" />
-                    <common:InfoField Margin="0,18,0,0"
-                                      Label="상태 메시지"
-                                      Value="{Binding StatusMessage}"
-                                      ValueFontSize="15"
-                                      ValueForeground="{StaticResource SecondaryTextBrush}"
-                                      ValueTextWrapping="Wrap" />
-                </StackPanel>
+                        <Border Grid.Row="0"
+                                Style="{StaticResource ProjectThumbnailBorderStyle}">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource ProjectThumbnailTextStyle}"
+                                       Text="썸네일" />
+                        </Border>
 
-                <StackPanel Grid.Column="2">
-                    <TextBlock Text="최근 결과"
-                               FontSize="20"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource PrimaryTextBrush}" />
-                    <Border Margin="0,18,0,0"
-                            Padding="18"
-                            Style="{StaticResource SoftCardStyle}">
-                        <common:InfoField Label="분석 요약"
-                                          Value="{Binding ResultSummary}"
-                                          ValueFontSize="14"
-                                          ValueForeground="{StaticResource BodyTextBrush}"
-                                          ValueTextWrapping="Wrap" />
-                    </Border>
-                    <Border Margin="0,16,0,0"
-                            Padding="18"
-                            Style="{StaticResource SoftCardStyle}">
-                        <common:InfoField Label="저장 상태"
-                                          Value="{Binding SaveSummary}"
-                                          ValueFontSize="14"
-                                          ValueForeground="{StaticResource BodyTextBrush}"
-                                          ValueTextWrapping="Wrap" />
-                    </Border>
-                </StackPanel>
-            </Grid>
-        </Border>
-    </Grid>
+                        <StackPanel Grid.Row="1"
+                                    Margin="28,24,28,24">
+                            <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
+                                       Text="공정라인 A-117" />
+                            <Border Margin="0,20,0,0"
+                                    Style="{StaticResource StatusBadgeBorderStyle}">
+                                <TextBlock Style="{StaticResource StatusBadgeTextStyle}"
+                                           Text="완료" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource ProjectCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="164" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Style="{StaticResource ProjectThumbnailBorderStyle}">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource ProjectThumbnailTextStyle}"
+                                       Text="썸네일" />
+                        </Border>
+
+                        <StackPanel Grid.Row="1"
+                                    Margin="28,24,28,24">
+                            <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
+                                       Text="Boiler Feed System" />
+                            <Border Margin="0,20,0,0"
+                                    Style="{StaticResource StatusBadgeBorderStyle}">
+                                <TextBlock Style="{StaticResource StatusBadgeTextStyle}"
+                                           Text="완료" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource ProjectCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="164" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Style="{StaticResource ProjectThumbnailBorderStyle}">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource ProjectThumbnailTextStyle}"
+                                       Text="썸네일" />
+                        </Border>
+
+                        <StackPanel Grid.Row="1"
+                                    Margin="28,24,28,24">
+                            <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
+                                       Text="냉각탑 루프" />
+                            <Border Margin="0,20,0,0"
+                                    Style="{StaticResource StatusBadgeBorderStyle}">
+                                <TextBlock Style="{StaticResource StatusBadgeTextStyle}"
+                                           Text="완료" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource ProjectCardStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="164" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Style="{StaticResource ProjectThumbnailBorderStyle}">
+                            <TextBlock HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Style="{StaticResource ProjectThumbnailTextStyle}"
+                                       Text="썸네일" />
+                        </Border>
+
+                        <StackPanel Grid.Row="1"
+                                    Margin="28,24,28,24">
+                            <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
+                                       Text="Steam Distribution" />
+                            <Border Margin="0,20,0,0"
+                                    Style="{StaticResource StatusBadgeBorderStyle}">
+                                <TextBlock Style="{StaticResource StatusBadgeTextStyle}"
+                                           Text="완료" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Button Command="{Binding StartNewWorkCommand}"
+                        Style="{StaticResource ProjectAddCardButtonStyle}">
+                    <StackPanel>
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="42"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Text="+" />
+                        <TextBlock Margin="10,8,0,0"
+                                   Style="{StaticResource AddProjectCardTextStyle}"
+                                   Text="새 프로젝트" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </Grid>
+    </ScrollViewer>
 </UserControl>

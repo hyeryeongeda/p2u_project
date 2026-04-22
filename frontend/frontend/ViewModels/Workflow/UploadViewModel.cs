@@ -14,6 +14,10 @@ public class UploadViewModel : ViewModelBase
     private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
     private readonly INavigationService _navigationService;
     private readonly IFileDialogService _fileDialogService;
+    private readonly RelayCommand _selectFileCommand;
+    private readonly RelayCommand _replaceFileCommand;
+    private readonly RelayCommand _removeFileCommand;
+    private readonly RelayCommand _startAnalysisCommand;
 
     public UploadViewModel(
         AppSession session,
@@ -24,14 +28,21 @@ public class UploadViewModel : ViewModelBase
         _navigationService = navigationService;
         _fileDialogService = fileDialogService;
 
-        SelectFileCommand = new RelayCommand(SelectFile);
-        ReplaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile);
-        RemoveFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile);
-        StartAnalysisCommand = new RelayCommand(StartAnalysis, () => CanStartAnalysis);
+        _selectFileCommand = new RelayCommand(SelectFile, () => !IsUploadLocked);
+        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsUploadLocked);
+        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile && !IsUploadLocked);
+        _startAnalysisCommand = new RelayCommand(StartAnalysis, () => CanStartAnalysis);
+
+        SelectFileCommand = _selectFileCommand;
+        ReplaceFileCommand = _replaceFileCommand;
+        RemoveFileCommand = _removeFileCommand;
+        StartAnalysisCommand = _startAnalysisCommand;
         BackCommand = new RelayCommand(GoBack);
     }
 
-    public string Title => "도면 업로드";
+    public string Title => "도면을 올려주세요";
+
+    public string Description => "파일을 놓으면 즉시 분석이 시작되고, 완료되면 UI가 바로 생성됩니다. 별도 설정/검토 없음.";
 
     public string SelectedFileName => Session.SelectedDrawingFile?.FileName ?? "-";
 
@@ -45,11 +56,19 @@ public class UploadViewModel : ViewModelBase
 
     public bool IsSupportedFormat => Session.SelectedDrawingFile is not null && IsSupportedExtension(Session.SelectedDrawingFile.Extension);
 
+    public bool IsUploadLocked => Session.IsAnalyzing;
+
     public string ValidationMessage => Session.SelectedDrawingFile is null
-        ? "PDF, DWG, DXF 파일을 업로드할 수 있습니다."
+        ? IsUploadLocked
+            ? "현재 다른 도면을 처리 중입니다. 완료 후 새 업로드가 가능합니다."
+            : "PDF, DWG, DXF 파일을 업로드할 수 있습니다."
         : IsSupportedFormat
-            ? "지원되는 형식입니다. 분석을 시작할 수 있습니다."
+            ? "지원되는 형식입니다. 드롭 즉시 분석이 시작됩니다."
             : "지원하지 않는 형식입니다.";
+
+    public string UploadLockMessage => IsUploadLocked
+        ? "다른 도면을 처리 중이라 새 업로드가 잠시 비활성화되었습니다."
+        : string.Empty;
 
     public string StatusMessage => Session.StatusMessage;
 
@@ -61,7 +80,7 @@ public class UploadViewModel : ViewModelBase
         set => Session.SimulateNextAnalysisFailure = value;
     }
 
-    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat;
+    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && !IsUploadLocked;
 
     public ICommand SelectFileCommand { get; }
 
@@ -79,8 +98,13 @@ public class UploadViewModel : ViewModelBase
 
         if (Session.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.StatusMessage))
         {
-            Session.StatusMessage = "도면 파일을 선택해주세요.";
+            Session.StatusMessage = "도면 파일을 선택해 주세요.";
         }
+    }
+
+    public void HandleDroppedFile(string filePath)
+    {
+        LoadFileFromPath(filePath, startAnalysisAfterSelection: true);
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -112,37 +136,47 @@ public class UploadViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(SimulateNextAnalysisFailure));
         }
+
+        if (e.PropertyName is nameof(AppSession.IsAnalyzing))
+        {
+            OnPropertyChanged(nameof(IsUploadLocked));
+            OnPropertyChanged(nameof(ValidationMessage));
+            OnPropertyChanged(nameof(UploadLockMessage));
+            OnPropertyChanged(nameof(CanStartAnalysis));
+            RaiseCommandState();
+        }
     }
 
     private void SelectFile()
     {
+        if (IsUploadLocked)
+        {
+            Session.StatusMessage = "현재 다른 도면을 처리 중입니다. 완료 후 새 파일을 선택해 주세요.";
+            return;
+        }
+
         string? filePath = _fileDialogService.OpenFile();
 
         if (string.IsNullOrWhiteSpace(filePath))
         {
             Session.StatusMessage = Session.SelectedDrawingFile is null
-                ? "파일 선택이 취소되었습니다. 파일을 선택해주세요."
+                ? "파일 선택이 취소되었습니다. 파일을 선택해 주세요."
                 : "파일 선택이 취소되었습니다. 기존 선택 파일을 유지합니다.";
             Session.ErrorMessage = string.Empty;
             return;
         }
 
-        DrawingFile drawingFile = DrawingFile.FromPath(filePath);
-
-        if (!IsSupportedExtension(drawingFile.Extension))
-        {
-            Session.ClearDrawingSelection();
-            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 파일을 다시 선택해주세요.";
-            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. PDF, DWG, DXF 파일만 업로드할 수 있습니다.";
-            return;
-        }
-
-        Session.PrepareForDrawing(drawingFile);
-        Session.StatusMessage = $"{drawingFile.FileName} 파일을 업로드했습니다. 분석을 시작할 수 있습니다.";
+        LoadFileFromPath(filePath, startAnalysisAfterSelection: true);
     }
 
     private void RemoveFile()
     {
+        if (IsUploadLocked)
+        {
+            Session.StatusMessage = "처리 중에는 파일을 제거할 수 없습니다.";
+            return;
+        }
+
         Session.ClearDrawingSelection();
     }
 
@@ -150,13 +184,14 @@ public class UploadViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
         {
-            Session.StatusMessage = "분석을 시작할 수 없습니다. 지원되는 도면 파일을 먼저 선택해주세요.";
-            Session.ErrorMessage = "지원되는 도면 파일을 먼저 선택해주세요.";
+            Session.StatusMessage = "분석을 시작할 수 없습니다. 지원되는 도면 파일을 먼저 선택해 주세요.";
+            Session.ErrorMessage = "지원되는 도면 파일을 먼저 선택해 주세요.";
             return;
         }
 
         Session.ResetResults();
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
+        Session.AutoOpenResultWhenReady = true;
         Session.StatusMessage = $"{Session.SelectedDrawingFile!.FileName} 분석을 시작합니다.";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
@@ -175,6 +210,40 @@ public class UploadViewModel : ViewModelBase
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
+    private void LoadFileFromPath(string filePath, bool startAnalysisAfterSelection)
+    {
+        if (IsUploadLocked)
+        {
+            Session.StatusMessage = "다른 도면을 처리 중이라 새 업로드를 바로 시작할 수 없습니다.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            Session.StatusMessage = "업로드할 파일 경로를 확인해 주세요.";
+            return;
+        }
+
+        DrawingFile drawingFile = DrawingFile.FromPath(filePath);
+
+        if (!IsSupportedExtension(drawingFile.Extension))
+        {
+            Session.ClearDrawingSelection();
+            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 파일을 다시 선택해 주세요.";
+            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. PDF, DWG, DXF 파일만 업로드할 수 있습니다.";
+            return;
+        }
+
+        Session.PrepareForDrawing(drawingFile);
+        Session.ErrorMessage = string.Empty;
+        Session.StatusMessage = $"{drawingFile.FileName} 업로드 완료. 분석을 시작합니다.";
+
+        if (startAnalysisAfterSelection)
+        {
+            StartAnalysis();
+        }
+    }
+
     private static bool IsSupportedExtension(string extension)
     {
         return Array.Exists(SupportedExtensions, supported =>
@@ -183,8 +252,9 @@ public class UploadViewModel : ViewModelBase
 
     private void RaiseCommandState()
     {
-        ((RelayCommand)ReplaceFileCommand).RaiseCanExecuteChanged();
-        ((RelayCommand)RemoveFileCommand).RaiseCanExecuteChanged();
-        ((RelayCommand)StartAnalysisCommand).RaiseCanExecuteChanged();
+        _selectFileCommand.RaiseCanExecuteChanged();
+        _replaceFileCommand.RaiseCanExecuteChanged();
+        _removeFileCommand.RaiseCanExecuteChanged();
+        _startAnalysisCommand.RaiseCanExecuteChanged();
     }
 }
