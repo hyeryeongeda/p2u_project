@@ -18,13 +18,15 @@
 
     <Grid Background="{StaticResource AppBackgroundBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <Border Background="{StaticResource SidebarBackgroundBrush}"
+        <Border Width="320"
+                Background="{StaticResource SidebarBackgroundBrush}"
                 BorderBrush="{StaticResource SidebarDividerBrush}"
-                BorderThickness="0,0,1,0">
+                BorderThickness="0,0,1,0"
+                Visibility="{Binding IsShellVisible, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
