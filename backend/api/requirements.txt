@@ -1,8 +1,25 @@
-fastapi
-uvicorn[standard]
-psycopg2-binary
-sqlalchemy
-pydantic-settings
+# Web
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Config & validation
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+
+# DB
+sqlalchemy>=2.0.25
+psycopg[binary]>=3.1.18
 asyncpg
-passlib[bcrypt]
-redis
+
+# Security
+passlib[bcrypt]>=1.7.4
+argon2-cffi
+
+# ML (optional - 모델 로딩 시 필요. 개발환경에서 Torch 설치 생략 가능)
+# torch>=2.2.0
+# ultralytics>=8.1.0
+# Pillow>=10.2.0
+
+# Redis (optional - 큐/세션 연동 시)
+redis>=5.0.0
