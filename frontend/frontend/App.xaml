@@ -4,11 +4,13 @@
              xmlns:diagramViewModels="clr-namespace:frontend.ViewModels.Diagram"
              xmlns:diagramViews="clr-namespace:frontend.Views.Diagram"
              xmlns:workflowViewModels="clr-namespace:frontend.ViewModels.Workflow"
+             xmlns:authViewModels="clr-namespace:frontend.ViewModels.Auth"
              xmlns:homeViews="clr-namespace:frontend.Views.Home"
              xmlns:uploadViews="clr-namespace:frontend.Views.Upload"
              xmlns:analysisViews="clr-namespace:frontend.Views.AnalysisProgress"
              xmlns:reviewViews="clr-namespace:frontend.Views.ResultReview"
-             xmlns:saveViews="clr-namespace:frontend.Views.SaveResult">
+             xmlns:saveViews="clr-namespace:frontend.Views.SaveResult"
+             xmlns:authViews="clr-namespace:frontend.Views.Auth">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -17,6 +19,7 @@
                 <ResourceDictionary Source="Styles/Typography.xaml" />
                 <ResourceDictionary Source="Styles/Buttons.xaml" />
                 <ResourceDictionary Source="Styles/Cards.xaml" />
+                <ResourceDictionary Source="Styles/Inputs.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <DataTemplate DataType="{x:Type workflowViewModels:HomeViewModel}">
@@ -41,6 +44,10 @@
 
             <DataTemplate DataType="{x:Type workflowViewModels:SaveResultViewModel}">
                 <saveViews:SaveResultView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type authViewModels:SignUpViewModel}">
+                <authViews:SignUpView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

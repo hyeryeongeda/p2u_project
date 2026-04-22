@@ -3,6 +3,7 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Auth;
 using frontend.ViewModels.Workflow;
 
 namespace frontend.ViewModels.Shell;
@@ -22,6 +23,7 @@ public class MainViewModel : ObservableObject
 
         NavigateHomeCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
         NavigateUploadCommand = new RelayCommand(OpenUpload);
+        NavigateSignUpCommand = new RelayCommand(() => _navigationService.NavigateTo<SignUpViewModel>());
         GoBackCommand = new RelayCommand(_navigationService.GoBack, () => _navigationService.CanGoBack);
 
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
@@ -35,9 +37,22 @@ public class MainViewModel : ObservableObject
 
     public string SelectedFileSummary => _session.SelectedFileSummary;
 
+    /// <summary>
+    /// 인증(회원가입/로그인) 화면일 때 true.
+    /// 셸 사이드바를 숨기고 콘텐츠를 풀블리드로 보여주는 데 사용.
+    /// </summary>
+    public bool IsAuthMode => CurrentViewModel is SignUpViewModel;
+
+    /// <summary>
+    /// 인증 화면이 아닐 때만 사이드바 표시.
+    /// </summary>
+    public bool IsShellVisible => !IsAuthMode;
+
     public ICommand NavigateHomeCommand { get; }
 
     public ICommand NavigateUploadCommand { get; }
+
+    public ICommand NavigateSignUpCommand { get; }
 
     public ICommand GoBackCommand { get; }
 
@@ -61,6 +76,8 @@ public class MainViewModel : ObservableObject
         if (e.PropertyName == nameof(INavigationService.CurrentViewModel))
         {
             OnPropertyChanged(nameof(CurrentViewModel));
+            OnPropertyChanged(nameof(IsAuthMode));
+            OnPropertyChanged(nameof(IsShellVisible));
         }
 
         if (e.PropertyName is nameof(INavigationService.CurrentViewModel) or nameof(INavigationService.CanGoBack))
