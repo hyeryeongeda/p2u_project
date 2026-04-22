@@ -5,13 +5,23 @@ namespace frontend.Models;
 
 public class AnalysisResult
 {
+    public string DrawingId { get; init; } = string.Empty;
+
     public string Summary { get; init; } = string.Empty;
 
     public IReadOnlyList<string> ExtractedObjects { get; init; } = Array.Empty<string>();
 
     public IReadOnlyList<string> Connections { get; init; } = Array.Empty<string>();
 
+    public IReadOnlyList<AnalysisElement> Symbols { get; init; } = Array.Empty<AnalysisElement>();
+
+    public IReadOnlyList<AnalysisElement> Pipes { get; init; } = Array.Empty<AnalysisElement>();
+
+    public IReadOnlyList<AnalysisElement> Equipment { get; init; } = Array.Empty<AnalysisElement>();
+
     public IReadOnlyList<ReviewIssue> ReviewIssues { get; init; } = Array.Empty<ReviewIssue>();
+
+    public double? Confidence { get; init; }
 
     public string GeneratedDrawingSummary { get; init; } = string.Empty;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using frontend.Core;
@@ -30,6 +31,16 @@ public class ResultReviewViewModel : ViewModelBase
     public IReadOnlyList<string> ExtractedObjects => Session.AnalysisResult?.ExtractedObjects ?? Array.Empty<string>();
 
     public IReadOnlyList<string> Connections => Session.AnalysisResult?.Connections ?? Array.Empty<string>();
+
+    public IReadOnlyList<AnalysisElement> Symbols => Session.AnalysisResult?.Symbols ?? Array.Empty<AnalysisElement>();
+
+    public IReadOnlyList<AnalysisElement> Pipes => Session.AnalysisResult?.Pipes ?? Array.Empty<AnalysisElement>();
+
+    public IReadOnlyList<AnalysisElement> Equipment => Session.AnalysisResult?.Equipment ?? Array.Empty<AnalysisElement>();
+
+    public string ConfidenceLabel => Session.AnalysisResult?.Confidence is double confidence
+        ? confidence.ToString("P0", CultureInfo.InvariantCulture)
+        : "-";
 
     public IReadOnlyList<string> ReflectedElements => Session.AnalysisResult?.ReflectedElements ?? Array.Empty<string>();
 
@@ -73,6 +84,10 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(ReviewIssues));
             OnPropertyChanged(nameof(ExtractedObjects));
             OnPropertyChanged(nameof(Connections));
+            OnPropertyChanged(nameof(Symbols));
+            OnPropertyChanged(nameof(Pipes));
+            OnPropertyChanged(nameof(Equipment));
+            OnPropertyChanged(nameof(ConfidenceLabel));
             OnPropertyChanged(nameof(ReflectedElements));
             OnPropertyChanged(nameof(GeneratedDrawingSummary));
             OnPropertyChanged(nameof(VisualizationHint));
