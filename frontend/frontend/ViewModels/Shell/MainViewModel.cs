@@ -34,7 +34,8 @@ public class MainViewModel : ObservableObject
         _goBackCommand = new RelayCommand(_navigationService.GoBack, () => _navigationService.CanGoBack);
         GoBackCommand = _goBackCommand;
 
-        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        // 앱 첫 진입은 로그인 화면. 로그인 성공 시 Home 으로 이동.
+        _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }
 
     public ViewModelBase? CurrentViewModel => _navigationService.CurrentViewModel;
@@ -75,7 +76,7 @@ public class MainViewModel : ObservableObject
     /// 인증(회원가입/로그인) 화면일 때 true.
     /// 셸 사이드바를 숨기고 콘텐츠를 풀블리드로 보여주는 데 사용.
     /// </summary>
-    public bool IsAuthMode => CurrentViewModel is SignUpViewModel;
+    public bool IsAuthMode => CurrentViewModel is SignUpViewModel or LoginViewModel;
 
     /// <summary>
     /// 인증 화면이 아닐 때만 사이드바 표시.
@@ -182,6 +183,8 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasPendingAnalysis));
         OnPropertyChanged(nameof(PendingAnalysisCount));
         OnPropertyChanged(nameof(PendingAnalysisCountText));
+        OnPropertyChanged(nameof(IsAuthMode));
+        OnPropertyChanged(nameof(IsShellVisible));
 
         _navigateAnalysisCommand.RaiseCanExecuteChanged();
         _navigateResultCommand.RaiseCanExecuteChanged();

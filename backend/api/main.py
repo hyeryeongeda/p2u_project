@@ -1,23 +1,88 @@
-from fastapi import Depends, FastAPI
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+"""FastAPI application entry point."""
+from contextlib import asynccontextmanager
 
-from database import get_db
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
 
-app = FastAPI()
-
-
-@app.get("/")
-def root():
-    return {"message": "Hello from FastAPI"}
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+from config import settings
+from database import Base, SessionLocal, engine
+from ml.model_loader import model_loader
+from models.user import User, UserRole, UserStatus
+from routers import admin_users, auth, drawings, health, users
+from utils.responses import register_exception_handlers
+from utils.security import hash_password
 
 
-@app.get("/db-check")
-async def db_check(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(text("SELECT version()"))
-    return {"postgres_version": result.scalar()}
+def _ensure_seed_admin() -> None:
+    """DB에 admin이 하나도 없으면 seed admin 생성."""
+    db = SessionLocal()
+    try:
+        has_admin = db.scalar(
+            select(User.id).where(
+                User.role == UserRole.ADMIN,
+                User.status == UserStatus.ACTIVE,
+            )
+        )
+        if has_admin:
+            return
+
+        admin = User(
+            login_id=settings.SEED_ADMIN_LOGIN_ID,
+            employee_id=settings.SEED_ADMIN_EMPLOYEE_ID,
+            hashed_password=hash_password(settings.SEED_ADMIN_PASSWORD),
+            role=UserRole.ADMIN,
+            status=UserStatus.ACTIVE,
+        )
+        db.add(admin)
+        db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    # 운영에서는 Alembic 마이그레이션 권장. 개발 편의상 create_all 사용.
+    Base.metadata.create_all(bind=engine)
+    _ensure_seed_admin()
+    model_loader.load()
+
+    # 업로드/결과 디렉터리 보장
+    settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    settings.RESULT_DIR.mkdir(parents=True, exist_ok=True)
+
+    yield
+
+    # Shutdown
+    model_loader.unload()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 전역 예외 핸들러 (표준 응답 포맷)
+register_exception_handlers(app)
+
+API_PREFIX = "/api/v1"
+app.include_router(health.router, prefix=API_PREFIX, tags=["Health"])
+app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["Auth"])
+app.include_router(users.router, prefix=f"{API_PREFIX}/users", tags=["User"])
+app.include_router(admin_users.router, prefix=f"{API_PREFIX}/admin", tags=["Admin"])
+app.include_router(drawings.router, prefix=f"{API_PREFIX}/drawings", tags=["Drawing"])

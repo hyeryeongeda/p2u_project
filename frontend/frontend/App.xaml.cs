@@ -31,6 +31,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService));
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

@@ -1,18 +1,72 @@
-from pydantic import BaseModel
+"""Auth schemas (signup / login / duplicate check)."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from models.user import UserRole, UserStatus
 
 
+def _non_blank(v: str) -> str:
+    """빈 문자열 및 공백만 있는 값 금지."""
+    if not v or not v.strip():
+        raise ValueError("must not be empty")
+    return v
+
+
+# ---------- 중복 체크 응답 ----------
+class LoginIdCheckResponse(BaseModel):
+    login_id: str
+    available: bool
+
+
+class EmployeeIdCheckResponse(BaseModel):
+    employee_id: str
+    available: bool
+
+
+# ---------- Signup ----------
+class SignupRequest(BaseModel):
+    """회원가입 요청. 명세: login_id/password 형식 검증 없음, 빈 값만 금지."""
+    login_id: str
+    password: str
+    role: UserRole
+    employee_id: str
+
+    @field_validator("login_id", "password", "employee_id")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        return _non_blank(v)
+
+
+class SignupResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    login_id: str
+    role: UserRole
+    employee_id: str
+    status: UserStatus
+    created_at: datetime
+
+
+# ---------- Login ----------
 class LoginRequest(BaseModel):
-    username: str
+    login_id: str
     password: str
 
+    @field_validator("login_id", "password")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        return _non_blank(v)
 
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
 
-
-class TokenPayload(BaseModel):
-    sub: str          # user_id
-    role: str         # role name
-    exp: int          # 만료 시각
+class LoginResponse(BaseModel):
+    """Login 응답. user_id 필드는 라우터에서 dict로 조립해서 반환."""
+    user_id: uuid.UUID
+    login_id: str
+    role: UserRole
+    employee_id: str
+    status: UserStatus

@@ -5,7 +5,6 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Navigation;
 using frontend.State;
-using frontend.ViewModels.Workflow;
 
 namespace frontend.ViewModels.Auth;
 
@@ -249,8 +248,7 @@ public class SignUpViewModel : ViewModelBase
 
     private void GoToLogin()
     {
-        // 로그인 화면이 별도로 추가되기 전까지는 홈으로 돌아갑니다.
-        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }
 
     private void ContactEnterprise()
