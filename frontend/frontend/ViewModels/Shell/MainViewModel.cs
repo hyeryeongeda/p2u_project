@@ -4,6 +4,7 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Auth;
 using frontend.ViewModels.Workflow;
 
 namespace frontend.ViewModels.Shell;
@@ -69,6 +70,17 @@ public class MainViewModel : ObservableObject
     public int PendingAnalysisCount => _session.IsAnalyzing ? 1 : 0;
 
     public string PendingAnalysisCountText => PendingAnalysisCount.ToString();
+
+    /// <summary>
+    /// 인증(회원가입/로그인) 화면일 때 true.
+    /// 셸 사이드바를 숨기고 콘텐츠를 풀블리드로 보여주는 데 사용.
+    /// </summary>
+    public bool IsAuthMode => CurrentViewModel is SignUpViewModel;
+
+    /// <summary>
+    /// 인증 화면이 아닐 때만 사이드바 표시.
+    /// </summary>
+    public bool IsShellVisible => !IsAuthMode;
 
     public ICommand NavigateHomeCommand { get; }
 
