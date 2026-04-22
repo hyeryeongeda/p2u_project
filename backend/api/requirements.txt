@@ -14,7 +14,6 @@ asyncpg
 
 # Security
 passlib[bcrypt]>=1.7.4
-python-jose[cryptography]==3.3.0
 argon2-cffi
 
 # ML (optional - 모델 로딩 시 필요. 개발환경에서 Torch 설치 생략 가능)
