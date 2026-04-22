@@ -15,16 +15,43 @@
             <RotateTransform Angle="{Binding Rotation}" />
         </Grid.RenderTransform>
 
-        <Border Background="{Binding BodyBrush}"
-                BorderBrush="{Binding StrokeBrush}"
-                BorderThickness="{Binding StrokeThickness}"
-                CornerRadius="10" />
+        <Image Source="{Binding AssetImageSource}"
+               Stretch="Fill">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+        </Image>
 
-        <Border Margin="8"
-                VerticalAlignment="Bottom"
-                Height="{Binding FillHeight}"
-                Background="{Binding FillBrush}"
-                CornerRadius="4" />
+        <Grid>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <Border Background="{Binding BodyBrush}"
+                    BorderBrush="{Binding StrokeBrush}"
+                    BorderThickness="{Binding StrokeThickness}"
+                    CornerRadius="10" />
+
+            <Border Margin="8"
+                    VerticalAlignment="Bottom"
+                    Height="{Binding FillHeight}"
+                    Background="{Binding FillBrush}"
+                    CornerRadius="4" />
+        </Grid>
 
         <DockPanel Margin="10">
             <local:AlarmLampControl DockPanel.Dock="Top"

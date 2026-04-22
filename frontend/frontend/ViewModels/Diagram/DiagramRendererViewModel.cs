@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using frontend.Controls.Diagram;
 using frontend.Core;
 using frontend.Models.Diagram;
 
@@ -72,6 +73,7 @@ public sealed class DiagramNodeViewModel
         Id = Source.Id;
         NodeType = Source.Type;
         TemplateKey = string.IsNullOrWhiteSpace(Source.TemplateKey) ? Source.Type : Source.TemplateKey;
+        SymbolAssetKey = Source.SymbolAssetKey;
         X = Source.X;
         Y = Source.Y;
         Width = Source.Width;
@@ -97,6 +99,8 @@ public sealed class DiagramNodeViewModel
         LabelFontSize = Source.LabelStyle.FontSize > 0 ? Source.LabelStyle.FontSize : 14d;
         FillHeight = Height * Source.FillLevel;
         IsAlarmVisible = !string.IsNullOrWhiteSpace(Source.AlarmState) && !Source.AlarmState.Equals("normal", StringComparison.OrdinalIgnoreCase);
+        AssetImageSource = DiagramSymbolAssetResolver.ResolveNodeImage(Source);
+        HasAssetImage = AssetImageSource is not null;
     }
 
     public DiagramNode Source { get; }
@@ -106,6 +110,8 @@ public sealed class DiagramNodeViewModel
     public string NodeType { get; }
 
     public string TemplateKey { get; }
+
+    public string SymbolAssetKey { get; }
 
     public double X { get; }
 
@@ -141,6 +147,8 @@ public sealed class DiagramNodeViewModel
 
     public Brush AlarmBrush { get; }
 
+    public ImageSource? AssetImageSource { get; }
+
     public FontFamily LabelFontFamily { get; }
 
     public FontWeight LabelFontWeight { get; }
@@ -154,6 +162,8 @@ public sealed class DiagramNodeViewModel
     public double FillHeight { get; }
 
     public bool IsAlarmVisible { get; }
+
+    public bool HasAssetImage { get; }
 }
 
 public sealed class DiagramEdgeViewModel

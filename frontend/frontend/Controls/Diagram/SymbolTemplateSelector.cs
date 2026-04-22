@@ -11,6 +11,8 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
 
     public DataTemplate? ValveTemplate { get; set; }
 
+    public DataTemplate? PumpTemplate { get; set; }
+
     public DataTemplate? DefaultTemplate { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container)
@@ -20,7 +22,7 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
             return DefaultTemplate;
         }
 
-        string key = (node.TemplateKey ?? node.NodeType ?? string.Empty).Trim().ToLowerInvariant();
+        string key = $"{node.SymbolAssetKey} {node.TemplateKey} {node.NodeType}".Trim().ToLowerInvariant();
 
         if (key.Contains("tank", StringComparison.Ordinal))
         {
@@ -30,6 +32,11 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
         if (key.Contains("valve", StringComparison.Ordinal))
         {
             return ValveTemplate ?? DefaultTemplate;
+        }
+
+        if (key.Contains("pump", StringComparison.Ordinal))
+        {
+            return PumpTemplate ?? DefaultTemplate;
         }
 
         return DefaultTemplate;
