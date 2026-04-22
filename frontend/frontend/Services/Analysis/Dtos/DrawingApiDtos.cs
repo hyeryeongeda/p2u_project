@@ -84,6 +84,27 @@ internal sealed class DrawingResultResponseDto
     [JsonPropertyName("confidence")]
     public double? Confidence { get; init; }
 
+    [JsonPropertyName("scene")]
+    public DiagramViewportDto? Scene { get; init; }
+
+    [JsonPropertyName("nodes")]
+    public IReadOnlyList<DiagramNodeDto>? Nodes { get; init; }
+
+    [JsonPropertyName("edges")]
+    public IReadOnlyList<DiagramEdgeDto>? Edges { get; init; }
+
+    [JsonPropertyName("panels")]
+    public IReadOnlyList<DiagramPanelDto>? Panels { get; init; }
+
+    [JsonPropertyName("annotations")]
+    public IReadOnlyList<DiagramAnnotationDto>? Annotations { get; init; }
+
+    [JsonPropertyName("backgroundStyle")]
+    public DiagramStyleDto? BackgroundStyle { get; init; }
+
+    [JsonPropertyName("background_style")]
+    public DiagramStyleDto? BackgroundStyleSnake { get; init; }
+
     [JsonPropertyName("symbols")]
     public IReadOnlyList<DrawingElementDto>? Symbols { get; init; }
 

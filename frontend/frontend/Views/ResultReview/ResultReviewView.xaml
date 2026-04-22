@@ -4,8 +4,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             d:DesignHeight="450"
-             d:DesignWidth="800">
+             d:DesignHeight="720"
+             d:DesignWidth="1280">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock Text="결과 검수"
+            <TextBlock Text="Auto Diagram Review"
                        FontSize="30"
                        FontWeight="Bold"
                        Foreground="#132238" />
@@ -29,19 +29,72 @@
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1.4*" />
+                <ColumnDefinition Width="1.8*" />
                 <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <ScrollViewer Grid.Column="0"
+            <Border Grid.Column="0"
+                    Padding="16"
+                    Background="#FCFDFE"
+                    BorderBrush="#D7E0EA"
+                    BorderThickness="1"
+                    CornerRadius="18">
+                <Grid>
+                    <ContentControl Content="{Binding DiagramRenderer}">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+
+                    <Border Background="#F5F8FB"
+                            CornerRadius="14"
+                            Padding="28">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
+                        <StackPanel VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    MaxWidth="360">
+                            <TextBlock Text="No scene graph is attached yet."
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       Foreground="#132238"
+                                       TextAlignment="Center" />
+                            <TextBlock Margin="0,12,0,0"
+                                       Text="{Binding VisualizationHint}"
+                                       FontSize="14"
+                                       Foreground="#55697E"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Column="2"
                           VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <Border Padding="20"
                             Background="#F7F9FC"
                             CornerRadius="16">
                         <StackPanel>
-                            <TextBlock Text="생성/재구성 결과"
+                            <TextBlock Text="Renderer Summary"
                                        FontSize="18"
                                        FontWeight="SemiBold"
                                        Foreground="#132238" />
@@ -50,22 +103,11 @@
                                        FontSize="14"
                                        Foreground="#29435C"
                                        TextWrapping="Wrap" />
-                            <Border Margin="0,18,0,0"
-                                    Padding="18"
-                                    Background="#ECF2F8"
-                                    CornerRadius="12">
-                                <StackPanel>
-                                    <TextBlock Text="시각화 영역"
-                                               FontSize="14"
-                                               FontWeight="SemiBold"
-                                               Foreground="#132238" />
-                                    <TextBlock Margin="0,8,0,0"
-                                               Text="{Binding VisualizationHint}"
-                                               FontSize="13"
-                                               Foreground="#44566C"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
+                            <TextBlock Margin="0,14,0,0"
+                                       Text="{Binding VisualizationHint}"
+                                       FontSize="13"
+                                       Foreground="#44566C"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
@@ -83,7 +125,7 @@
                                 BorderThickness="1"
                                 CornerRadius="14">
                             <StackPanel>
-                                <TextBlock Text="추출 객체"
+                                <TextBlock Text="Extracted Objects"
                                            FontSize="16"
                                            FontWeight="SemiBold"
                                            Foreground="#132238" />
@@ -108,7 +150,7 @@
                                 BorderThickness="1"
                                 CornerRadius="14">
                             <StackPanel>
-                                <TextBlock Text="연결 관계"
+                                <TextBlock Text="Connections"
                                            FontSize="16"
                                            FontWeight="SemiBold"
                                            Foreground="#132238" />
@@ -134,7 +176,7 @@
                             BorderThickness="1"
                             CornerRadius="14">
                         <StackPanel>
-                            <TextBlock Text="주요 반영 요소"
+                            <TextBlock Text="Reflected Elements"
                                        FontSize="16"
                                        FontWeight="SemiBold"
                                        Foreground="#132238" />
@@ -151,73 +193,73 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                </StackPanel>
-            </ScrollViewer>
 
-            <Border Grid.Column="2"
-                    Padding="20"
-                    Background="#FCFDFE"
-                    BorderBrush="#D7E0EA"
-                    BorderThickness="1"
-                    CornerRadius="16">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="18" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="18" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                    <Border Margin="0,18,0,0"
+                            Padding="20"
+                            Background="#FCFDFE"
+                            BorderBrush="#D7E0EA"
+                            BorderThickness="1"
+                            CornerRadius="16">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="18" />
+                                <RowDefinition Height="220" />
+                                <RowDefinition Height="18" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                    <TextBlock Text="검수 필요 항목"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="#132238" />
-
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding ReviewIssues}"
-                             SelectedItem="{Binding SelectedIssue, Mode=TwoWay}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,6">
-                                    <TextBlock Text="{Binding Title}"
-                                               FontWeight="SemiBold"
-                                               Foreground="#132238" />
-                                    <TextBlock Margin="0,4,0,0"
-                                               Text="{Binding Severity, StringFormat=심각도: {0}}"
-                                               Foreground="#4E6076" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-
-                    <Border Grid.Row="4"
-                            Padding="16"
-                            Background="#F5F8FB"
-                            CornerRadius="12">
-                        <StackPanel>
-                            <TextBlock Text="선택 항목 상세"
-                                       FontSize="15"
+                            <TextBlock Text="Review Issues"
+                                       FontSize="18"
                                        FontWeight="SemiBold"
                                        Foreground="#132238" />
-                            <TextBlock Margin="0,12,0,0"
-                                       Text="{Binding SelectedIssue.Title, TargetNullValue=항목을 선택해주세요.}"
-                                       FontSize="14"
-                                       Foreground="#24384F"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Margin="0,8,0,0"
-                                       Text="{Binding SelectedIssue.Severity, StringFormat=심각도: {0}, TargetNullValue=심각도: -}"
-                                       FontSize="13"
-                                       Foreground="#55697E" />
-                            <TextBlock Margin="0,8,0,0"
-                                       Text="{Binding SelectedIssue.Description, TargetNullValue=상세 설명이 없습니다.}"
-                                       FontSize="13"
-                                       Foreground="#44566C"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
+
+                            <ListBox Grid.Row="2"
+                                     ItemsSource="{Binding ReviewIssues}"
+                                     SelectedItem="{Binding SelectedIssue, Mode=TwoWay}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,6">
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#132238" />
+                                            <TextBlock Margin="0,4,0,0"
+                                                       Text="{Binding Severity}"
+                                                       Foreground="#4E6076" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <Border Grid.Row="4"
+                                    Padding="16"
+                                    Background="#F5F8FB"
+                                    CornerRadius="12">
+                                <StackPanel>
+                                    <TextBlock Text="Selected Issue"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="#132238" />
+                                    <TextBlock Margin="0,12,0,0"
+                                               Text="{Binding SelectedIssue.Title, TargetNullValue=Select an issue from the list.}"
+                                               FontSize="14"
+                                               Foreground="#24384F"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,8,0,0"
+                                               Text="{Binding SelectedIssue.Severity, TargetNullValue=-}"
+                                               FontSize="13"
+                                               Foreground="#55697E" />
+                                    <TextBlock Margin="0,8,0,0"
+                                               Text="{Binding SelectedIssue.Description, TargetNullValue=No issue details available.}"
+                                               FontSize="13"
+                                               Foreground="#44566C"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Border>
-                </Grid>
-            </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
 
         <WrapPanel Grid.Row="4">
@@ -227,7 +269,7 @@
                     Background="#1E7A5A"
                     BorderThickness="0"
                     Command="{Binding NavigateToSaveCommand}"
-                    Content="저장 단계 이동"
+                    Content="Next Step"
                     Cursor="Hand"
                     Foreground="White" />
             <Button Width="120"
@@ -236,7 +278,7 @@
                     Background="#ADB8C3"
                     BorderThickness="0"
                     Command="{Binding BackCommand}"
-                    Content="뒤로가기"
+                    Content="Back"
                     Cursor="Hand"
                     Foreground="#1A2C3C" />
         </WrapPanel>

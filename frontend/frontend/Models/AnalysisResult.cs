@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using frontend.Models.Diagram;
 
 namespace frontend.Models;
 
@@ -22,6 +23,8 @@ public class AnalysisResult
     public IReadOnlyList<ReviewIssue> ReviewIssues { get; init; } = Array.Empty<ReviewIssue>();
 
     public double? Confidence { get; init; }
+
+    public DiagramScene? DiagramScene { get; init; }
 
     public string GeneratedDrawingSummary { get; init; } = string.Empty;
 
