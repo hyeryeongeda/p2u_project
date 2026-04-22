@@ -2,3 +2,5 @@
 .venv
 .claude/
 backend/.env
+.dotnet/
+*.lscache

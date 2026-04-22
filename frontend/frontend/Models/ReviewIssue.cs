@@ -9,4 +9,8 @@ public class ReviewIssue
     public string Severity { get; init; } = string.Empty;
 
     public string Description { get; init; } = string.Empty;
+
+    public double? Confidence { get; init; }
+
+    public string Position { get; init; } = string.Empty;
 }
