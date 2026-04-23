@@ -45,8 +45,9 @@ def _ensure_seed_admin() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    # 운영에서는 Alembic 마이그레이션 권장. 개발 편의상 create_all 사용.
-    Base.metadata.create_all(bind=engine)
+    # 스키마는 Alembic 마이그레이션으로 관리. 부팅 시 create_all 대신
+    # `alembic upgrade head`로 적용. (S14P31S306-179)
+    # Base.metadata.create_all(bind=engine)
     _ensure_seed_admin()
     model_loader.load()
 
