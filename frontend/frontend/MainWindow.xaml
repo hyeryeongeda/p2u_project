@@ -18,13 +18,6 @@
 
     <Grid Background="{StaticResource AppBackgroundBrush}">
         <Grid.ColumnDefinitions>
-<<<<<<< Updated upstream
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <Border Width="320"
-=======
             <ColumnDefinition Width="Auto"
                               MinWidth="280"
                               MaxWidth="304" />
@@ -32,7 +25,6 @@
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0"
->>>>>>> Stashed changes
                 Background="{StaticResource SidebarBackgroundBrush}"
                 BorderBrush="{StaticResource SidebarDividerBrush}"
                 BorderThickness="0,0,1,0"
