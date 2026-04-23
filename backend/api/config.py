@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     # Redis / Session
     REDIS_URL: str = "redis://redis:6379/0"
+    REDIS_PASSWORD: str = ""  # utils/security.py가 선택적으로 client kwargs에 주입
     SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
 
     # CORS

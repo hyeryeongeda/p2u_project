@@ -1,31 +1,34 @@
 """Database engine, session, and base class."""
-from typing import Generator
+from typing import AsyncGenerator
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from config import settings
-from models.base import Base  # Base는 models/base.py에서 정의
+from models.base import Base
 
-connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
-
-engine = create_engine(
+engine = create_async_engine(
     settings.DATABASE_URL,
-    connect_args=connect_args,
     pool_pre_ping=True,
     echo=settings.DEBUG,
 )
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+AsyncSessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    autocommit=False,
+    autoflush=False,
+    expire_on_commit=False,
+)
 
 
-def get_db() -> Generator[Session, None, None]:
-    """FastAPI dependency: DB 세션을 yield하고 항상 close."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency: AsyncSession yield, 자동 close."""
+    async with AsyncSessionLocal() as session:
+        yield session
 
 
-__all__ = ["Base", "engine", "SessionLocal", "get_db"]
+__all__ = ["Base", "engine", "AsyncSessionLocal", "get_db"]

@@ -9,7 +9,8 @@ pydantic-settings>=2.2.0
 
 # DB
 sqlalchemy>=2.0.25
-psycopg[binary]>=3.1.18
+asyncpg>=0.29.0            # FastAPI 런타임 (async)
+psycopg[binary]>=3.1.18    # Alembic 마이그레이션 (sync)
 alembic>=1.13.0
 
 # Security
