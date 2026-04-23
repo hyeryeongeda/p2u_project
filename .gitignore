@@ -1,7 +1,6 @@
 .idea
 .venv
 .claude/
-backend/.env
 .dotnet/
 *.lscache
 frontend/HE-troubleshooting.md
@@ -11,3 +10,11 @@ frontend/HR-troubleshooting.md
 **/.vs/
 **/bin/
 **/obj/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# env
+backend/.env
