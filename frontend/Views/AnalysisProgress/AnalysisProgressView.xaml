@@ -113,19 +113,11 @@
                           HorizontalAlignment="Stretch">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-<<<<<<< Updated upstream
-                            <RowDefinition Height="28" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="30" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="14" />
-=======
                             <RowDefinition Height="24" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="24" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="12" />
->>>>>>> Stashed changes
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 

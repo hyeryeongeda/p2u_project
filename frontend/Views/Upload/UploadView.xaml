@@ -69,17 +69,6 @@
                               MaxWidth="560">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-<<<<<<< Updated upstream
-                                <RowDefinition Height="34" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="18" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="34" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="40" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="18" />
-=======
                                 <RowDefinition Height="24" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="16" />
@@ -89,7 +78,6 @@
                                 <RowDefinition Height="32" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="16" />
->>>>>>> Stashed changes
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
