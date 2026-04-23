@@ -8,6 +8,8 @@ public class AnalysisResult
 {
     public string DrawingId { get; init; } = string.Empty;
 
+    public AnalysisDocument? Document { get; init; }
+
     public string Summary { get; init; } = string.Empty;
 
     public IReadOnlyList<string> ExtractedObjects { get; init; } = Array.Empty<string>();
