@@ -21,7 +21,7 @@
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0"
-                  MaxWidth="1100"
+                  MaxWidth="{StaticResource Layout.MaxWidth.UploadPage}"
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -37,19 +37,19 @@
             </Grid>
 
             <Grid Grid.Row="1"
-                  Margin="0,24,0,24"
-                  MaxWidth="1100"
+                  Margin="{StaticResource Space.Margin.ContentSection}"
+                  MaxWidth="{StaticResource Layout.MaxWidth.UploadPage}"
                   HorizontalAlignment="Stretch"
                   VerticalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="24" />
+                    <RowDefinition Height="{StaticResource Space.24}" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0"
-                      MaxWidth="960"
-                      MinHeight="420"
+                      MaxWidth="{StaticResource Layout.MaxWidth.UploadPanel}"
+                      MinHeight="{StaticResource Layout.MinHeight.UploadDropZone}"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Center"
                       AllowDrop="True"
@@ -63,21 +63,21 @@
                                StrokeDashArray="6 4"
                                StrokeThickness="2" />
 
-                    <Grid Margin="48">
+                    <Grid Margin="{StaticResource Space.Padding.DropZoneInner}">
                         <Grid HorizontalAlignment="Center"
                               VerticalAlignment="Center"
-                              MaxWidth="560">
+                              MaxWidth="{StaticResource Layout.MaxWidth.UploadCopy}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="34" />
+                                <RowDefinition Height="{StaticResource Space.24}" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="18" />
+                                <RowDefinition Height="{StaticResource Space.16}" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="34" />
+                                <RowDefinition Height="{StaticResource Space.24}" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="40" />
+                                <RowDefinition Height="{StaticResource Space.32}" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="18" />
+                                <RowDefinition Height="{StaticResource Space.16}" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
@@ -100,7 +100,6 @@
 
                             <WrapPanel Grid.Row="4"
                                        HorizontalAlignment="Center"
-                                       ItemHeight="32"
                                        TextBlock.TextAlignment="Center">
                                 <TextBlock VerticalAlignment="Center"
                                            Style="{StaticResource DropzoneBodyTextStyle}"
@@ -111,8 +110,7 @@
                             </WrapPanel>
 
                             <WrapPanel Grid.Row="6"
-                                       HorizontalAlignment="Center"
-                                       ItemHeight="40">
+                                       HorizontalAlignment="Center">
                                 <Border Style="{StaticResource FormatPillBorderStyle}">
                                     <TextBlock Style="{StaticResource FormatPillTextStyle}"
                                                Text=".PDF" />
@@ -142,25 +140,25 @@
                 </Grid>
 
                 <Border Grid.Row="2"
-                        MaxWidth="960"
+                        MaxWidth="{StaticResource Layout.MaxWidth.UploadPanel}"
                         HorizontalAlignment="Stretch"
-                        Padding="24"
+                        Padding="{StaticResource Space.Padding.ContentCard}"
                         Style="{StaticResource InfoPanelCardStyle}"
                         Visibility="{Binding HasSelectedFile, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="24" />
+                            <ColumnDefinition Width="{StaticResource Space.24}" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0">
                             <TextBlock Style="{StaticResource SectionTitleTextStyle}"
                                        Text="업로드 파일" />
-                            <TextBlock Margin="0,14,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.Stack.14}"
                                        Style="{StaticResource ProjectCardTitleTextStyle}"
                                        Text="{Binding SelectedFileName}" />
-                            <TextBlock Margin="0,12,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.Stack.12}"
                                        Style="{StaticResource BodyTextStyle}"
                                        Text="{Binding SelectedFilePath}" />
                         </StackPanel>
@@ -168,19 +166,19 @@
                         <StackPanel Grid.Column="2">
                             <TextBlock Style="{StaticResource FieldLabelTextStyle}"
                                        Text="형식" />
-                            <TextBlock Margin="0,6,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.ShellPanelValue}"
                                        Style="{StaticResource FieldValueTextStyle}"
                                        Text="{Binding SelectedFileExtension}" />
-                            <TextBlock Margin="0,18,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.Stack.18}"
                                        Style="{StaticResource FieldLabelTextStyle}"
                                        Text="용량" />
-                            <TextBlock Margin="0,6,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.ShellPanelValue}"
                                        Style="{StaticResource FieldValueTextStyle}"
                                        Text="{Binding SelectedFileSize}" />
-                            <TextBlock Margin="0,18,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.Stack.18}"
                                        Style="{StaticResource FieldLabelTextStyle}"
                                        Text="상태" />
-                            <TextBlock Margin="0,6,0,0"
+                            <TextBlock Margin="{StaticResource Space.Margin.ShellPanelValue}"
                                        Style="{StaticResource BodyTextStyle}"
                                        Text="{Binding ValidationMessage}" />
                         </StackPanel>
@@ -189,13 +187,13 @@
             </Grid>
 
             <Grid Grid.Row="2"
-                  MaxWidth="1100"
+                  MaxWidth="{StaticResource Layout.MaxWidth.UploadPage}"
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="12" />
+                    <RowDefinition Height="{StaticResource Space.12}" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="10" />
+                    <RowDefinition Height="{StaticResource Space.10}" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
