@@ -21,9 +21,20 @@ public partial class App : Application
         AppSession appSession = new();
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
-        IAnalysisService analysisService = CreateAnalysisService();
         IResultStorageService resultStorageService = new MockResultStorageService();
         INavigationService navigationService = new NavigationService(viewModelFactory);
+
+        // ===== Auth / API 인프라 =====
+        // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
+        string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
+            ?? "http://localhost:8000";
+
+        // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
+        AuthTokenProvider authTokenProvider = new(Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN"));
+        ApiClient apiClient = new(apiBaseUrl, authTokenProvider);
+        AuthApiService authApiService = new(apiClient, authTokenProvider);
+
+        IAnalysisService analysisService = CreateAnalysisService(apiClient);
 
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService));
@@ -31,7 +42,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService));
-        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 
@@ -44,20 +55,13 @@ public partial class App : Application
         mainWindow.Show();
     }
 
-    private static IAnalysisService CreateAnalysisService()
+    private static IAnalysisService CreateAnalysisService(ApiClient apiClient)
     {
+        // 기본 실행은 목업(MockAnalysisService). 실제 분석 서버 연동은 PID_USE_REAL_API=true 일 때만 활성화.
         if (!IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API")))
         {
             return new MockAnalysisService();
         }
-
-        string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
-            ?? "http://localhost:8000";
-
-        // Minimal auth bootstrap until a login screen is added.
-        // Set PID_API_ACCESS_TOKEN to send Authorization: Bearer {token}.
-        AuthTokenProvider authTokenProvider = new(Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN"));
-        ApiClient apiClient = new(apiBaseUrl, authTokenProvider);
 
         return new AnalysisApiService(apiClient);
     }
