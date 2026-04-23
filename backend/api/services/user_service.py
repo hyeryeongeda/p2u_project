@@ -1,26 +1,28 @@
-"""User (본인) 업무 로직: 비밀번호 변경, 탈퇴."""
+"""User (본인) 업무 로직: 비밀번호 변경, 탈퇴 (async)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user import User, UserStatus
 from schemas.user import UserUpdateRequest
 from utils.security import hash_password
 
 
-def update_me(db: Session, user: User, payload: UserUpdateRequest) -> User:
+async def update_me(
+    db: AsyncSession, user: User, payload: UserUpdateRequest
+) -> User:
     """명세: password만 수정 가능. 나머지 필드는 스키마 단에서 거절됨."""
     if payload.password is not None:
         user.hashed_password = hash_password(payload.password)
 
-    db.commit()
-    db.refresh(user)
+    await db.commit()
+    await db.refresh(user)
     return user
 
 
-def delete_me(db: Session, user: User) -> None:
+async def delete_me(db: AsyncSession, user: User) -> None:
     """Scrubbed soft delete.
 
     명세 컬럼 처리:
@@ -35,4 +37,4 @@ def delete_me(db: Session, user: User) -> None:
     user.status = UserStatus.DELETED
     user.deleted_at = datetime.now(timezone.utc)
 
-    db.commit()
+    await db.commit()

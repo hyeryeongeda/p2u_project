@@ -70,3 +70,5 @@ class LoginResponse(BaseModel):
     role: UserRole
     employee_id: str
     status: UserStatus
+    access_token: str
+    token_type: str = "bearer"

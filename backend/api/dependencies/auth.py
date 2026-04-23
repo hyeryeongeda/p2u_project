@@ -1,11 +1,12 @@
-"""인증 의존성 (세션 기반)."""
+"""인증 의존성 (세션 기반, async)."""
 from __future__ import annotations
 
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.user import User, UserStatus
@@ -24,16 +25,16 @@ def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
     )
 
 
-def get_current_user(
+async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> User:
     """Authorization 헤더의 세션 토큰을 검증하고 현재 사용자를 반환."""
     if credentials is None or not credentials.credentials:
         raise _unauthorized()
 
     token = credentials.credentials
-    payload = decode_access_token(token)
+    payload = await decode_access_token(token)
     if payload is None:
         raise _unauthorized("Invalid or expired session")
 
@@ -41,13 +42,12 @@ def get_current_user(
     if not user_id:
         raise _unauthorized("Malformed session payload")
 
-    # sub 이 UUID 문자열이라면 변환. 프로젝트에서 user.id 타입이 UUID 라고 가정.
     try:
         user_uuid = UUID(str(user_id))
     except (ValueError, TypeError):
         raise _unauthorized("Malformed session subject")
 
-    user: User | None = db.query(User).filter(User.id == user_uuid).first()
+    user = await db.scalar(select(User).where(User.id == user_uuid))
     if user is None:
         raise _unauthorized("User no longer exists")
     if user.deleted_at is not None:
@@ -56,7 +56,7 @@ def get_current_user(
     return user
 
 
-def get_current_active_user(
+async def get_current_active_user(
     user: User = Depends(get_current_user),
 ) -> User:
     """PENDING/SUSPENDED 등 비활성 상태를 걸러낸 사용자 반환."""

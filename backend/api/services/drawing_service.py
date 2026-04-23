@@ -1,6 +1,7 @@
-"""Drawing 업무 로직: 업로드, 목록, 상세, 삭제."""
+"""Drawing 업무 로직: 업로드, 목록, 상세, 삭제 (async)."""
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 from datetime import date, datetime, time, timezone
@@ -8,7 +9,7 @@ from pathlib import Path
 
 from fastapi import UploadFile
 from sqlalchemy import and_, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from models.drawing import Drawing, DrawingStatus
@@ -45,18 +46,18 @@ def ensure_owner_or_admin(drawing: Drawing, user: User, action: str = "access") 
         raise ResourceForbidden(msg_map.get(action, msg_map["access"]))
 
 
-def get_drawing_or_404(db: Session, drawing_id: uuid.UUID) -> Drawing:
-    drawing = db.get(Drawing, drawing_id)
+async def get_drawing_or_404(db: AsyncSession, drawing_id: uuid.UUID) -> Drawing:
+    drawing = await db.get(Drawing, drawing_id)
     if drawing is None:
         raise NotFound("Drawing not found")
     return drawing
 
 
-def _generate_drawing_no(db: Session) -> str:
+async def _generate_drawing_no(db: AsyncSession) -> str:
     """drawing_no 미입력 시 자동 생성: DWG-{YYYY}-{NNNN}."""
     year = datetime.now(timezone.utc).year
     prefix = f"DWG-{year}-"
-    last = db.scalar(
+    last = await db.scalar(
         select(Drawing.drawing_no)
         .where(Drawing.drawing_no.like(f"{prefix}%"))
         .order_by(Drawing.drawing_no.desc())
@@ -72,7 +73,7 @@ def _generate_drawing_no(db: Session) -> str:
 
 
 async def upload_drawing(
-    db: Session,
+    db: AsyncSession,
     user: User,
     file: UploadFile,
     drawing_no: str | None,
@@ -93,18 +94,20 @@ async def upload_drawing(
     # 3) drawing_no 결정 및 중복 검사
     if drawing_no:
         drawing_no = drawing_no.strip()
-        exists = db.scalar(select(Drawing.id).where(Drawing.drawing_no == drawing_no))
+        exists = await db.scalar(
+            select(Drawing.id).where(Drawing.drawing_no == drawing_no)
+        )
         if exists:
             raise DrawingNoAlreadyExists(drawing_no)
     else:
-        drawing_no = _generate_drawing_no(db)
+        drawing_no = await _generate_drawing_no(db)
 
-    # 4) 파일 저장
+    # 4) 파일 저장 (blocking I/O는 threadpool로)
     settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     new_id = uuid.uuid4()
     stored_filename = f"{new_id}{ext}"
     file_path = settings.UPLOAD_DIR / stored_filename
-    file_path.write_bytes(content)
+    await asyncio.to_thread(file_path.write_bytes, content)
 
     # 5) DB insert
     drawing = Drawing(
@@ -119,24 +122,26 @@ async def upload_drawing(
     )
     db.add(drawing)
     try:
-        db.commit()
+        await db.commit()
     except Exception:
-        db.rollback()
+        await db.rollback()
         # race: 다른 요청이 같은 drawing_no로 먼저 insert한 경우
-        if db.scalar(select(Drawing.id).where(Drawing.drawing_no == drawing_no)):
+        if await db.scalar(
+            select(Drawing.id).where(Drawing.drawing_no == drawing_no)
+        ):
             # 저장한 파일 정리
             try:
-                file_path.unlink()
+                await asyncio.to_thread(file_path.unlink)
             except FileNotFoundError:
                 pass
             raise DrawingNoAlreadyExists(drawing_no)
         raise
-    db.refresh(drawing)
+    await db.refresh(drawing)
     return drawing
 
 
-def list_my_drawings(
-    db: Session,
+async def list_my_drawings(
+    db: AsyncSession,
     user: User,
     *,
     status: DrawingStatus | None,
@@ -155,36 +160,45 @@ def list_my_drawings(
     if input_format is not None:
         conds.append(Drawing.input_format == input_format.upper())
     if from_date is not None:
-        conds.append(Drawing.created_at >= datetime.combine(from_date, time.min, timezone.utc))
+        conds.append(
+            Drawing.created_at >= datetime.combine(from_date, time.min, timezone.utc)
+        )
     if to_date is not None:
-        conds.append(Drawing.created_at <= datetime.combine(to_date, time.max, timezone.utc))
+        conds.append(
+            Drawing.created_at <= datetime.combine(to_date, time.max, timezone.utc)
+        )
 
     base = select(Drawing).where(and_(*conds))
-    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
-    items = list(
-        db.scalars(base.order_by(Drawing.created_at.desc()).offset(skip).limit(limit))
+    total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
+    result = await db.scalars(
+        base.order_by(Drawing.created_at.desc()).offset(skip).limit(limit)
     )
+    items = list(result)
     return items, total
 
 
-def get_drawing_detail(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
-    drawing = get_drawing_or_404(db, drawing_id)
+async def get_drawing_detail(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> Drawing:
+    drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="access")
     return drawing
 
 
-def delete_drawing(db: Session, drawing_id: uuid.UUID, user: User) -> None:
-    drawing = get_drawing_or_404(db, drawing_id)
+async def delete_drawing(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> None:
+    drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="delete")
 
     if drawing.status == DrawingStatus.PROCESSING:
         raise AnalysisInProgressConflict()
 
-    # 파일 먼저 삭제 시도
+    # 파일 먼저 삭제 시도 (blocking I/O는 threadpool로)
     try:
-        os.remove(drawing.source_file)
+        await asyncio.to_thread(os.remove, drawing.source_file)
     except FileNotFoundError:
         pass
 
-    db.delete(drawing)
-    db.commit()
+    await db.delete(drawing)
+    await db.commit()
