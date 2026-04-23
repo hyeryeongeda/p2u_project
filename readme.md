@@ -52,13 +52,13 @@ P&ID 도면을 분석하고, 주요 설비/배관/심볼 정보를 화면에서 
 저장소 루트에서 아래 명령을 실행합니다.
 
 ```powershell
-dotnet run --project frontend/frontend/frontend.csproj
+dotnet run --project frontend/frontend.csproj
 ```
 
 프론트엔드 프로젝트 디렉토리에서 실행할 경우:
 
 ```powershell
-cd frontend/frontend
+cd frontend
 dotnet run
 ```
 
@@ -69,47 +69,55 @@ dotnet run
 저장소 루트에서 아래 명령을 실행합니다.
 
 ```powershell
-dotnet build frontend/frontend/frontend.csproj
+dotnet build frontend/frontend.csproj
 ```
 
 프론트엔드 솔루션 파일 기준으로 빌드할 경우:
 
 ```powershell
-dotnet build frontend/frontend.slnx
+dotnet build S14P31S306.sln
 ```
 
 ---
 
 ## 프론트엔드 폴더 구조
 
-현재 프론트엔드 프로젝트의 실제 경로는 `frontend/frontend`입니다.
+현재 프론트엔드 프로젝트의 실제 경로는 `frontend`입니다.
 
 ```text
 frontend/
-├─ frontend.slnx
-└─ frontend/
-   ├─ App.xaml
-   ├─ App.xaml.cs
-   ├─ MainWindow.xaml
-   ├─ MainWindow.xaml.cs
-   ├─ frontend.csproj
-   ├─ Core/
-   ├─ Models/
-   ├─ Services/
-   │  ├─ Analysis/
-   │  ├─ Dialog/
-   │  ├─ Navigation/
-   │  └─ Storage/
-   ├─ State/
-   ├─ ViewModels/
-   │  ├─ Shell/
-   │  └─ Workflow/
-   └─ Views/
-      ├─ Home/
-      ├─ Upload/
-      ├─ AnalysisProgress/
-      ├─ ResultReview/
-      └─ SaveResult/
+├─ App.xaml
+├─ App.xaml.cs
+├─ MainWindow.xaml
+├─ MainWindow.xaml.cs
+├─ frontend.csproj
+├─ Assets/
+├─ Components/
+├─ Controls/
+├─ Core/
+├─ Models/
+├─ Resources/
+├─ Services/
+│  ├─ Analysis/
+│  ├─ Api/
+│  ├─ Dialog/
+│  ├─ Navigation/
+│  └─ Storage/
+├─ State/
+├─ Styles/
+├─ ViewModels/
+│  ├─ Auth/
+│  ├─ Diagram/
+│  ├─ Shell/
+│  └─ Workflow/
+└─ Views/
+   ├─ AnalysisProgress/
+   ├─ Auth/
+   ├─ Diagram/
+   ├─ Home/
+   ├─ ResultReview/
+   ├─ SaveResult/
+   └─ Upload/
 ```
 
 ---

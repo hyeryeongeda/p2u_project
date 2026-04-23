@@ -64,13 +64,13 @@
     <Color x:Key="StatusCompleteColor">#4E63EE</Color>
     <Color x:Key="StatusCompleteTextColor">#FFFFFF</Color>
 
-    <!-- ===== Brand palette (enterprise blue) — Brushes.xaml 의 BrandPrimaryBrush 계열에서 사용 ===== -->
+    <!-- Brand palette used by BrandPrimaryBrush and related resources. -->
     <Color x:Key="BrandPrimaryColor">#4E63EE</Color>
     <Color x:Key="BrandPrimaryDarkColor">#374DDD</Color>
     <Color x:Key="BrandAccentColor">#6F80FF</Color>
     <Color x:Key="BrandBadgeBackgroundColor">#EEF3FF</Color>
 
-    <!-- ===== Auth(로그인/회원가입) 화면 전용 ===== -->
+    <!-- Auth page-specific colors for login and sign-up views. -->
     <Color x:Key="AuthPageBackgroundColor">#F6F8FC</Color>
     <Color x:Key="AuthCardBackgroundColor">#FFFFFF</Color>
     <Color x:Key="AuthFieldBackgroundColor">#F5F7FB</Color>
