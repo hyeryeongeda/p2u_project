@@ -18,9 +18,9 @@
         <Setter Property="CaretBrush" Value="{StaticResource BrandPrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{StaticResource BrandAccentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="16,0,48,0" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="Height" Value="48" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthField}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body.M}" />
+        <Setter Property="Height" Value="{StaticResource Control.Height.L}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="IBeam" />
         <Setter Property="Template">
@@ -59,9 +59,9 @@
         <Setter Property="CaretBrush" Value="{StaticResource BrandPrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{StaticResource BrandAccentBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="16,0,48,0" />
-        <Setter Property="FontSize" Value="18" />
-        <Setter Property="Height" Value="48" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthField}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Title.S}" />
+        <Setter Property="Height" Value="{StaticResource Control.Height.L}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="PasswordChar" Value="●" />
         <Setter Property="Template">
@@ -95,8 +95,8 @@
 
     <!-- ===================== ComboBox (Department dropdown) ===================== -->
     <Style x:Key="AuthComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
-        <Setter Property="Padding" Value="16,10" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthComboBoxItem}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}" />
         <Setter Property="Foreground" Value="{StaticResource AuthFieldTextBrush}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -132,9 +132,9 @@
         <Setter Property="Background" Value="{StaticResource AuthFieldBackgroundBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AuthFieldTextBrush}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="16,0,48,0" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="Height" Value="48" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthField}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body.M}" />
+        <Setter Property="Height" Value="{StaticResource Control.Height.L}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource AuthComboBoxItemStyle}" />
@@ -159,11 +159,11 @@
                                           ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           IsHitTestVisible="False" />
                         <TextBlock x:Name="PlaceholderText"
-                                   Margin="16,0,48,0"
+                                   Margin="{StaticResource Space.Margin.AuthPlaceholder}"
                                    VerticalAlignment="Center"
                                    IsHitTestVisible="False"
                                    Foreground="{StaticResource AuthPlaceholderBrush}"
-                                   FontSize="15"
+                                   FontSize="{StaticResource Font.Body.M}"
                                    Text="{TemplateBinding Tag}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -185,7 +185,7 @@
                             <Border x:Name="DropDownBorder"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Margin="0,6,0,0"
+                                    Margin="{StaticResource Space.Margin.Popup}"
                                     Background="{StaticResource AuthCardBackgroundBrush}"
                                     CornerRadius="8"
                                     BorderBrush="{StaticResource AuthFieldBorderBrush}"
@@ -193,7 +193,7 @@
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="14" Direction="270" ShadowDepth="3" Opacity="0.15" Color="#1E3A8A" />
                                 </Border.Effect>
-                                <ScrollViewer Padding="4" SnapsToDevicePixels="True">
+                                <ScrollViewer Padding="{StaticResource Space.Padding.PopupList}" SnapsToDevicePixels="True">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
                             </Border>
@@ -215,7 +215,7 @@
     <!-- ===================== CheckBox ===================== -->
     <Style x:Key="AuthCheckBoxStyle" TargetType="{x:Type CheckBox}">
         <Setter Property="Foreground" Value="{StaticResource CheckboxTextBrush}" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -223,8 +223,8 @@
                 <ControlTemplate TargetType="{x:Type CheckBox}">
                     <StackPanel Orientation="Horizontal">
                         <Border x:Name="Box"
-                                Width="18"
-                                Height="18"
+                                Width="{StaticResource Component.Size.CheckBox}"
+                                Height="{StaticResource Component.Size.CheckBox}"
                                 CornerRadius="3"
                                 Background="{StaticResource AuthFieldBackgroundBrush}"
                                 BorderBrush="{StaticResource AuthCheckboxBorderBrush}"
@@ -239,7 +239,7 @@
                                   StrokeLineJoin="Round"
                                   Visibility="Collapsed" />
                         </Border>
-                        <ContentPresenter Margin="10,0,0,0"
+                        <ContentPresenter Margin="{StaticResource Space.Margin.CheckBoxContent}"
                                           VerticalAlignment="Center" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -259,11 +259,11 @@
 
     <!-- ===================== Primary Auth Button (Gradient) ===================== -->
     <Style x:Key="AuthPrimaryButtonStyle" TargetType="{x:Type Button}">
-        <Setter Property="Height" Value="52" />
-        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="Height" Value="{StaticResource Control.Height.XL}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthPrimaryButton}" />
         <Setter Property="Background" Value="{StaticResource BrandPrimaryGradientBrush}" />
         <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
@@ -308,9 +308,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{StaticResource AuthSoftTextBrush}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Label}" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthLinkButton}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
@@ -329,7 +329,7 @@
 
     <!-- ===================== Auth Typography (headline / badges / labels) ===================== -->
     <Style x:Key="AuthBrandTitleTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Display.S}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{StaticResource BrandPrimaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
@@ -337,41 +337,41 @@
     </Style>
 
     <Style x:Key="AuthBrandSubtitleTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="Margin" Value="0,8,0,0" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Margin" Value="{StaticResource Space.Margin.AuthBrandSubtitle}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
 
     <Style x:Key="AuthSectionTitleTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Title.M}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
     </Style>
 
     <Style x:Key="AuthFieldLabelTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Label}" />
         <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
-        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Margin" Value="{StaticResource Space.Margin.AuthFieldLabel}" />
     </Style>
 
     <Style x:Key="AuthFieldIconTextStyle" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
         <Setter Property="Foreground" Value="{StaticResource AuthFieldIconBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Right" />
-        <Setter Property="Margin" Value="0,0,16,0" />
+        <Setter Property="Margin" Value="{StaticResource Space.Margin.AuthFieldIcon}" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
 
     <Style x:Key="AuthFieldPlaceholderTextStyle" TargetType="{x:Type TextBlock}">
         <Setter Property="Foreground" Value="{StaticResource AuthPlaceholderBrush}" />
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Body.M}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Left" />
-        <Setter Property="Margin" Value="16,0,0,0" />
+        <Setter Property="Margin" Value="{StaticResource Space.Margin.AuthFieldPlaceholder}" />
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
 
@@ -379,7 +379,7 @@
     <Style x:Key="AuthCardStyle" TargetType="{x:Type Border}">
         <Setter Property="Background" Value="{StaticResource AuthCardBackgroundBrush}" />
         <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="36,36" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthCard}" />
         <Setter Property="Effect">
             <Setter.Value>
                 <DropShadowEffect BlurRadius="28"
@@ -395,13 +395,13 @@
     <Style x:Key="AuthVersionBadgeStyle" TargetType="{x:Type Border}">
         <Setter Property="Background" Value="{StaticResource BrandBadgeBackgroundBrush}" />
         <Setter Property="CornerRadius" Value="14" />
-        <Setter Property="Padding" Value="16,6" />
+        <Setter Property="Padding" Value="{StaticResource Space.Padding.AuthVersionBadge}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,14,0,0" />
+        <Setter Property="Margin" Value="{StaticResource Space.Margin.AuthVersionBadge}" />
     </Style>
 
     <Style x:Key="AuthVersionBadgeTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Caption}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{StaticResource BrandAccentBrush}" />
     </Style>

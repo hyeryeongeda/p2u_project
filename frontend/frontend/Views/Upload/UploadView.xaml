@@ -10,157 +10,207 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="72,56,72,72">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="{StaticResource Space.PagePadding.Upload}"
+              MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="44" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="28" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="28" />
+                <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0"
-                        MaxWidth="1180">
-                <TextBlock Style="{StaticResource UploadHeadlineTextStyle}"
+            <Grid Grid.Row="0"
+                  MaxWidth="1100"
+                  HorizontalAlignment="Stretch">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Style="{StaticResource UploadHeadlineTextStyle}"
                            Text="{Binding Title}" />
-                <TextBlock Style="{StaticResource UploadIntroTextStyle}"
+                <TextBlock Grid.Row="1"
+                           Style="{StaticResource UploadIntroTextStyle}"
                            Text="{Binding Description}" />
-            </StackPanel>
-
-            <Grid Grid.Row="2"
-                  Height="620"
-                  AllowDrop="True"
-                  Background="Transparent"
-                  Drop="DropZone_Drop"
-                  PreviewDragOver="DropZone_PreviewDragOver">
-                <Rectangle RadiusX="30"
-                           RadiusY="30"
-                           Fill="{StaticResource DropZoneFillBrush}"
-                           Stroke="{StaticResource DropZoneBorderBrush}"
-                           StrokeDashArray="6 4"
-                           StrokeThickness="2" />
-
-                <Grid Margin="48">
-                    <StackPanel HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                MaxWidth="560">
-                        <Border Width="124"
-                                Height="124"
-                                HorizontalAlignment="Center"
-                                BorderBrush="{StaticResource AccentFillBrush}"
-                                BorderThickness="4"
-                                CornerRadius="30">
-                            <TextBlock HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       Style="{StaticResource DropzoneIconTextStyle}"
-                                       Text="&#xE898;" />
-                        </Border>
-
-                        <TextBlock Margin="0,34,0,0"
-                                   Style="{StaticResource DropzoneHeadlineTextStyle}"
-                                   Text="파일을 여기에 끌어다 놓으세요" />
-
-                        <StackPanel Margin="0,18,0,0"
-                                    HorizontalAlignment="Center"
-                                    Orientation="Horizontal">
-                            <TextBlock VerticalAlignment="Center"
-                                       Style="{StaticResource DropzoneBodyTextStyle}"
-                                       Text="또는 " />
-                            <Button Command="{Binding SelectFileCommand}"
-                                    Content="파일 선택"
-                                    Style="{StaticResource TextLinkButtonStyle}" />
-                        </StackPanel>
-
-                        <WrapPanel Margin="0,34,0,0"
-                                   HorizontalAlignment="Center">
-                            <Border Style="{StaticResource FormatPillBorderStyle}">
-                                <TextBlock Style="{StaticResource FormatPillTextStyle}"
-                                           Text=".PDF" />
-                            </Border>
-                            <Border Style="{StaticResource FormatPillBorderStyle}">
-                                <TextBlock Style="{StaticResource FormatPillTextStyle}"
-                                           Text=".DWG" />
-                            </Border>
-                            <Border Style="{StaticResource FormatPillBorderStyle}">
-                                <TextBlock Style="{StaticResource FormatPillTextStyle}"
-                                           Text=".DXF" />
-                            </Border>
-                        </WrapPanel>
-
-                        <TextBlock Margin="0,40,0,0"
-                                   Style="{StaticResource ProcessingFootnoteTextStyle}"
-                                   Text="파일 유형에 따라 벡터 파싱 / 이미지 인식을 자동으로 선택합니다." />
-
-                        <TextBlock Margin="0,18,0,0"
-                                   HorizontalAlignment="Center"
-                                   Style="{StaticResource ErrorTextStyle}"
-                                   Text="{Binding UploadLockMessage}"
-                                   TextAlignment="Center"
-                                   Visibility="{Binding IsUploadLocked, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </StackPanel>
-                </Grid>
             </Grid>
 
-            <Border Grid.Row="4"
-                    Padding="24"
-                    Style="{StaticResource InfoPanelCardStyle}"
-                    Visibility="{Binding HasSelectedFile, Converter={StaticResource BoolToVisibilityConverter}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="24" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+            <Grid Grid.Row="1"
+                  Margin="0,24,0,24"
+                  MaxWidth="1100"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="24" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Style="{StaticResource SectionTitleTextStyle}"
-                                   Text="업로드 파일" />
-                        <TextBlock Margin="0,14,0,0"
-                                   Style="{StaticResource ProjectCardTitleTextStyle}"
-                                   Text="{Binding SelectedFileName}" />
-                        <TextBlock Margin="0,12,0,0"
-                                   Style="{StaticResource BodyTextStyle}"
-                                   Text="{Binding SelectedFilePath}" />
-                    </StackPanel>
+                <Grid Grid.Row="0"
+                      MaxWidth="960"
+                      MinHeight="420"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Center"
+                      AllowDrop="True"
+                      Background="Transparent"
+                      Drop="DropZone_Drop"
+                      PreviewDragOver="DropZone_PreviewDragOver">
+                    <Rectangle RadiusX="30"
+                               RadiusY="30"
+                               Fill="{StaticResource DropZoneFillBrush}"
+                               Stroke="{StaticResource DropZoneBorderBrush}"
+                               StrokeDashArray="6 4"
+                               StrokeThickness="2" />
 
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Style="{StaticResource FieldLabelTextStyle}"
-                                   Text="형식" />
-                        <TextBlock Margin="0,6,0,0"
-                                   Style="{StaticResource FieldValueTextStyle}"
-                                   Text="{Binding SelectedFileExtension}" />
-                        <TextBlock Margin="0,18,0,0"
-                                   Style="{StaticResource FieldLabelTextStyle}"
-                                   Text="용량" />
-                        <TextBlock Margin="0,6,0,0"
-                                   Style="{StaticResource FieldValueTextStyle}"
-                                   Text="{Binding SelectedFileSize}" />
-                        <TextBlock Margin="0,18,0,0"
-                                   Style="{StaticResource FieldLabelTextStyle}"
-                                   Text="상태" />
-                        <TextBlock Margin="0,6,0,0"
-                                   Style="{StaticResource BodyTextStyle}"
-                                   Text="{Binding ValidationMessage}" />
-                    </StackPanel>
+                    <Grid Margin="48">
+                        <Grid HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              MaxWidth="560">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="18" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="40" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="18" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0"
+                                    Width="124"
+                                    Height="124"
+                                    HorizontalAlignment="Center"
+                                    BorderBrush="{StaticResource AccentFillBrush}"
+                                    BorderThickness="4"
+                                    CornerRadius="30">
+                                <TextBlock HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Style="{StaticResource DropzoneIconTextStyle}"
+                                           Text="&#xE898;" />
+                            </Border>
+
+                            <TextBlock Grid.Row="2"
+                                       Style="{StaticResource DropzoneHeadlineTextStyle}"
+                                       Text="파일을 여기에 끌어다 놓으세요" />
+
+                            <WrapPanel Grid.Row="4"
+                                       HorizontalAlignment="Center"
+                                       ItemHeight="32"
+                                       TextBlock.TextAlignment="Center">
+                                <TextBlock VerticalAlignment="Center"
+                                           Style="{StaticResource DropzoneBodyTextStyle}"
+                                           Text="또는 " />
+                                <Button Command="{Binding SelectFileCommand}"
+                                        Content="파일 선택"
+                                        Style="{StaticResource TextLinkButtonStyle}" />
+                            </WrapPanel>
+
+                            <WrapPanel Grid.Row="6"
+                                       HorizontalAlignment="Center"
+                                       ItemHeight="40">
+                                <Border Style="{StaticResource FormatPillBorderStyle}">
+                                    <TextBlock Style="{StaticResource FormatPillTextStyle}"
+                                               Text=".PDF" />
+                                </Border>
+                                <Border Style="{StaticResource FormatPillBorderStyle}">
+                                    <TextBlock Style="{StaticResource FormatPillTextStyle}"
+                                               Text=".DWG" />
+                                </Border>
+                                <Border Style="{StaticResource FormatPillBorderStyle}">
+                                    <TextBlock Style="{StaticResource FormatPillTextStyle}"
+                                               Text=".DXF" />
+                                </Border>
+                            </WrapPanel>
+
+                            <TextBlock Grid.Row="8"
+                                       Style="{StaticResource ProcessingFootnoteTextStyle}"
+                                       Text="파일 유형에 따라 벡터 파싱 / 이미지 인식을 자동으로 선택합니다." />
+
+                            <TextBlock Grid.Row="10"
+                                       HorizontalAlignment="Center"
+                                       Style="{StaticResource ErrorTextStyle}"
+                                       Text="{Binding UploadLockMessage}"
+                                       TextAlignment="Center"
+                                       Visibility="{Binding IsUploadLocked, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </Grid>
+                    </Grid>
                 </Grid>
-            </Border>
 
-            <StackPanel Grid.Row="6"
-                        HorizontalAlignment="Center">
-                <TextBlock Style="{StaticResource UploadHintTextStyle}"
+                <Border Grid.Row="2"
+                        MaxWidth="960"
+                        HorizontalAlignment="Stretch"
+                        Padding="24"
+                        Style="{StaticResource InfoPanelCardStyle}"
+                        Visibility="{Binding HasSelectedFile, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="24" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource SectionTitleTextStyle}"
+                                       Text="업로드 파일" />
+                            <TextBlock Margin="0,14,0,0"
+                                       Style="{StaticResource ProjectCardTitleTextStyle}"
+                                       Text="{Binding SelectedFileName}" />
+                            <TextBlock Margin="0,12,0,0"
+                                       Style="{StaticResource BodyTextStyle}"
+                                       Text="{Binding SelectedFilePath}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabelTextStyle}"
+                                       Text="형식" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Style="{StaticResource FieldValueTextStyle}"
+                                       Text="{Binding SelectedFileExtension}" />
+                            <TextBlock Margin="0,18,0,0"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       Text="용량" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Style="{StaticResource FieldValueTextStyle}"
+                                       Text="{Binding SelectedFileSize}" />
+                            <TextBlock Margin="0,18,0,0"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       Text="상태" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Style="{StaticResource BodyTextStyle}"
+                                       Text="{Binding ValidationMessage}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="2"
+                  MaxWidth="1100"
+                  HorizontalAlignment="Stretch">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="10" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Style="{StaticResource UploadHintTextStyle}"
                            Text="드롭 → 분석 → UI 생성 모두 자동" />
-                <TextBlock Margin="0,12,0,0"
+                <TextBlock Grid.Row="2"
                            Style="{StaticResource SuccessTextStyle}"
                            Text="{Binding StatusMessage}"
                            TextAlignment="Center" />
-                <TextBlock Margin="0,10,0,0"
+                <TextBlock Grid.Row="4"
                            Style="{StaticResource ErrorTextStyle}"
                            Text="{Binding ErrorMessage}"
                            TextAlignment="Center" />
-            </StackPanel>
+            </Grid>
         </Grid>
     </ScrollViewer>
 </UserControl>
