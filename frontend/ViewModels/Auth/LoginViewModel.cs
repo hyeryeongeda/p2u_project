@@ -25,6 +25,11 @@ public class LoginViewModel : ViewModelBase
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
         RegexOptions.Compiled);
 
+    // 개발용 하드코딩 자격증명.
+    // 서버 API 를 호출하지 않고, 아래 값과 정확히 일치하면 즉시 로그인 성공 처리한다.
+    private const string DevLocalUserId = "ssafy306@ssafy.com";
+    private const string DevLocalPassword = "1234";
+
     private readonly INavigationService _navigationService;
     private readonly AuthApiService _authApiService;
     private readonly IAuthTokenProvider _authTokenProvider;
@@ -123,6 +128,21 @@ public class LoginViewModel : ViewModelBase
         try
         {
             string identifier = Email.Trim();
+
+            // === 개발용 로컬 자격증명 체크 ===
+            // 서버 연결 없이 지정된 아이디/비밀번호로 바로 로그인할 수 있도록 한다.
+            if (string.Equals(identifier, DevLocalUserId, StringComparison.Ordinal)
+                && string.Equals(Password, DevLocalPassword, StringComparison.Ordinal))
+            {
+                // 토큰 저장(빈 문자열이 아닌 더미 토큰으로 로그인 상태 표시).
+                _authTokenProvider.SetAccessToken("dev-local-token");
+
+                Session.CurrentUserIdentifier = identifier;
+                Password = string.Empty;
+
+                _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+                return;
+            }
 
             // 백엔드 로그인 스펙: identifier / password / role.
             // 현재 클라이언트는 role 을 지정하지 않고 서버가 식별자 기준으로 매칭하도록 맡긴다.
