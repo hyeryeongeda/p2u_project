@@ -4,8 +4,8 @@
 backend/.env
 .dotnet/
 *.lscache
-**/HE-troubleshooting.md
-**/HR-troubleshooting.md
+frontend/HE-troubleshooting.md
+frontend/HR-troubleshooting.md
 
 # Visual Studio / .NET build artifacts
 **/.vs/
