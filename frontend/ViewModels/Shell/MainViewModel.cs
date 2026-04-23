@@ -34,8 +34,17 @@ public class MainViewModel : ObservableObject
         _goBackCommand = new RelayCommand(_navigationService.GoBack, () => _navigationService.CanGoBack);
         GoBackCommand = _goBackCommand;
 
-        // 앱 첫 진입은 로그인 화면. 로그인 성공 시 Home 으로 이동.
-        _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
+        // 앱 첫 진입 라우팅 (S306-285).
+        // - 세션이 이미 인증된 상태(사전 토큰 주입 등) 면 Home 으로 진입.
+        // - 아니면 Login 으로. 이후 임의 경로에서 보호 화면 진입을 시도하더라도 NavigationService 의 가드가 Login 으로 돌려보낸다.
+        if (_session.IsAuthenticated)
+        {
+            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
+        else
+        {
+            _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
+        }
     }
 
     public ViewModelBase? CurrentViewModel => _navigationService.CurrentViewModel;

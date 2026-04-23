@@ -17,11 +17,18 @@ public class ViewModelFactory : IViewModelFactory
 
     public TViewModel Create<TViewModel>() where TViewModel : ViewModelBase
     {
-        if (_registrations.TryGetValue(typeof(TViewModel), out Func<ViewModelBase>? factory))
+        return (TViewModel)Create(typeof(TViewModel));
+    }
+
+    public ViewModelBase Create(Type viewModelType)
+    {
+        ArgumentNullException.ThrowIfNull(viewModelType);
+
+        if (_registrations.TryGetValue(viewModelType, out Func<ViewModelBase>? factory))
         {
-            return (TViewModel)factory();
+            return factory();
         }
 
-        throw new InvalidOperationException($"{typeof(TViewModel).Name}에 대한 ViewModel 팩토리 등록이 없습니다.");
+        throw new InvalidOperationException($"{viewModelType.Name}에 대한 ViewModel 팩토리 등록이 없습니다.");
     }
 }

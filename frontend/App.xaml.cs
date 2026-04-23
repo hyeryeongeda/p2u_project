@@ -22,7 +22,7 @@ public partial class App : Application
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
         IResultStorageService resultStorageService = new MockResultStorageService();
-        INavigationService navigationService = new NavigationService(viewModelFactory);
+        INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
 
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
@@ -30,9 +30,18 @@ public partial class App : Application
             ?? "http://localhost:8000";
 
         // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
-        AuthTokenProvider authTokenProvider = new(Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN"));
+        string? initialAccessToken = Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN");
+        AuthTokenProvider authTokenProvider = new(initialAccessToken);
         ApiClient apiClient = new(apiBaseUrl, authTokenProvider);
         AuthApiService authApiService = new(apiClient, authTokenProvider);
+
+        // 사전 토큰이 주입돼 있으면 세션도 인증된 상태로 부팅(비인가 접근 가드가 Home 진입을 허용하도록).
+        // 식별자는 PID_API_USER_IDENTIFIER 로 보강 가능. 미지정 시 placeholder 사용.
+        if (!string.IsNullOrWhiteSpace(authTokenProvider.AccessToken))
+        {
+            appSession.CurrentUserIdentifier = Environment.GetEnvironmentVariable("PID_API_USER_IDENTIFIER")
+                ?? "env-token";
+        }
 
         IAnalysisService analysisService = CreateAnalysisService(apiClient);
 
@@ -43,6 +52,10 @@ public partial class App : Application
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider));
+
+        // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
+        navigationService.AllowUnauthenticated<LoginViewModel>();
+        navigationService.AllowUnauthenticated<SignUpViewModel>();
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 
