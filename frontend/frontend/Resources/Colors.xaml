@@ -63,4 +63,24 @@
     <Color x:Key="HintColor">#F48A79</Color>
     <Color x:Key="StatusCompleteColor">#4E63EE</Color>
     <Color x:Key="StatusCompleteTextColor">#FFFFFF</Color>
+
+    <!-- ===== Brand palette (enterprise blue) — Brushes.xaml 의 BrandPrimaryBrush 계열에서 사용 ===== -->
+    <Color x:Key="BrandPrimaryColor">#4E63EE</Color>
+    <Color x:Key="BrandPrimaryDarkColor">#374DDD</Color>
+    <Color x:Key="BrandAccentColor">#6F80FF</Color>
+    <Color x:Key="BrandBadgeBackgroundColor">#EEF3FF</Color>
+
+    <!-- ===== Auth(로그인/회원가입) 화면 전용 ===== -->
+    <Color x:Key="AuthPageBackgroundColor">#F6F8FC</Color>
+    <Color x:Key="AuthCardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="AuthFieldBackgroundColor">#F5F7FB</Color>
+    <Color x:Key="AuthFieldBackgroundHoverColor">#EEF2F8</Color>
+    <Color x:Key="AuthFieldBorderColor">#D8DEE9</Color>
+    <Color x:Key="AuthPlaceholderColor">#A2ADBD</Color>
+    <Color x:Key="AuthFieldIconColor">#8996AA</Color>
+    <Color x:Key="AuthFieldTextColor">#16233B</Color>
+    <Color x:Key="AuthDividerColor">#E4EAF2</Color>
+    <Color x:Key="AuthSoftTextColor">#7A879B</Color>
+    <Color x:Key="AuthStatusDotColor">#4E63EE</Color>
+    <Color x:Key="AuthCheckboxBorderColor">#CAD3E2</Color>
 </ResourceDictionary>
