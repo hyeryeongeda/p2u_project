@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <DefaultItemExcludes>$(DefaultItemExcludes);frontend\bin\**;frontend\obj\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -12,14 +12,14 @@
               MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="40" />
+                <RowDefinition Height="{StaticResource Space.32}" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="28" />
+                <RowDefinition Height="{StaticResource Space.24}" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Grid.Row="0"
-                  MaxWidth="1320"
+                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
                   HorizontalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -35,7 +35,7 @@
             </Grid>
 
             <Grid Grid.Row="2"
-                  MaxWidth="1320"
+                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
                   HorizontalAlignment="Center">
                 <ItemsControl HorizontalAlignment="Center"
                               ItemsSource="{Binding Projects}">
@@ -62,11 +62,11 @@
                                             <TextBlock HorizontalAlignment="Center"
                                                        Style="{StaticResource ProjectThumbnailTextStyle}"
                                                        Text="{Binding ProjectId}" />
-                                            <TextBlock Margin="0,10,0,0"
+                                            <TextBlock Margin="{StaticResource Space.Margin.Stack.10}"
                                                        HorizontalAlignment="Center"
                                                        Style="{StaticResource SectionTitleTextStyle}"
                                                        Text="{Binding ThumbnailText}" />
-                                            <TextBlock Margin="0,8,0,0"
+                                            <TextBlock Margin="{StaticResource Space.Margin.Stack.8}"
                                                        HorizontalAlignment="Center"
                                                        Style="{StaticResource SmallSoftTextStyle}"
                                                        Text="{Binding TargetViewName}" />
@@ -74,20 +74,20 @@
                                     </Border>
 
                                     <StackPanel Grid.Row="1"
-                                                Margin="28,24,28,24">
+                                                Margin="{StaticResource Space.Margin.ProjectCardContent}">
                                         <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
                                                    Text="{Binding Title}" />
-                                        <TextBlock Margin="0,12,0,0"
+                                        <TextBlock Margin="{StaticResource Space.Margin.Stack.12}"
                                                    Style="{StaticResource BodyTextStyle}"
                                                    Text="{Binding SupportingText}" />
-                                        <TextBlock Margin="0,14,0,0"
+                                        <TextBlock Margin="{StaticResource Space.Margin.Stack.14}"
                                                    Style="{StaticResource SmallSoftTextStyle}"
                                                    Text="{Binding ProgressLabel}" />
-                                        <Border Margin="0,20,0,0"
+                                        <Border Margin="{StaticResource Space.Margin.Stack.20}"
                                                 Background="{Binding StatusBackground}"
                                                 CornerRadius="999"
                                                 HorizontalAlignment="Left"
-                                                Padding="16,8">
+                                                Padding="{StaticResource Space.Padding.StatusBadge}">
                                             <TextBlock Foreground="{Binding StatusForeground}"
                                                        Style="{StaticResource StatusBadgeTextStyle}"
                                                        Text="{Binding StatusLabel}" />
@@ -101,7 +101,7 @@
             </Grid>
 
             <Grid Grid.Row="4"
-                  MaxWidth="1320"
+                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
                   HorizontalAlignment="Center">
                 <Button Command="{Binding StartNewWorkCommand}"
                         Style="{StaticResource ProjectAddCardButtonStyle}">
@@ -110,7 +110,7 @@
                                    FontSize="42"
                                    Foreground="{StaticResource MutedTextBrush}"
                                    Text="+" />
-                        <TextBlock Margin="10,8,0,0"
+                        <TextBlock Margin="{StaticResource Space.Margin.AddProjectCardLabel}"
                                    Style="{StaticResource AddProjectCardTextStyle}"
                                    Text="New Project" />
                     </StackPanel>

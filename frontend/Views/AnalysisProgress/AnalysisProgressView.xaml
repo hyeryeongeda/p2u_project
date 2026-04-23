@@ -18,7 +18,7 @@
 
         <Border Grid.Row="0"
                 Style="{StaticResource TopSummaryBarStyle}">
-            <Grid Margin="30,18">
+            <Grid Margin="{StaticResource Space.Margin.TopSummaryBar}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -27,16 +27,16 @@
 
                 <Ellipse Width="18"
                          Height="18"
-                         Margin="0,0,18,0"
+                         Margin="{StaticResource Space.Margin.InlineEnd.18}"
                          VerticalAlignment="Center"
                          Fill="{StaticResource AccentFillBrush}" />
 
                 <Grid Grid.Column="1"
-                      Margin="0,0,24,0"
+                      Margin="{StaticResource Space.Margin.InlineEnd.20}"
                       MinWidth="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="{StaticResource Space.10}" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -79,11 +79,11 @@
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0"
-                      MaxWidth="980"
+                      MaxWidth="{StaticResource Layout.MaxWidth.AnalysisPage}"
                       HorizontalAlignment="Stretch">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="24" />
+                        <RowDefinition Height="{StaticResource Space.24}" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -97,7 +97,7 @@
                 </Grid>
 
                 <Grid Grid.Row="1"
-                      MaxWidth="980"
+                      MaxWidth="{StaticResource Layout.MaxWidth.AnalysisPage}"
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Center">
                     <Grid.RowDefinitions>
@@ -108,16 +108,16 @@
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0"
-                          Margin="0,56,0,0"
-                          MaxWidth="760"
+                          Margin="{StaticResource Space.Margin.Stack.40}"
+                          MaxWidth="{StaticResource Layout.MaxWidth.AnalysisFocus}"
                           HorizontalAlignment="Stretch">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="28" />
+                            <RowDefinition Height="{StaticResource Space.24}" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="30" />
+                            <RowDefinition Height="{StaticResource Space.24}" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="14" />
+                            <RowDefinition Height="{StaticResource Space.12}" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
@@ -128,7 +128,6 @@
                         <ProgressBar Grid.Row="2"
                                      HorizontalAlignment="Stretch"
                                      Maximum="100"
-                                     MaxWidth="760"
                                      Minimum="0"
                                      Style="{StaticResource HeroProgressBarStyle}"
                                      Value="{Binding AnalysisProgress}" />
@@ -143,16 +142,16 @@
                     </Grid>
 
                     <Border Grid.Row="1"
-                            Margin="0,28,0,0"
-                            MaxWidth="760"
+                            Margin="{StaticResource Space.Margin.Stack.24}"
+                            MaxWidth="{StaticResource Layout.MaxWidth.AnalysisFocus}"
                             HorizontalAlignment="Stretch"
-                            Padding="20"
+                            Padding="{StaticResource Space.Padding.InfoPanelCard}"
                             Style="{StaticResource InfoPanelCardStyle}"
                             Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="16" />
+                                <RowDefinition Height="{StaticResource Space.16}" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
@@ -170,25 +169,24 @@
                     </Border>
 
                     <WrapPanel Grid.Row="2"
-                               Margin="0,48,0,0"
-                               HorizontalAlignment="Center"
-                               MaxWidth="860">
-                        <Button MinWidth="260"
+                               Margin="{StaticResource Space.Margin.Stack.40}"
+                               HorizontalAlignment="Center">
+                        <Button
                                 Command="{Binding BackgroundRunCommand}"
                                 Content="★ 백그라운드 실행"
                                 Style="{StaticResource PrimaryActionButtonStyle}" />
-                        <Button MinWidth="220"
+                        <Button
                                 Command="{Binding DashboardCommand}"
                                 Content="대시보드로"
                                 Style="{StaticResource SecondaryActionButtonStyle}" />
-                        <Button MinWidth="220"
+                        <Button
                                 Command="{Binding NewDrawingCommand}"
                                 Content="새 도면 추가"
                                 Style="{StaticResource SecondaryActionButtonStyle}" />
                     </WrapPanel>
 
                     <TextBlock Grid.Row="3"
-                               Margin="0,34,0,0"
+                               Margin="{StaticResource Space.Margin.Stack.32}"
                                Style="{StaticResource ProcessingFootnoteTextStyle}"
                                Text="처리는 계속됩니다. 완료되면 우측 하단 토스트로 알려드립니다." />
                 </Grid>
