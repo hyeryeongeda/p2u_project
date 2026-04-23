@@ -15,7 +15,10 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# Alembic은 sync 엔진을 쓰므로 async 드라이버 URL을 sync 드라이버로 치환.
+# 런타임(FastAPI)은 asyncpg, Alembic은 psycopg.
+sync_url = settings.DATABASE_URL.replace("+asyncpg", "+psycopg")
+config.set_main_option("sqlalchemy.url", sync_url)
 
 
 def run_migrations_offline() -> None:
