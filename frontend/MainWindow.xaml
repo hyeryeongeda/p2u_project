@@ -5,10 +5,10 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="{Binding WindowTitle}"
-        Width="1600"
-        Height="960"
-        MinWidth="1280"
-        MinHeight="820"
+        Width="{StaticResource Window.Size.StartWidth}"
+        Height="{StaticResource Window.Size.StartHeight}"
+        MinWidth="{StaticResource Window.Size.MinWidth}"
+        MinHeight="{StaticResource Window.Size.MinHeight}"
         Background="{StaticResource AppBackgroundBrush}"
         FontFamily="Segoe UI"
         WindowStartupLocation="CenterScreen">
@@ -19,8 +19,8 @@
     <Grid Background="{StaticResource AppBackgroundBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"
-                              MinWidth="280"
-                              MaxWidth="304" />
+                              MinWidth="{StaticResource Layout.Width.Sidebar.Min}"
+                              MaxWidth="{StaticResource Layout.Width.Sidebar.Max}" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -38,7 +38,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0"
-                            Margin="26,32,26,28">
+                            Margin="{StaticResource Space.Margin.ShellBrand}">
                     <StackPanel Orientation="Horizontal">
                         <Border Style="{StaticResource SidebarBrandIconBorderStyle}">
                             <TextBlock HorizontalAlignment="Center"
@@ -49,7 +49,7 @@
                                        Text="P" />
                         </Border>
 
-                        <StackPanel Margin="16,0,0,0"
+                        <StackPanel Margin="{StaticResource Space.Margin.ShellBrandText}"
                                     VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource WindowBrandTextStyle}"
                                        Text="AutoUI" />
@@ -60,7 +60,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Row="1"
-                            Margin="16,8,16,0">
+                            Margin="{StaticResource Space.Margin.ShellMenuSection}">
                     <Button Command="{Binding NavigateHomeCommand}"
                             Style="{StaticResource ShellMenuButtonStyle}"
                             Tag="{Binding IsHomeSelected}">
@@ -73,7 +73,7 @@
                             <TextBlock Style="{StaticResource SidebarMenuIconTextStyle}"
                                        Text="&#xE80F;" />
                             <TextBlock Grid.Column="1"
-                                       Margin="18,0,0,0"
+                                       Margin="{StaticResource Space.Margin.ShellMenuText}"
                                        Style="{StaticResource SidebarMenuTextStyle}"
                                        Text="대시보드" />
                         </Grid>
@@ -91,7 +91,7 @@
                             <TextBlock Style="{StaticResource SidebarMenuIconTextStyle}"
                                        Text="&#xE7C3;" />
                             <TextBlock Grid.Column="1"
-                                       Margin="18,0,0,0"
+                                       Margin="{StaticResource Space.Margin.ShellMenuText}"
                                        Style="{StaticResource SidebarMenuTextStyle}"
                                        Text="새 도면" />
                         </Grid>
@@ -111,7 +111,7 @@
                             <TextBlock Style="{StaticResource SidebarMenuIconTextStyle}"
                                        Text="&#xE895;" />
                             <TextBlock Grid.Column="1"
-                                       Margin="18,0,0,0"
+                                       Margin="{StaticResource Space.Margin.ShellMenuText}"
                                        Style="{StaticResource SidebarMenuTextStyle}"
                                        Text="처리 중" />
                             <Border Grid.Column="2"
@@ -136,7 +136,7 @@
                             <TextBlock Style="{StaticResource SidebarMenuIconTextStyle}"
                                        Text="&#xE8A5;" />
                             <TextBlock Grid.Column="1"
-                                       Margin="18,0,0,0"
+                                       Margin="{StaticResource Space.Margin.ShellMenuText}"
                                        Style="{StaticResource SidebarMenuTextStyle}"
                                        Text="생성된 UI" />
                         </Grid>
@@ -153,7 +153,7 @@
                             <TextBlock Style="{StaticResource SidebarMenuIconTextStyle}"
                                        Text="&#xE713;" />
                             <TextBlock Grid.Column="1"
-                                       Margin="18,0,0,0"
+                                       Margin="{StaticResource Space.Margin.ShellMenuText}"
                                        Style="{StaticResource SidebarMenuTextStyle}"
                                        Text="설정" />
                         </Grid>
@@ -161,16 +161,16 @@
                 </StackPanel>
 
                 <Border Grid.Row="3"
-                        Margin="24,0,24,24"
-                        Padding="20"
+                        Margin="{StaticResource Space.Margin.ShellInfoCard}"
+                        Padding="{StaticResource Space.Padding.InfoPanelCard}"
                         Style="{StaticResource InfoPanelCardStyle}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionTitleTextStyle}"
                                    Text="현재 작업" />
-                        <TextBlock Margin="0,12,0,0"
+                        <TextBlock Margin="{StaticResource Space.Margin.Stack.12}"
                                    Style="{StaticResource BodyTextStyle}"
                                    Text="{Binding SelectedFileSummary}" />
-                        <TextBlock Margin="0,10,0,0"
+                        <TextBlock Margin="{StaticResource Space.Margin.Stack.10}"
                                    Style="{StaticResource SmallSoftTextStyle}"
                                    Text="{Binding StatusMessage}" />
                     </StackPanel>

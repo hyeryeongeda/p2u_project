@@ -1,0 +1,1128 @@
+{
+  "scene": {
+    "width": 3180,
+    "height": 1840
+  },
+  "background_style": {
+    "background": "#0E2436"
+  },
+  "nodes": [
+    {
+      "id": "tank-feed-a",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 120,
+      "y": 330,
+      "width": 170,
+      "height": 280,
+      "z_index": 20,
+      "label": "TK-610",
+      "fill_level": 0.62,
+      "state": "normal",
+      "state_color": "#44D492",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-feed-a",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Assets/DiagramSymbols/Valves/Valve_h_blue.png",
+      "x": 390,
+      "y": 454,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-610",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-feed-a",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Assets/DiagramSymbols/Pumps/Pump_h_red.png",
+      "x": 560,
+      "y": 420,
+      "width": 120,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-610",
+      "state_color": "#FF6B5F",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-feed-b",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 140,
+      "y": 930,
+      "width": 150,
+      "height": 240,
+      "z_index": 20,
+      "label": "TK-611",
+      "fill_level": 0.48,
+      "state": "normal",
+      "state_color": "#8FE7FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-feed-b",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Assets/DiagramSymbols/Valves/Valve_h_green.png",
+      "x": 400,
+      "y": 1034,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-611",
+      "state_color": "#30D17A",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-feed-b",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Assets/DiagramSymbols/Pumps/Pump_h_gray.png",
+      "x": 580,
+      "y": 1000,
+      "width": 120,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-611",
+      "state_color": "#9CB1C1",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-manifold-inlet",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_white.png",
+      "x": 880,
+      "y": 720,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-620",
+      "state_color": "#F4FBFF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-branch-top",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_v_orange.png",
+      "x": 1160,
+      "y": 420,
+      "width": 72,
+      "height": 72,
+      "rotation": 90,
+      "z_index": 25,
+      "label": "CV-631",
+      "alarm_state": "warning",
+      "state_color": "#FFC857",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-branch-mid",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_v_blue.png",
+      "x": 1200,
+      "y": 760,
+      "width": 72,
+      "height": 72,
+      "rotation": 90,
+      "z_index": 25,
+      "label": "CV-632",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-branch-low",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_v_red.png",
+      "x": 1160,
+      "y": 1120,
+      "width": 72,
+      "height": 72,
+      "rotation": 90,
+      "z_index": 25,
+      "label": "CV-633",
+      "alarm_state": "alarm",
+      "state_color": "#FF5252",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-reactor-top",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 1530,
+      "y": 110,
+      "width": 180,
+      "height": 320,
+      "z_index": 20,
+      "label": "TK-631",
+      "fill_level": 0.71,
+      "state": "normal",
+      "state_color": "#44D492",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-recirc-top",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Assets/DiagramSymbols/Pumps/Pump_h_gray.png",
+      "x": 1790,
+      "y": 200,
+      "width": 120,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-632",
+      "state_color": "#9CB1C1",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-polish-top",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Assets/DiagramSymbols/Valves/Valve_h_green.png",
+      "x": 2020,
+      "y": 256,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-632",
+      "state_color": "#30D17A",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-product-top",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 2440,
+      "y": 120,
+      "width": 160,
+      "height": 260,
+      "z_index": 20,
+      "label": "TK-635",
+      "fill_level": 0.44,
+      "state": "normal",
+      "state_color": "#8FE7FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-export-top",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_blue.png",
+      "x": 2720,
+      "y": 220,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-636",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-buffer-mid",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 1640,
+      "y": 620,
+      "width": 150,
+      "height": 240,
+      "z_index": 20,
+      "label": "TK-641",
+      "fill_level": 0.57,
+      "state": "normal",
+      "state_color": "#44D492",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-dose-mid",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_blue.png",
+      "x": 1890,
+      "y": 726,
+      "width": 72,
+      "height": 72,
+      "z_index": 25,
+      "label": "CV-642",
+      "state_color": "#36D6FF",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-polish-mid",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Pumps/Pump_h_red.png",
+      "x": 2070,
+      "y": 690,
+      "width": 120,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-642",
+      "state_color": "#FF6B5F",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-product-mid",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 2460,
+      "y": 650,
+      "width": 150,
+      "height": 230,
+      "z_index": 20,
+      "label": "TK-645",
+      "fill_level": 0.38,
+      "state": "normal",
+      "state_color": "#8FE7FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-export-mid",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_green.png",
+      "x": 2730,
+      "y": 740,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-646",
+      "state_color": "#30D17A",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-hold-low",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 1540,
+      "y": 1160,
+      "width": 170,
+      "height": 280,
+      "z_index": 20,
+      "label": "TK-651",
+      "fill_level": 0.63,
+      "state": "normal",
+      "state_color": "#44D492",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-transfer-low",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_orange.png",
+      "x": 1860,
+      "y": 1290,
+      "width": 72,
+      "height": 72,
+      "z_index": 25,
+      "label": "CV-652",
+      "alarm_state": "warning",
+      "state_color": "#FFC857",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "pump-discharge-low",
+      "type": "pump",
+      "template_key": "pump",
+      "symbol_asset_key": "Assets/DiagramSymbols/Pumps/Pump_v_red.png",
+      "x": 2050,
+      "y": 1250,
+      "width": 96,
+      "height": 120,
+      "z_index": 23,
+      "label": "P-652",
+      "alarm_state": "warning",
+      "state_color": "#FF6B5F",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#8FD8F5",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "tank-drain-low",
+      "type": "tank",
+      "template_key": "tank",
+      "x": 2460,
+      "y": 1290,
+      "width": 140,
+      "height": 210,
+      "z_index": 20,
+      "label": "TK-655",
+      "fill_level": 0.22,
+      "state": "normal",
+      "state_color": "#8FE7FF",
+      "style": {
+        "fill": "#17324D",
+        "stroke": "#A7D8F0",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 14,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "valve-export-low",
+      "type": "valve",
+      "template_key": "valve",
+      "symbol_asset_key": "Valves/Valve_h_red.png",
+      "x": 2720,
+      "y": 1350,
+      "width": 92,
+      "height": 92,
+      "z_index": 25,
+      "label": "XV-656",
+      "alarm_state": "alarm",
+      "state_color": "#FF5252",
+      "style": {
+        "fill": "#24496F",
+        "stroke": "#B9E7F8",
+        "stroke_width": 3
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "line-feed-a-1",
+      "from": "tank-feed-a",
+      "to": "valve-feed-a",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 290, "y1": 470, "x2": 360, "y2": 470 },
+        { "x1": 360, "y1": 470, "x2": 360, "y2": 500 },
+        { "x1": 360, "y1": 500, "x2": 390, "y2": 500 }
+      ]
+    },
+    {
+      "id": "line-feed-a-2",
+      "from": "valve-feed-a",
+      "to": "pump-feed-a",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 482, "y1": 500, "x2": 530, "y2": 500 },
+        { "x1": 530, "y1": 500, "x2": 530, "y2": 480 },
+        { "x1": 530, "y1": 480, "x2": 560, "y2": 480 }
+      ]
+    },
+    {
+      "id": "line-feed-a-3",
+      "from": "pump-feed-a",
+      "to": "valve-manifold-inlet",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 680, "y1": 480, "x2": 760, "y2": 480 },
+        { "x1": 760, "y1": 480, "x2": 760, "y2": 766 },
+        { "x1": 760, "y1": 766, "x2": 880, "y2": 766 }
+      ]
+    },
+    {
+      "id": "line-feed-b-1",
+      "from": "tank-feed-b",
+      "to": "valve-feed-b",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 290, "y1": 1050, "x2": 360, "y2": 1050 },
+        { "x1": 360, "y1": 1050, "x2": 360, "y2": 1080 },
+        { "x1": 360, "y1": 1080, "x2": 400, "y2": 1080 }
+      ]
+    },
+    {
+      "id": "line-feed-b-2",
+      "from": "valve-feed-b",
+      "to": "pump-feed-b",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 492, "y1": 1080, "x2": 550, "y2": 1080 },
+        { "x1": 550, "y1": 1080, "x2": 550, "y2": 1060 },
+        { "x1": 550, "y1": 1060, "x2": 580, "y2": 1060 }
+      ]
+    },
+    {
+      "id": "line-feed-b-3",
+      "from": "pump-feed-b",
+      "to": "valve-manifold-inlet",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 700, "y1": 1060, "x2": 790, "y2": 1060 },
+        { "x1": 790, "y1": 1060, "x2": 790, "y2": 766 },
+        { "x1": 790, "y1": 766, "x2": 880, "y2": 766 }
+      ]
+    },
+    {
+      "id": "line-header-top",
+      "from": "valve-manifold-inlet",
+      "to": "valve-branch-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 972, "y1": 766, "x2": 1080, "y2": 766 },
+        { "x1": 1080, "y1": 766, "x2": 1080, "y2": 456 },
+        { "x1": 1080, "y1": 456, "x2": 1160, "y2": 456 }
+      ]
+    },
+    {
+      "id": "line-header-mid",
+      "from": "valve-manifold-inlet",
+      "to": "valve-branch-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 972, "y1": 766, "x2": 1080, "y2": 766 },
+        { "x1": 1080, "y1": 766, "x2": 1080, "y2": 796 },
+        { "x1": 1080, "y1": 796, "x2": 1200, "y2": 796 }
+      ]
+    },
+    {
+      "id": "line-header-low",
+      "from": "valve-manifold-inlet",
+      "to": "valve-branch-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 972, "y1": 766, "x2": 1080, "y2": 766 },
+        { "x1": 1080, "y1": 766, "x2": 1080, "y2": 1156 },
+        { "x1": 1080, "y1": 1156, "x2": 1160, "y2": 1156 }
+      ]
+    },
+    {
+      "id": "line-top-1",
+      "from": "valve-branch-top",
+      "to": "tank-reactor-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1232, "y1": 456, "x2": 1360, "y2": 456 },
+        { "x1": 1360, "y1": 456, "x2": 1360, "y2": 270 },
+        { "x1": 1360, "y1": 270, "x2": 1530, "y2": 270 }
+      ]
+    },
+    {
+      "id": "line-top-2",
+      "from": "tank-reactor-top",
+      "to": "pump-recirc-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1710, "y1": 270, "x2": 1790, "y2": 270 }
+      ]
+    },
+    {
+      "id": "line-top-3",
+      "from": "pump-recirc-top",
+      "to": "valve-polish-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1910, "y1": 260, "x2": 1970, "y2": 260 },
+        { "x1": 1970, "y1": 260, "x2": 1970, "y2": 302 },
+        { "x1": 1970, "y1": 302, "x2": 2020, "y2": 302 }
+      ]
+    },
+    {
+      "id": "line-top-4",
+      "from": "valve-polish-top",
+      "to": "tank-product-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2112, "y1": 302, "x2": 2260, "y2": 302 },
+        { "x1": 2260, "y1": 302, "x2": 2260, "y2": 250 },
+        { "x1": 2260, "y1": 250, "x2": 2440, "y2": 250 }
+      ]
+    },
+    {
+      "id": "line-top-5",
+      "from": "tank-product-top",
+      "to": "valve-export-top",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2600, "y1": 250, "x2": 2660, "y2": 250 },
+        { "x1": 2660, "y1": 250, "x2": 2660, "y2": 266 },
+        { "x1": 2660, "y1": 266, "x2": 2720, "y2": 266 }
+      ]
+    },
+    {
+      "id": "line-mid-1",
+      "from": "valve-branch-mid",
+      "to": "tank-buffer-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1272, "y1": 796, "x2": 1450, "y2": 796 },
+        { "x1": 1450, "y1": 796, "x2": 1450, "y2": 740 },
+        { "x1": 1450, "y1": 740, "x2": 1640, "y2": 740 }
+      ]
+    },
+    {
+      "id": "line-mid-2",
+      "from": "tank-buffer-mid",
+      "to": "valve-dose-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1790, "y1": 740, "x2": 1840, "y2": 740 },
+        { "x1": 1840, "y1": 740, "x2": 1840, "y2": 762 },
+        { "x1": 1840, "y1": 762, "x2": 1890, "y2": 762 }
+      ]
+    },
+    {
+      "id": "line-mid-3",
+      "from": "valve-dose-mid",
+      "to": "pump-polish-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1962, "y1": 762, "x2": 2020, "y2": 762 },
+        { "x1": 2020, "y1": 762, "x2": 2020, "y2": 750 },
+        { "x1": 2020, "y1": 750, "x2": 2070, "y2": 750 }
+      ]
+    },
+    {
+      "id": "line-mid-4",
+      "from": "pump-polish-mid",
+      "to": "tank-product-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2190, "y1": 750, "x2": 2320, "y2": 750 },
+        { "x1": 2320, "y1": 750, "x2": 2320, "y2": 765 },
+        { "x1": 2320, "y1": 765, "x2": 2460, "y2": 765 }
+      ]
+    },
+    {
+      "id": "line-mid-5",
+      "from": "tank-product-mid",
+      "to": "valve-export-mid",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2610, "y1": 765, "x2": 2670, "y2": 765 },
+        { "x1": 2670, "y1": 765, "x2": 2670, "y2": 786 },
+        { "x1": 2670, "y1": 786, "x2": 2730, "y2": 786 }
+      ]
+    },
+    {
+      "id": "line-low-1",
+      "from": "valve-branch-low",
+      "to": "tank-hold-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1232, "y1": 1156, "x2": 1370, "y2": 1156 },
+        { "x1": 1370, "y1": 1156, "x2": 1370, "y2": 1300 },
+        { "x1": 1370, "y1": 1300, "x2": 1540, "y2": 1300 }
+      ]
+    },
+    {
+      "id": "line-low-2",
+      "from": "tank-hold-low",
+      "to": "valve-transfer-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1710, "y1": 1300, "x2": 1790, "y2": 1300 },
+        { "x1": 1790, "y1": 1300, "x2": 1790, "y2": 1326 },
+        { "x1": 1790, "y1": 1326, "x2": 1860, "y2": 1326 }
+      ]
+    },
+    {
+      "id": "line-low-3",
+      "from": "valve-transfer-low",
+      "to": "pump-discharge-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 1932, "y1": 1326, "x2": 2000, "y2": 1326 },
+        { "x1": 2000, "y1": 1326, "x2": 2000, "y2": 1310 },
+        { "x1": 2000, "y1": 1310, "x2": 2050, "y2": 1310 }
+      ]
+    },
+    {
+      "id": "line-low-4",
+      "from": "pump-discharge-low",
+      "to": "tank-drain-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2146, "y1": 1310, "x2": 2290, "y2": 1310 },
+        { "x1": 2290, "y1": 1310, "x2": 2290, "y2": 1395 },
+        { "x1": 2290, "y1": 1395, "x2": 2460, "y2": 1395 }
+      ]
+    },
+    {
+      "id": "line-low-5",
+      "from": "tank-drain-low",
+      "to": "valve-export-low",
+      "color": "#36D6FF",
+      "stroke_width": 4,
+      "z_index": 5,
+      "pipe_segments": [
+        { "x1": 2600, "y1": 1395, "x2": 2660, "y2": 1395 },
+        { "x1": 2660, "y1": 1395, "x2": 2660, "y2": 1396 },
+        { "x1": 2660, "y1": 1396, "x2": 2720, "y2": 1396 }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "id": "panel-main-header",
+      "title": "Main Manifold",
+      "value": "sources=2 / active=2",
+      "unit": "",
+      "panel_style": "metric",
+      "state_color": "#36D6FF",
+      "x": 1030,
+      "y": 120,
+      "width": 300,
+      "height": 124,
+      "z_index": 30,
+      "style": {
+        "background": "#12324C",
+        "border_thickness": 2
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "panel-top-loop",
+      "title": "Reactor Loop",
+      "value": "PT=6.2 bar / FT=82",
+      "unit": "",
+      "panel_style": "metric",
+      "alarm_state": "warning",
+      "state_color": "#FFC857",
+      "x": 2210,
+      "y": 40,
+      "width": 300,
+      "height": 120,
+      "z_index": 30,
+      "style": {
+        "background": "#12324C",
+        "border_thickness": 2
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "panel-mid-loop",
+      "title": "Polish Loop",
+      "value": "dose=12 ppm / dP=0.4",
+      "unit": "",
+      "panel_style": "metric",
+      "state_color": "#36D6FF",
+      "x": 2200,
+      "y": 570,
+      "width": 310,
+      "height": 120,
+      "z_index": 30,
+      "style": {
+        "background": "#12324C",
+        "border_thickness": 2
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "panel-low-loop",
+      "title": "Drain / Export",
+      "value": "hold=1 / drain=ready",
+      "unit": "",
+      "panel_style": "metric",
+      "alarm_state": "warning",
+      "state_color": "#FFC857",
+      "x": 2190,
+      "y": 1530,
+      "width": 320,
+      "height": 120,
+      "z_index": 30,
+      "style": {
+        "background": "#12324C",
+        "border_thickness": 2
+      },
+      "label_style": {
+        "color": "#F4FBFF",
+        "font_size": 13,
+        "font_weight": "SemiBold"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ann-title",
+      "text": "HIGH-DENSITY NETWORK TEST: MERGED HEADER + THREE PROCESS BRANCHES",
+      "x": 90,
+      "y": 60,
+      "z_index": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "font_size": 22,
+        "font_weight": "Bold"
+      }
+    },
+    {
+      "id": "ann-source-a",
+      "text": "Source A",
+      "x": 120,
+      "y": 290,
+      "z_index": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "font_size": 16,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-source-b",
+      "text": "Source B",
+      "x": 140,
+      "y": 890,
+      "z_index": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "font_size": 16,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-header",
+      "text": "Merged header feeding three branches",
+      "x": 850,
+      "y": 680,
+      "z_index": 40,
+      "style": {
+        "color": "#FFD98A",
+        "font_size": 15,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-top-branch",
+      "text": "Top branch: reactor and polish return",
+      "x": 1160,
+      "y": 380,
+      "z_index": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "font_size": 15,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-mid-branch",
+      "text": "Mid branch: dosing and polishing skid",
+      "x": 1200,
+      "y": 720,
+      "z_index": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "font_size": 15,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-low-branch",
+      "text": "Low branch: hold / drain transfer",
+      "x": 1160,
+      "y": 1080,
+      "z_index": 40,
+      "style": {
+        "color": "#FFD98A",
+        "font_size": 15,
+        "font_weight": "SemiBold"
+      }
+    },
+    {
+      "id": "ann-far-top-right",
+      "text": "Far-right export valve to test pan reach",
+      "x": 2880,
+      "y": 120,
+      "z_index": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "font_size": 14,
+        "font_weight": "Normal"
+      }
+    },
+    {
+      "id": "ann-far-bottom-right",
+      "text": "Bottom export zone and footer note",
+      "x": 2860,
+      "y": 1710,
+      "z_index": 40,
+      "style": {
+        "color": "#8FE7FF",
+        "font_size": 14,
+        "font_weight": "Normal"
+      }
+    },
+    {
+      "id": "ann-far-bottom-left",
+      "text": "Remote lower margin note for fit/drag review",
+      "x": 120,
+      "y": 1670,
+      "z_index": 40,
+      "style": {
+        "color": "#D7ECF6",
+        "font_size": 14,
+        "font_weight": "Normal"
+      }
+    }
+  ]
+}

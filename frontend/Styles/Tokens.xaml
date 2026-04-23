@@ -13,7 +13,11 @@
     <sys:Double x:Key="Space.20">20</sys:Double>
     <sys:Double x:Key="Space.24">24</sys:Double>
     <sys:Double x:Key="Space.28">28</sys:Double>
+    <sys:Double x:Key="Space.30">30</sys:Double>
+    <sys:Double x:Key="Space.32">32</sys:Double>
     <sys:Double x:Key="Space.36">36</sys:Double>
+    <sys:Double x:Key="Space.40">40</sys:Double>
+    <sys:Double x:Key="Space.44">44</sys:Double>
     <sys:Double x:Key="Space.48">48</sys:Double>
     <sys:Double x:Key="Space.56">56</sys:Double>
     <sys:Double x:Key="Space.72">72</sys:Double>
@@ -26,8 +30,31 @@
     <Thickness x:Key="Space.Margin.ShellPanelFirstLabel">0,16,0,0</Thickness>
     <Thickness x:Key="Space.Margin.ShellPanelValue">0,4,0,0</Thickness>
     <Thickness x:Key="Space.Margin.ButtonBase">0,0,16,16</Thickness>
+    <Thickness x:Key="Space.Margin.AddProjectCardLabel">10,8,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.ContentSection">0,24,0,24</Thickness>
+    <Thickness x:Key="Space.Margin.InlineEnd.18">0,0,18,0</Thickness>
+    <Thickness x:Key="Space.Margin.InlineEnd.20">0,0,20,0</Thickness>
+    <Thickness x:Key="Space.Margin.ProjectCardContent">28,24,28,24</Thickness>
+    <Thickness x:Key="Space.Margin.ShellBrand">24,28,24,24</Thickness>
+    <Thickness x:Key="Space.Margin.ShellBrandText">16,0,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.ShellInfoCard">20,0,20,20</Thickness>
+    <Thickness x:Key="Space.Margin.ShellMenuSection">12,8,12,0</Thickness>
+    <Thickness x:Key="Space.Margin.ShellMenuText">16,0,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.8">0,8,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.10">0,10,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.12">0,12,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.14">0,14,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.18">0,18,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.20">0,20,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.24">0,24,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.32">0,32,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.Stack.40">0,40,0,0</Thickness>
+    <Thickness x:Key="Space.Margin.TopSummaryBar">24,16</Thickness>
     <Thickness x:Key="Space.Padding.ButtonBase">24,16</Thickness>
     <Thickness x:Key="Space.Padding.ButtonHero">28,18</Thickness>
+    <Thickness x:Key="Space.Padding.ContentCard">24</Thickness>
+    <Thickness x:Key="Space.Padding.DropZoneInner">40</Thickness>
+    <Thickness x:Key="Space.Padding.InfoPanelCard">20</Thickness>
     <Thickness x:Key="Space.Padding.ToolbarGhost">20,14</Thickness>
     <Thickness x:Key="Space.Margin.ToolbarGhost">0,0,12,0</Thickness>
     <Thickness x:Key="Space.Margin.ShellMenuButton">0,0,0,10</Thickness>
@@ -51,9 +78,9 @@
     <Thickness x:Key="Space.Padding.AuthCard">36</Thickness>
     <Thickness x:Key="Space.Padding.AuthVersionBadge">16,6</Thickness>
     <Thickness x:Key="Space.Margin.AuthVersionBadge">0,14,0,0</Thickness>
-    <Thickness x:Key="Space.PagePadding.Upload">72,56,72,72</Thickness>
-    <Thickness x:Key="Space.PagePadding.Home">56,52,56,56</Thickness>
-    <Thickness x:Key="Space.PagePadding.Analysis">48,60,48,60</Thickness>
+    <Thickness x:Key="Space.PagePadding.Upload">56,44,56,56</Thickness>
+    <Thickness x:Key="Space.PagePadding.Home">44,40,44,44</Thickness>
+    <Thickness x:Key="Space.PagePadding.Analysis">40,48,40,48</Thickness>
 
     <!-- FontSize -->
     <sys:Double x:Key="Font.Caption">11</sys:Double>
@@ -87,4 +114,17 @@
     <sys:Double x:Key="Component.Size.SidebarBrand">64</sys:Double>
     <sys:Double x:Key="Component.Size.SidebarBadge">34</sys:Double>
     <sys:Double x:Key="Component.Size.CheckBox">18</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.AnalysisFocus">820</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.AnalysisPage">980</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.HomePage">1320</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.UploadCopy">560</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.UploadPage">1100</sys:Double>
+    <sys:Double x:Key="Layout.MaxWidth.UploadPanel">960</sys:Double>
+    <sys:Double x:Key="Layout.MinHeight.UploadDropZone">360</sys:Double>
+    <sys:Double x:Key="Layout.Width.Sidebar.Max">288</sys:Double>
+    <sys:Double x:Key="Layout.Width.Sidebar.Min">248</sys:Double>
+    <sys:Double x:Key="Window.Size.MinHeight">620</sys:Double>
+    <sys:Double x:Key="Window.Size.MinWidth">960</sys:Double>
+    <sys:Double x:Key="Window.Size.StartHeight">720</sys:Double>
+    <sys:Double x:Key="Window.Size.StartWidth">1240</sys:Double>
 </ResourceDictionary>
