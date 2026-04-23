@@ -1,44 +1,60 @@
 # utils/security.py
-"""보안 유틸: Redis 세션 토큰 + 비밀번호 해싱(argon2)."""
+"""보안 유틸: async Redis 세션 토큰 + 비밀번호 해싱(argon2)."""
 import json
 import secrets
 from typing import Any
 
-import redis
+import redis.asyncio as aioredis
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, InvalidHashError, VerificationError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from config import settings
 
-# ---------- Redis 세션 ----------
-# Redis 클라이언트 (프로젝트에서 이미 만든 게 있으면 그걸 재사용하세요)
-_redis = redis.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+# ---------- Redis 세션 (async) ----------
+_client_kwargs: dict[str, Any] = {"decode_responses": True}
+if settings.REDIS_PASSWORD:
+    _client_kwargs["password"] = settings.REDIS_PASSWORD
+
+_redis = aioredis.from_url(settings.REDIS_URL, **_client_kwargs)
 
 SESSION_PREFIX = "session:"
-DEFAULT_TTL_SECONDS = getattr(settings, "SESSION_TTL_SECONDS", 60 * 60 * 24)  # 24h
+DEFAULT_TTL_SECONDS = settings.SESSION_TTL_SECONDS  # 24h
 
 
-def create_access_token(user_id: str, extra: dict[str, Any] | None = None) -> str:
+async def redis_ping() -> None:
+    """Redis 연결 헬스체크. 실패 시 예외 전파."""
+    await _redis.ping()
+
+
+async def create_access_token(
+    user_id: str, extra: dict[str, Any] | None = None
+) -> str:
     """랜덤 토큰 생성 후 Redis에 세션 적재, 토큰 문자열 반환."""
     token = secrets.token_urlsafe(32)
     payload: dict[str, Any] = {"sub": str(user_id)}
     if extra:
         payload.update(extra)
-    _redis.setex(SESSION_PREFIX + token, DEFAULT_TTL_SECONDS, json.dumps(payload))
+    await _redis.setex(SESSION_PREFIX + token, DEFAULT_TTL_SECONDS, json.dumps(payload))
     return token
 
 
-def decode_access_token(token: str) -> dict[str, Any] | None:
-    """토큰으로 Redis 조회. 없으면 None."""
-    raw = _redis.get(SESSION_PREFIX + token)
+async def decode_access_token(token: str) -> dict[str, Any] | None:
+    """토큰으로 Redis 조회. 없으면 None.
+
+    Sliding session: 조회 성공 시 TTL을 다시 24h로 갱신한다.
+    """
+    key = SESSION_PREFIX + token
+    raw = await _redis.get(key)
     if raw is None:
         return None
+    # 활성 사용자에 대해 세션 만료를 연장
+    await _redis.expire(key, DEFAULT_TTL_SECONDS)
     return json.loads(raw)
 
 
-def revoke_access_token(token: str) -> None:
+async def revoke_access_token(token: str) -> None:
     """로그아웃 등에서 세션 삭제."""
-    _redis.delete(SESSION_PREFIX + token)
+    await _redis.delete(SESSION_PREFIX + token)
 
 
 # ---------- 비밀번호 해싱 (argon2id) ----------

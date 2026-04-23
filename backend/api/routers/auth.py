@@ -1,8 +1,10 @@
-"""Auth endpoints: signup / login / duplicate check."""
+"""Auth endpoints: signup / login / logout / duplicate check (async)."""
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.orm import Session
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
+from dependencies.auth import bearer_scheme
 from schemas.auth import (
     EmployeeIdCheckResponse,
     LoginIdCheckResponse,
@@ -12,36 +14,39 @@ from schemas.auth import (
     SignupResponse,
 )
 from services import auth_service
-from utils.responses import ok
+from utils.responses import no_content, ok
+from utils.security import create_access_token, revoke_access_token
 
 router = APIRouter()
 
 
 @router.get("/check/login-id", summary="login_id 중복 확인")
-def check_login_id(
+async def check_login_id(
     login_id: str = Query(..., min_length=1),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ):
-    taken = auth_service.is_login_id_taken(db, login_id)
+    taken = await auth_service.is_login_id_taken(db, login_id)
     return ok(
         LoginIdCheckResponse(login_id=login_id, available=not taken).model_dump()
     )
 
 
 @router.get("/check/employee-id", summary="employee_id 중복 확인")
-def check_employee_id(
+async def check_employee_id(
     employee_id: str = Query(..., min_length=1),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ):
-    taken = auth_service.is_employee_id_taken(db, employee_id)
+    taken = await auth_service.is_employee_id_taken(db, employee_id)
     return ok(
-        EmployeeIdCheckResponse(employee_id=employee_id, available=not taken).model_dump()
+        EmployeeIdCheckResponse(
+            employee_id=employee_id, available=not taken
+        ).model_dump()
     )
 
 
 @router.post("/signup", summary="회원가입 요청 (PENDING 생성)")
-def signup(payload: SignupRequest, db: Session = Depends(get_db)):
-    user = auth_service.signup(db, payload)
+async def signup(payload: SignupRequest, db: AsyncSession = Depends(get_db)):
+    user = await auth_service.signup(db, payload)
     data = SignupResponse.model_validate(user).model_dump(mode="json")
     return ok(
         data,
@@ -51,13 +56,27 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", summary="로그인")
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = auth_service.login(db, payload)
+async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
+    user = await auth_service.login(db, payload)
+    token = await create_access_token(
+        str(user.id), extra={"role": user.role.value}
+    )
     data = {
         "user_id": str(user.id),
         "login_id": user.login_id,
         "role": user.role.value,
         "employee_id": user.employee_id,
         "status": user.status.value,
+        "access_token": token,
+        "token_type": "bearer",
     }
     return ok(data, message="Login successful")
+
+
+@router.post("/logout", summary="로그아웃 (세션 토큰 폐기)")
+async def logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
+    if credentials and credentials.credentials:
+        await revoke_access_token(credentials.credentials)
+    return no_content()

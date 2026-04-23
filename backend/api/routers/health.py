@@ -9,13 +9,18 @@ router = APIRouter()
 
 
 @router.get("/health", summary="헬스체크")
-def health():
+async def health():
     return ok({"status": "ok"})
 
 
 @router.get("/health/ready", summary="준비 상태 (모델 로딩 여부)")
-def ready():
-    if not model_loader.is_loaded:
+async def ready():
+    is_ready = (
+        model_loader.is_ready()
+        if hasattr(model_loader, "is_ready")
+        else getattr(model_loader, "is_loaded", True)
+    )
+    if not is_ready:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
@@ -24,4 +29,5 @@ def ready():
                 "status_code": 503,
             },
         )
-    return ok({"status": "ready", "model_version": model_loader.version})
+    version = getattr(model_loader, "version", None)
+    return ok({"status": "ready", "model_version": version})

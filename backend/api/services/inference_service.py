@@ -1,4 +1,4 @@
-"""Inference 업무 로직: 분석 실행 큐/상태/결과.
+"""Inference 업무 로직: 분석 실행 큐/상태/결과 (async).
 
 명세상 RabbitMQ + GPU 워커 풀 사용을 전제로 함. 현재 구현은:
 - publish_inference_task: 실제 큐 연동 자리 (현재는 FastAPI BackgroundTasks로 대체)
@@ -6,16 +6,17 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import BackgroundTasks
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from database import SessionLocal
+from database import AsyncSessionLocal
 from ml.inference import run_detection
 from ml.model_loader import model_loader
 from models.drawing import Drawing, DrawingStatus
@@ -31,14 +32,14 @@ from utils.exceptions import (
 logger = logging.getLogger(__name__)
 
 
-def enqueue_analysis(
-    db: Session,
+async def enqueue_analysis(
+    db: AsyncSession,
     drawing_id: uuid.UUID,
     user: User,
     payload: RunAnalysisRequest,
     background_tasks: BackgroundTasks,
 ) -> Drawing:
-    drawing = get_drawing_or_404(db, drawing_id)
+    drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="run")
 
     if drawing.status == DrawingStatus.PROCESSING:
@@ -55,22 +56,26 @@ def enqueue_analysis(
     drawing.status = DrawingStatus.PROCESSING
     drawing.queued_at = datetime.now(timezone.utc)
     drawing.parsed_at = None
-    db.commit()
-    db.refresh(drawing)
+    await db.commit()
+    await db.refresh(drawing)
 
     # 큐에 작업 발행 (현재: 백그라운드 태스크)
     background_tasks.add_task(_run_in_background, drawing.id)
     return drawing
 
 
-def get_status(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
-    drawing = get_drawing_or_404(db, drawing_id)
+async def get_status(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> Drawing:
+    drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="access")
     return drawing
 
 
-def get_result(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
-    drawing = get_drawing_or_404(db, drawing_id)
+async def get_result(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> Drawing:
+    drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="access")
 
     if drawing.status != DrawingStatus.COMPLETED:
@@ -82,22 +87,22 @@ def get_result(db: Session, drawing_id: uuid.UUID, user: User) -> Drawing:
 def _is_worker_available() -> bool:
     """실제 구현: Redis/RabbitMQ ping 및 워커 풀 상태 확인.
     현재는 로컬 모델만 확인."""
-    # return settings.REDIS_URL is not None and <ping redis> and <check worker pool>
     return True
 
 
-def _run_in_background(drawing_id: uuid.UUID) -> None:
-    """백그라운드에서 실제 분석 실행. 새 DB 세션 사용."""
-    db = SessionLocal()
-    try:
-        drawing = db.get(Drawing, drawing_id)
+async def _run_in_background(drawing_id: uuid.UUID) -> None:
+    """백그라운드에서 실제 분석 실행. 새 async DB 세션 사용."""
+    async with AsyncSessionLocal() as db:
+        drawing = await db.get(Drawing, drawing_id)
         if drawing is None:
             logger.warning("drawing not found during background run: %s", drawing_id)
             return
 
         try:
             source = Path(drawing.source_file)
-            inf = run_detection(
+            # CPU-bound ML 호출은 threadpool로
+            inf = await asyncio.to_thread(
+                run_detection,
                 source,
                 confidence_threshold=settings.ML_CONFIDENCE_THRESHOLD,
                 iou_threshold=settings.ML_IOU_THRESHOLD,
@@ -105,17 +110,19 @@ def _run_in_background(drawing_id: uuid.UUID) -> None:
             )
 
             # 명세 결과 포맷으로 변환
-            result = _format_result(inf.detections)
+            detections = (
+                inf.get("detections", []) if isinstance(inf, dict)
+                else getattr(inf, "detections", [])
+            )
+            result = _format_result(detections)
             drawing.result = result
             drawing.status = DrawingStatus.COMPLETED
             drawing.parsed_at = datetime.now(timezone.utc)
-            db.commit()
+            await db.commit()
         except Exception:
             logger.exception("Analysis failed for drawing %s", drawing_id)
             drawing.status = DrawingStatus.FAILED
-            db.commit()
-    finally:
-        db.close()
+            await db.commit()
 
 
 def _format_result(raw_detections: list[dict]) -> dict:
@@ -146,7 +153,7 @@ def _format_result(raw_detections: list[dict]) -> dict:
             "equipment_count": len(equipment),
             "connection_count": len(connections),
             "confidence_avg": conf_avg,
-            "model_version": model_loader.version,
+            "model_version": getattr(model_loader, "version", None),
         },
         "equipment": equipment,
         "connections": connections,
