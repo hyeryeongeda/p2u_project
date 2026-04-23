@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using frontend.Controls.Diagram;
 using frontend.Core;
@@ -12,11 +13,34 @@ namespace frontend.ViewModels.Diagram;
 
 public sealed class DiagramRendererViewModel : ObservableObject
 {
+    private const double MinZoom = 0.02d;
+    private const double MaxZoom = 6d;
+    private const double ZoomStepFactor = 1.12d;
+    private const double ZoomChangeEpsilon = 0.0001d;
+    private const double SoftClampRatio = 0.18d;
+    private const double SoftClampMinMargin = 80d;
+    private const double SoftClampMaxMargin = 220d;
+    private const double SmallSceneDriftRatio = 0.12d;
+    private const double SmallSceneDriftMin = 36d;
+    private const double SmallSceneDriftMax = 120d;
+
     private double _zoom = 1d;
+    private double _offsetX;
+    private double _offsetY;
+    private DiagramFitMode _fitMode = DiagramFitMode.Fit;
+    private double _viewportWidth;
+    private double _viewportHeight;
+    private bool _isPanning;
+    private double _panStartViewportX;
+    private double _panStartViewportY;
+    private double _panStartOffsetX;
+    private double _panStartOffsetY;
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
+
+        ResetToFitCommand = new RelayCommand(ResetToFit);
 
         SceneWidth = scene.Width;
         SceneHeight = scene.Height;
@@ -57,11 +81,204 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public IReadOnlyList<DiagramAnnotationViewModel> Annotations { get; }
 
+    public ICommand ResetToFitCommand { get; }
+
     public double Zoom
     {
         get => _zoom;
-        set => SetProperty(ref _zoom, Math.Clamp(value, 0.25d, 4d));
+        private set => SetProperty(ref _zoom, ClampZoom(value));
     }
+
+    public double OffsetX
+    {
+        get => _offsetX;
+        private set => SetProperty(ref _offsetX, value);
+    }
+
+    public double OffsetY
+    {
+        get => _offsetY;
+        private set => SetProperty(ref _offsetY, value);
+    }
+
+    public DiagramFitMode FitMode
+    {
+        get => _fitMode;
+        private set => SetProperty(ref _fitMode, value);
+    }
+
+    public void UpdateViewportSize(double viewportWidth, double viewportHeight)
+    {
+        if (viewportWidth <= 0d || viewportHeight <= 0d)
+        {
+            return;
+        }
+
+        _viewportWidth = viewportWidth;
+        _viewportHeight = viewportHeight;
+
+        if (FitMode == DiagramFitMode.Fit)
+        {
+            ApplyFitToViewport();
+            return;
+        }
+
+        SetCamera(Zoom, OffsetX, OffsetY);
+    }
+
+    public void ResetToFit()
+    {
+        FitMode = DiagramFitMode.Fit;
+        ApplyFitToViewport();
+    }
+
+    public void ZoomAt(double viewportX, double viewportY, int wheelDelta)
+    {
+        if (wheelDelta == 0 || _viewportWidth <= 0d || _viewportHeight <= 0d || Zoom <= 0d)
+        {
+            return;
+        }
+
+        double oldZoom = Zoom;
+        double wheelSteps = wheelDelta / (double)Mouse.MouseWheelDeltaForOneLine;
+        double requestedZoom = oldZoom * Math.Pow(ZoomStepFactor, wheelSteps);
+        double newZoom = ClampZoom(requestedZoom);
+
+        FitMode = DiagramFitMode.Manual;
+
+        if (Math.Abs(newZoom - oldZoom) < ZoomChangeEpsilon)
+        {
+            return;
+        }
+
+        double worldX = (viewportX - OffsetX) / oldZoom;
+        double worldY = (viewportY - OffsetY) / oldZoom;
+        double newOffsetX = viewportX - (worldX * newZoom);
+        double newOffsetY = viewportY - (worldY * newZoom);
+
+        SetCamera(newZoom, newOffsetX, newOffsetY);
+    }
+
+    public void BeginPan(double viewportX, double viewportY)
+    {
+        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        {
+            return;
+        }
+
+        FitMode = DiagramFitMode.Manual;
+        _isPanning = true;
+        _panStartViewportX = viewportX;
+        _panStartViewportY = viewportY;
+        _panStartOffsetX = OffsetX;
+        _panStartOffsetY = OffsetY;
+    }
+
+    public void UpdatePan(double viewportX, double viewportY)
+    {
+        if (!_isPanning)
+        {
+            return;
+        }
+
+        double offsetX = _panStartOffsetX + (viewportX - _panStartViewportX);
+        double offsetY = _panStartOffsetY + (viewportY - _panStartViewportY);
+        SetCamera(Zoom, offsetX, offsetY);
+    }
+
+    public void EndPan()
+    {
+        _isPanning = false;
+    }
+
+    public void SetManualCamera(double zoom, double offsetX, double offsetY)
+    {
+        FitMode = DiagramFitMode.Manual;
+        SetCamera(zoom, offsetX, offsetY);
+    }
+
+    private void ApplyFitToViewport()
+    {
+        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        {
+            return;
+        }
+
+        if (SceneWidth <= 0d || SceneHeight <= 0d)
+        {
+            SetCamera(1d, 0d, 0d);
+            return;
+        }
+
+        double fitZoom = ClampZoom(Math.Min(_viewportWidth / SceneWidth, _viewportHeight / SceneHeight));
+        double scaledWidth = SceneWidth * fitZoom;
+        double scaledHeight = SceneHeight * fitZoom;
+        double centeredOffsetX = (_viewportWidth - scaledWidth) / 2d;
+        double centeredOffsetY = (_viewportHeight - scaledHeight) / 2d;
+
+        SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+    }
+
+    private void SetCamera(double zoom, double offsetX, double offsetY)
+    {
+        double clampedZoom = ClampZoom(zoom);
+        Point clampedOffset = ClampOffset(clampedZoom, offsetX, offsetY);
+
+        Zoom = clampedZoom;
+        OffsetX = clampedOffset.X;
+        OffsetY = clampedOffset.Y;
+    }
+
+    private static double ClampZoom(double value)
+    {
+        return Math.Clamp(value, MinZoom, MaxZoom);
+    }
+
+    private Point ClampOffset(double zoom, double offsetX, double offsetY)
+    {
+        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        {
+            return new Point(offsetX, offsetY);
+        }
+
+        double scaledWidth = Math.Max(0d, SceneWidth * zoom);
+        double scaledHeight = Math.Max(0d, SceneHeight * zoom);
+
+        double clampedOffsetX = ClampAxis(offsetX, scaledWidth, _viewportWidth);
+        double clampedOffsetY = ClampAxis(offsetY, scaledHeight, _viewportHeight);
+
+        return new Point(clampedOffsetX, clampedOffsetY);
+    }
+
+    private static double ClampAxis(double offset, double scaledSceneSize, double viewportSize)
+    {
+        double softMargin = ClampRange(viewportSize * SoftClampRatio, SoftClampMinMargin, SoftClampMaxMargin);
+
+        if (scaledSceneSize >= viewportSize)
+        {
+            double minOffset = viewportSize - softMargin - scaledSceneSize;
+            double maxOffset = softMargin;
+            return Math.Clamp(offset, minOffset, maxOffset);
+        }
+
+        double centeredOffset = (viewportSize - scaledSceneSize) / 2d;
+        double allowedDrift = ClampRange(viewportSize * SmallSceneDriftRatio, SmallSceneDriftMin, SmallSceneDriftMax);
+        double minCenteredOffset = centeredOffset - allowedDrift;
+        double maxCenteredOffset = centeredOffset + allowedDrift;
+
+        return Math.Clamp(offset, minCenteredOffset, maxCenteredOffset);
+    }
+
+    private static double ClampRange(double value, double min, double max)
+    {
+        return Math.Clamp(value, min, max);
+    }
+}
+
+public enum DiagramFitMode
+{
+    Fit,
+    Manual,
 }
 
 public sealed class DiagramNodeViewModel
