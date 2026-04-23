@@ -12,9 +12,9 @@
               MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="{StaticResource Space.32}" />
+                <RowDefinition Height="32" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="{StaticResource Space.24}" />
+                <RowDefinition Height="24" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 

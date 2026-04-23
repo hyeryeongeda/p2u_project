@@ -113,11 +113,11 @@
                           HorizontalAlignment="Stretch">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="{StaticResource Space.24}" />
+                            <RowDefinition Height="24" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="{StaticResource Space.24}" />
+                            <RowDefinition Height="24" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="{StaticResource Space.12}" />
+                            <RowDefinition Height="12" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 

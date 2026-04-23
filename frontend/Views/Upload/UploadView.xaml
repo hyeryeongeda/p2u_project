@@ -69,15 +69,15 @@
                               MaxWidth="{StaticResource Layout.MaxWidth.UploadCopy}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.24}" />
+                                <RowDefinition Height="24" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.16}" />
+                                <RowDefinition Height="16" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.24}" />
+                                <RowDefinition Height="24" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.32}" />
+                                <RowDefinition Height="32" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.16}" />
+                                <RowDefinition Height="16" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
