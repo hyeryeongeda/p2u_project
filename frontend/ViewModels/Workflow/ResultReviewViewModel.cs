@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
+using frontend.Services.Analysis;
 using frontend.Services.Navigation;
 using frontend.State;
 using frontend.ViewModels.Diagram;
@@ -139,9 +140,16 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void RefreshDiagramRenderer()
     {
-        DiagramRenderer = Session.AnalysisResult?.DiagramScene is { } scene
-            ? new DiagramRendererViewModel(scene)
-            : null;
+        if (Session.AnalysisResult?.DiagramScene is { } scene)
+        {
+            RenderDiagnosticsLogger.LogRendererBinding("ResultReviewViewModel", scene);
+            DiagramRenderer = new DiagramRendererViewModel(scene);
+        }
+        else
+        {
+            DiagramRenderer = null;
+        }
+
         OnPropertyChanged(nameof(HasDiagramRenderer));
     }
 }

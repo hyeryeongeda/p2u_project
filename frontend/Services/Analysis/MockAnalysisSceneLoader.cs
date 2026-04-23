@@ -27,7 +27,7 @@ internal static class MockAnalysisSceneLoader
         using JsonDocument document = JsonDocument.Parse(json);
 
         AnalysisResult result = LooksLikeDrawingResult(document.RootElement)
-            ? LoadDrawingResult(drawingId, json)
+            ? LoadDrawingResult(drawingId, sceneFileName, document.RootElement, json)
             : LoadSceneOnlyResult(drawingId, json);
 
         if (result.DiagramScene is null)
@@ -39,8 +39,17 @@ internal static class MockAnalysisSceneLoader
         return AppendMockSource(result, sceneFileName);
     }
 
-    private static AnalysisResult LoadDrawingResult(string drawingId, string json)
+    private static AnalysisResult LoadDrawingResult(string drawingId, string sceneFileName, JsonElement root, string json)
     {
+        if (DrawingApiResultMapper.LooksLikeAnalysisDocument(root))
+        {
+            DrawingAnalysisDocumentDto payload = JsonSerializer.Deserialize<DrawingAnalysisDocumentDto>(json, ApiClient.JsonOptions)
+                ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DrawingAnalysisDocumentDto.");
+
+            RenderDiagnosticsLogger.LogMockDocumentDto($"{sceneFileName}:{drawingId}", payload);
+            return DrawingApiResultMapper.ToAnalysisResult(drawingId, payload);
+        }
+
         DrawingResultResponseDto response = JsonSerializer.Deserialize<DrawingResultResponseDto>(json, ApiClient.JsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DrawingResultResponseDto.");
 
@@ -52,7 +61,7 @@ internal static class MockAnalysisSceneLoader
         DiagramSceneDto dto = JsonSerializer.Deserialize<DiagramSceneDto>(json, ApiClient.JsonOptions)
             ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DiagramSceneDto.");
 
-        DiagramScene scene = DiagramSceneMapper.Map(dto);
+        DiagramScene scene = DiagramSceneMapper.MapLegacy(dto);
 
         IReadOnlyList<AnalysisElement> symbols = scene.Nodes
             .Where(IsSymbolNode)
@@ -80,6 +89,7 @@ internal static class MockAnalysisSceneLoader
         return new AnalysisResult
         {
             DrawingId = drawingId,
+            Document = null,
             Summary = $"{drawingId}: the mock pipeline loaded a DiagramScene JSON file, mapped it through DiagramSceneMapper, and sent it to the existing ResultReviewView/DiagramCanvasView renderer path.",
             Confidence = 0.94d,
             DiagramScene = scene,
@@ -175,6 +185,7 @@ internal static class MockAnalysisSceneLoader
         return new AnalysisResult
         {
             DrawingId = result.DrawingId,
+            Document = result.Document,
             Summary = string.IsNullOrWhiteSpace(result.Summary)
                 ? $"Mock scene '{sceneFileName}' loaded successfully."
                 : result.Summary,
@@ -268,19 +279,18 @@ internal static class MockAnalysisSceneLoader
 
         return HasAnyProperty(
             root,
+            "schemaVersion",
+            "metadata",
             "summary",
             "confidence",
             "symbols",
-            "detectedSymbols",
-            "detected_symbols",
-            "pipes",
-            "equipment",
-            "issues",
-            "reviewIssues",
-            "review_issues",
+            "edges",
+            "texts",
             "data",
             "result",
-            "drawing");
+            "drawing",
+            "connections",
+            "warnings");
     }
 
     private static bool HasAnyProperty(JsonElement element, params string[] propertyNames)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using frontend.Models;
 using frontend.Models.Diagram;
 using frontend.Services.Analysis.Dtos;
 using frontend.Services.Api;
@@ -10,54 +11,40 @@ namespace frontend.Services.Analysis;
 
 internal static class DiagramSceneMapper
 {
-    public static DiagramScene? TryMap(DrawingResultResponseDto response)
+    public static DiagramScene? TryMap(AnalysisDocument? document)
+    {
+        return document is null ? null : Map(document);
+    }
+
+    public static DiagramScene Map(AnalysisDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        AnalysisDrawingExtents extents = document.Metadata.DrawingExtents;
+        double originX = extents.X;
+        double originY = extents.Y;
+
+        DiagramScene scene = new()
+        {
+            Width = ResolveSceneWidth(document, originX),
+            Height = ResolveSceneHeight(document, originY),
+            BackgroundStyle = new DiagramStyle
+            {
+                Background = "#10263B"
+            },
+            Nodes = document.Symbols.Select(symbol => MapNode(symbol, originX, originY)).ToArray(),
+            Edges = document.Edges.Select(edge => MapEdge(edge, originX, originY)).ToArray(),
+            Panels = Array.Empty<DiagramPanel>(),
+            Annotations = document.Texts.Select(text => MapAnnotation(text, originX, originY)).ToArray()
+        };
+
+        RenderDiagnosticsLogger.LogDiagramScene(document.Metadata.SourceFile, scene);
+        return scene;
+    }
+
+    public static DiagramScene? TryMapLegacy(DrawingResultResponseDto response)
     {
         ArgumentNullException.ThrowIfNull(response);
-
-        DiagramSceneDto? dto = CreateSceneDto(response);
-        return dto is null ? null : Map(dto);
-    }
-
-    public static DiagramScene Map(DiagramSceneDto dto)
-    {
-        ArgumentNullException.ThrowIfNull(dto);
-
-        DiagramViewportDto viewport = dto.Scene ?? new DiagramViewportDto { Width = 1920, Height = 1080 };
-
-        return new DiagramScene
-        {
-            Width = viewport.Width > 0 ? viewport.Width : 1920,
-            Height = viewport.Height > 0 ? viewport.Height : 1080,
-            BackgroundStyle = MapStyle(dto.BackgroundStyle ?? dto.BackgroundStyleSnake),
-            Nodes = dto.Nodes?.Select(MapNode).ToArray() ?? Array.Empty<DiagramNode>(),
-            Edges = dto.Edges?.Select(MapEdge).ToArray() ?? Array.Empty<DiagramEdge>(),
-            Panels = dto.Panels?.Select(MapPanel).ToArray() ?? Array.Empty<DiagramPanel>(),
-            Annotations = dto.Annotations?.Select(MapAnnotation).ToArray() ?? Array.Empty<DiagramAnnotation>()
-        };
-    }
-
-    private static DiagramSceneDto? CreateSceneDto(DrawingResultResponseDto response)
-    {
-        bool hasDirectScene =
-            response.Scene is not null
-            || response.Nodes is { Count: > 0 }
-            || response.Edges is { Count: > 0 }
-            || response.Panels is { Count: > 0 }
-            || response.Annotations is { Count: > 0 };
-
-        if (hasDirectScene)
-        {
-            return new DiagramSceneDto
-            {
-                Scene = response.Scene,
-                Nodes = response.Nodes,
-                Edges = response.Edges,
-                Panels = response.Panels,
-                Annotations = response.Annotations,
-                BackgroundStyle = response.BackgroundStyle,
-                BackgroundStyleSnake = response.BackgroundStyleSnake
-            };
-        }
 
         JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
         if (payload is null || payload.Value.ValueKind != JsonValueKind.Object)
@@ -76,10 +63,107 @@ internal static class DiagramSceneMapper
             return null;
         }
 
-        return JsonSerializer.Deserialize<DiagramSceneDto>(payload.Value.GetRawText(), ApiClient.JsonOptions);
+        DiagramSceneDto? dto = JsonSerializer.Deserialize<DiagramSceneDto>(payload.Value.GetRawText(), ApiClient.JsonOptions);
+        return dto is null ? null : MapLegacy(dto);
     }
 
-    private static DiagramNode MapNode(DiagramNodeDto dto)
+    public static DiagramScene MapLegacy(DiagramSceneDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        DiagramViewportDto viewport = dto.Scene ?? new DiagramViewportDto { Width = 1920, Height = 1080 };
+
+        return new DiagramScene
+        {
+            Width = viewport.Width > 0 ? viewport.Width : 1920,
+            Height = viewport.Height > 0 ? viewport.Height : 1080,
+            BackgroundStyle = MapStyle(dto.BackgroundStyle ?? dto.BackgroundStyleSnake),
+            Nodes = dto.Nodes?.Select(MapLegacyNode).ToArray() ?? Array.Empty<DiagramNode>(),
+            Edges = dto.Edges?.Select(MapLegacyEdge).ToArray() ?? Array.Empty<DiagramEdge>(),
+            Panels = dto.Panels?.Select(MapLegacyPanel).ToArray() ?? Array.Empty<DiagramPanel>(),
+            Annotations = dto.Annotations?.Select(MapLegacyAnnotation).ToArray() ?? Array.Empty<DiagramAnnotation>()
+        };
+    }
+
+    private static DiagramNode MapNode(AnalysisSymbol symbol, double originX, double originY)
+    {
+        double width = ResolveSize(symbol.Bbox.Width, symbol.Bbox.XMax - symbol.Bbox.XMin, 96d);
+        double height = ResolveSize(symbol.Bbox.Height, symbol.Bbox.YMax - symbol.Bbox.YMin, 96d);
+
+        return new DiagramNode
+        {
+            Id = symbol.Id,
+            Type = ResolveNodeType(symbol),
+            TemplateKey = ResolveTemplateKey(symbol),
+            SymbolAssetKey = string.Empty,
+            X = symbol.Bbox.XMin - originX,
+            Y = symbol.Bbox.YMin - originY,
+            Width = width,
+            Height = height,
+            Rotation = symbol.Rotation ?? 0d,
+            ZIndex = ResolveNodeZIndex(symbol),
+            Label = FirstNotEmpty(symbol.Tag, symbol.ClassFinal, symbol.Id) ?? symbol.Id,
+            Value = symbol.ClassText,
+            Unit = string.Empty,
+            State = NormalizeState(symbol.State),
+            StateColor = ResolveStateColor(symbol),
+            AlarmState = ResolveAlarmState(symbol.State),
+            FillLevel = ResolveFillLevel(symbol),
+            IsVisible = true,
+            Style = BuildNodeStyle(symbol),
+            LabelStyle = new DiagramTextStyle
+            {
+                Color = "#E8F6FF",
+                FontWeight = "SemiBold",
+                FontSize = 12d
+            }
+        };
+    }
+
+    private static DiagramEdge MapEdge(AnalysisEdge edge, double originX, double originY)
+    {
+        return new DiagramEdge
+        {
+            Id = edge.Id,
+            From = FirstNotEmpty(edge.FromNode, edge.A) ?? string.Empty,
+            To = FirstNotEmpty(edge.ToNode, edge.B) ?? string.Empty,
+            Segments = BuildSegments(edge.Polyline, originX, originY),
+            StrokeWidth = 3d,
+            Color = ResolveEdgeColor(edge),
+            ZIndex = 5,
+            RouteType = edge.LineKind,
+            IsVisible = true
+        };
+    }
+
+    private static DiagramAnnotation MapAnnotation(AnalysisText text, double originX, double originY)
+    {
+        double x = text.Bbox is not null
+            ? text.Bbox.XMin - originX
+            : (text.Center?.X ?? 0d) - originX;
+
+        double y = text.Bbox is not null
+            ? text.Bbox.YMin - originY
+            : (text.Center?.Y ?? 0d) - originY;
+
+        return new DiagramAnnotation
+        {
+            Id = text.Id,
+            Text = text.Content,
+            X = x,
+            Y = y,
+            ZIndex = 40,
+            IsVisible = true,
+            Style = new DiagramTextStyle
+            {
+                Color = ResolveTextColor(text),
+                FontWeight = ResolveTextWeight(text),
+                FontSize = 13d
+            }
+        };
+    }
+
+    private static DiagramNode MapLegacyNode(DiagramNodeDto dto)
     {
         return new DiagramNode
         {
@@ -106,7 +190,7 @@ internal static class DiagramSceneMapper
         };
     }
 
-    private static DiagramEdge MapEdge(DiagramEdgeDto dto)
+    private static DiagramEdge MapLegacyEdge(DiagramEdgeDto dto)
     {
         IReadOnlyList<DiagramSegment> segments =
             (dto.PipeSegments ?? dto.PipeSegmentsSnake)?.Select(segment => new DiagramSegment
@@ -132,7 +216,7 @@ internal static class DiagramSceneMapper
         };
     }
 
-    private static DiagramPanel MapPanel(DiagramPanelDto dto)
+    private static DiagramPanel MapLegacyPanel(DiagramPanelDto dto)
     {
         return new DiagramPanel
         {
@@ -155,7 +239,7 @@ internal static class DiagramSceneMapper
         };
     }
 
-    private static DiagramAnnotation MapAnnotation(DiagramAnnotationDto dto)
+    private static DiagramAnnotation MapLegacyAnnotation(DiagramAnnotationDto dto)
     {
         return new DiagramAnnotation
         {
@@ -167,6 +251,283 @@ internal static class DiagramSceneMapper
             IsVisible = IsVisible(dto.Visibility),
             Style = MapTextStyle(dto.Style)
         };
+    }
+
+    private static DiagramStyle BuildNodeStyle(AnalysisSymbol symbol)
+    {
+        return new DiagramStyle
+        {
+            Fill = "#17324D",
+            Background = "#17324D",
+            Stroke = ResolveStrokeColor(symbol),
+            Foreground = "#E8F6FF",
+            BorderBrush = ResolveStrokeColor(symbol),
+            StrokeWidth = 2.5d,
+            BorderThickness = 1.5d
+        };
+    }
+
+    private static IReadOnlyList<DiagramSegment> BuildSegments(
+        IReadOnlyList<IReadOnlyList<double>> polyline,
+        double originX,
+        double originY)
+    {
+        if (polyline.Count < 2)
+        {
+            return Array.Empty<DiagramSegment>();
+        }
+
+        List<DiagramSegment> segments = [];
+
+        for (int index = 1; index < polyline.Count; index++)
+        {
+            IReadOnlyList<double> start = polyline[index - 1];
+            IReadOnlyList<double> end = polyline[index];
+
+            if (start.Count < 2 || end.Count < 2)
+            {
+                continue;
+            }
+
+            segments.Add(new DiagramSegment
+            {
+                X1 = start[0] - originX,
+                Y1 = start[1] - originY,
+                X2 = end[0] - originX,
+                Y2 = end[1] - originY
+            });
+        }
+
+        return segments;
+    }
+
+    private static double ResolveSceneWidth(AnalysisDocument document, double originX)
+    {
+        double width = document.Metadata.DrawingExtents.Width;
+        if (width > 0d)
+        {
+            return width;
+        }
+
+        double maxX = 0d;
+
+        foreach (AnalysisSymbol symbol in document.Symbols)
+        {
+            maxX = Math.Max(maxX, symbol.Bbox.XMax - originX);
+        }
+
+        foreach (AnalysisEdge edge in document.Edges)
+        {
+            foreach (IReadOnlyList<double> point in edge.Polyline)
+            {
+                if (point.Count >= 2)
+                {
+                    maxX = Math.Max(maxX, point[0] - originX);
+                }
+            }
+        }
+
+        foreach (AnalysisText text in document.Texts)
+        {
+            if (text.Bbox is not null)
+            {
+                maxX = Math.Max(maxX, text.Bbox.XMax - originX);
+            }
+            else if (text.Center is not null)
+            {
+                maxX = Math.Max(maxX, text.Center.X - originX);
+            }
+        }
+
+        return maxX > 0d ? maxX + 96d : 1920d;
+    }
+
+    private static double ResolveSceneHeight(AnalysisDocument document, double originY)
+    {
+        double height = document.Metadata.DrawingExtents.Height;
+        if (height > 0d)
+        {
+            return height;
+        }
+
+        double maxY = 0d;
+
+        foreach (AnalysisSymbol symbol in document.Symbols)
+        {
+            maxY = Math.Max(maxY, symbol.Bbox.YMax - originY);
+        }
+
+        foreach (AnalysisEdge edge in document.Edges)
+        {
+            foreach (IReadOnlyList<double> point in edge.Polyline)
+            {
+                if (point.Count >= 2)
+                {
+                    maxY = Math.Max(maxY, point[1] - originY);
+                }
+            }
+        }
+
+        foreach (AnalysisText text in document.Texts)
+        {
+            if (text.Bbox is not null)
+            {
+                maxY = Math.Max(maxY, text.Bbox.YMax - originY);
+            }
+            else if (text.Center is not null)
+            {
+                maxY = Math.Max(maxY, text.Center.Y - originY);
+            }
+        }
+
+        return maxY > 0d ? maxY + 96d : 1080d;
+    }
+
+    private static string ResolveNodeType(AnalysisSymbol symbol)
+    {
+        return FirstNotEmpty(symbol.Category, symbol.ClassFinal, symbol.ClassImage, symbol.ClassHint) ?? "symbol";
+    }
+
+    private static string ResolveTemplateKey(AnalysisSymbol symbol)
+    {
+        string key = $"{symbol.Category} {symbol.ClassFinal} {symbol.ClassHint} {symbol.ClassImage}".ToLowerInvariant();
+
+        if (key.Contains("tank", StringComparison.Ordinal) || key.Contains("tk", StringComparison.Ordinal))
+        {
+            return "tank";
+        }
+
+        if (key.Contains("valve", StringComparison.Ordinal)
+            || key.Contains(" xv", StringComparison.Ordinal)
+            || key.Contains(" av", StringComparison.Ordinal)
+            || key.StartsWith("av", StringComparison.Ordinal)
+            || key.StartsWith("xv", StringComparison.Ordinal))
+        {
+            return "valve";
+        }
+
+        if (key.Contains("pump", StringComparison.Ordinal) || key.Contains(" p-", StringComparison.Ordinal))
+        {
+            return "pump";
+        }
+
+        return FirstNotEmpty(symbol.Category, symbol.ClassFinal, symbol.ClassHint) ?? "generic";
+    }
+
+    private static int ResolveNodeZIndex(AnalysisSymbol symbol)
+    {
+        return symbol.Layer.HasValue && symbol.Layer.Value > 0
+            ? symbol.Layer.Value
+            : 20;
+    }
+
+    private static string ResolveStateColor(AnalysisSymbol symbol)
+    {
+        if (string.Equals(symbol.State, "alarm", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(symbol.State, "critical", StringComparison.OrdinalIgnoreCase))
+        {
+            return "#FF5252";
+        }
+
+        if (string.Equals(symbol.State, "warning", StringComparison.OrdinalIgnoreCase))
+        {
+            return "#FFC857";
+        }
+
+        string templateKey = ResolveTemplateKey(symbol);
+        if (templateKey.Contains("tank", StringComparison.Ordinal))
+        {
+            return "#2DD681";
+        }
+
+        if (templateKey.Contains("pump", StringComparison.Ordinal))
+        {
+            return "#FF6B5F";
+        }
+
+        return "#36D6FF";
+    }
+
+    private static string ResolveStrokeColor(AnalysisSymbol symbol)
+    {
+        string templateKey = ResolveTemplateKey(symbol);
+        return templateKey switch
+        {
+            "tank" => "#A7D8F0",
+            "pump" => "#8FD8F5",
+            "valve" => "#B9E7F8",
+            _ => "#9ACBE1"
+        };
+    }
+
+    private static string ResolveAlarmState(string? state)
+    {
+        if (string.Equals(state, "alarm", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(state, "critical", StringComparison.OrdinalIgnoreCase))
+        {
+            return "alarm";
+        }
+
+        if (string.Equals(state, "warning", StringComparison.OrdinalIgnoreCase))
+        {
+            return "warning";
+        }
+
+        return string.Empty;
+    }
+
+    private static double ResolveFillLevel(AnalysisSymbol symbol)
+    {
+        return ResolveTemplateKey(symbol).Contains("tank", StringComparison.Ordinal)
+            ? 0.45d
+            : 0d;
+    }
+
+    private static string ResolveEdgeColor(AnalysisEdge edge)
+    {
+        if (string.Equals(edge.Fluid, "steam", StringComparison.OrdinalIgnoreCase))
+        {
+            return "#FFD98A";
+        }
+
+        if (string.Equals(edge.Fluid, "gas", StringComparison.OrdinalIgnoreCase))
+        {
+            return "#FFA94D";
+        }
+
+        return "#36D6FF";
+    }
+
+    private static string ResolveTextColor(AnalysisText text)
+    {
+        return string.Equals(text.TagType, "warning", StringComparison.OrdinalIgnoreCase)
+            ? "#FFD98A"
+            : "#D7ECF6";
+    }
+
+    private static string ResolveTextWeight(AnalysisText text)
+    {
+        return string.IsNullOrWhiteSpace(text.TagType) ? "Normal" : "SemiBold";
+    }
+
+    private static string NormalizeState(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? "normal" : value;
+    }
+
+    private static double ResolveSize(double primary, double fallback, double defaultValue)
+    {
+        if (primary > 0d)
+        {
+            return primary;
+        }
+
+        if (fallback > 0d)
+        {
+            return fallback;
+        }
+
+        return defaultValue;
     }
 
     private static DiagramStyle MapStyle(DiagramStyleDto? dto)

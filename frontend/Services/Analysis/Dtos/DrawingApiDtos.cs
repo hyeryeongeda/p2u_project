@@ -78,56 +78,26 @@ internal sealed class DrawingStatusResponseDto
 
 internal sealed class DrawingResultResponseDto
 {
-    [JsonPropertyName("summary")]
-    public string? Summary { get; init; }
+    [JsonPropertyName("schemaVersion")]
+    public string? SchemaVersion { get; init; }
 
-    [JsonPropertyName("confidence")]
-    public double? Confidence { get; init; }
-
-    [JsonPropertyName("scene")]
-    public DiagramViewportDto? Scene { get; init; }
-
-    [JsonPropertyName("nodes")]
-    public IReadOnlyList<DiagramNodeDto>? Nodes { get; init; }
-
-    [JsonPropertyName("edges")]
-    public IReadOnlyList<DiagramEdgeDto>? Edges { get; init; }
-
-    [JsonPropertyName("panels")]
-    public IReadOnlyList<DiagramPanelDto>? Panels { get; init; }
-
-    [JsonPropertyName("annotations")]
-    public IReadOnlyList<DiagramAnnotationDto>? Annotations { get; init; }
-
-    [JsonPropertyName("backgroundStyle")]
-    public DiagramStyleDto? BackgroundStyle { get; init; }
-
-    [JsonPropertyName("background_style")]
-    public DiagramStyleDto? BackgroundStyleSnake { get; init; }
+    [JsonPropertyName("metadata")]
+    public DrawingAnalysisMetadataDto? Metadata { get; init; }
 
     [JsonPropertyName("symbols")]
-    public IReadOnlyList<DrawingElementDto>? Symbols { get; init; }
+    public IReadOnlyList<DrawingAnalysisSymbolDto>? Symbols { get; init; }
 
-    [JsonPropertyName("detectedSymbols")]
-    public IReadOnlyList<DrawingElementDto>? DetectedSymbols { get; init; }
+    [JsonPropertyName("edges")]
+    public IReadOnlyList<DrawingAnalysisEdgeDto>? Edges { get; init; }
 
-    [JsonPropertyName("detected_symbols")]
-    public IReadOnlyList<DrawingElementDto>? DetectedSymbolsSnake { get; init; }
+    [JsonPropertyName("texts")]
+    public IReadOnlyList<DrawingAnalysisTextDto>? Texts { get; init; }
 
-    [JsonPropertyName("pipes")]
-    public IReadOnlyList<DrawingElementDto>? Pipes { get; init; }
+    [JsonPropertyName("connections")]
+    public IReadOnlyList<DrawingAnalysisConnectionDto>? Connections { get; init; }
 
-    [JsonPropertyName("equipment")]
-    public IReadOnlyList<DrawingElementDto>? Equipment { get; init; }
-
-    [JsonPropertyName("issues")]
-    public IReadOnlyList<DrawingIssueDto>? Issues { get; init; }
-
-    [JsonPropertyName("reviewIssues")]
-    public IReadOnlyList<DrawingIssueDto>? ReviewIssues { get; init; }
-
-    [JsonPropertyName("review_issues")]
-    public IReadOnlyList<DrawingIssueDto>? ReviewIssuesSnake { get; init; }
+    [JsonPropertyName("warnings")]
+    public IReadOnlyList<DrawingAnalysisWarningDto>? Warnings { get; init; }
 
     [JsonPropertyName("data")]
     public JsonElement? Data { get; init; }

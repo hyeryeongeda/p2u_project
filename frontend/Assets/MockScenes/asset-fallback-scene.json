@@ -1,267 +1,630 @@
-{
-  "scene": {
-    "width": 1680,
-    "height": 980
-  },
-  "background_style": {
-    "background": "#10263B"
-  },
-  "nodes": [
-    {
-      "id": "tank-asset",
-      "type": "tank",
-      "template_key": "tank",
-      "symbol_asset_key": "Tanks/\uD0F1\uD06C2_l.png",
-      "x": 100,
-      "y": 120,
-      "width": 170,
-      "height": 300,
-      "z_index": 20,
-      "label": "T-201",
-      "fill_level": 0.72,
-      "state": "normal",
-      "state_color": "#2DD681",
-      "style": {
-        "fill": "#17324D",
-        "stroke": "#A7D8F0",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 14,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "valve-asset",
-      "type": "valve",
-      "template_key": "valve",
-      "symbol_asset_key": "Assets/DiagramSymbols/Valves/Valve_h_green.png",
-      "x": 390,
-      "y": 238,
-      "width": 96,
-      "height": 96,
-      "z_index": 25,
-      "label": "V-201",
-      "state_color": "#30D17A",
-      "style": {
-        "fill": "#24496F",
-        "stroke": "#B9E7F8",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 13,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "pump-asset",
-      "type": "pump",
-      "template_key": "pump",
-      "symbol_asset_key": "Pumps/Pump_h_red.svg",
-      "x": 620,
-      "y": 214,
-      "width": 120,
-      "height": 120,
-      "z_index": 23,
-      "label": "P-201",
-      "alarm_state": "alarm",
-      "state_color": "#FF6B5F",
-      "style": {
-        "fill": "#17324D",
-        "stroke": "#8FD8F5",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 13,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "tank-fallback",
-      "type": "tank",
-      "template_key": "tank",
-      "x": 100,
-      "y": 520,
-      "width": 140,
-      "height": 190,
-      "z_index": 20,
-      "label": "T-202",
-      "fill_level": 0.38,
-      "state": "normal",
-      "state_color": "#36D6FF",
-      "style": {
-        "fill": "#17324D",
-        "stroke": "#A7D8F0",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 14,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "valve-fallback",
-      "type": "valve",
-      "template_key": "valve",
-      "x": 400,
-      "y": 565,
-      "width": 72,
-      "height": 72,
-      "rotation": 90,
-      "z_index": 25,
-      "label": "V-202",
-      "alarm_state": "alarm",
-      "state_color": "#FF5252",
-      "style": {
-        "fill": "#24496F",
-        "stroke": "#B9E7F8",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 13,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "pump-fallback",
-      "type": "pump",
-      "template_key": "pump",
-      "x": 620,
-      "y": 540,
-      "width": 96,
-      "height": 120,
-      "z_index": 23,
-      "label": "P-202",
-      "state": "normal",
-      "state_color": "#36D6FF",
-      "style": {
-        "fill": "#17324D",
-        "stroke": "#8FD8F5",
-        "stroke_width": 3
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 13,
-        "font_weight": "SemiBold"
-      }
-    }
-  ],
-  "edges": [
-    {
-      "id": "pipe-top-1",
-      "from": "tank-asset",
-      "to": "valve-asset",
-      "color": "#36D6FF",
-      "stroke_width": 4,
-      "z_index": 5,
-      "pipe_segments": [
-        { "x1": 270, "y1": 290, "x2": 370, "y2": 290 },
-        { "x1": 370, "y1": 290, "x2": 370, "y2": 286 },
-        { "x1": 370, "y1": 286, "x2": 390, "y2": 286 }
-      ]
-    },
-    {
-      "id": "pipe-top-2",
-      "from": "valve-asset",
-      "to": "pump-asset",
-      "color": "#36D6FF",
-      "stroke_width": 4,
-      "z_index": 5,
-      "pipe_segments": [
-        { "x1": 486, "y1": 286, "x2": 620, "y2": 286 }
-      ]
-    },
-    {
-      "id": "pipe-bottom-1",
-      "from": "tank-fallback",
-      "to": "valve-fallback",
-      "color": "#36D6FF",
-      "stroke_width": 4,
-      "z_index": 5,
-      "pipe_segments": [
-        { "x1": 240, "y1": 610, "x2": 360, "y2": 610 },
-        { "x1": 360, "y1": 610, "x2": 360, "y2": 601 },
-        { "x1": 360, "y1": 601, "x2": 400, "y2": 601 }
-      ]
-    },
-    {
-      "id": "pipe-bottom-2",
-      "from": "valve-fallback",
-      "to": "pump-fallback",
-      "color": "#36D6FF",
-      "stroke_width": 4,
-      "z_index": 5,
-      "pipe_segments": [
-        { "x1": 472, "y1": 601, "x2": 620, "y2": 601 }
-      ]
-    }
-  ],
-  "panels": [
-    {
-      "id": "panel-dev",
-      "title": "Renderer Dev Scene",
-      "value": "asset=3 / fallback=3",
-      "unit": "",
-      "panel_style": "metric",
-      "alarm_state": "warning",
-      "state_color": "#FFC857",
-      "x": 930,
-      "y": 180,
-      "width": 280,
-      "height": 120,
-      "z_index": 30,
-      "style": {
-        "background": "#12324C",
-        "border_thickness": 2
-      },
-      "label_style": {
-        "color": "#F4FBFF",
-        "font_size": 13,
-        "font_weight": "SemiBold"
-      }
-    }
-  ],
-  "annotations": [
-    {
-      "id": "ann-title",
-      "text": "DEV SCENE: ASSET LINK + FALLBACK VERIFICATION",
-      "x": 96,
-      "y": 52,
-      "z_index": 40,
-      "style": {
-        "color": "#D7ECF6",
-        "font_size": 22,
-        "font_weight": "Bold"
-      }
-    },
-    {
-      "id": "ann-explicit",
-      "text": "Top row: explicit symbolAssetKey",
-      "x": 100,
-      "y": 92,
-      "z_index": 40,
-      "style": {
-        "color": "#8FE7FF",
-        "font_size": 16,
-        "font_weight": "SemiBold"
-      }
-    },
-    {
-      "id": "ann-fallback",
-      "text": "Bottom row: fallback via templateKey/type",
-      "x": 100,
-      "y": 474,
-      "z_index": 40,
-      "style": {
-        "color": "#FFD98A",
-        "font_size": 16,
-        "font_weight": "Bold"
-      }
-    }
-  ]
+﻿{
+    "schemaVersion":  "0.4",
+    "metadata":  {
+                     "sourceFile":  "asset-fallback-scene.dxf",
+                     "parseDate":  "2026-04-23T10:22:00+09:00",
+                     "coordinateSystem":  "cad_unit_mm",
+                     "drawingExtents":  {
+                                            "x":  0,
+                                            "y":  0,
+                                            "width":  1680,
+                                            "height":  980
+                                        },
+                     "totals":  {
+                                    "symbols":  6,
+                                    "pipes":  4,
+                                    "texts":  3,
+                                    "connections":  4,
+                                    "orphanPipes":  0
+                                }
+                 },
+    "symbols":  [
+                    {
+                        "id":  "tank-asset",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  100,
+                                     "ymin":  120,
+                                     "xmax":  270,
+                                     "ymax":  420,
+                                     "width":  170,
+                                     "height":  300
+                                 },
+                        "center":  {
+                                       "x":  185,
+                                       "y":  270
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "T",
+                        "class_final":  "T",
+                        "class_evidence":  {
+                                               "text_match":  "T-201",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "T-201",
+                        "tag_parsed":  {
+                                           "prefix":  "T",
+                                           "num":  "201",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      185,
+                                                      420
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      185,
+                                                      120
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-asset",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  390,
+                                     "ymin":  238,
+                                     "xmax":  486,
+                                     "ymax":  334,
+                                     "width":  96,
+                                     "height":  96
+                                 },
+                        "center":  {
+                                       "x":  438,
+                                       "y":  286
+                                   },
+                        "class_image":  "V",
+                        "class_text":  "V",
+                        "class_final":  "V",
+                        "class_evidence":  {
+                                               "text_match":  "V-201",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "V-201",
+                        "tag_parsed":  {
+                                           "prefix":  "V",
+                                           "num":  "201",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      438,
+                                                      334
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      438,
+                                                      238
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-asset",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  620,
+                                     "ymin":  214,
+                                     "xmax":  740,
+                                     "ymax":  334,
+                                     "width":  120,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  680,
+                                       "y":  274
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-201",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-201",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "201",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "alarm",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      680,
+                                                      334
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      680,
+                                                      214
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "tank-fallback",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  100,
+                                     "ymin":  520,
+                                     "xmax":  240,
+                                     "ymax":  710,
+                                     "width":  140,
+                                     "height":  190
+                                 },
+                        "center":  {
+                                       "x":  170,
+                                       "y":  615
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "T",
+                        "class_final":  "T",
+                        "class_evidence":  {
+                                               "text_match":  "T-202",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "T-202",
+                        "tag_parsed":  {
+                                           "prefix":  "T",
+                                           "num":  "202",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      170,
+                                                      710
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      170,
+                                                      520
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-fallback",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  400,
+                                     "ymin":  565,
+                                     "xmax":  472,
+                                     "ymax":  637,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  436,
+                                       "y":  601
+                                   },
+                        "class_image":  "V",
+                        "class_text":  "V",
+                        "class_final":  "V",
+                        "class_evidence":  {
+                                               "text_match":  "V-202",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "V-202",
+                        "tag_parsed":  {
+                                           "prefix":  "V",
+                                           "num":  "202",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "alarm",
+                        "rotation":  90,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      436,
+                                                      637
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      436,
+                                                      565
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-fallback",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  620,
+                                     "ymin":  540,
+                                     "xmax":  716,
+                                     "ymax":  660,
+                                     "width":  96,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  668,
+                                       "y":  600
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-202",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-202",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "202",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      668,
+                                                      660
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      668,
+                                                      540
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    }
+                ],
+    "edges":  [
+                  {
+                      "id":  "pipe-top-1",
+                      "from_node":  "tank-asset",
+                      "to_node":  "valve-asset",
+                      "a":  "tank-asset",
+                      "b":  "valve-asset",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           270,
+                                           290
+                                       ],
+                                       [
+                                           370,
+                                           290
+                                       ],
+                                       [
+                                           370,
+                                           286
+                                       ],
+                                       [
+                                           390,
+                                           286
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "pipe-top-2",
+                      "from_node":  "valve-asset",
+                      "to_node":  "pump-asset",
+                      "a":  "valve-asset",
+                      "b":  "pump-asset",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           486,
+                                           286
+                                       ],
+                                       [
+                                           620,
+                                           286
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  1,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "pipe-bottom-1",
+                      "from_node":  "tank-fallback",
+                      "to_node":  "valve-fallback",
+                      "a":  "tank-fallback",
+                      "b":  "valve-fallback",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           240,
+                                           610
+                                       ],
+                                       [
+                                           360,
+                                           610
+                                       ],
+                                       [
+                                           360,
+                                           601
+                                       ],
+                                       [
+                                           400,
+                                           601
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "pipe-bottom-2",
+                      "from_node":  "valve-fallback",
+                      "to_node":  "pump-fallback",
+                      "a":  "valve-fallback",
+                      "b":  "pump-fallback",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           472,
+                                           601
+                                       ],
+                                       [
+                                           620,
+                                           601
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  1,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  }
+              ],
+    "texts":  [
+                  {
+                      "id":  "ann-title",
+                      "content":  "DEV SCENE: ASSET LINK + FALLBACK VERIFICATION",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  96,
+                                   "ymin":  52,
+                                   "xmax":  709.8,
+                                   "ymax":  81.7,
+                                   "width":  613.8,
+                                   "height":  29.700000000000003
+                               },
+                      "center":  {
+                                     "x":  402.9,
+                                     "y":  66.85
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-explicit",
+                      "content":  "Top row: explicit symbolAssetKey",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  100,
+                                   "ymin":  92,
+                                   "xmax":  417.44,
+                                   "ymax":  113.6,
+                                   "width":  317.44,
+                                   "height":  21.6
+                               },
+                      "center":  {
+                                     "x":  258.72,
+                                     "y":  102.8
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-fallback",
+                      "content":  "Bottom row: fallback via templateKey/type",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  100,
+                                   "ymin":  474,
+                                   "xmax":  506.71999999999997,
+                                   "ymax":  495.6,
+                                   "width":  406.71999999999997,
+                                   "height":  21.6
+                               },
+                      "center":  {
+                                     "x":  303.36,
+                                     "y":  484.8
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  }
+              ],
+    "connections":  [
+                        {
+                            "id":  "C_0001",
+                            "from_node":  "tank-asset",
+                            "to_node":  "valve-asset",
+                            "via":  "pipe-top-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0002",
+                            "from_node":  "valve-asset",
+                            "to_node":  "pump-asset",
+                            "via":  "pipe-top-2",
+                            "via_component":  null,
+                            "via_pipe_count":  1,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0003",
+                            "from_node":  "tank-fallback",
+                            "to_node":  "valve-fallback",
+                            "via":  "pipe-bottom-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0004",
+                            "from_node":  "valve-fallback",
+                            "to_node":  "pump-fallback",
+                            "via":  "pipe-bottom-2",
+                            "via_component":  null,
+                            "via_pipe_count":  1,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        }
+                    ],
+    "warnings":  [
+                     {
+                         "code":  "WARN_0001",
+                         "severity":  "low",
+                         "message":  "",
+                         "source":  "mock_review_issue",
+                         "targetId":  null
+                     }
+                 ]
 }

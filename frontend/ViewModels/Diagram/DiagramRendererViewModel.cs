@@ -8,6 +8,7 @@ using System.Windows.Media;
 using frontend.Controls.Diagram;
 using frontend.Core;
 using frontend.Models.Diagram;
+using frontend.Services.Analysis;
 
 namespace frontend.ViewModels.Diagram;
 
@@ -120,10 +121,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (FitMode == DiagramFitMode.Fit)
         {
             ApplyFitToViewport();
+            LogViewport(viewportWidth, viewportHeight);
             return;
         }
 
         SetCamera(Zoom, OffsetX, OffsetY);
+        LogViewport(viewportWidth, viewportHeight);
     }
 
     public void ResetToFit()
@@ -272,6 +275,22 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private static double ClampRange(double value, double min, double max)
     {
         return Math.Clamp(value, min, max);
+    }
+
+    private void LogViewport(double viewportWidth, double viewportHeight)
+    {
+        RenderDiagnosticsLogger.LogRendererViewport(
+            nameof(DiagramRendererViewModel),
+            viewportWidth,
+            viewportHeight,
+            SceneWidth,
+            SceneHeight,
+            Nodes.Count,
+            Edges.Count,
+            Annotations.Count,
+            Zoom,
+            OffsetX,
+            OffsetY);
     }
 }
 

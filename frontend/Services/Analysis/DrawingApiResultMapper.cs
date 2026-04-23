@@ -5,16 +5,13 @@ using System.Linq;
 using System.Text.Json;
 using frontend.Models;
 using frontend.Models.Diagram;
-using frontend.Services.Api;
 using frontend.Services.Analysis.Dtos;
+using frontend.Services.Api;
 
 namespace frontend.Services.Analysis;
 
 internal static class DrawingApiResultMapper
 {
-    // TODO: Confirm the exact backend response schema. These field names are conservative
-    // guesses based on common P&ID result payloads and the API contract names
-    // (summary/symbols/pipes/equipment/issues/confidence/position).
     public static string GetDrawingId(DrawingUploadResponseDto response)
     {
         string? drawingId = FirstNotEmpty(
@@ -28,7 +25,7 @@ internal static class DrawingApiResultMapper
         return !string.IsNullOrWhiteSpace(drawingId)
             ? drawingId
             : throw new InvalidOperationException(
-                "Upload response did not contain drawing id. TODO: confirm upload response id field with backend.");
+                "Upload response did not contain a drawing id.");
     }
 
     public static string GetStatus(DrawingStatusResponseDto response)
@@ -65,51 +62,57 @@ internal static class DrawingApiResultMapper
 
     public static AnalysisResult ToAnalysisResult(string drawingId, DrawingResultResponseDto response)
     {
-        JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
-        DiagramScene? diagramScene = DiagramSceneMapper.TryMap(response);
+        DrawingAnalysisDocumentDto? documentDto = TryGetAnalysisDocument(response);
+        if (documentDto is not null)
+        {
+            return ToAnalysisResult(drawingId, documentDto);
+        }
 
-        IReadOnlyList<AnalysisElement> symbols = FirstElementList(
-            MapElements(response.Symbols),
-            MapElements(response.DetectedSymbols),
-            MapElements(response.DetectedSymbolsSnake),
-            ReadElements(payload, "symbols", "detectedSymbols", "detected_symbols"));
+        return ToLegacyAnalysisResult(drawingId, response);
+    }
 
-        IReadOnlyList<AnalysisElement> pipes = FirstElementList(
-            MapElements(response.Pipes),
-            ReadElements(payload, "pipes", "lines", "connections"));
+    public static AnalysisResult ToAnalysisResult(string drawingId, DrawingAnalysisDocumentDto documentDto)
+    {
+        ArgumentNullException.ThrowIfNull(documentDto);
 
-        IReadOnlyList<AnalysisElement> equipment = FirstElementList(
-            MapElements(response.Equipment),
-            ReadElements(payload, "equipment", "equipments", "devices"));
+        AnalysisDocument document = AnalysisDocumentMapper.Map(documentDto);
+        RenderDiagnosticsLogger.LogAnalysisDocument(drawingId, document);
+        DiagramScene? diagramScene = DiagramSceneMapper.TryMap(document);
 
-        IReadOnlyList<ReviewIssue> issues = FirstIssueList(
-            MapIssues(response.Issues),
-            MapIssues(response.ReviewIssues),
-            MapIssues(response.ReviewIssuesSnake),
-            ReadIssues(payload, "issues", "reviewIssues", "review_issues", "warnings"));
+        IReadOnlyList<AnalysisElement> allSymbols = document.Symbols
+            .Select(MapSymbolElement)
+            .ToArray();
 
-        double? confidence = response.Confidence
-            ?? FindDouble(payload, "confidence", "score", "overallConfidence", "overall_confidence");
+        IReadOnlyList<AnalysisElement> equipment = document.Symbols
+            .Where(IsEquipmentSymbol)
+            .Select(MapSymbolElement)
+            .ToArray();
 
-        string summary = FirstNotEmpty(
-            response.Summary,
-            FindString(payload, "summary", "description", "message"))
-            ?? BuildFallbackSummary(symbols, pipes, equipment);
+        IReadOnlyList<AnalysisElement> symbols = document.Symbols
+            .Where(symbol => !IsEquipmentSymbol(symbol))
+            .Select(MapSymbolElement)
+            .ToArray();
 
-        IReadOnlyList<string> extractedObjects = FirstStringList(
-            ReadStrings(payload, "extractedObjects", "extracted_objects", "objects"),
-            ToDisplayStrings(symbols.Concat(equipment)));
+        if (symbols.Count == 0 && allSymbols.Count > 0)
+        {
+            symbols = allSymbols;
+            equipment = Array.Empty<AnalysisElement>();
+        }
 
-        IReadOnlyList<string> connections = FirstStringList(
-            ReadStrings(payload, "connections", "pipeConnections", "pipe_connections"),
-            ToDisplayStrings(pipes));
+        IReadOnlyList<AnalysisElement> pipes = document.Edges
+            .Select(MapEdgeElement)
+            .ToArray();
 
-        IReadOnlyList<string> reflectedElements = BuildReflectedElements(symbols, pipes, equipment, issues, confidence);
+        IReadOnlyList<ReviewIssue> issues = BuildIssues(document);
+        double? confidence = ComputeConfidence(document);
+        IReadOnlyList<string> extractedObjects = BuildExtractedObjects(document);
+        IReadOnlyList<string> connections = BuildConnections(document);
 
         return new AnalysisResult
         {
             DrawingId = drawingId,
-            Summary = summary,
+            Document = document,
+            Summary = BuildSummary(drawingId, document),
             DiagramScene = diagramScene,
             Symbols = symbols,
             Pipes = pipes,
@@ -118,11 +121,11 @@ internal static class DrawingApiResultMapper
             Confidence = confidence,
             ExtractedObjects = extractedObjects,
             Connections = connections,
-            GeneratedDrawingSummary = summary,
-            ReflectedElements = reflectedElements,
+            GeneratedDrawingSummary = BuildGeneratedDrawingSummary(document),
+            ReflectedElements = BuildReflectedElements(document),
             VisualizationHint = diagramScene is null
-                ? "API result loaded. TODO: bind backend-provided scene graph when schema is confirmed."
-                : "Scene graph loaded. The renderer can draw nodes, pipes, panels, and labels automatically."
+                ? "Target schema payload loaded, but the renderer could not build a scene graph."
+                : "Target schema payload mapped through the document adapter into nodes, polylines, and annotations."
         };
     }
 
@@ -142,54 +145,314 @@ internal static class DrawingApiResultMapper
         return ReadDrawingSummaries(payload, "drawings", "items", "data");
     }
 
-    private static IReadOnlyList<AnalysisElement> MapElements(IReadOnlyList<DrawingElementDto>? values)
+    internal static bool LooksLikeAnalysisDocument(JsonElement root)
     {
-        return values is { Count: > 0 }
-            ? values.Select(MapElement).ToArray()
-            : Array.Empty<AnalysisElement>();
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        return HasAnyProperty(
+            root,
+            "schemaVersion",
+            "metadata",
+            "symbols",
+            "edges",
+            "texts",
+            "connections",
+            "warnings");
     }
 
-    private static AnalysisElement MapElement(DrawingElementDto value)
+    private static AnalysisResult ToLegacyAnalysisResult(string drawingId, DrawingResultResponseDto response)
     {
-        string name = FirstNotEmpty(value.Name, value.Label, value.Tag, value.Id, value.Type, value.Kind) ?? "unknown";
-        string type = FirstNotEmpty(value.Type, value.Kind) ?? string.Empty;
+        JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
+        DiagramScene? diagramScene = DiagramSceneMapper.TryMapLegacy(response);
+
+        IReadOnlyList<AnalysisElement> symbols = FirstElementList(
+            ReadElements(payload, "symbols", "detectedSymbols", "detected_symbols"));
+
+        IReadOnlyList<AnalysisElement> pipes = FirstElementList(
+            ReadElements(payload, "pipes", "lines", "connections", "edges"));
+
+        IReadOnlyList<AnalysisElement> equipment = FirstElementList(
+            ReadElements(payload, "equipment", "equipments", "devices", "nodes"));
+
+        IReadOnlyList<ReviewIssue> issues = FirstIssueList(
+            ReadIssues(payload, "issues", "reviewIssues", "review_issues", "warnings"));
+
+        double? confidence = FindDouble(payload, "confidence", "score", "overallConfidence", "overall_confidence");
+
+        string summary = FindString(payload, "summary", "description", "message")
+            ?? BuildFallbackSummary(symbols, pipes, equipment);
+
+        IReadOnlyList<string> extractedObjects = FirstStringList(
+            ReadStrings(payload, "extractedObjects", "extracted_objects", "objects"),
+            ToDisplayStrings(symbols.Concat(equipment)));
+
+        IReadOnlyList<string> connections = FirstStringList(
+            ReadStrings(payload, "connections", "pipeConnections", "pipe_connections"),
+            ToDisplayStrings(pipes));
+
+        return new AnalysisResult
+        {
+            DrawingId = drawingId,
+            Document = null,
+            Summary = summary,
+            DiagramScene = diagramScene,
+            Symbols = symbols,
+            Pipes = pipes,
+            Equipment = equipment,
+            ReviewIssues = issues,
+            Confidence = confidence,
+            ExtractedObjects = extractedObjects,
+            Connections = connections,
+            GeneratedDrawingSummary = summary,
+            ReflectedElements = BuildLegacyReflectedElements(symbols, pipes, equipment, issues, confidence),
+            VisualizationHint = diagramScene is null
+                ? "Legacy payload loaded. No target-schema scene adapter was available."
+                : "Legacy scene graph loaded through the compatibility adapter."
+        };
+    }
+
+    private static DrawingAnalysisDocumentDto? TryGetAnalysisDocument(DrawingResultResponseDto response)
+    {
+        if (HasDirectAnalysisDocument(response))
+        {
+            return new DrawingAnalysisDocumentDto
+            {
+                SchemaVersion = response.SchemaVersion,
+                Metadata = response.Metadata,
+                Symbols = response.Symbols,
+                Edges = response.Edges,
+                Texts = response.Texts,
+                Connections = response.Connections,
+                Warnings = response.Warnings
+            };
+        }
+
+        JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
+        if (payload is null || !LooksLikeAnalysisDocument(payload.Value))
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize<DrawingAnalysisDocumentDto>(payload.Value.GetRawText(), ApiClient.JsonOptions);
+    }
+
+    private static bool HasDirectAnalysisDocument(DrawingResultResponseDto response)
+    {
+        return !string.IsNullOrWhiteSpace(response.SchemaVersion)
+            || response.Metadata is not null
+            || response.Symbols is not null
+            || response.Edges is not null
+            || response.Texts is not null
+            || response.Connections is not null
+            || response.Warnings is not null;
+    }
+
+    private static AnalysisElement MapSymbolElement(AnalysisSymbol symbol)
+    {
+        string name = FirstNotEmpty(symbol.Tag, symbol.ClassFinal, symbol.ClassText, symbol.Id) ?? "unknown";
+        string type = FirstNotEmpty(symbol.Category, symbol.ClassFinal, symbol.ClassHint, symbol.ClassImage) ?? string.Empty;
 
         return new AnalysisElement
         {
-            Id = value.Id ?? string.Empty,
+            Id = symbol.Id,
             Name = name,
             Type = type,
-            Confidence = value.Confidence ?? value.Score,
-            Position = FirstNotEmpty(
-                ToDisplayValue(value.Position),
-                ToDisplayValue(value.BoundingBox),
-                ToDisplayValue(value.BoundingBoxCamel),
-                ToDisplayValue(value.BoundingBoxSnake),
-                FindString(value.Extra, "position", "bbox", "boundingBox", "bounding_box")) ?? string.Empty
+            Confidence = FirstConfidence(symbol.Confidence),
+            Position = FormatBoundingBox(symbol.Bbox)
         };
     }
 
-    private static IReadOnlyList<ReviewIssue> MapIssues(IReadOnlyList<DrawingIssueDto>? values)
+    private static AnalysisElement MapEdgeElement(AnalysisEdge edge)
     {
-        return values is { Count: > 0 }
-            ? values.Select(MapIssue).ToArray()
-            : Array.Empty<ReviewIssue>();
-    }
-
-    private static ReviewIssue MapIssue(DrawingIssueDto value)
-    {
-        return new ReviewIssue
+        return new AnalysisElement
         {
-            Id = value.Id ?? string.Empty,
-            Title = FirstNotEmpty(value.Title, value.Message, value.Description) ?? "Review required",
-            Severity = value.Severity ?? "Unknown",
-            Description = FirstNotEmpty(value.Description, value.Message) ?? string.Empty,
-            Confidence = value.Confidence,
-            Position = FirstNotEmpty(
-                ToDisplayValue(value.Position),
-                ToDisplayValue(value.BoundingBox),
-                FindString(value.Extra, "position", "bbox", "boundingBox", "bounding_box")) ?? string.Empty
+            Id = edge.Id,
+            Name = $"{FirstNotEmpty(edge.FromNode, edge.A) ?? "?"} -> {FirstNotEmpty(edge.ToNode, edge.B) ?? "?"}",
+            Type = FirstNotEmpty(edge.LineKind, edge.Fluid, edge.Direction) ?? "edge",
+            Confidence = FirstConfidence(edge.Confidence),
+            Position = $"{edge.Polyline.Count} point(s)"
         };
+    }
+
+    private static IReadOnlyList<ReviewIssue> BuildIssues(AnalysisDocument document)
+    {
+        List<ReviewIssue> issues = document.Warnings
+            .Select(warning => new ReviewIssue
+            {
+                Id = warning.Code,
+                Title = FirstNotEmpty(warning.Code, warning.Message, "Warning") ?? "Warning",
+                Severity = string.IsNullOrWhiteSpace(warning.Severity) ? "Unknown" : warning.Severity,
+                Description = FirstNotEmpty(warning.Message, warning.Source, warning.TargetId) ?? string.Empty,
+                Position = warning.TargetId
+            })
+            .ToList();
+
+        if (document.Metadata.Totals.OrphanPipes > 0
+            && issues.All(issue => !string.Equals(issue.Id, "ORPHAN_PIPES", StringComparison.OrdinalIgnoreCase)))
+        {
+            issues.Add(new ReviewIssue
+            {
+                Id = "ORPHAN_PIPES",
+                Title = "Orphan pipes detected",
+                Severity = "Medium",
+                Description = $"{document.Metadata.Totals.OrphanPipes} pipe segment(s) were not attached to both endpoints.",
+                Position = string.Empty
+            });
+        }
+
+        return issues;
+    }
+
+    private static double? ComputeConfidence(AnalysisDocument document)
+    {
+        List<double> values = [];
+
+        foreach (AnalysisSymbol symbol in document.Symbols)
+        {
+            AppendConfidence(values, symbol.Confidence);
+        }
+
+        foreach (AnalysisEdge edge in document.Edges)
+        {
+            AppendConfidence(values, edge.Confidence);
+        }
+
+        foreach (AnalysisConnection connection in document.Connections)
+        {
+            AppendConfidence(values, connection.Confidence);
+        }
+
+        return values.Count > 0 ? values.Average() : null;
+    }
+
+    private static IReadOnlyList<string> BuildExtractedObjects(AnalysisDocument document)
+    {
+        return document.Symbols
+            .Select(symbol =>
+            {
+                string name = FirstNotEmpty(symbol.Tag, symbol.ClassFinal, symbol.Id) ?? symbol.Id;
+                string category = FirstNotEmpty(symbol.Category, symbol.ClassHint, symbol.ClassImage) ?? "symbol";
+                return $"{name} ({category})";
+            })
+            .ToArray();
+    }
+
+    private static IReadOnlyList<string> BuildConnections(AnalysisDocument document)
+    {
+        if (document.Connections.Count > 0)
+        {
+            return document.Connections
+                .Select(connection => $"{connection.FromNode} -> {connection.ToNode}")
+                .ToArray();
+        }
+
+        return document.Edges
+            .Select(edge => $"{FirstNotEmpty(edge.FromNode, edge.A) ?? "?"} -> {FirstNotEmpty(edge.ToNode, edge.B) ?? "?"}")
+            .ToArray();
+    }
+
+    private static IReadOnlyList<string> BuildReflectedElements(AnalysisDocument document)
+    {
+        return
+        [
+            $"schemaVersion: {document.SchemaVersion}",
+            $"symbols: {document.Symbols.Count}",
+            $"edges: {document.Edges.Count}",
+            $"texts: {document.Texts.Count}",
+            $"connections: {document.Connections.Count}",
+            $"warnings: {document.Warnings.Count}"
+        ];
+    }
+
+    private static string BuildSummary(string drawingId, AnalysisDocument document)
+    {
+        string source = string.IsNullOrWhiteSpace(document.Metadata.SourceFile)
+            ? drawingId
+            : document.Metadata.SourceFile;
+
+        AnalysisTotals totals = document.Metadata.Totals;
+
+        return $"{source}: schema {document.SchemaVersion} mapped {ResolveCount(totals.Symbols, document.Symbols.Count)} symbols, "
+            + $"{ResolveCount(totals.Pipes, document.Edges.Count)} edges, "
+            + $"{ResolveCount(totals.Texts, document.Texts.Count)} texts, and "
+            + $"{ResolveCount(totals.Connections, document.Connections.Count)} connections.";
+    }
+
+    private static string BuildGeneratedDrawingSummary(AnalysisDocument document)
+    {
+        AnalysisDrawingExtents extents = document.Metadata.DrawingExtents;
+        string source = string.IsNullOrWhiteSpace(document.Metadata.SourceFile)
+            ? "analysis payload"
+            : document.Metadata.SourceFile;
+
+        return $"{source} produced a renderer document with {document.Symbols.Count} nodes, {document.Edges.Count} pipe paths, "
+            + $"{document.Texts.Count} text annotations, and drawing extents {extents.Width:0.##}x{extents.Height:0.##}.";
+    }
+
+    private static bool IsEquipmentSymbol(AnalysisSymbol symbol)
+    {
+        string key = $"{symbol.Category} {symbol.ClassFinal} {symbol.ClassHint} {symbol.ClassImage}".ToLowerInvariant();
+
+        return key.Contains("tank", StringComparison.Ordinal)
+            || key.Contains("pump", StringComparison.Ordinal)
+            || key.Contains("compressor", StringComparison.Ordinal)
+            || key.Contains("vessel", StringComparison.Ordinal)
+            || key.Contains("equipment", StringComparison.Ordinal);
+    }
+
+    private static string FormatBoundingBox(AnalysisBoundingBox bbox)
+    {
+        return FormattableString.Invariant(
+            $"xmin={bbox.XMin:0.##}, ymin={bbox.YMin:0.##}, width={bbox.Width:0.##}, height={bbox.Height:0.##}");
+    }
+
+    private static double? FirstConfidence(AnalysisConfidence? confidence)
+    {
+        if (confidence is null)
+        {
+            return null;
+        }
+
+        return confidence.Classification
+            ?? confidence.Detect
+            ?? confidence.Match
+            ?? confidence.Geometry;
+    }
+
+    private static void AppendConfidence(List<double> values, AnalysisConfidence? confidence)
+    {
+        if (confidence is null)
+        {
+            return;
+        }
+
+        if (confidence.Detect.HasValue)
+        {
+            values.Add(NormalizeConfidence(confidence.Detect.Value));
+        }
+
+        if (confidence.Classification.HasValue)
+        {
+            values.Add(NormalizeConfidence(confidence.Classification.Value));
+        }
+
+        if (confidence.Match.HasValue)
+        {
+            values.Add(NormalizeConfidence(confidence.Match.Value));
+        }
+
+        if (confidence.Geometry.HasValue)
+        {
+            values.Add(NormalizeConfidence(confidence.Geometry.Value));
+        }
+    }
+
+    private static string ResolveCount(int declared, int actual)
+    {
+        return declared > 0 ? declared.ToString(CultureInfo.InvariantCulture) : actual.ToString(CultureInfo.InvariantCulture);
     }
 
     private static IReadOnlyList<AnalysisElement> ReadElements(JsonElement? payload, params string[] names)
@@ -297,6 +560,42 @@ internal static class DrawingApiResultMapper
             .Where(item => item is not null)
             .Select(item => item!)
             .ToArray();
+    }
+
+    private static AnalysisElement MapElement(DrawingElementDto value)
+    {
+        string name = FirstNotEmpty(value.Name, value.Label, value.Tag, value.Id, value.Type, value.Kind) ?? "unknown";
+        string type = FirstNotEmpty(value.Type, value.Kind) ?? string.Empty;
+
+        return new AnalysisElement
+        {
+            Id = value.Id ?? string.Empty,
+            Name = name,
+            Type = type,
+            Confidence = value.Confidence ?? value.Score,
+            Position = FirstNotEmpty(
+                ToDisplayValue(value.Position),
+                ToDisplayValue(value.BoundingBox),
+                ToDisplayValue(value.BoundingBoxCamel),
+                ToDisplayValue(value.BoundingBoxSnake),
+                FindString(value.Extra, "position", "bbox", "boundingBox", "bounding_box")) ?? string.Empty
+        };
+    }
+
+    private static ReviewIssue MapIssue(DrawingIssueDto value)
+    {
+        return new ReviewIssue
+        {
+            Id = value.Id ?? string.Empty,
+            Title = FirstNotEmpty(value.Title, value.Message, value.Description) ?? "Review required",
+            Severity = value.Severity ?? "Unknown",
+            Description = FirstNotEmpty(value.Description, value.Message) ?? string.Empty,
+            Confidence = value.Confidence,
+            Position = FirstNotEmpty(
+                ToDisplayValue(value.Position),
+                ToDisplayValue(value.BoundingBox),
+                FindString(value.Extra, "position", "bbox", "boundingBox", "bounding_box")) ?? string.Empty
+        };
     }
 
     private static JsonElement? FindPayload(params object?[] candidates)
@@ -457,11 +756,6 @@ internal static class DrawingApiResultMapper
         };
     }
 
-    private static string? FirstNotEmpty(params string?[] values)
-    {
-        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-    }
-
     private static IReadOnlyList<AnalysisElement> FirstElementList(params IReadOnlyList<AnalysisElement>[] values)
     {
         return values.FirstOrDefault(value => value.Count > 0) ?? Array.Empty<AnalysisElement>();
@@ -485,7 +779,7 @@ internal static class DrawingApiResultMapper
             .ToArray();
     }
 
-    private static IReadOnlyList<string> BuildReflectedElements(
+    private static IReadOnlyList<string> BuildLegacyReflectedElements(
         IReadOnlyList<AnalysisElement> symbols,
         IReadOnlyList<AnalysisElement> pipes,
         IReadOnlyList<AnalysisElement> equipment,
@@ -518,6 +812,26 @@ internal static class DrawingApiResultMapper
 
     private static double NormalizeConfidence(double value)
     {
-        return value > 1 ? value / 100d : value;
+        return value > 1d ? value / 100d : value;
+    }
+
+    private static bool HasAnyProperty(JsonElement element, params string[] propertyNames)
+    {
+        HashSet<string> names = propertyNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (names.Contains(property.Name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
     }
 }
