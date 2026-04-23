@@ -82,3 +82,9 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_users_employee_id'), table_name='users')
     op.drop_table('users')
     # ### end Alembic commands ###
+
+    # autogenerate가 enum 타입 DROP을 생성하지 않아 수동 보완.
+    # (CREATE TABLE 시 암묵적으로 CREATE TYPE 되지만 DROP은 명시 필요)
+    op.execute("DROP TYPE drawing_status")
+    op.execute("DROP TYPE user_status")
+    op.execute("DROP TYPE user_role")
