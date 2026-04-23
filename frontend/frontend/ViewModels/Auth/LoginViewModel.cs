@@ -1,7 +1,12 @@
 using System;
+using System.Net;
+using System.Net.Http;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
+using frontend.Services.Api;
 using frontend.Services.Navigation;
 using frontend.State;
 using frontend.ViewModels.Workflow;
@@ -10,7 +15,9 @@ namespace frontend.ViewModels.Auth;
 
 /// <summary>
 /// 로그인 화면 ViewModel.
-/// 현재는 프론트 전용(목업) — 서버 API 연동은 추후 AuthApiService.LoginAsync 추가 시 배선.
+/// 실제 서버 인증 API(AuthApiService.LoginAsync) 를 호출한다.
+/// - 성공: 토큰을 AuthTokenProvider 에 저장하고 AppSession 에 사용자 컨텍스트를 기록한 뒤 홈으로 진입. (S306-283)
+/// - 실패: 상태 코드를 기준으로 사용자 친화 메시지를 표시한다. (S306-284)
 /// </summary>
 public class LoginViewModel : ViewModelBase
 {
@@ -19,18 +26,26 @@ public class LoginViewModel : ViewModelBase
         RegexOptions.Compiled);
 
     private readonly INavigationService _navigationService;
+    private readonly AuthApiService _authApiService;
+    private readonly IAuthTokenProvider _authTokenProvider;
 
     private string _email = string.Empty;
     private string _password = string.Empty;
     private bool _isSubmitting;
     private string _errorMessage = string.Empty;
 
-    public LoginViewModel(AppSession session, INavigationService navigationService)
+    public LoginViewModel(
+        AppSession session,
+        INavigationService navigationService,
+        AuthApiService authApiService,
+        IAuthTokenProvider authTokenProvider)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+        _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
+        _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
 
-        LoginCommand = new RelayCommand(Login, CanLogin);
+        LoginCommand = new AsyncRelayCommand(LoginAsync, CanLogin);
         GoToSignUpCommand = new RelayCommand(() => _navigationService.NavigateTo<SignUpViewModel>());
     }
 
@@ -93,7 +108,7 @@ public class LoginViewModel : ViewModelBase
         return !IsSubmitting;
     }
 
-    private void Login()
+    private async Task LoginAsync()
     {
         ErrorMessage = string.Empty;
 
@@ -104,12 +119,55 @@ public class LoginViewModel : ViewModelBase
             return;
         }
 
-        // 프론트 전용 목업. 실제 API 연동 시 여기서 AuthApiService.LoginAsync(...) 호출 후
-        // 성공하면 Home 화면으로 진입.
         IsSubmitting = true;
         try
         {
+            string identifier = Email.Trim();
+
+            // 백엔드 로그인 스펙: identifier / password / role.
+            // 현재 클라이언트는 role 을 지정하지 않고 서버가 식별자 기준으로 매칭하도록 맡긴다.
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(15));
+            string accessToken = await _authApiService.LoginAsync(
+                identifier,
+                Password,
+                role: null,
+                cancellationToken: cts.Token);
+
+            // 토큰은 AuthApiService.LoginAsync 내부에서 이미 AuthTokenProvider 에 저장되었지만,
+            // 방어적으로 한 번 더 보장한다(테스트 더블 교체 대비).
+            if (string.IsNullOrWhiteSpace(_authTokenProvider.AccessToken))
+            {
+                _authTokenProvider.SetAccessToken(accessToken);
+            }
+
+            // 세션 컨텍스트에 최소 식별자 기록. role 은 /users/me 로 추후 보강 가능.
+            Session.CurrentUserIdentifier = identifier;
+
+            // 시크릿은 메모리에서 제거.
+            Password = string.Empty;
+
             _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
+        catch (ApiException ex)
+        {
+            ErrorMessage = MapLoginError(ex);
+        }
+        catch (OperationCanceledException)
+        {
+            ErrorMessage = "로그인 요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.";
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage = "서버에 연결할 수 없습니다. 네트워크 상태를 확인해 주세요.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            // LoginAsync 내부에서 accessToken 을 찾지 못했을 때 던진다.
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            ErrorMessage = "로그인 처리 중 알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
         }
         finally
         {
@@ -137,9 +195,29 @@ public class LoginViewModel : ViewModelBase
         return null;
     }
 
+    /// <summary>
+    /// 로그인 API 실패 상태 코드를 사용자 친화적인 한국어 메시지로 매핑한다.
+    /// (보안 관점에서 401/403 은 "이메일 또는 비밀번호가 일치하지 않습니다." 로 통합.)
+    /// </summary>
+    private static string MapLoginError(ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "이메일 또는 비밀번호가 일치하지 않습니다.",
+            HttpStatusCode.Forbidden => "이 계정은 아직 관리자 승인이 완료되지 않았습니다.",
+            HttpStatusCode.NotFound => "등록되지 않은 계정입니다. 회원가입을 먼저 진행해 주세요.",
+            HttpStatusCode.BadRequest => "요청 형식이 올바르지 않습니다. 입력값을 확인해 주세요.",
+            (HttpStatusCode)422 => "입력값 형식이 올바르지 않습니다. 이메일과 비밀번호를 확인해 주세요.",
+            HttpStatusCode.TooManyRequests => "너무 많은 시도가 감지되었습니다. 잠시 후 다시 시도해 주세요.",
+            HttpStatusCode.ServiceUnavailable => "서버가 일시적으로 응답할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+            _ when (int)exception.StatusCode >= 500 => "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => "로그인에 실패했습니다. 입력값을 확인한 뒤 다시 시도해 주세요."
+        };
+    }
+
     private void RaiseLoginCanExecute()
     {
-        if (LoginCommand is RelayCommand command)
+        if (LoginCommand is AsyncRelayCommand command)
         {
             command.RaiseCanExecuteChanged();
         }

@@ -19,6 +19,8 @@ public class AppSession : ObservableObject
     private bool _simulateNextAnalysisFailure;
     private bool _simulateNextSaveFailure;
     private bool _autoOpenResultWhenReady = true;
+    private string? _currentUserIdentifier;
+    private string? _currentUserRole;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -125,6 +127,36 @@ public class AppSession : ObservableObject
         get => _autoOpenResultWhenReady;
         set => SetProperty(ref _autoOpenResultWhenReady, value);
     }
+
+    /// <summary>
+    /// 현재 로그인한 사용자 식별자(이메일 또는 사번).
+    /// 로그인 성공 시 LoginViewModel 에서 설정하며, 로그아웃/세션 정리 시 null 로 돌린다.
+    /// </summary>
+    public string? CurrentUserIdentifier
+    {
+        get => _currentUserIdentifier;
+        set
+        {
+            if (SetProperty(ref _currentUserIdentifier, value))
+            {
+                OnPropertyChanged(nameof(IsAuthenticated));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 현재 로그인한 사용자의 역할(예: "USER", "ADMIN"). 권한 기반 화면 노출에 사용.
+    /// </summary>
+    public string? CurrentUserRole
+    {
+        get => _currentUserRole;
+        set => SetProperty(ref _currentUserRole, value);
+    }
+
+    /// <summary>
+    /// 사용자가 로그인된 상태인지 여부. CurrentUserIdentifier 가 비어있지 않으면 true.
+    /// </summary>
+    public bool IsAuthenticated => !string.IsNullOrWhiteSpace(_currentUserIdentifier);
 
     public string SelectedFileSummary =>
         SelectedDrawingFile is null
