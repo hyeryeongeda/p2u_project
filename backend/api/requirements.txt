@@ -10,7 +10,7 @@ pydantic-settings>=2.2.0
 # DB
 sqlalchemy>=2.0.25
 psycopg[binary]>=3.1.18
-asyncpg
+alembic>=1.13.0
 
 # Security
 passlib[bcrypt]>=1.7.4
