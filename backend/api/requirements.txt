@@ -24,3 +24,6 @@ argon2-cffi
 
 # Redis (optional - 큐/세션 연동 시)
 redis>=5.0.0
+
+# Celery (비동기 태스크 큐)
+celery>=5.3.0
