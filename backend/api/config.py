@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: str = ""  # utils/security.py가 선택적으로 client kwargs에 주입
     SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
 
+    # Celery / Messaging
+    RABBITMQ_URL: str = "amqp://guest:guest@rabbitmq:5672//"
+
     # CORS
     CORS_ORIGINS: list[str] = ["*"]
 
