@@ -22,6 +22,19 @@ services:
     volumes:
       - ./api:/app   # 코드 수정 시 재빌드 없이 반영
 
+  flower:
+    build: ./api
+    command: celery -A celery_app flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+    env_file: .env
+    environment: *app_env
+
   worker:
     build: ./api
     command: celery -A celery_app worker --loglevel=info
