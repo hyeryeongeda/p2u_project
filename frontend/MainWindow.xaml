@@ -9,6 +9,7 @@
         Height="{StaticResource Window.Size.StartHeight}"
         MinWidth="{StaticResource Window.Size.MinWidth}"
         MinHeight="{StaticResource Window.Size.MinHeight}"
+        Icon="/Assets/Images/p2u_logo.ico"
         Background="{StaticResource AppBackgroundBrush}"
         FontFamily="Segoe UI"
         WindowStartupLocation="CenterScreen">
@@ -40,14 +41,11 @@
                 <StackPanel Grid.Row="0"
                             Margin="{StaticResource Space.Margin.ShellBrand}">
                     <StackPanel Orientation="Horizontal">
-                        <Border Style="{StaticResource SidebarBrandIconBorderStyle}">
-                            <TextBlock HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="28"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource WhiteBrush}"
-                                       Text="P" />
-                        </Border>
+                        <Image Width="96"
+                               Height="48"
+                               VerticalAlignment="Center"
+                               Source="/Assets/Images/p2u_logo.png"
+                               Stretch="Uniform" />
 
                         <StackPanel Margin="{StaticResource Space.Margin.ShellBrandText}"
                                     VerticalAlignment="Center">

@@ -17,22 +17,11 @@
             <StackPanel>
 
                 <!-- ===== 로고 ===== -->
-                <Border Width="56"
-                        Height="56"
-                        HorizontalAlignment="Center"
-                        Background="{StaticResource BrandPrimaryBrush}"
-                        CornerRadius="10">
-                    <Path Width="28"
-                          Height="28"
-                          Data="M 14,4 L 4,24 M 14,4 L 24,24 M 9,18 L 19,18"
-                          Stroke="White"
-                          StrokeThickness="2.5"
-                          StrokeLineJoin="Round"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-                </Border>
+                <Image Width="176"
+                       Height="88"
+                       HorizontalAlignment="Center"
+                       Source="/Assets/Images/p2u_logo.png"
+                       Stretch="Uniform" />
 
                 <!-- ===== 타이틀 ===== -->
                 <TextBlock Text="Industrial Analytics"
