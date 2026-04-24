@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -100,21 +100,3 @@ class DrawingListItem(BaseModel):
     status: DrawingStatus
     parsed_at: datetime | None
     created_at: datetime
-
-
-class DrawingListData(BaseModel):
-    items: list[DrawingListItem]
-    total: int
-    skip: int
-    limit: int
-
-
-# ---------- 목록 필터 ----------
-class DrawingListQuery(BaseModel):
-    status: DrawingStatus | None = None
-    pipeline_route: str | None = None
-    input_format: str | None = None
-    from_date: date | None = None
-    to_date: date | None = None
-    skip: int = Field(default=0, ge=0)
-    limit: int = Field(default=20, ge=1, le=100)

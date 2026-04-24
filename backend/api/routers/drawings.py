@@ -96,6 +96,27 @@ async def analysis_result(
     return ok(data)
 
 
+# ---------- 결과 JSON 파일 다운로드 ----------
+@router.get("/{drawing_id}/result/download", summary="분석 결과 JSON 파일 다운로드")
+async def download_result(
+    drawing_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # 권한/완료 여부 검증 (소유자/admin + status==COMPLETED)
+    drawing = await inference_service.get_result(db, drawing_id, current_user)
+    # 파일이 없으면 DB의 result 값으로 즉시 생성 (self-healing)
+    try:
+        path = await inference_service.ensure_result_file(drawing)
+    except FileNotFoundError as e:
+        raise NotFound(str(e))
+    return FileResponse(
+        path,
+        media_type="application/json",
+        filename=f"{drawing.drawing_no}.json",
+    )
+
+
 # ---------- 목록 ----------
 @router.get("", summary="도면 목록 (본인)")
 async def list_my_drawings(

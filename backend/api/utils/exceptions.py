@@ -24,12 +24,6 @@ class APIException(Exception):
 
 
 # ---------- 401 ----------
-class Unauthorized(APIException):
-    status_code = 401
-    error_code = "UNAUTHORIZED"
-    default_message = "X-User-Id header is missing or user not found"
-
-
 class InvalidCredentials(APIException):
     status_code = 401
     error_code = "INVALID_CREDENTIALS"
@@ -37,12 +31,6 @@ class InvalidCredentials(APIException):
 
 
 # ---------- 403 ----------
-class Forbidden(APIException):
-    status_code = 403
-    error_code = "FORBIDDEN"
-    default_message = "Admin role required"
-
-
 class AccountPending(APIException):
     status_code = 403
     error_code = "ACCOUNT_PENDING"
@@ -106,24 +94,12 @@ class FileTooLarge(APIException):
     default_message = "Uploaded file is too large"
 
 
-class InvalidFileType(APIException):
-    status_code = 422
-    error_code = "INVALID_FILE_TYPE"
-    default_message = "Unsupported file type"
-
-
 class UnsupportedFormat(APIException):
     status_code = 400
     error_code = "UNSUPPORTED_FORMAT"
 
     def __init__(self, ext: str) -> None:
         super().__init__(f"Unsupported file format: {ext}")
-
-
-class ModelNotReady(APIException):
-    status_code = 503
-    error_code = "MODEL_NOT_READY"
-    default_message = "ML model is not loaded yet"
 
 
 # ---------- Drawing 도메인 ----------
