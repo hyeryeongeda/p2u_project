@@ -18,3 +18,10 @@ __pycache__/
 
 # env
 backend/.env
+
+# backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)
+backend/api/backups/*
+!backend/api/backups/drawings/
+!backend/api/backups/results/
+!backend/api/backups/drawings/.gitkeep
+!backend/api/backups/results/.gitkeep
