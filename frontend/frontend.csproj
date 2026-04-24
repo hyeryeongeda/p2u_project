@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\Images\p2u_logo.ico</ApplicationIcon>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**;artifacts\**;frontend\bin\**;frontend\obj\**</DefaultItemExcludes>
@@ -14,6 +15,10 @@
   <ItemGroup>
     <None Remove="Assets\DiagramSymbols\**\*.png" />
     <Resource Include="Assets\DiagramSymbols\**\*.png" />
+    <None Remove="Assets\Images\p2u_logo.ico" />
+    <Resource Include="Assets\Images\p2u_logo.ico" />
+    <None Remove="Assets\Images\p2u_logo.png" />
+    <Resource Include="Assets\Images\p2u_logo.png" />
   </ItemGroup>
 
   <ItemGroup>
