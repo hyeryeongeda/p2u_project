@@ -195,8 +195,16 @@ async def delete_drawing(
         raise AnalysisInProgressConflict()
 
     # 파일 먼저 삭제 시도 (blocking I/O는 threadpool로)
+    # 1) 원본 도면 파일
     try:
         await asyncio.to_thread(os.remove, drawing.source_file)
+    except FileNotFoundError:
+        pass
+
+    # 2) 결과 JSON 파일 (있으면)
+    result_path = settings.RESULT_DIR / f"{drawing.id}.json"
+    try:
+        await asyncio.to_thread(os.remove, result_path)
     except FileNotFoundError:
         pass
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -83,6 +84,48 @@ async def get_result(
     return drawing
 
 
+# ---------- 결과 파일 ----------
+def result_file_path(drawing_id: uuid.UUID | str) -> Path:
+    """drawing_id 기준 결과 JSON 의 절대경로."""
+    return settings.RESULT_DIR / f"{drawing_id}.json"
+
+
+async def _save_result_file(
+    drawing_id: uuid.UUID,
+    parsed_at: datetime,
+    result: dict,
+) -> None:
+    """결과 JSON 을 디스크에 저장. blocking I/O 는 threadpool로."""
+    payload = {
+        "drawing_id": str(drawing_id),
+        "parsed_at": parsed_at.isoformat(),
+        "result": result,
+    }
+    settings.RESULT_DIR.mkdir(parents=True, exist_ok=True)
+    path = result_file_path(drawing_id)
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    await asyncio.to_thread(path.write_text, text, encoding="utf-8")
+
+
+async def ensure_result_file(drawing: Drawing) -> Path:
+    """결과 파일이 없으면 DB의 result 값으로 즉시 생성. 항상 파일 경로 반환.
+
+    self-healing 용: 디스크 저장 로직 추가 이전에 분석된 도면이나
+    파일이 사라진 경우에도 다운로드 엔드포인트가 동작하게 한다.
+    호출자는 drawing.status == COMPLETED 를 미리 확인했다고 가정한다.
+    """
+    path = result_file_path(drawing.id)
+    if path.exists():
+        return path
+    if drawing.result is None or drawing.parsed_at is None:
+        # 정상적으론 status==COMPLETED 면 둘 다 채워져 있음. 안전망.
+        raise FileNotFoundError(
+            f"Drawing {drawing.id} has no result/parsed_at to materialize"
+        )
+    await _save_result_file(drawing.id, drawing.parsed_at, drawing.result)
+    return path
+
+
 # ---------- 워커/큐 관련 (추후 교체) ----------
 def _is_worker_available() -> bool:
     """실제 구현: Redis/RabbitMQ ping 및 워커 풀 상태 확인.
@@ -119,6 +162,9 @@ async def _run_in_background(drawing_id: uuid.UUID) -> None:
             drawing.status = DrawingStatus.COMPLETED
             drawing.parsed_at = datetime.now(timezone.utc)
             await db.commit()
+
+            # 결과 JSON을 디스크에도 저장 (drawing_id 가 키)
+            await _save_result_file(drawing_id, drawing.parsed_at, result)
         except Exception:
             logger.exception("Analysis failed for drawing %s", drawing_id)
             drawing.status = DrawingStatus.FAILED
