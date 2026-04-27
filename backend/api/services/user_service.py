@@ -26,15 +26,14 @@ async def delete_me(db: AsyncSession, user: User) -> None:
     """Scrubbed soft delete.
 
     명세 컬럼 처리:
-      - login_id, hashed_password, employee_id, name, department_id,
-        terms_agreed_at → NULL (PII / 동의 이력 제거)
+      - login_id, hashed_password, name, department_id, terms_agreed_at
+        → NULL (PII / 동의 이력 제거)
       - role, id 유지
       - status → DELETED, deleted_at → 현재
       - drawings 는 user_id로 유지 (RESTRICT FK)
     """
     user.login_id = None
     user.hashed_password = None
-    user.employee_id = None
     user.name = None
     user.department_id = None
     user.terms_agreed_at = None

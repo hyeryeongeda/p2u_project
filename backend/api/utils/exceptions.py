@@ -71,14 +71,6 @@ class LoginIdAlreadyExists(APIException):
         super().__init__(f"login_id '{login_id}' is already registered")
 
 
-class EmployeeIdAlreadyExists(APIException):
-    status_code = 409
-    error_code = "EMPLOYEE_ID_ALREADY_EXISTS"
-
-    def __init__(self, employee_id: str) -> None:
-        super().__init__(f"employee_id '{employee_id}' is already registered")
-
-
 class InvalidStatusTransition(APIException):
     status_code = 409
     error_code = "INVALID_STATUS_TRANSITION"

@@ -1,8 +1,10 @@
 """User ORM model with scrubbed-soft-delete support.
 
-탈퇴 시 login_id, hashed_password, employee_id, name, department_id,
-terms_agreed_at 모두 NULL 처리되므로 식별/PII 컬럼은 전부 nullable.
-식별 정보 unique 제약은 NULL 제외 partial index 사용.
+탈퇴 시 login_id, hashed_password, name, department_id, terms_agreed_at
+모두 NULL 처리되므로 식별/PII 컬럼은 전부 nullable. login_id 는
+NULL 제외 partial index 로 unique 보장 (탈퇴 사용자 재가입 가능).
+
+사번(employee_id) 은 사용하지 않는다. 사용자 식별은 login_id(이메일) 로만.
 """
 from __future__ import annotations
 
@@ -36,9 +38,8 @@ class User(Base):
         PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
 
-    # 탈퇴 시 모두 NULL이 되는 식별/PII 정보들
+    # 탈퇴 시 NULL 처리되는 식별/PII 정보
     login_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    employee_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # 성함 (PII): 가입 시 입력, 탈퇴 시 NULL 처리
@@ -105,11 +106,5 @@ class User(Base):
             "login_id",
             unique=True,
             postgresql_where="login_id IS NOT NULL",
-        ),
-        Index(
-            "ux_users_employee_id_not_null",
-            "employee_id",
-            unique=True,
-            postgresql_where="employee_id IS NOT NULL",
         ),
     )

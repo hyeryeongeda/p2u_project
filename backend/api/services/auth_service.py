@@ -14,7 +14,6 @@ from utils.exceptions import (
     AccountDeleted,
     AccountPending,
     AccountRejected,
-    EmployeeIdAlreadyExists,
     InvalidCredentials,
     LoginIdAlreadyExists,
 )
@@ -35,16 +34,6 @@ async def is_login_id_taken(db: AsyncSession, login_id: str) -> bool:
     return (await db.scalar(stmt)) is not None
 
 
-async def is_employee_id_taken(db: AsyncSession, employee_id: str) -> bool:
-    """PENDING/ACTIVE/REJECTED 상태의 employee_id만 점유.
-    DELETED 상태에서는 employee_id가 NULL로 초기화되므로 자동 제외."""
-    stmt = select(User.id).where(
-        User.employee_id == employee_id,
-        User.status.in_([UserStatus.PENDING, UserStatus.ACTIVE, UserStatus.REJECTED]),
-    )
-    return (await db.scalar(stmt)) is not None
-
-
 # ---------- Signup ----------
 async def signup(db: AsyncSession, payload: SignupRequest) -> User:
     # department 존재 확인 (없으면 NotFound 발생)
@@ -53,15 +42,12 @@ async def signup(db: AsyncSession, payload: SignupRequest) -> User:
     # race condition 안전망: 최종 트랜잭션 직전 재확인
     if await is_login_id_taken(db, payload.login_id):
         raise LoginIdAlreadyExists(payload.login_id)
-    if await is_employee_id_taken(db, payload.employee_id):
-        raise EmployeeIdAlreadyExists(payload.employee_id)
 
     # 약관 동의 시각: schema 단계에서 terms_agreed=True를 강제했으므로
     # 여기 도달하면 항상 동의한 상태. 가입 시각으로 동의 시각 기록.
     # role 은 일반 가입에서는 항상 ENGINEER. (admin 승격은 admin 전용 API 로만)
     user = User(
         login_id=payload.login_id,
-        employee_id=payload.employee_id,
         hashed_password=hash_password(payload.password),
         name=payload.name,
         role=UserRole.ENGINEER,
@@ -77,8 +63,6 @@ async def signup(db: AsyncSession, payload: SignupRequest) -> User:
         # 동시 가입 레이스: 한 번 더 체크해서 정확한 코드 반환
         if await is_login_id_taken(db, payload.login_id):
             raise LoginIdAlreadyExists(payload.login_id)
-        if await is_employee_id_taken(db, payload.employee_id):
-            raise EmployeeIdAlreadyExists(payload.employee_id)
         raise
     # department까지 함께 로드해서 응답 직렬화에 사용
     stmt = (

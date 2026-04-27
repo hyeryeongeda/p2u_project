@@ -18,7 +18,6 @@ class MeResponse(BaseModel):
     login_id: str | None
     name: str | None = None
     role: UserRole
-    employee_id: str | None
     status: UserStatus
     department: DepartmentBriefResponse | None = None
     terms_agreed_at: datetime | None = None
@@ -28,7 +27,7 @@ class MeResponse(BaseModel):
 
 # ---------- PATCH /users/me ----------
 class UserUpdateRequest(BaseModel):
-    """명세: password만 수정 가능. login_id/role/employee_id/status 는 불가."""
+    """명세: password만 수정 가능. login_id/role/status 는 불가."""
     # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
@@ -49,7 +48,6 @@ class UserUpdateResponse(BaseModel):
     login_id: str | None
     name: str | None = None
     role: UserRole
-    employee_id: str | None
     updated_at: datetime
 
 
@@ -61,7 +59,6 @@ class AdminUserResponse(BaseModel):
     login_id: str | None
     name: str | None = None
     role: UserRole
-    employee_id: str | None
     status: UserStatus
     department: DepartmentBriefResponse | None = None
     terms_agreed_at: datetime | None = None

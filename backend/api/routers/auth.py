@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from dependencies.auth import bearer_scheme
 from schemas.auth import (
-    EmployeeIdCheckResponse,
     LoginIdCheckResponse,
     LoginRequest,
     SignupRequest,
@@ -29,27 +28,6 @@ async def check_login_id(
     taken = await auth_service.is_login_id_taken(db, normalized)
     return ok(
         LoginIdCheckResponse(login_id=normalized, available=not taken).model_dump()
-    )
-
-
-@router.get("/check/employee-id", summary="employee_id 중복 확인")
-async def check_employee_id(
-    employee_id: str = Query(..., min_length=1, max_length=100),
-    db: AsyncSession = Depends(get_db),
-):
-    normalized = employee_id.strip()
-    if not normalized.startswith("EMP-"):
-        return ok(
-            EmployeeIdCheckResponse(
-                employee_id=normalized, available=False
-            ).model_dump(),
-            message="employee_id must start with 'EMP-'",
-        )
-    taken = await auth_service.is_employee_id_taken(db, normalized)
-    return ok(
-        EmployeeIdCheckResponse(
-            employee_id=normalized, available=not taken
-        ).model_dump()
     )
 
 
@@ -82,7 +60,6 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
         "login_id": user.login_id,
         "name": user.name,
         "role": user.role.value,
-        "employee_id": user.employee_id,
         "status": user.status.value,
         "department": department,
         "access_token": token,
