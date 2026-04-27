@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using frontend.Models;
 using frontend.Models.Diagram;
@@ -11,6 +12,39 @@ namespace frontend.Services.Analysis;
 
 internal static class DiagramSceneMapper
 {
+    internal static bool LooksLikeDiagramScene(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        JsonElement? scene = FindElement(root, "scene");
+        if (scene is { ValueKind: JsonValueKind.Object })
+        {
+            return true;
+        }
+
+        if (LooksLikeDiagramNodeArray(FindElement(root, "nodes")))
+        {
+            return true;
+        }
+
+        if (LooksLikeDiagramEdgeArray(FindElement(root, "edges")))
+        {
+            return true;
+        }
+
+        JsonElement? panels = FindElement(root, "panels");
+        if (panels is { ValueKind: JsonValueKind.Array })
+        {
+            return true;
+        }
+
+        JsonElement? annotations = FindElement(root, "annotations");
+        return annotations is { ValueKind: JsonValueKind.Array };
+    }
+
     public static DiagramScene? TryMap(AnalysisDocument? document)
     {
         return document is null ? null : Map(document);
@@ -47,23 +81,17 @@ internal static class DiagramSceneMapper
         ArgumentNullException.ThrowIfNull(response);
 
         JsonElement? payload = FindPayload(response.Result, response.Data, response.Drawing, response.Extra);
-        if (payload is null || payload.Value.ValueKind != JsonValueKind.Object)
+        return payload is null ? null : TryMapLegacy(payload.Value);
+    }
+
+    public static DiagramScene? TryMapLegacy(JsonElement payload)
+    {
+        if (!LooksLikeDiagramScene(payload))
         {
             return null;
         }
 
-        bool hasScenePayload =
-            FindElement(payload.Value, "scene") is not null
-            || FindElement(payload.Value, "nodes") is not null
-            || FindElement(payload.Value, "edges") is not null
-            || FindElement(payload.Value, "panels") is not null;
-
-        if (!hasScenePayload)
-        {
-            return null;
-        }
-
-        DiagramSceneDto? dto = JsonSerializer.Deserialize<DiagramSceneDto>(payload.Value.GetRawText(), ApiClient.JsonOptions);
+        DiagramSceneDto? dto = JsonSerializer.Deserialize<DiagramSceneDto>(payload.GetRawText(), ApiClient.JsonOptions);
         return dto is null ? null : MapLegacy(dto);
     }
 
@@ -72,14 +100,19 @@ internal static class DiagramSceneMapper
         ArgumentNullException.ThrowIfNull(dto);
 
         DiagramViewportDto viewport = dto.Scene ?? new DiagramViewportDto { Width = 1920, Height = 1080 };
+        DiagramNode[] nodes = dto.Nodes?.Select(MapLegacyNode).ToArray() ?? Array.Empty<DiagramNode>();
+        HashSet<string> nodeIds = nodes
+            .Select(node => node.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return new DiagramScene
         {
             Width = viewport.Width > 0 ? viewport.Width : 1920,
             Height = viewport.Height > 0 ? viewport.Height : 1080,
-            BackgroundStyle = MapStyle(dto.BackgroundStyle ?? dto.BackgroundStyleSnake),
-            Nodes = dto.Nodes?.Select(MapLegacyNode).ToArray() ?? Array.Empty<DiagramNode>(),
-            Edges = dto.Edges?.Select(MapLegacyEdge).ToArray() ?? Array.Empty<DiagramEdge>(),
+            BackgroundStyle = MapBackgroundStyle(dto.BackgroundStyle ?? dto.BackgroundStyleSnake),
+            Nodes = nodes,
+            Edges = MapLegacyEdges(dto.Edges, nodeIds),
             Panels = dto.Panels?.Select(MapLegacyPanel).ToArray() ?? Array.Empty<DiagramPanel>(),
             Annotations = dto.Annotations?.Select(MapLegacyAnnotation).ToArray() ?? Array.Empty<DiagramAnnotation>()
         };
@@ -165,19 +198,21 @@ internal static class DiagramSceneMapper
 
     private static DiagramNode MapLegacyNode(DiagramNodeDto dto)
     {
+        string type = FirstNotEmpty(dto.Type, dto.TemplateKey, dto.TemplateKeySnake, dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? "node";
+
         return new DiagramNode
         {
             Id = dto.Id ?? string.Empty,
-            Type = FirstNotEmpty(dto.Type, dto.TemplateKey, dto.TemplateKeySnake, dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? "node",
-            TemplateKey = FirstNotEmpty(dto.TemplateKey, dto.TemplateKeySnake, dto.Type) ?? "generic",
+            Type = type,
+            TemplateKey = ResolveLegacyTemplateKey(dto, type),
             SymbolAssetKey = FirstNotEmpty(dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? string.Empty,
             X = dto.X,
             Y = dto.Y,
             Width = dto.Width > 0 ? dto.Width : 96,
             Height = dto.Height > 0 ? dto.Height : 96,
             Rotation = dto.Rotation,
-            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake),
-            Label = FirstNotEmpty(dto.Label, dto.Id) ?? string.Empty,
+            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 20),
+            Label = FirstNotEmpty(dto.Label, dto.Id, type) ?? string.Empty,
             Value = dto.Value ?? string.Empty,
             Unit = dto.Unit ?? string.Empty,
             State = dto.State ?? string.Empty,
@@ -186,7 +221,11 @@ internal static class DiagramSceneMapper
             FillLevel = NormalizeRatio(dto.FillLevel ?? dto.FillLevelSnake),
             IsVisible = IsVisible(dto.Visibility),
             Style = MapStyle(dto.Style),
-            LabelStyle = MapTextStyle(dto.LabelStyle ?? dto.LabelStyleSnake)
+            LabelStyle = MapTextStyle(
+                dto.LabelStyle ?? dto.LabelStyleSnake,
+                defaultColor: "#E8F6FF",
+                defaultFontWeight: "SemiBold",
+                defaultFontSize: 12d)
         };
     }
 
@@ -210,7 +249,7 @@ internal static class DiagramSceneMapper
             Segments = segments,
             StrokeWidth = dto.StrokeWidth ?? dto.StrokeWidthSnake ?? 3d,
             Color = dto.Color ?? "#36D6FF",
-            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake),
+            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 5),
             RouteType = FirstNotEmpty(dto.RouteType, dto.RouteTypeSnake) ?? string.Empty,
             IsVisible = IsVisible(dto.Visibility)
         };
@@ -232,10 +271,14 @@ internal static class DiagramSceneMapper
             Y = dto.Y,
             Width = dto.Width > 0 ? dto.Width : 180,
             Height = dto.Height > 0 ? dto.Height : 96,
-            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake),
+            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 0),
             IsVisible = IsVisible(dto.Visibility),
             Style = MapStyle(dto.Style),
-            LabelStyle = MapTextStyle(dto.LabelStyle ?? dto.LabelStyleSnake)
+            LabelStyle = MapTextStyle(
+                dto.LabelStyle ?? dto.LabelStyleSnake,
+                defaultColor: "#E8F6FF",
+                defaultFontWeight: "SemiBold",
+                defaultFontSize: 12d)
         };
     }
 
@@ -247,10 +290,44 @@ internal static class DiagramSceneMapper
             Text = dto.Text ?? string.Empty,
             X = dto.X,
             Y = dto.Y,
-            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake),
+            ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 0),
             IsVisible = IsVisible(dto.Visibility),
-            Style = MapTextStyle(dto.Style)
+            Style = MapTextStyle(dto.Style, defaultFontSize: 12d)
         };
+    }
+
+    private static IReadOnlyList<DiagramEdge> MapLegacyEdges(
+        IReadOnlyList<DiagramEdgeDto>? dtos,
+        HashSet<string> nodeIds)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return Array.Empty<DiagramEdge>();
+        }
+
+        List<DiagramEdge> edges = [];
+
+        foreach (DiagramEdgeDto dto in dtos)
+        {
+            string edgeId = dto.Id ?? string.Empty;
+            string from = dto.From ?? string.Empty;
+            string to = dto.To ?? string.Empty;
+
+            bool fromExists = !string.IsNullOrWhiteSpace(from) && nodeIds.Contains(from);
+            bool toExists = !string.IsNullOrWhiteSpace(to) && nodeIds.Contains(to);
+
+            if (!fromExists || !toExists)
+            {
+                RenderDiagnosticsLogger.LogSceneWarning(
+                    nameof(DiagramSceneMapper),
+                    $"Skipping orphan edge '{edgeId}' because endpoint(s) were not found. from='{from}', to='{to}'.");
+                continue;
+            }
+
+            edges.Add(MapLegacyEdge(dto));
+        }
+
+        return edges;
     }
 
     private static DiagramStyle BuildNodeStyle(AnalysisSymbol symbol)
@@ -530,6 +607,30 @@ internal static class DiagramSceneMapper
         return defaultValue;
     }
 
+    private static DiagramStyle MapBackgroundStyle(DiagramStyleDto? dto)
+    {
+        DiagramStyle style = MapStyle(dto);
+        if (!string.IsNullOrWhiteSpace(style.Background))
+        {
+            return style;
+        }
+
+        return new DiagramStyle
+        {
+            Fill = style.Fill,
+            Background = "#10263B",
+            Stroke = style.Stroke,
+            Foreground = style.Foreground,
+            BorderBrush = style.BorderBrush,
+            StrokeWidth = style.StrokeWidth,
+            BorderThickness = style.BorderThickness,
+            FontFamily = style.FontFamily,
+            FontWeight = style.FontWeight,
+            FontSize = style.FontSize,
+            Padding = style.Padding
+        };
+    }
+
     private static DiagramStyle MapStyle(DiagramStyleDto? dto)
     {
         if (dto is null)
@@ -553,19 +654,28 @@ internal static class DiagramSceneMapper
         };
     }
 
-    private static DiagramTextStyle MapTextStyle(DiagramTextStyleDto? dto)
+    private static DiagramTextStyle MapTextStyle(
+        DiagramTextStyleDto? dto,
+        string defaultColor = "",
+        string defaultFontWeight = "",
+        double defaultFontSize = 12d)
     {
         if (dto is null)
         {
-            return DiagramTextStyle.Empty;
+            return new DiagramTextStyle
+            {
+                Color = defaultColor,
+                FontWeight = defaultFontWeight,
+                FontSize = defaultFontSize
+            };
         }
 
         return new DiagramTextStyle
         {
-            Color = dto.Color ?? string.Empty,
+            Color = dto.Color ?? defaultColor,
             FontFamily = FirstNotEmpty(dto.FontFamily, dto.FontFamilySnake) ?? string.Empty,
-            FontWeight = FirstNotEmpty(dto.FontWeight, dto.FontWeightSnake) ?? string.Empty,
-            FontSize = dto.FontSize ?? dto.FontSizeSnake ?? 12d,
+            FontWeight = FirstNotEmpty(dto.FontWeight, dto.FontWeightSnake) ?? defaultFontWeight,
+            FontSize = dto.FontSize ?? dto.FontSizeSnake ?? defaultFontSize,
             Alignment = dto.Alignment ?? string.Empty
         };
     }
@@ -648,9 +758,50 @@ internal static class DiagramSceneMapper
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
     }
 
-    private static int ResolveZIndex(int value, int? fallback)
+    private static string ResolveLegacyTemplateKey(DiagramNodeDto dto, string type)
     {
-        return value != 0 ? value : fallback ?? 0;
+        string? templateKey = FirstNotEmpty(dto.TemplateKey, dto.TemplateKeySnake);
+        if (!string.IsNullOrWhiteSpace(templateKey))
+        {
+            return templateKey;
+        }
+
+        string normalizedType = NormalizeLegacyKey(type);
+        return string.IsNullOrWhiteSpace(normalizedType) ? "generic" : normalizedType;
+    }
+
+    private static string NormalizeLegacyKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        StringBuilder builder = new();
+        bool previousWasSeparator = false;
+
+        foreach (char character in value.Trim())
+        {
+            if (char.IsLetterOrDigit(character))
+            {
+                builder.Append(char.ToLowerInvariant(character));
+                previousWasSeparator = false;
+                continue;
+            }
+
+            if (!previousWasSeparator)
+            {
+                builder.Append('-');
+                previousWasSeparator = true;
+            }
+        }
+
+        return builder.ToString().Trim('-');
+    }
+
+    private static int ResolveZIndex(int value, int? fallback, int defaultValue)
+    {
+        return value != 0 ? value : fallback ?? defaultValue;
     }
 
     private static bool IsVisible(string? value)
@@ -674,5 +825,83 @@ internal static class DiagramSceneMapper
 
         double normalized = value.Value > 1d ? value.Value / 100d : value.Value;
         return Math.Clamp(normalized, 0d, 1d);
+    }
+
+    private static bool LooksLikeDiagramNodeArray(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (HasAnyProperty(
+                item,
+                "x",
+                "y",
+                "width",
+                "height",
+                "templateKey",
+                "template_key",
+                "symbolAssetKey",
+                "symbol_asset_key"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool LooksLikeDiagramEdgeArray(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (HasAnyProperty(
+                item,
+                "from",
+                "to",
+                "pipeSegments",
+                "pipe_segments",
+                "strokeWidth",
+                "stroke_width",
+                "routeType",
+                "route_type"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasAnyProperty(JsonElement element, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            JsonElement? property = FindElement(element, name);
+            if (property is not null && property.Value.ValueKind != JsonValueKind.Null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
