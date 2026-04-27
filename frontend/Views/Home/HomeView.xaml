@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shell="clr-namespace:frontend.Views.Shell"
              mc:Ignorable="d"
              d:DesignHeight="900"
              d:DesignWidth="1280"
@@ -11,67 +12,8 @@
     <UserControl.Resources>
         <!--
             대시보드 전용 로컬 스타일.
-            추후 Styles/*.xaml 으로 이관할 후보지만, 기능 통합이 끝나기 전까진 화면 단위로 유지한다.
+            상단 헤더(브랜드/사용자 메뉴) 관련 스타일은 공유 컴포넌트(AppHeaderView) 로 이전됨.
         -->
-
-        <!-- 사용자 메뉴 토글 -->
-        <Style x:Key="UserMenuToggleStyle" TargetType="{x:Type ToggleButton}">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="6,4" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ToggleButton}">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- 사용자 메뉴 항목 버튼 -->
-        <Style x:Key="UserMenuItemButtonStyle" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Padding" Value="14,10" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Left"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <!-- 정렬 탭 버튼(선택 표시 포함) -->
         <Style x:Key="SortTabButtonStyle" TargetType="{x:Type Button}">
@@ -281,96 +223,9 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- =================== 헤더 바 =================== -->
-        <Border Grid.Row="0"
-                Background="{StaticResource WhiteBrush}"
-                BorderBrush="{StaticResource CardBorderBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="24,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 좌측: 작은 브랜드 라벨(사이드바 제거 후 가독성 보강) -->
-                <StackPanel Grid.Column="0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <Ellipse Width="18"
-                             Height="18"
-                             Stroke="{StaticResource SecondaryTextBrush}"
-                             StrokeThickness="1.5" />
-                    <TextBlock Margin="10,0,0,0"
-                               VerticalAlignment="Center"
-                               FontSize="13"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource PrimaryTextBrush}"
-                               Text="P2U — 프로젝트" />
-                </StackPanel>
-
-                <!-- 우측: 사용자 토글 + 드롭다운 팝업 -->
-                <Grid Grid.Column="1">
-                    <ToggleButton x:Name="UserMenuToggle"
-                                  Style="{StaticResource UserMenuToggleStyle}"
-                                  IsChecked="{Binding IsUserMenuOpen, Mode=TwoWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="28"
-                                    Height="28"
-                                    Background="{StaticResource AccentSoftBrush}"
-                                    CornerRadius="14">
-                                <TextBlock HorizontalAlignment="Center"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource AccentFillDarkBrush}"
-                                           Text="{Binding UserAvatarInitial}" />
-                            </Border>
-                            <TextBlock Margin="10,0,0,0"
-                                       VerticalAlignment="Center"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"
-                                       Text="{Binding UserDisplayName}" />
-                            <TextBlock Margin="6,1,0,0"
-                                       VerticalAlignment="Center"
-                                       FontSize="10"
-                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                       Text="▼" />
-                        </StackPanel>
-                    </ToggleButton>
-
-                    <Popup IsOpen="{Binding IsChecked, ElementName=UserMenuToggle, Mode=TwoWay}"
-                           StaysOpen="False"
-                           PlacementTarget="{Binding ElementName=UserMenuToggle}"
-                           Placement="Bottom"
-                           HorizontalOffset="0"
-                           VerticalOffset="6"
-                           AllowsTransparency="True"
-                           PopupAnimation="Fade">
-                        <Border Background="{StaticResource WhiteBrush}"
-                                BorderBrush="{StaticResource CardBorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8"
-                                MinWidth="160">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="12"
-                                                  ShadowDepth="2"
-                                                  Opacity="0.12"
-                                                  Color="Black" />
-                            </Border.Effect>
-                            <StackPanel Margin="6">
-                                <Button Content="내 정보 수정"
-                                        Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding EditProfileCommand}" />
-                                <Button Content="로그아웃"
-                                        Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding LogoutCommand}" />
-                            </StackPanel>
-                        </Border>
-                    </Popup>
-                </Grid>
-            </Grid>
-        </Border>
+        <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
+        <shell:AppHeaderView Grid.Row="0"
+                             DataContext="{Binding UserMenu}" />
 
         <!-- =================== 본문 =================== -->
         <ScrollViewer Grid.Row="1"

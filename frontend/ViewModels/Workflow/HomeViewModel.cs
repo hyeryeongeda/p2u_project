@@ -14,26 +14,24 @@ using frontend.Services.Api;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
 using frontend.State;
-using frontend.ViewModels.Auth;
+using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
 /// <summary>
 /// 메인 대시보드 ViewModel.
-/// 상단: 로그인 사용자 식별/메뉴(내 정보 수정, 로그아웃)
-/// 본문: 도면 목록 검색, 정렬(최신순/수정순/오래된순), 새 도면 UI 생성 진입
+/// 본문: 도면 목록 검색, 정렬(최신순/수정순/오래된순), 새 도면 UI 생성 진입.
+/// 상단 사용자 메뉴는 공유 헤더(<see cref="UserMenuContext"/>) 로 위임.
 /// 도면 데이터: <see cref="IDrawingListService"/> 가 제공(현재 mock).
 /// </summary>
 public class HomeViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
     private readonly IDrawingListService _drawingListService;
-    private readonly IAuthTokenProvider _authTokenProvider;
 
     private readonly ObservableCollection<DrawingListItem> _allItems = new();
     private string _searchText = string.Empty;
     private DrawingSortMode _sortMode = DrawingSortMode.Latest;
-    private bool _isUserMenuOpen;
     private bool _isLoading;
 
     public HomeViewModel(
@@ -45,7 +43,8 @@ public class HomeViewModel : ViewModelBase
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _drawingListService = drawingListService ?? throw new ArgumentNullException(nameof(drawingListService));
-        _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
+
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         DrawingsView = CollectionViewSource.GetDefaultView(_allItems);
         DrawingsView.Filter = FilterByText;
@@ -53,9 +52,6 @@ public class HomeViewModel : ViewModelBase
 
         NewDrawingCommand = new RelayCommand(StartNewDrawing);
         SearchCommand = new RelayCommand(() => DrawingsView.Refresh());
-        ToggleUserMenuCommand = new RelayCommand(() => IsUserMenuOpen = !IsUserMenuOpen);
-        EditProfileCommand = new RelayCommand(EditProfile);
-        LogoutCommand = new RelayCommand(Logout);
 
         SortLatestCommand = new RelayCommand(() => SortMode = DrawingSortMode.Latest);
         SortModifiedCommand = new RelayCommand(() => SortMode = DrawingSortMode.Modified);
@@ -65,6 +61,9 @@ public class HomeViewModel : ViewModelBase
 
         _ = LoadAsync();
     }
+
+    /// <summary>상단 헤더가 바인딩하는 사용자 메뉴 컨텍스트.</summary>
+    public UserMenuContext UserMenu { get; }
 
     /// <summary>도면 목록(필터/정렬 적용된 뷰).</summary>
     public ICollectionView DrawingsView { get; }
@@ -110,66 +109,6 @@ public class HomeViewModel : ViewModelBase
         private set => SetProperty(ref _isLoading, value);
     }
 
-    /// <summary>사용자 메뉴 펼침 상태(상단 우측 드롭다운).</summary>
-    public bool IsUserMenuOpen
-    {
-        get => _isUserMenuOpen;
-        set => SetProperty(ref _isUserMenuOpen, value);
-    }
-
-    /// <summary>
-    /// 상단 우측 표시용 사용자명.
-    /// 회원가입 시 저장된 이름(<see cref="AppSession.CurrentUserName"/>) 이 있으면 그것을 사용,
-    /// 없으면 이메일 로컬 파트로 fallback. 어느 쪽이든 끝에 "님" 을 붙인다.
-    /// </summary>
-    public string UserDisplayName
-    {
-        get
-        {
-            string? name = Session.CurrentUserName;
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return $"{name.Trim()}님";
-            }
-
-            string? identifier = Session.CurrentUserIdentifier;
-            if (string.IsNullOrWhiteSpace(identifier))
-            {
-                return "사용자";
-            }
-
-            int at = identifier.IndexOf('@');
-            string local = at > 0 ? identifier[..at] : identifier;
-            return $"{local}님";
-        }
-    }
-
-    /// <summary>
-    /// 아바타 원형에 표시할 한 글자.
-    /// 이름이 있으면 이름의 첫 글자(예: "싸피" → "싸"), 없으면 이메일 로컬파트의 첫 글자.
-    /// </summary>
-    public string UserAvatarInitial
-    {
-        get
-        {
-            string? name = Session.CurrentUserName;
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name.Trim()[..1];
-            }
-
-            string? identifier = Session.CurrentUserIdentifier;
-            if (string.IsNullOrWhiteSpace(identifier))
-            {
-                return "?";
-            }
-
-            int at = identifier.IndexOf('@');
-            string local = at > 0 ? identifier[..at] : identifier;
-            return local.Length > 0 ? local[..1].ToUpperInvariant() : "?";
-        }
-    }
-
     /// <summary>"X개 · 정렬" 형식의 카운트 라벨.</summary>
     public string ItemCountLabel
     {
@@ -182,9 +121,6 @@ public class HomeViewModel : ViewModelBase
 
     public ICommand NewDrawingCommand { get; }
     public ICommand SearchCommand { get; }
-    public ICommand ToggleUserMenuCommand { get; }
-    public ICommand EditProfileCommand { get; }
-    public ICommand LogoutCommand { get; }
 
     public ICommand SortLatestCommand { get; }
     public ICommand SortModifiedCommand { get; }
@@ -195,19 +131,8 @@ public class HomeViewModel : ViewModelBase
     public override void OnNavigatedTo()
     {
         Session.CurrentStep = WorkflowStep.Home;
-        // 사용자 식별자가 변경되었을 수 있으므로 표시명도 갱신.
-        OnPropertyChanged(nameof(UserDisplayName));
-        OnPropertyChanged(nameof(UserAvatarInitial));
-    }
-
-    protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(AppSession.CurrentUserIdentifier)
-            || e.PropertyName == nameof(AppSession.CurrentUserName))
-        {
-            OnPropertyChanged(nameof(UserDisplayName));
-            OnPropertyChanged(nameof(UserAvatarInitial));
-        }
+        // 사용자 식별자가 비동기로 갱신될 수 있으므로 표시 정보도 새로 고침.
+        UserMenu.Refresh();
     }
 
     private async Task LoadAsync()
@@ -298,28 +223,6 @@ public class HomeViewModel : ViewModelBase
         Session.CurrentStep = WorkflowStep.ResultReview;
 
         _navigationService.NavigateTo<ResultReviewViewModel>();
-    }
-
-    private void EditProfile()
-    {
-        // TODO: 내 정보 수정 화면(프로필 ViewModel) 구현 후 연결.
-        IsUserMenuOpen = false;
-        Session.StatusMessage = "내 정보 수정 화면은 추후 제공될 예정입니다.";
-    }
-
-    private void Logout()
-    {
-        IsUserMenuOpen = false;
-
-        // 토큰 / 세션 컨텍스트 정리 후 로그인 화면으로 이동.
-        _authTokenProvider.Clear();
-        Session.CurrentUserIdentifier = null;
-        Session.CurrentUserRole = null;
-        Session.CurrentUserName = null;
-        Session.ResetResults();
-        Session.SelectedDrawingFile = null;
-
-        _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }
 
     private static DrawingFile CreateDrawingFile(DrawingListItem item)

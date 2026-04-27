@@ -36,7 +36,8 @@
                       MinWidth="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="{StaticResource Space.10}" />
+                        <!-- Space.10(=10px). RowDefinition.Height 는 GridLength 라 StaticResource(Double) 가 자동 변환되지 않아 리터럴 사용. -->
+                        <RowDefinition Height="10" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -83,7 +84,8 @@
                       HorizontalAlignment="Stretch">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="{StaticResource Space.24}" />
+                        <!-- Space.24(=24px). 동일 사유로 리터럴 사용. -->
+                        <RowDefinition Height="24" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
@@ -151,7 +153,8 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="{StaticResource Space.16}" />
+                                <!-- Space.16(=16px). 동일 사유로 리터럴 사용. -->
+                                <RowDefinition Height="16" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
