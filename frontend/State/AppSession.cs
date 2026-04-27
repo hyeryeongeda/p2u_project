@@ -22,6 +22,7 @@ public class AppSession : ObservableObject
     private string? _currentUserIdentifier;
     private string? _currentUserRole;
     private string? _currentUserName;
+    private DrawingListItem? _currentDrawingItem;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -162,6 +163,16 @@ public class AppSession : ObservableObject
     {
         get => _currentUserName;
         set => SetProperty(ref _currentUserName, value);
+    }
+
+    /// <summary>
+    /// 대시보드에서 진입한 도면의 메타데이터(제목, 등록일/수정일 등).
+    /// 도면 상세 화면이 표시할 정보의 출처. 새 도면 업로드 플로우에서는 null.
+    /// </summary>
+    public DrawingListItem? CurrentDrawingItem
+    {
+        get => _currentDrawingItem;
+        set => SetProperty(ref _currentDrawingItem, value);
     }
 
     /// <summary>
