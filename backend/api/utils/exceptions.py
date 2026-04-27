@@ -87,6 +87,43 @@ class InvalidStatusTransition(APIException):
         super().__init__(message)
 
 
+# ---------- Department 도메인 ----------
+class DepartmentNameAlreadyExists(APIException):
+    status_code = 409
+    error_code = "DEPARTMENT_NAME_EXISTS"
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"department name '{name}' already exists")
+
+
+class DepartmentCodeAlreadyExists(APIException):
+    status_code = 409
+    error_code = "DEPARTMENT_CODE_EXISTS"
+
+    def __init__(self, code: str) -> None:
+        super().__init__(f"department code '{code}' already exists")
+
+
+class DepartmentHasUsers(APIException):
+    """부서를 참조하는 활성 사용자가 남아 있어 삭제 불가."""
+    status_code = 409
+    error_code = "DEPARTMENT_HAS_USERS"
+
+    def __init__(self, count: int) -> None:
+        super().__init__(
+            f"Department has {count} active user(s). "
+            "Reassign them before deleting."
+        )
+
+
+# ---------- Admin 도메인 ----------
+class AdminSelfActionForbidden(APIException):
+    """admin이 자기 자신에게 승인/거절/수정/삭제 등 권한 작업을 시도."""
+    status_code = 409
+    error_code = "ADMIN_SELF_ACTION_FORBIDDEN"
+    default_message = "Admin cannot perform this action on themselves"
+
+
 # ---------- 413 / 422 / 503 ----------
 class FileTooLarge(APIException):
     status_code = 413

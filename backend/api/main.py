@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,14 +9,22 @@ from sqlalchemy import select
 from config import settings
 from database import AsyncSessionLocal
 from ml.model_loader import model_loader
+from models.department import Department
 from models.user import User, UserRole, UserStatus
-from routers import admin_users, auth, drawings, health, users
+from routers import admin_users, auth, departments, drawings, health, users
 from utils.responses import register_exception_handlers
 from utils.security import hash_password
 
 
 async def _ensure_seed_admin() -> None:
-    """DB에 admin이 하나도 없으면 seed admin 생성."""
+    """DB에 admin이 하나도 없으면 seed admin + 기본 관리부서를 생성.
+
+    환경변수(SEED_ADMIN_*)로 덮어쓸 수 있으며, 기본값은
+      login_id : admin@test.com
+      password : admin
+      name     : 관리자
+      부서     : 관리부 (code=ADMIN)
+    """
     async with AsyncSessionLocal() as db:
         try:
             has_admin = await db.scalar(
@@ -27,12 +36,30 @@ async def _ensure_seed_admin() -> None:
             if has_admin:
                 return
 
+            # 1) 기본 관리부서 보장
+            dept = await db.scalar(
+                select(Department).where(
+                    Department.name == settings.SEED_ADMIN_DEPARTMENT_NAME
+                )
+            )
+            if dept is None:
+                dept = Department(
+                    name=settings.SEED_ADMIN_DEPARTMENT_NAME,
+                    code=settings.SEED_ADMIN_DEPARTMENT_CODE,
+                )
+                db.add(dept)
+                await db.flush()  # dept.id 확보
+
+            # 2) seed admin 생성 (시스템 시드라 약관 동의 시각도 기록)
             admin = User(
                 login_id=settings.SEED_ADMIN_LOGIN_ID,
                 employee_id=settings.SEED_ADMIN_EMPLOYEE_ID,
                 hashed_password=hash_password(settings.SEED_ADMIN_PASSWORD),
+                name=settings.SEED_ADMIN_NAME,
                 role=UserRole.ADMIN,
                 status=UserStatus.ACTIVE,
+                department_id=dept.id,
+                terms_agreed_at=datetime.now(timezone.utc),
             )
             db.add(admin)
             await db.commit()
@@ -83,5 +110,8 @@ API_PREFIX = "/api/v1"
 app.include_router(health.router, prefix=API_PREFIX, tags=["Health"])
 app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["Auth"])
 app.include_router(users.router, prefix=f"{API_PREFIX}/users", tags=["User"])
+app.include_router(
+    departments.router, prefix=f"{API_PREFIX}/departments", tags=["Department"]
+)
 app.include_router(admin_users.router, prefix=f"{API_PREFIX}/admin", tags=["Admin"])
 app.include_router(drawings.router, prefix=f"{API_PREFIX}/drawings", tags=["Drawing"])

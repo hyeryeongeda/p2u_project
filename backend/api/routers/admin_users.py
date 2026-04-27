@@ -7,7 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from dependencies.permissions import require_admin
 from models.user import User, UserStatus
-from schemas.user import AdminUserResponse, RejectRequest
+from schemas.user import (
+    AdminUserResponse,
+    AdminUserUpdateRequest,
+    RejectRequest,
+)
 from services import admin_service
 from utils.responses import ok
 
@@ -65,6 +69,24 @@ async def get_user(
 ):
     user = await admin_service.get_user(db, user_id)
     return ok(_to_admin_data(user))
+
+
+@router.patch("/users/{user_id}", summary="사용자 정보 수정 (이름/부서/역할)")
+async def update_user(
+    user_id: uuid.UUID,
+    payload: AdminUserUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    user = await admin_service.update_user(
+        db,
+        user_id,
+        admin,
+        name=payload.name,
+        department_id=payload.department_id,
+        role=payload.role,
+    )
+    return ok(_to_admin_data(user), message="User updated")
 
 
 @router.patch("/users/{user_id}/approve", summary="가입 승인")

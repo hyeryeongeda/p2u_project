@@ -7,6 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from models.user import UserRole, UserStatus
+from schemas.department import DepartmentBriefResponse
 
 
 # ---------- GET /users/me ----------
@@ -15,17 +16,21 @@ class MeResponse(BaseModel):
 
     id: uuid.UUID
     login_id: str | None
+    name: str | None = None
     role: UserRole
     employee_id: str | None
     status: UserStatus
+    department: DepartmentBriefResponse | None = None
+    terms_agreed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 
 
 # ---------- PATCH /users/me ----------
 class UserUpdateRequest(BaseModel):
-    """명세: password만 수정 가능. login_id/role/employee_id/status는 불가."""
-    password: str | None = None
+    """명세: password만 수정 가능. login_id/role/employee_id/status 는 불가."""
+    # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용
+    password: str | None = Field(default=None, min_length=8, max_length=128)
 
     @field_validator("password")
     @classmethod
@@ -42,6 +47,7 @@ class UserUpdateResponse(BaseModel):
 
     id: uuid.UUID
     login_id: str | None
+    name: str | None = None
     role: UserRole
     employee_id: str | None
     updated_at: datetime
@@ -53,9 +59,12 @@ class AdminUserResponse(BaseModel):
 
     id: uuid.UUID
     login_id: str | None
+    name: str | None = None
     role: UserRole
     employee_id: str | None
     status: UserStatus
+    department: DepartmentBriefResponse | None = None
+    terms_agreed_at: datetime | None = None
     approved_by: uuid.UUID | None = None
     approved_at: datetime | None = None
     rejected_by: uuid.UUID | None = None
@@ -68,3 +77,23 @@ class AdminUserResponse(BaseModel):
 
 class RejectRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
+
+
+# ---------- PATCH /admin/users/{id} ----------
+class AdminUserUpdateRequest(BaseModel):
+    """admin 이 사용자 정보를 수정 (이름/부서/역할).
+
+    모든 필드 옵션. password 는 admin 도 변경 불가 (사용자 본인이 /users/me 에서만).
+    """
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    department_id: uuid.UUID | None = None
+    role: UserRole | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name_strip(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        if not v.strip():
+            raise ValueError("must not be empty")
+        return v.strip()

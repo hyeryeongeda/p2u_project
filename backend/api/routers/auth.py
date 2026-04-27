@@ -10,7 +10,6 @@ from schemas.auth import (
     EmployeeIdCheckResponse,
     LoginIdCheckResponse,
     LoginRequest,
-    LoginResponse,
     SignupRequest,
     SignupResponse,
 )
@@ -26,21 +25,30 @@ async def check_login_id(
     login_id: EmailStr = Query(...),
     db: AsyncSession = Depends(get_db),
 ):
-    taken = await auth_service.is_login_id_taken(db, login_id)
+    normalized = login_id.lower()
+    taken = await auth_service.is_login_id_taken(db, normalized)
     return ok(
-        LoginIdCheckResponse(login_id=login_id, available=not taken).model_dump()
+        LoginIdCheckResponse(login_id=normalized, available=not taken).model_dump()
     )
 
 
 @router.get("/check/employee-id", summary="employee_id 중복 확인")
 async def check_employee_id(
-    employee_id: str = Query(..., min_length=1),
+    employee_id: str = Query(..., min_length=1, max_length=100),
     db: AsyncSession = Depends(get_db),
 ):
-    taken = await auth_service.is_employee_id_taken(db, employee_id)
+    normalized = employee_id.strip()
+    if not normalized.startswith("EMP-"):
+        return ok(
+            EmployeeIdCheckResponse(
+                employee_id=normalized, available=False
+            ).model_dump(),
+            message="employee_id must start with 'EMP-'",
+        )
+    taken = await auth_service.is_employee_id_taken(db, normalized)
     return ok(
         EmployeeIdCheckResponse(
-            employee_id=employee_id, available=not taken
+            employee_id=normalized, available=not taken
         ).model_dump()
     )
 
@@ -62,12 +70,21 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
     token = await create_access_token(
         str(user.id), extra={"role": user.role.value}
     )
+    department = None
+    if user.department is not None:
+        department = {
+            "id": str(user.department.id),
+            "name": user.department.name,
+            "code": user.department.code,
+        }
     data = {
         "user_id": str(user.id),
         "login_id": user.login_id,
+        "name": user.name,
         "role": user.role.value,
         "employee_id": user.employee_id,
         "status": user.status.value,
+        "department": department,
         "access_token": token,
         "token_type": "bearer",
     }

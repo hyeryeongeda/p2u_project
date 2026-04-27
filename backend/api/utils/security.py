@@ -68,8 +68,13 @@ def hash_password(plain: str) -> str:
     return _ph.hash(plain)
 
 
-def verify_password(plain: str, hashed: str) -> bool:
-    """평문과 해시 비교. 일치하면 True, 아니면 False."""
+def verify_password(plain: str, hashed: str | None) -> bool:
+    """평문과 해시 비교. 일치하면 True, 아니면 False.
+
+    DELETED 사용자 등에서 hashed_password 가 NULL 일 수 있으므로 None 안전 처리.
+    """
+    if not hashed or not plain:
+        return False
     try:
         _ph.verify(hashed, plain)
         return True
@@ -77,4 +82,19 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
     except Exception:
         # 해시 포맷이 완전히 망가진 경우 등 방어적으로
+        return False
+
+
+def password_needs_rehash(hashed: str | None) -> bool:
+    """저장된 해시가 현재 argon2 파라미터와 다른 경우 True.
+
+    파라미터(메모리/시간 비용)가 향후 강화되었을 때 다음 로그인 시점에
+    재해싱하기 위한 용도. 호출자가 True 면 verify_password 성공 후
+    hash_password 로 다시 저장하면 된다.
+    """
+    if not hashed:
+        return False
+    try:
+        return _ph.check_needs_rehash(hashed)
+    except Exception:
         return False
