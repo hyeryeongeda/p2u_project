@@ -3,85 +3,498 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shell="clr-namespace:frontend.Views.Shell"
              mc:Ignorable="d"
-             d:DesignHeight="720"
-             d:DesignWidth="1280">
+             d:DesignHeight="900"
+             d:DesignWidth="1280"
+             Background="{StaticResource ContentSurfaceBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <!-- 브레드크럼 링크 버튼: 텍스트 링크 외형 -->
+        <Style x:Key="BreadcrumbLinkButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border Background="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              TextBlock.Foreground="{TemplateBinding Foreground}"
+                                              TextBlock.FontSize="{TemplateBinding FontSize}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 둥근 사각형 + 테두리 — 카드 외형 -->
+        <Style x:Key="DetailCardBorderStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
+        <!-- 작은 outline 버튼(이름 수정 등) -->
+        <Style x:Key="SecondaryOutlineButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 줌 툴바 아이콘 버튼 -->
+        <Style x:Key="ZoomToolButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+
+        <!-- 우상단 내보내기(다운로드) 버튼 -->
+        <Style x:Key="ExportButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+        </Style>
+
+        <!-- TextBox(이름 수정 모드) -->
+        <Style x:Key="InlineTitleEditTextBoxStyle" TargetType="{x:Type TextBox}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Padding="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
+            <!-- 상단 공유 헤더 -->
             <RowDefinition Height="Auto" />
+            <!-- 본문 -->
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0"
-              Margin="0,0,0,12">
-            <ContentControl Content="{Binding DiagramRenderer}"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch">
-                <ContentControl.Style>
-                    <Style TargetType="ContentControl">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ContentControl.Style>
-            </ContentControl>
+        <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
+        <shell:AppHeaderView Grid.Row="0"
+                             DataContext="{Binding UserMenu}" />
 
-            <Border Background="#F5F8FB"
-                    BorderBrush="#D7E0EA"
-                    BorderThickness="1"
-                    CornerRadius="18"
-                    Padding="28">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Visibility" Value="Visible" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
+        <!-- =================== 본문 =================== -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="32,20,32,32">
+            <StackPanel MaxWidth="1240"
+                        HorizontalAlignment="Stretch">
 
-                <StackPanel VerticalAlignment="Center"
-                            HorizontalAlignment="Center"
-                            MaxWidth="420">
-                    <TextBlock Text="Generated diagram is not available."
-                               FontSize="20"
+                <!-- =================== 브레드크럼 =================== -->
+                <Border Background="{StaticResource WhiteBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="0,0,0,12">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource BreadcrumbLinkButtonStyle}"
+                                Content="대시보드"
+                                Command="{Binding GoToDashboardCommand}" />
+                        <TextBlock Margin="8,0,8,0"
+                                   FontSize="13"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Text="›" />
+                        <TextBlock FontSize="13"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   FontWeight="SemiBold"
+                                   Text="{Binding DrawingTitle}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- =================== 도면 메타 카드 =================== -->
+                <Border Margin="0,16,0,0"
+                        Padding="20,18"
+                        Style="{StaticResource DetailCardBorderStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 썸네일 자리(현재는 빈 박스) -->
+                        <Border Grid.Column="0"
+                                Width="92"
+                                Height="64"
+                                BorderBrush="{StaticResource SecondaryTextBrush}"
+                                BorderThickness="1.2"
+                                Background="{StaticResource WhiteBrush}"
+                                VerticalAlignment="Center" />
+
+                        <!-- 제목 + 메타데이터 -->
+                        <StackPanel Grid.Column="1"
+                                    Margin="20,0,16,0"
+                                    VerticalAlignment="Center">
+                            <!-- 표시 모드(기본): 제목 텍스트 + 이름 수정 버튼 -->
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="22"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                           Text="{Binding DrawingTitle}" />
+                                <Button Margin="12,0,0,0"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding StartEditTitleCommand}"
+                                        ToolTip="이름 수정">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE70F;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   Text="이름 수정"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- 편집 모드: TextBox + 확인/취소 -->
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBox Width="320"
+                                         Style="{StaticResource InlineTitleEditTextBoxStyle}"
+                                         Text="{Binding EditedTitle, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Margin="8,0,0,0"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding ConfirmEditTitleCommand}"
+                                        Content="확인" />
+                                <Button Margin="8,0,0,0"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding CancelEditTitleCommand}"
+                                        Content="취소" />
+                            </StackPanel>
+
+                            <!-- 메타데이터 -->
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,8,0,0">
+                                <TextBlock FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="업로드" />
+                                <TextBlock Margin="6,0,0,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding DisplayUploadDate}" />
+
+                                <TextBlock Margin="14,0,14,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="·" />
+
+                                <TextBlock FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="수정" />
+                                <TextBlock Margin="6,0,0,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding DisplayModifiedDate}" />
+
+                                <TextBlock Margin="14,0,14,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="·" />
+
+                                <TextBlock FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="파일" />
+                                <TextBlock Margin="6,0,0,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding DisplayFileName}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- 내보내기 버튼 -->
+                        <Button Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource ExportButtonStyle}"
+                                Command="{Binding ExportCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE896;"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="14"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Margin="8,0,0,0"
+                                           Text="내보내기"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- =================== 줌 툴바 =================== -->
+                <StackPanel Margin="0,16,0,8"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right">
+                    <Button Style="{StaticResource ZoomToolButtonStyle}"
+                            Command="{Binding ResetZoomCommand}"
+                            ToolTip="기본 배율(100%)">
+                        <TextBlock Text="&#xE72C;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <Button Style="{StaticResource ZoomToolButtonStyle}"
+                            Command="{Binding ZoomInCommand}"
+                            ToolTip="확대">
+                        <TextBlock Text="&#xE710;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <Button Style="{StaticResource ZoomToolButtonStyle}"
+                            Command="{Binding ZoomOutCommand}"
+                            ToolTip="축소">
+                        <TextBlock Text="&#xE738;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <TextBlock VerticalAlignment="Center"
+                               Margin="4,0,0,0"
+                               MinWidth="48"
+                               TextAlignment="Right"
+                               FontSize="13"
                                FontWeight="SemiBold"
-                               Foreground="#132238"
-                               TextAlignment="Center" />
-                    <TextBlock Margin="0,12,0,0"
-                               Text="{Binding VisualizationHint}"
-                               FontSize="14"
-                               Foreground="#55697E"
-                               TextAlignment="Center"
-                               TextWrapping="Wrap" />
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="{Binding ZoomLevelLabel}" />
                 </StackPanel>
-            </Border>
-        </Grid>
 
-        <WrapPanel Grid.Row="1"
-                   HorizontalAlignment="Right">
-            <Button Width="140"
-                    Margin="0,0,12,0"
-                    Padding="14,10"
-                    Background="#1E7A5A"
-                    BorderThickness="0"
-                    Command="{Binding NavigateToSaveCommand}"
-                    Content="Next Step"
-                    Cursor="Hand"
-                    Foreground="White" />
-            <Button Width="120"
-                    Padding="14,10"
-                    Background="#ADB8C3"
-                    BorderThickness="0"
-                    Command="{Binding BackCommand}"
-                    Content="Back"
-                    Cursor="Hand"
-                    Foreground="#1A2C3C" />
-        </WrapPanel>
+                <!-- =================== 다이어그램 카드 =================== -->
+                <Border Style="{StaticResource DetailCardBorderStyle}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 다이어그램 헤더: ● 제목 [AUTO] · 우측 업데이트 시각 -->
+                        <Border Grid.Row="0"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                Padding="20,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <Ellipse Width="10"
+                                             Height="10"
+                                             Fill="{StaticResource AccentFillBrush}"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock Margin="10,0,0,0"
+                                               VerticalAlignment="Center"
+                                               FontSize="16"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding DiagramHeadline}" />
+                                    <Border Margin="12,0,0,0"
+                                            Padding="10,4"
+                                            CornerRadius="999"
+                                            Background="{StaticResource NavyActionBrush}"
+                                            VerticalAlignment="Center">
+                                        <TextBlock FontSize="11"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource WhiteBrush}"
+                                                   Text="AUTO" />
+                                    </Border>
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="{Binding DiagramUpdatedLabel}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 다이어그램 캔버스: ZoomLevel 을 LayoutTransform 으로 적용 -->
+                        <ScrollViewer Grid.Row="1"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      Padding="20,20"
+                                      MinHeight="420">
+                            <Grid>
+                                <ContentControl Content="{Binding DiagramRenderer}"
+                                                HorizontalContentAlignment="Stretch"
+                                                VerticalContentAlignment="Stretch">
+                                    <ContentControl.LayoutTransform>
+                                        <ScaleTransform ScaleX="{Binding ZoomLevel}"
+                                                        ScaleY="{Binding ZoomLevel}" />
+                                    </ContentControl.LayoutTransform>
+                                    <ContentControl.Style>
+                                        <Style TargetType="ContentControl">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+
+                                <!-- 다이어그램이 없을 때 안내 -->
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            MaxWidth="420">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDiagramRenderer}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock TextAlignment="Center"
+                                               FontSize="16"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="다이어그램을 표시할 수 없습니다." />
+                                    <TextBlock Margin="0,8,0,0"
+                                               TextAlignment="Center"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Text="분석 결과가 비어 있거나 자동 렌더러가 준비되지 않았습니다." />
+                                </StackPanel>
+                            </Grid>
+                        </ScrollViewer>
+
+                        <!-- 레전드 -->
+                        <Border Grid.Row="2"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="0,1,0,0"
+                                Padding="20,12">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="Legend:" />
+
+                                <!-- 활성 경로(실선) -->
+                                <Line Margin="14,0,6,0"
+                                      X1="0" Y1="0"
+                                      X2="20" Y2="0"
+                                      Stroke="{StaticResource AccentFillBrush}"
+                                      StrokeThickness="2"
+                                      VerticalAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="활성 경로" />
+
+                                <!-- 선택적 경로(점선) -->
+                                <Line Margin="18,0,6,0"
+                                      X1="0" Y1="0"
+                                      X2="20" Y2="0"
+                                      Stroke="{StaticResource AccentFillBrush}"
+                                      StrokeThickness="2"
+                                      StrokeDashArray="3 2"
+                                      VerticalAlignment="Center" />
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="선택적 경로" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

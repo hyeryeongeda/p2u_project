@@ -210,6 +210,9 @@ public class HomeViewModel : ViewModelBase
         // 추후 백엔드 도면 상세 API 연동 시 교체.
         DrawingFile drawingFile = CreateDrawingFile(item);
 
+        // 상세 화면이 표시할 메타데이터(제목/등록일/수정일/파일명) 출처로 세션에 저장.
+        Session.CurrentDrawingItem = item;
+
         Session.SelectedDrawingFile = drawingFile;
         Session.ResetResults();
         Session.AnalysisProgress = 100;

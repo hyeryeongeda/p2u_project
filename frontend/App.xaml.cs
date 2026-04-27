@@ -50,7 +50,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider));
