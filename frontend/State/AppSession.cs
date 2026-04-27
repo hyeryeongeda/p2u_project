@@ -21,6 +21,7 @@ public class AppSession : ObservableObject
     private bool _autoOpenResultWhenReady = true;
     private string? _currentUserIdentifier;
     private string? _currentUserRole;
+    private string? _currentUserName;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -151,6 +152,16 @@ public class AppSession : ObservableObject
     {
         get => _currentUserRole;
         set => SetProperty(ref _currentUserRole, value);
+    }
+
+    /// <summary>
+    /// 현재 로그인한 사용자의 표시 이름(회원가입 시 입력한 '성함').
+    /// 로그인 성공 후 /users/me 응답으로 채워지며, 없으면 호출 측이 이메일 로컬파트로 fallback 한다.
+    /// </summary>
+    public string? CurrentUserName
+    {
+        get => _currentUserName;
+        set => SetProperty(ref _currentUserName, value);
     }
 
     /// <summary>

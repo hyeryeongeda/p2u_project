@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using frontend.Models;
+
+namespace frontend.Services.Drawings;
+
+/// <summary>
+/// Assets/MockScenes/ 의 4개 JSON 파일을 도면 목록으로 노출하는 mock 구현.
+/// 정렬 기능을 시연할 수 있도록 등록/수정 일자는 각 파일별로 다르게 부여한다.
+/// </summary>
+public sealed class MockDrawingListService : IDrawingListService
+{
+    /// <summary>
+    /// 각 mock scene 파일에 대응하는 도면 메타데이터.
+    /// 등록일/수정일은 정렬 기능 시연을 위해 의도적으로 분산된 값으로 지정.
+    /// </summary>
+    private static readonly DrawingListItem[] s_seed =
+    {
+        new()
+        {
+            Id = "DR-2026-001",
+            Title = "Plant Distribution (High Density)",
+            SceneFileName = "plant-distribution-high-density-scene",
+            CreatedAt = new DateTime(2026, 4, 24),
+            ModifiedAt = new DateTime(2026, 4, 25)
+        },
+        new()
+        {
+            Id = "DR-2026-002",
+            Title = "Branch Manifold (Mid)",
+            SceneFileName = "branch-manifold-mid-scene",
+            CreatedAt = new DateTime(2026, 4, 18),
+            ModifiedAt = new DateTime(2026, 4, 22)
+        },
+        new()
+        {
+            Id = "DR-2026-003",
+            Title = "Asset Fallback Scene",
+            SceneFileName = "asset-fallback-scene",
+            CreatedAt = new DateTime(2026, 4, 10),
+            ModifiedAt = new DateTime(2026, 4, 23)
+        },
+        new()
+        {
+            Id = "DR-2026-004",
+            Title = "Response Layout Showcase",
+            SceneFileName = "response-layout-showcase",
+            CreatedAt = new DateTime(2026, 3, 28),
+            ModifiedAt = new DateTime(2026, 4, 5)
+        }
+    };
+
+    public Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // 실제 mock JSON 파일이 출력 디렉터리에 함께 배포되어 있는 항목만 반환.
+        // (배포 누락된 항목은 목록에서 제외하여 클릭 시 깨지지 않도록 한다.)
+        string sceneDir = Path.Combine(AppContext.BaseDirectory, "Assets", "MockScenes");
+
+        IReadOnlyList<DrawingListItem> items = s_seed
+            .Where(item => Directory.Exists(sceneDir)
+                && File.Exists(Path.Combine(sceneDir, item.SceneFileName + ".json")))
+            .ToArray();
+
+        // 출력 디렉터리에 mock 파일을 못 찾는 환경(예: 단위 테스트)에서도
+        // 화면이 비지 않도록 fallback 으로 seed 자체를 돌려준다.
+        if (items.Count == 0)
+        {
+            items = s_seed;
+        }
+
+        return Task.FromResult(items);
+    }
+}

@@ -5,117 +5,608 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DesignHeight="900"
-             d:DesignWidth="1280">
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="{StaticResource Space.PagePadding.Home}"
-              MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="32" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="24" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+             d:DesignWidth="1280"
+             Background="{StaticResource ContentSurfaceBrush}">
 
-            <Grid Grid.Row="0"
-                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
-                  HorizontalAlignment="Center">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+    <UserControl.Resources>
+        <!--
+            대시보드 전용 로컬 스타일.
+            추후 Styles/*.xaml 으로 이관할 후보지만, 기능 통합이 끝나기 전까진 화면 단위로 유지한다.
+        -->
 
-                <TextBlock Grid.Row="0"
-                           Style="{StaticResource DashboardHeaderTextStyle}"
-                           Text="{Binding Title}" />
-                <TextBlock Grid.Row="1"
-                           Style="{StaticResource DashboardDescriptionTextStyle}"
-                           Text="{Binding Description}" />
+        <!-- 사용자 메뉴 토글 -->
+        <Style x:Key="UserMenuToggleStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 사용자 메뉴 항목 버튼 -->
+        <Style x:Key="UserMenuItemButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 정렬 탭 버튼(선택 표시 포함) -->
+        <Style x:Key="SortTabButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 선택된 정렬 탭(파란 배경) -->
+        <Style x:Key="SortTabButtonSelectedStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- 도면 행 "상세" 버튼 -->
+        <Style x:Key="DetailButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 새 도면 UI 생성 버튼(딥 네이비) -->
+        <Style x:Key="PrimaryDarkActionButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="18,10" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            검색 텍스트박스.
+            인증 화면의 AuthTextBoxStyle 과 동일하게 PART_ContentHost 의 Padding(=TextBox.Padding) 으로
+            텍스트 인셋을 적용해야 caret 의 시작점이 의도한 좌표에 정확히 그려진다.
+            (Margin 으로 인셋을 주면 한글 환경에서 caret 위치가 ScrollViewer 의 Margin 외부로 밀려보이는
+            현상이 발생함.)
+
+            placeholder 는 ControlTemplate 안에 같이 포함시키고, ScrollViewer 와 동일한 Padding 인셋을
+            공유하도록 Border 의 Padding 으로 통일 → caret/placeholder 둘 다 같은 좌표 기준을 쓴다.
+        -->
+        <Style x:Key="SearchTextBoxStyle" TargetType="{x:Type TextBox}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="36,10,80,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="IBeam" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <Grid>
+                                <!-- 실제 텍스트 영역: Padding 으로 caret 좌측 인셋 적용 -->
+                                <ScrollViewer x:Name="PART_ContentHost"
+                                              Padding="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center"
+                                              Background="Transparent"
+                                              Focusable="False"
+                                              HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="Hidden" />
+
+                                <!-- placeholder: 같은 Padding 을 inset 으로 공유 → caret 시작점과 일치 -->
+                                <TextBlock x:Name="PlaceholderText"
+                                           Margin="{TemplateBinding Padding}"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False"
+                                           Visibility="Collapsed"
+                                           FontSize="{TemplateBinding FontSize}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="도면 이름으로 검색..." />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="PlaceholderText" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 검색 버튼 -->
+        <Style x:Key="SearchButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="Padding" Value="20,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- 상단 헤더 바: 좌측 타이틀, 우측 사용자 메뉴 -->
+            <RowDefinition Height="Auto" />
+            <!-- 본문 -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- =================== 헤더 바 =================== -->
+        <Border Grid.Row="0"
+                Background="{StaticResource WhiteBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- 좌측: 작은 브랜드 라벨(사이드바 제거 후 가독성 보강) -->
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Ellipse Width="18"
+                             Height="18"
+                             Stroke="{StaticResource SecondaryTextBrush}"
+                             StrokeThickness="1.5" />
+                    <TextBlock Margin="10,0,0,0"
+                               VerticalAlignment="Center"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="P2U — 프로젝트" />
+                </StackPanel>
+
+                <!-- 우측: 사용자 토글 + 드롭다운 팝업 -->
+                <Grid Grid.Column="1">
+                    <ToggleButton x:Name="UserMenuToggle"
+                                  Style="{StaticResource UserMenuToggleStyle}"
+                                  IsChecked="{Binding IsUserMenuOpen, Mode=TwoWay}">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="28"
+                                    Height="28"
+                                    Background="{StaticResource AccentSoftBrush}"
+                                    CornerRadius="14">
+                                <TextBlock HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AccentFillDarkBrush}"
+                                           Text="{Binding UserAvatarInitial}" />
+                            </Border>
+                            <TextBlock Margin="10,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding UserDisplayName}" />
+                            <TextBlock Margin="6,1,0,0"
+                                       VerticalAlignment="Center"
+                                       FontSize="10"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="▼" />
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Popup IsOpen="{Binding IsChecked, ElementName=UserMenuToggle, Mode=TwoWay}"
+                           StaysOpen="False"
+                           PlacementTarget="{Binding ElementName=UserMenuToggle}"
+                           Placement="Bottom"
+                           HorizontalOffset="0"
+                           VerticalOffset="6"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade">
+                        <Border Background="{StaticResource WhiteBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                MinWidth="160">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="12"
+                                                  ShadowDepth="2"
+                                                  Opacity="0.12"
+                                                  Color="Black" />
+                            </Border.Effect>
+                            <StackPanel Margin="6">
+                                <Button Content="내 정보 수정"
+                                        Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding EditProfileCommand}" />
+                                <Button Content="로그아웃"
+                                        Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding LogoutCommand}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
             </Grid>
+        </Border>
 
-            <Grid Grid.Row="2"
-                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
-                  HorizontalAlignment="Center">
-                <ItemsControl HorizontalAlignment="Center"
-                              ItemsSource="{Binding Projects}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+        <!-- =================== 본문 =================== -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="32,24,32,32">
+            <StackPanel MaxWidth="1080"
+                        HorizontalAlignment="Stretch">
 
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Command="{Binding OpenCommand}"
-                                    Style="{StaticResource ProjectCardButtonStyle}">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="164" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
+                <!-- 도면 목록 타이틀 + 새 도면 UI 생성 버튼 -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="도면 목록"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource PrimaryDarkActionButtonStyle}"
+                            Command="{Binding NewDrawingCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="+"
+                                       FontSize="16"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,-2,8,0" />
+                            <TextBlock Text="새 도면 UI 생성"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
 
-                                    <Border Grid.Row="0"
-                                            Style="{StaticResource ProjectThumbnailBorderStyle}">
-                                        <StackPanel HorizontalAlignment="Center"
-                                                    VerticalAlignment="Center">
-                                            <TextBlock HorizontalAlignment="Center"
-                                                       Style="{StaticResource ProjectThumbnailTextStyle}"
-                                                       Text="{Binding ProjectId}" />
-                                            <TextBlock Margin="{StaticResource Space.Margin.Stack.10}"
-                                                       HorizontalAlignment="Center"
-                                                       Style="{StaticResource SectionTitleTextStyle}"
-                                                       Text="{Binding ThumbnailText}" />
-                                            <TextBlock Margin="{StaticResource Space.Margin.Stack.8}"
-                                                       HorizontalAlignment="Center"
-                                                       Style="{StaticResource SmallSoftTextStyle}"
-                                                       Text="{Binding TargetViewName}" />
-                                        </StackPanel>
-                                    </Border>
+                <!-- 검색 바 -->
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                                    <StackPanel Grid.Row="1"
-                                                Margin="{StaticResource Space.Margin.ProjectCardContent}">
-                                        <TextBlock Style="{StaticResource ProjectCardTitleTextStyle}"
-                                                   Text="{Binding Title}" />
-                                        <TextBlock Margin="{StaticResource Space.Margin.Stack.12}"
-                                                   Style="{StaticResource BodyTextStyle}"
-                                                   Text="{Binding SupportingText}" />
-                                        <TextBlock Margin="{StaticResource Space.Margin.Stack.14}"
-                                                   Style="{StaticResource SmallSoftTextStyle}"
-                                                   Text="{Binding ProgressLabel}" />
-                                        <Border Margin="{StaticResource Space.Margin.Stack.20}"
-                                                Background="{Binding StatusBackground}"
-                                                CornerRadius="999"
-                                                HorizontalAlignment="Left"
-                                                Padding="{StaticResource Space.Padding.StatusBadge}">
-                                            <TextBlock Foreground="{Binding StatusForeground}"
-                                                       Style="{StaticResource StatusBadgeTextStyle}"
-                                                       Text="{Binding StatusLabel}" />
-                                        </Border>
-                                    </StackPanel>
-                                </Grid>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
+                    <Grid Grid.Column="0">
+                        <!--
+                            placeholder 는 SearchTextBoxStyle 의 ControlTemplate 안에 포함되어 있어
+                            텍스트 영역과 동일한 좌표 기준을 공유한다(클릭 후 커서 위치와 정확히 일치).
+                        -->
+                        <TextBox x:Name="SearchTextBox"
+                                 Style="{StaticResource SearchTextBoxStyle}"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
 
-            <Grid Grid.Row="4"
-                  MaxWidth="{StaticResource Layout.MaxWidth.HomePage}"
-                  HorizontalAlignment="Center">
-                <Button Command="{Binding StartNewWorkCommand}"
-                        Style="{StaticResource ProjectAddCardButtonStyle}">
-                    <StackPanel>
-                        <TextBlock HorizontalAlignment="Center"
-                                   FontSize="42"
-                                   Foreground="{StaticResource MutedTextBrush}"
-                                   Text="+" />
-                        <TextBlock Margin="{StaticResource Space.Margin.AddProjectCardLabel}"
-                                   Style="{StaticResource AddProjectCardTextStyle}"
-                                   Text="New Project" />
+                        <!-- 좌측 돋보기 아이콘(텍스트박스의 좌측 패딩 영역에 오버레이) -->
+                        <TextBlock Margin="14,0,0,0"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   IsHitTestVisible="False"
+                                   Text="&#xE721;" />
+
+                        <!-- Ctrl K 키 힌트(텍스트박스의 우측 패딩 영역에 오버레이) -->
+                        <Border HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,0,12,0"
+                                Background="{StaticResource SoftSurfaceBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                IsHitTestVisible="False"
+                                Padding="6,2">
+                            <TextBlock FontSize="11"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="Ctrl K" />
+                        </Border>
+                    </Grid>
+
+                    <Button Grid.Column="1"
+                            Style="{StaticResource SearchButtonStyle}"
+                            Command="{Binding SearchCommand}"
+                            Content="검색" />
+                </Grid>
+
+                <!-- 카운트 + 정렬 탭 -->
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0"
+                               VerticalAlignment="Center"
+                               FontSize="13"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               Text="{Binding ItemCountLabel}"
+                               Margin="0,0,12,0" />
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Button Content="최신순"
+                                Command="{Binding SortLatestCommand}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLatestSort}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <Button Content="수정순"
+                                Command="{Binding SortModifiedCommand}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsModifiedSort}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <Button Content="오래된순"
+                                Command="{Binding SortOldestCommand}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOldestSort}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </StackPanel>
-                </Button>
-            </Grid>
-        </Grid>
-    </ScrollViewer>
+                </Grid>
+
+                <!-- 도면 리스트 -->
+                <Border Margin="0,12,0,0"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        Background="{StaticResource WhiteBrush}"
+                        CornerRadius="8">
+                    <ItemsControl ItemsSource="{Binding DrawingsView}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{StaticResource CardBorderBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="20,18">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- 썸네일 자리(현재는 빈 박스) -->
+                                        <Border Grid.Column="0"
+                                                Width="92"
+                                                Height="64"
+                                                BorderBrush="{StaticResource SecondaryTextBrush}"
+                                                BorderThickness="1.2"
+                                                Background="{StaticResource WhiteBrush}" />
+
+                                        <!-- 제목 + 일자 -->
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="20,0,16,0"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock FontSize="16"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding Title}" />
+                                            <TextBlock Margin="0,6,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       Text="{Binding DisplayCreatedDate}" />
+                                        </StackPanel>
+
+                                        <!-- 상세 버튼 -->
+                                        <Button Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource DetailButtonStyle}"
+                                                Command="{Binding DataContext.OpenDrawingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="상세" />
+                                                <TextBlock Margin="6,0,0,0"
+                                                           Text="›"
+                                                           Foreground="{StaticResource SecondaryTextBrush}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- 빈 상태 안내 -->
+                <Border Margin="0,12,0,0"
+                        Padding="32"
+                        Background="{StaticResource WhiteBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ItemCountLabel}" Value="0개 · 정렬">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center"
+                               FontSize="13"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               Text="조건에 맞는 도면이 없습니다." />
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

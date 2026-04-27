@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Api;
+using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
 using frontend.State;
 using frontend.ViewModels.Workflow;
@@ -29,6 +30,7 @@ public class LoginViewModel : ViewModelBase
     // 서버 API 를 호출하지 않고, 아래 값과 정확히 일치하면 즉시 로그인 성공 처리한다.
     private const string DevLocalUserId = "ssafy306@ssafy.com";
     private const string DevLocalPassword = "1234";
+    private const string DevLocalUserName = "싸피";
 
     private readonly INavigationService _navigationService;
     private readonly AuthApiService _authApiService;
@@ -138,6 +140,7 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken("dev-local-token");
 
                 Session.CurrentUserIdentifier = identifier;
+                Session.CurrentUserName = DevLocalUserName;
                 Password = string.Empty;
 
                 _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
@@ -160,8 +163,25 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken(accessToken);
             }
 
-            // 세션 컨텍스트에 최소 식별자 기록. role 은 /users/me 로 추후 보강 가능.
+            // 세션 컨텍스트에 최소 식별자 기록.
             Session.CurrentUserIdentifier = identifier;
+
+            // 회원가입 시 저장된 이름을 가져오기 위해 /users/me 호출.
+            // 실패하더라도 로그인 자체는 성공한 상태이므로 dashboard 진입은 막지 않는다.
+            try
+            {
+                UserMeResponseDto me = await _authApiService.GetCurrentUserAsync(cts.Token);
+                Session.CurrentUserName = me.Name;
+                if (!string.IsNullOrWhiteSpace(me.Role))
+                {
+                    Session.CurrentUserRole = me.Role;
+                }
+            }
+            catch (Exception)
+            {
+                // 사용자 정보 조회 실패는 조용히 무시 — 대시보드에서 이메일 로컬파트로 fallback.
+                Session.CurrentUserName = null;
+            }
 
             // 시크릿은 메모리에서 제거.
             Password = string.Empty;

@@ -11,7 +11,11 @@
     <!-- Converter instances shared across auth views -->
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
-    <!-- ===================== TextBox ===================== -->
+    <!-- ===================== TextBox =====================
+         placeholder 는 TextBox.Tag 로 전달받아 ControlTemplate 안에서 직접 그린다.
+         (외부 TextBlock 으로 띄우면 Border 의 BorderThickness 만큼 caret 과 X 좌표가 어긋나는 이슈 발생.)
+         사용 예시: <TextBox Style="{StaticResource AuthTextBoxStyle}" Tag="name@company.com" ... />
+    -->
     <Style x:Key="AuthTextBoxStyle" TargetType="{x:Type TextBox}">
         <Setter Property="Background" Value="{StaticResource AuthFieldBackgroundBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AuthFieldTextBrush}" />
@@ -31,15 +35,34 @@
                             CornerRadius="8"
                             BorderBrush="Transparent"
                             BorderThickness="1">
-                        <ScrollViewer x:Name="PART_ContentHost"
-                                      Padding="{TemplateBinding Padding}"
-                                      VerticalAlignment="Center"
-                                      Background="Transparent"
-                                      Focusable="False"
-                                      HorizontalScrollBarVisibility="Hidden"
-                                      VerticalScrollBarVisibility="Hidden" />
+                        <Grid>
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Padding="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          Background="Transparent"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden" />
+
+                            <!--
+                                placeholder: ScrollViewer 와 같은 Border 내부 Grid 에 위치시키고
+                                Margin = TextBox.Padding 으로 동일한 좌측 인셋을 공유 →
+                                Border 두께가 caret 좌표에만 영향을 주던 비대칭이 사라져 placeholder 시작점이 caret 시작점과 정렬된다.
+                            -->
+                            <TextBlock x:Name="PlaceholderText"
+                                       Margin="{TemplateBinding Padding}"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"
+                                       Visibility="Collapsed"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       Foreground="{StaticResource AuthPlaceholderBrush}"
+                                       Text="{TemplateBinding Tag}" />
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="PlaceholderText" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="FieldBorder" Property="Background" Value="{StaticResource AuthFieldBackgroundHoverBrush}" />
                         </Trigger>
