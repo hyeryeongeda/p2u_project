@@ -59,3 +59,25 @@ public sealed class UserMeResponseDto
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
+
+/// <summary>
+/// GET /api/v1/auth/check/login-id 응답 래퍼.
+/// 응답 예시: { "data": { "login_id": "...", "available": true }, "message": "OK" }
+/// </summary>
+public sealed class CheckLoginIdResponseDto
+{
+    [JsonPropertyName("data")]
+    public CheckLoginIdDataDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
+public sealed class CheckLoginIdDataDto
+{
+    [JsonPropertyName("login_id")]
+    public string? LoginId { get; init; }
+
+    [JsonPropertyName("available")]
+    public bool Available { get; init; }
+}

@@ -50,7 +50,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
-        viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
