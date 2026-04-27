@@ -3,15 +3,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shell="clr-namespace:frontend.Views.Shell"
              mc:Ignorable="d"
              d:DesignHeight="900"
-             d:DesignWidth="1280">
+             d:DesignWidth="1280"
+             Background="{StaticResource ContentSurfaceBrush}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- 상단 공유 헤더 -->
+            <RowDefinition Height="Auto" />
+            <!-- 본문 -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
+        <shell:AppHeaderView Grid.Row="0"
+                             DataContext="{Binding UserMenu}" />
+
+        <!-- =================== 본문 =================== -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="{StaticResource Space.PagePadding.Upload}"
               MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
             <Grid.RowDefinitions>
@@ -43,7 +59,8 @@
                   VerticalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="{StaticResource Space.24}" />
+                    <!-- Space.24(=24px). RowDefinition.Height 는 GridLength 라 StaticResource(Double) 가 자동 변환되지 않으므로 리터럴 사용. -->
+                    <RowDefinition Height="24" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
@@ -148,7 +165,8 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="{StaticResource Space.24}" />
+                            <!-- Space.24(=24px). ColumnDefinition.Width 도 GridLength 라 리터럴 사용. -->
+                            <ColumnDefinition Width="24" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
@@ -191,9 +209,10 @@
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="{StaticResource Space.12}" />
+                    <!-- Space.12 / Space.10 도 동일 사유로 리터럴 사용. -->
+                    <RowDefinition Height="12" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="{StaticResource Space.10}" />
+                    <RowDefinition Height="10" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
@@ -211,4 +230,5 @@
             </Grid>
         </Grid>
     </ScrollViewer>
+    </Grid>
 </UserControl>

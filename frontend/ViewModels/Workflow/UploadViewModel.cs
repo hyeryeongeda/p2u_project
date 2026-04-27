@@ -3,9 +3,11 @@ using System.ComponentModel;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
+using frontend.Services.Api;
 using frontend.Services.Dialog;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
@@ -22,11 +24,14 @@ public class UploadViewModel : ViewModelBase
     public UploadViewModel(
         AppSession session,
         INavigationService navigationService,
-        IFileDialogService fileDialogService)
+        IFileDialogService fileDialogService,
+        IAuthTokenProvider authTokenProvider)
         : base(session)
     {
         _navigationService = navigationService;
         _fileDialogService = fileDialogService;
+
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         _selectFileCommand = new RelayCommand(SelectFile, () => !IsUploadLocked);
         _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsUploadLocked);
@@ -39,6 +44,9 @@ public class UploadViewModel : ViewModelBase
         StartAnalysisCommand = _startAnalysisCommand;
         BackCommand = new RelayCommand(GoBack);
     }
+
+    /// <summary>상단 공유 헤더가 바인딩하는 사용자 메뉴 컨텍스트.</summary>
+    public UserMenuContext UserMenu { get; }
 
     public string Title => "도면을 올려주세요";
 
