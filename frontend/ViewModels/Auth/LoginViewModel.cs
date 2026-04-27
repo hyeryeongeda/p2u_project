@@ -6,9 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
+using frontend.Models;
 using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
+using frontend.Services.Storage;
 using frontend.State;
 using frontend.ViewModels.Workflow;
 
@@ -35,25 +37,44 @@ public class LoginViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly AuthApiService _authApiService;
     private readonly IAuthTokenProvider _authTokenProvider;
+    private readonly IUserPreferencesService _userPreferencesService;
 
     private string _email = string.Empty;
     private string _password = string.Empty;
     private bool _isSubmitting;
     private string _errorMessage = string.Empty;
+    private bool _rememberEmail;
 
     public LoginViewModel(
         AppSession session,
         INavigationService navigationService,
         AuthApiService authApiService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        IUserPreferencesService userPreferencesService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
         _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
+        _userPreferencesService = userPreferencesService ?? throw new ArgumentNullException(nameof(userPreferencesService));
 
         LoginCommand = new AsyncRelayCommand(LoginAsync, CanLogin);
         GoToSignUpCommand = new RelayCommand(() => _navigationService.NavigateTo<SignUpViewModel>());
+
+        // 저장된 이메일/체크 상태 불러오기 — 같은 PC 의 같은 OS 사용자라면 다음 진입 시 자동 채움.
+        UserPreferences saved = _userPreferencesService.Load();
+        if (saved.RememberEmail && !string.IsNullOrWhiteSpace(saved.RememberedEmail))
+        {
+            _email = saved.RememberedEmail!;
+            _rememberEmail = true;
+        }
+    }
+
+    /// <summary>"이메일 저장" 체크 상태. 로그인 성공 시 환경설정에 반영된다.</summary>
+    public bool RememberEmail
+    {
+        get => _rememberEmail;
+        set => SetProperty(ref _rememberEmail, value);
     }
 
     public string Email
@@ -141,6 +162,7 @@ public class LoginViewModel : ViewModelBase
 
                 Session.CurrentUserIdentifier = identifier;
                 Session.CurrentUserName = DevLocalUserName;
+                PersistRememberEmail(identifier);
                 Password = string.Empty;
 
                 _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
@@ -182,6 +204,8 @@ public class LoginViewModel : ViewModelBase
                 // 사용자 정보 조회 실패는 조용히 무시 — 대시보드에서 이메일 로컬파트로 fallback.
                 Session.CurrentUserName = null;
             }
+
+            PersistRememberEmail(identifier);
 
             // 시크릿은 메모리에서 제거.
             Password = string.Empty;
@@ -233,6 +257,20 @@ public class LoginViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// "이메일 저장" 체크 상태에 따라 환경설정에 이메일을 영속화하거나 기존 저장값을 비운다.
+    /// 로그인 성공 직후에만 호출(실패 케이스에서는 호출하지 않음).
+    /// </summary>
+    private void PersistRememberEmail(string identifier)
+    {
+        UserPreferences prefs = new()
+        {
+            RememberEmail = RememberEmail,
+            RememberedEmail = RememberEmail ? identifier : null
+        };
+        _userPreferencesService.Save(prefs);
     }
 
     /// <summary>

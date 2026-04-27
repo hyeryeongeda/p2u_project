@@ -9,21 +9,24 @@
              Background="{StaticResource AuthPageBackgroundBrush}">
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- ==================== Content ==================== -->
-        <ScrollViewer Grid.Row="0"
-                      VerticalScrollBarVisibility="Auto"
+        <!-- ==================== Content ====================
+             ScrollViewer 의 위/아래 Padding 을 줄여 카드 위·아래 여백을 압축한다.
+             이 화면 한정으로 카드 내부 Padding 도 inline 으로 36 → 24,28,24,16 로 축소(LoginView 의 AuthCardStyle 은 그대로).
+             창이 큰 경우 카드를 viewport 세로 중앙에 두기 위해 ScrollViewer 안쪽에 Grid 한 겹을 추가:
+               - Grid.MinHeight = ScrollViewer.ViewportHeight 로 viewport 만큼은 항상 차지
+               - 안쪽 StackPanel 을 VerticalAlignment="Center" 로 두어 카드가 세로 중앙 정렬
+               - 컨텐츠가 viewport 보다 커지면 자연스럽게 스크롤 동작 -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="32,48,32,32">
+                      Padding="32,20,32,12">
+            <Grid MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
             <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         MaxWidth="460">
 
                 <!-- Form card -->
-                <Border Style="{StaticResource AuthCardStyle}">
+                <Border Style="{StaticResource AuthCardStyle}"
+                        Padding="36,24,36,18">
                     <StackPanel>
 
                         <!-- Card title with underline -->
@@ -194,29 +197,8 @@
                     </StackPanel>
                 </Border>
 
-                <!-- System integrity indicator -->
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            Margin="0,28,0,12">
-                    <Ellipse Width="8"
-                             Height="8"
-                             Margin="0,0,8,0"
-                             VerticalAlignment="Center"
-                             Fill="{StaticResource AuthStatusDotBrush}" />
-                    <TextBlock Text="{Binding NominalServerLabel}"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource AuthSoftTextBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
             </StackPanel>
+            </Grid>
         </ScrollViewer>
-
-        <!-- ==================== Footer bar ==================== -->
-        <Border Grid.Row="1"
-                Background="{StaticResource AuthCardBackgroundBrush}"
-                BorderBrush="{StaticResource AuthDividerBrush}"
-                BorderThickness="0,1,0,0"
-                Padding="32,18" />
     </Grid>
 </UserControl>

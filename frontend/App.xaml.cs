@@ -23,6 +23,7 @@ public partial class App : Application
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
         IResultStorageService resultStorageService = new MockResultStorageService();
+        IUserPreferencesService userPreferencesService = new JsonFileUserPreferencesService();
         INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
 
         // ===== Auth / API 인프라 =====
@@ -53,7 +54,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
-        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider));
+        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();

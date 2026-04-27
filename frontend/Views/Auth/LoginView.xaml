@@ -11,9 +11,18 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
                   Padding="32,48,32,48">
-        <Border Style="{StaticResource AuthCardStyle}"
-                HorizontalAlignment="Center"
-                MaxWidth="440">
+        <!--
+            창이 큰 경우(최대화 등) AuthCard 가 viewport 전체 높이로 늘어나면서
+            내부 컨텐츠가 위에 붙어 보이는 현상 방지:
+              - Grid.MinHeight 를 ScrollViewer.ViewportHeight 에 바인딩 → Grid 가 viewport 높이만큼은 항상 차지
+              - Border 는 VerticalAlignment="Center" 로 두어 viewport 안에서 세로 가운데 정렬
+              - 컨텐츠가 viewport 보다 커지면 Grid 가 컨텐츠 높이로 늘어나 자연스럽게 스크롤
+        -->
+        <Grid MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
+            <Border Style="{StaticResource AuthCardStyle}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MaxWidth="440">
             <StackPanel>
 
                 <!-- ===== 로고 ===== -->
@@ -22,19 +31,6 @@
                        HorizontalAlignment="Center"
                        Source="/Assets/Images/p2u_logo.png"
                        Stretch="Uniform" />
-
-                <!-- ===== 타이틀 ===== -->
-                <TextBlock Text="Industrial Analytics"
-                           Margin="0,20,0,0"
-                           FontSize="24"
-                           FontWeight="Bold"
-                           Foreground="{StaticResource PrimaryTextBrush}"
-                           HorizontalAlignment="Center" />
-                <TextBlock Text="P&amp;ID Engineering Platform Access"
-                           Margin="0,6,0,0"
-                           FontSize="13"
-                           Foreground="{StaticResource AuthSoftTextBrush}"
-                           HorizontalAlignment="Center" />
 
                 <!-- ===== 사내 이메일 ===== -->
                 <StackPanel Margin="0,32,0,0">
@@ -77,6 +73,13 @@
                                  Style="{StaticResource AuthPasswordBoxStyle}"
                                  PasswordChanged="PasswordBox_PasswordChanged" />
                 </StackPanel>
+
+                <!-- ===== 이메일 저장 체크박스 ===== -->
+                <CheckBox Margin="0,16,0,0"
+                          HorizontalAlignment="Left"
+                          Style="{StaticResource AuthCheckBoxStyle}"
+                          IsChecked="{Binding RememberEmail}"
+                          Content="이메일 저장" />
 
                 <!-- ===== 오류 메시지 ===== -->
                 <TextBlock Margin="0,14,0,0"
@@ -141,6 +144,7 @@
                 </StackPanel>
 
             </StackPanel>
-        </Border>
+            </Border>
+        </Grid>
     </ScrollViewer>
 </UserControl>
