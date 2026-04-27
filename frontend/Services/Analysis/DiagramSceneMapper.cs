@@ -14,35 +14,7 @@ internal static class DiagramSceneMapper
 {
     internal static bool LooksLikeDiagramScene(JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        JsonElement? scene = FindElement(root, "scene");
-        if (scene is { ValueKind: JsonValueKind.Object })
-        {
-            return true;
-        }
-
-        if (LooksLikeDiagramNodeArray(FindElement(root, "nodes")))
-        {
-            return true;
-        }
-
-        if (LooksLikeDiagramEdgeArray(FindElement(root, "edges")))
-        {
-            return true;
-        }
-
-        JsonElement? panels = FindElement(root, "panels");
-        if (panels is { ValueKind: JsonValueKind.Array })
-        {
-            return true;
-        }
-
-        JsonElement? annotations = FindElement(root, "annotations");
-        return annotations is { ValueKind: JsonValueKind.Array };
+        return TryFindScenePayload(root) is not null;
     }
 
     public static DiagramScene? TryMap(AnalysisDocument? document)
@@ -86,12 +58,13 @@ internal static class DiagramSceneMapper
 
     public static DiagramScene? TryMapLegacy(JsonElement payload)
     {
-        if (!LooksLikeDiagramScene(payload))
+        JsonElement? scenePayload = TryFindScenePayload(payload);
+        if (scenePayload is null)
         {
             return null;
         }
 
-        DiagramSceneDto? dto = JsonSerializer.Deserialize<DiagramSceneDto>(payload.GetRawText(), ApiClient.JsonOptions);
+        DiagramSceneDto? dto = JsonSerializer.Deserialize<DiagramSceneDto>(scenePayload.Value.GetRawText(), ApiClient.JsonOptions);
         return dto is null ? null : MapLegacy(dto);
     }
 
@@ -101,10 +74,6 @@ internal static class DiagramSceneMapper
 
         DiagramViewportDto viewport = dto.Scene ?? new DiagramViewportDto { Width = 1920, Height = 1080 };
         DiagramNode[] nodes = dto.Nodes?.Select(MapLegacyNode).ToArray() ?? Array.Empty<DiagramNode>();
-        HashSet<string> nodeIds = nodes
-            .Select(node => node.Id)
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return new DiagramScene
         {
@@ -112,7 +81,7 @@ internal static class DiagramSceneMapper
             Height = viewport.Height > 0 ? viewport.Height : 1080,
             BackgroundStyle = MapBackgroundStyle(dto.BackgroundStyle ?? dto.BackgroundStyleSnake),
             Nodes = nodes,
-            Edges = MapLegacyEdges(dto.Edges, nodeIds),
+            Edges = MapLegacyEdges(dto.Edges),
             Panels = dto.Panels?.Select(MapLegacyPanel).ToArray() ?? Array.Empty<DiagramPanel>(),
             Annotations = dto.Annotations?.Select(MapLegacyAnnotation).ToArray() ?? Array.Empty<DiagramAnnotation>()
         };
@@ -231,22 +200,12 @@ internal static class DiagramSceneMapper
 
     private static DiagramEdge MapLegacyEdge(DiagramEdgeDto dto)
     {
-        IReadOnlyList<DiagramSegment> segments =
-            (dto.PipeSegments ?? dto.PipeSegmentsSnake)?.Select(segment => new DiagramSegment
-            {
-                X1 = segment.X1,
-                Y1 = segment.Y1,
-                X2 = segment.X2,
-                Y2 = segment.Y2
-            }).ToArray()
-            ?? Array.Empty<DiagramSegment>();
-
         return new DiagramEdge
         {
             Id = dto.Id ?? string.Empty,
             From = dto.From ?? string.Empty,
             To = dto.To ?? string.Empty,
-            Segments = segments,
+            Segments = MapLegacySegments(dto),
             StrokeWidth = dto.StrokeWidth ?? dto.StrokeWidthSnake ?? 3d,
             Color = dto.Color ?? "#36D6FF",
             ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 5),
@@ -296,38 +255,14 @@ internal static class DiagramSceneMapper
         };
     }
 
-    private static IReadOnlyList<DiagramEdge> MapLegacyEdges(
-        IReadOnlyList<DiagramEdgeDto>? dtos,
-        HashSet<string> nodeIds)
+    private static IReadOnlyList<DiagramEdge> MapLegacyEdges(IReadOnlyList<DiagramEdgeDto>? dtos)
     {
         if (dtos is null || dtos.Count == 0)
         {
             return Array.Empty<DiagramEdge>();
         }
 
-        List<DiagramEdge> edges = [];
-
-        foreach (DiagramEdgeDto dto in dtos)
-        {
-            string edgeId = dto.Id ?? string.Empty;
-            string from = dto.From ?? string.Empty;
-            string to = dto.To ?? string.Empty;
-
-            bool fromExists = !string.IsNullOrWhiteSpace(from) && nodeIds.Contains(from);
-            bool toExists = !string.IsNullOrWhiteSpace(to) && nodeIds.Contains(to);
-
-            if (!fromExists || !toExists)
-            {
-                RenderDiagnosticsLogger.LogSceneWarning(
-                    nameof(DiagramSceneMapper),
-                    $"Skipping orphan edge '{edgeId}' because endpoint(s) were not found. from='{from}', to='{to}'.");
-                continue;
-            }
-
-            edges.Add(MapLegacyEdge(dto));
-        }
-
-        return edges;
+        return dtos.Select(MapLegacyEdge).ToArray();
     }
 
     private static DiagramStyle BuildNodeStyle(AnalysisSymbol symbol)
@@ -376,6 +311,32 @@ internal static class DiagramSceneMapper
         }
 
         return segments;
+    }
+
+    private static IReadOnlyList<DiagramSegment> MapLegacySegments(DiagramEdgeDto dto)
+    {
+        IReadOnlyList<DiagramPipeSegmentDto>? pipeSegments = dto.PipeSegments ?? dto.PipeSegmentsSnake;
+        if (pipeSegments is { Count: > 0 })
+        {
+            return pipeSegments.Select(segment => new DiagramSegment
+            {
+                X1 = segment.X1,
+                Y1 = segment.Y1,
+                X2 = segment.X2,
+                Y2 = segment.Y2
+            }).ToArray();
+        }
+
+        if (dto.Polyline is { Count: > 1 })
+        {
+            IReadOnlyList<IReadOnlyList<double>> polyline = dto.Polyline
+                .Select(point => (IReadOnlyList<double>)(point ?? Array.Empty<double>()))
+                .ToArray();
+
+            return BuildSegments(polyline, 0d, 0d);
+        }
+
+        return Array.Empty<DiagramSegment>();
     }
 
     private static double ResolveSceneWidth(AnalysisDocument document, double originX)
@@ -700,6 +661,34 @@ internal static class DiagramSceneMapper
         return null;
     }
 
+    private static JsonElement? TryFindScenePayload(JsonElement element, int depth = 0)
+    {
+        if (depth > 4 || element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (LooksLikeDirectDiagramScene(element))
+        {
+            return element;
+        }
+
+        foreach (string propertyName in new[] { "data", "result", "drawing", "analysis" })
+        {
+            JsonElement? nested = FindElement(element, propertyName);
+            if (nested is { ValueKind: JsonValueKind.Object })
+            {
+                JsonElement? scenePayload = TryFindScenePayload(nested.Value, depth + 1);
+                if (scenePayload is not null)
+                {
+                    return scenePayload;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static JsonElement Unwrap(JsonElement element)
     {
         for (int index = 0; index < 4 && element.ValueKind == JsonValueKind.Object; index++)
@@ -756,6 +745,18 @@ internal static class DiagramSceneMapper
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static bool LooksLikeDirectDiagramScene(JsonElement root)
+    {
+        JsonElement? scene = FindElement(root, "scene");
+        bool hasScene = scene is { ValueKind: JsonValueKind.Object };
+        bool hasNodes = LooksLikeDiagramNodeArray(FindElement(root, "nodes"));
+        bool hasEdges = LooksLikeDiagramEdgeArray(FindElement(root, "edges"));
+        bool hasPanels = FindElement(root, "panels") is { ValueKind: JsonValueKind.Array };
+        bool hasAnnotations = FindElement(root, "annotations") is { ValueKind: JsonValueKind.Array };
+
+        return hasScene || hasNodes || hasEdges || hasPanels || hasAnnotations;
     }
 
     private static string ResolveLegacyTemplateKey(DiagramNodeDto dto, string type)

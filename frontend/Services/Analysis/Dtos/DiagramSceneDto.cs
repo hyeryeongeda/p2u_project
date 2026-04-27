@@ -137,6 +137,9 @@ internal sealed class DiagramEdgeDto
     [JsonPropertyName("pipe_segments")]
     public IReadOnlyList<DiagramPipeSegmentDto>? PipeSegmentsSnake { get; init; }
 
+    [JsonPropertyName("polyline")]
+    public IReadOnlyList<double[]>? Polyline { get; init; }
+
     [JsonPropertyName("strokeWidth")]
     public double? StrokeWidth { get; init; }
 
