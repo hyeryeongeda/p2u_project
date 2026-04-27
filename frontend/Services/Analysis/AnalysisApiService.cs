@@ -65,13 +65,13 @@ public sealed class AnalysisApiService : IAnalysisService
 
         progressCallback(95, "분석 결과를 불러오고 있습니다.");
 
-        DrawingResultResponseDto resultResponse = await ExecuteAsync(
+        string resultJson = await ExecuteAsync(
             DrawingApiOperation.Result,
-            () => _apiClient.GetAsync<DrawingResultResponseDto>(
+            () => _apiClient.GetAsync<string>(
                 $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result",
                 cancellationToken));
 
-        AnalysisResult analysisResult = DrawingApiResultMapper.ToAnalysisResult(drawingId, resultResponse);
+        AnalysisResult analysisResult = DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
         progressCallback(100, "분석 결과 조회가 완료되었습니다.");
         return analysisResult;
     }

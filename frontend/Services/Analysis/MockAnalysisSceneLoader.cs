@@ -47,13 +47,9 @@ internal static class MockAnalysisSceneLoader
                 ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DrawingAnalysisDocumentDto.");
 
             RenderDiagnosticsLogger.LogMockDocumentDto($"{sceneFileName}:{drawingId}", payload);
-            return DrawingApiResultMapper.ToAnalysisResult(drawingId, payload);
         }
 
-        DrawingResultResponseDto response = JsonSerializer.Deserialize<DrawingResultResponseDto>(json, ApiClient.JsonOptions)
-            ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DrawingResultResponseDto.");
-
-        return DrawingApiResultMapper.ToAnalysisResult(drawingId, response);
+        return DrawingApiResultMapper.ToAnalysisResult(drawingId, json);
     }
 
     private static AnalysisResult LoadSceneOnlyResult(string drawingId, string json)

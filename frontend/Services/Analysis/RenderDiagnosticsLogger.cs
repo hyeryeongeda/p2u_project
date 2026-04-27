@@ -81,6 +81,11 @@ internal static class RenderDiagnosticsLogger
             + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)})");
     }
 
+    public static void LogSceneWarning(string source, string message)
+    {
+        Log("diagram-scene-warning", $"{source}: {message}");
+    }
+
     private static void Log(string stage, string message)
     {
         string line = $"{DateTimeOffset.Now:O} [{stage}] {message}";

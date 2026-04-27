@@ -60,15 +60,55 @@ internal static class DrawingApiResultMapper
             FindString(payload, "message", "detail", "error", "reason"));
     }
 
-    public static AnalysisResult ToAnalysisResult(string drawingId, DrawingResultResponseDto response)
+    public static AnalysisResult ToAnalysisResult(string drawingId, string json)
     {
-        DrawingAnalysisDocumentDto? documentDto = TryGetAnalysisDocument(response);
-        if (documentDto is not null)
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+
+        using JsonDocument document = JsonDocument.Parse(json);
+        return ToAnalysisResult(drawingId, document.RootElement);
+    }
+
+    internal static AnalysisResult ToAnalysisResult(string drawingId, JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
         {
+            throw new InvalidOperationException("Analysis result payload must be a JSON object.");
+        }
+
+        JsonElement payload = FindPayload(root) ?? root;
+
+        if (DiagramSceneMapper.LooksLikeDiagramScene(payload))
+        {
+            DiagramScene scene = DiagramSceneMapper.TryMapLegacy(payload)
+                ?? throw new InvalidOperationException("Scene payload looked like a legacy diagram scene but could not be mapped.");
+
+            return ToDiagramSceneAnalysisResult(drawingId, scene);
+        }
+
+        if (LooksLikeAnalysisDocument(payload))
+        {
+            DrawingAnalysisDocumentDto documentDto = JsonSerializer.Deserialize<DrawingAnalysisDocumentDto>(
+                    payload.GetRawText(),
+                    ApiClient.JsonOptions)
+                ?? throw new InvalidOperationException("Failed to deserialize the payload as DrawingAnalysisDocumentDto.");
+
             return ToAnalysisResult(drawingId, documentDto);
         }
 
+        DrawingResultResponseDto response = JsonSerializer.Deserialize<DrawingResultResponseDto>(
+                root.GetRawText(),
+                ApiClient.JsonOptions)
+            ?? throw new InvalidOperationException("Failed to deserialize the payload as DrawingResultResponseDto.");
+
         return ToLegacyAnalysisResult(drawingId, response);
+    }
+
+    public static AnalysisResult ToAnalysisResult(string drawingId, DrawingResultResponseDto response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+
+        string json = JsonSerializer.Serialize(response, ApiClient.JsonOptions);
+        return ToAnalysisResult(drawingId, json);
     }
 
     public static AnalysisResult ToAnalysisResult(string drawingId, DrawingAnalysisDocumentDto documentDto)
@@ -152,15 +192,18 @@ internal static class DrawingApiResultMapper
             return false;
         }
 
-        return HasAnyProperty(
-            root,
-            "schemaVersion",
-            "metadata",
-            "symbols",
-            "edges",
-            "texts",
-            "connections",
-            "warnings");
+        if (DiagramSceneMapper.LooksLikeDiagramScene(root))
+        {
+            return false;
+        }
+
+        if (HasNonNullProperty(root, "schemaVersion", "metadata", "texts", "connections", "warnings"))
+        {
+            return true;
+        }
+
+        return LooksLikeAnalysisSymbolArray(FindElement(root, "symbols"))
+            || LooksLikeAnalysisEdgeArray(FindElement(root, "edges"));
     }
 
     private static AnalysisResult ToLegacyAnalysisResult(string drawingId, DrawingResultResponseDto response)
@@ -214,6 +257,54 @@ internal static class DrawingApiResultMapper
         };
     }
 
+    private static AnalysisResult ToDiagramSceneAnalysisResult(string drawingId, DiagramScene scene)
+    {
+        RenderDiagnosticsLogger.LogDiagramScene(drawingId, scene);
+
+        IReadOnlyList<AnalysisElement> symbols = scene.Nodes
+            .Where(IsSymbolNode)
+            .Select(MapSceneNodeElement)
+            .ToArray();
+
+        IReadOnlyList<AnalysisElement> equipment = scene.Nodes
+            .Where(node => !IsSymbolNode(node))
+            .Select(MapSceneNodeElement)
+            .ToArray();
+
+        IReadOnlyList<AnalysisElement> pipes = scene.Edges
+            .Select(MapSceneEdgeElement)
+            .ToArray();
+
+        return new AnalysisResult
+        {
+            DrawingId = drawingId,
+            Document = null,
+            Summary = $"{drawingId}: scene contract payload mapped through DiagramSceneMapper and sent to the existing renderer path.",
+            DiagramScene = scene,
+            Symbols = symbols,
+            Pipes = pipes,
+            Equipment = equipment,
+            ReviewIssues = Array.Empty<ReviewIssue>(),
+            Confidence = null,
+            ExtractedObjects = scene.Nodes
+                .Select(DescribeSceneNode)
+                .Concat(scene.Panels.Select(panel => $"Panel {panel.Title}"))
+                .ToArray(),
+            Connections = scene.Edges
+                .Select(edge => $"{edge.From} -> {edge.To}")
+                .ToArray(),
+            GeneratedDrawingSummary = $"Scene contract payload produced {scene.Nodes.Count} nodes, {scene.Edges.Count} edges, {scene.Panels.Count} panels, and {scene.Annotations.Count} annotations on the live renderer path.",
+            ReflectedElements =
+            [
+                $"nodes: {scene.Nodes.Count}",
+                $"edges: {scene.Edges.Count}",
+                $"panels: {scene.Panels.Count}",
+                $"annotations: {scene.Annotations.Count}"
+            ],
+            VisualizationHint = "Nodes without symbolAssetKey fall back to templateKey/type resolution through the existing renderer path."
+        };
+    }
+
     private static DrawingAnalysisDocumentDto? TryGetAnalysisDocument(DrawingResultResponseDto response)
     {
         if (HasDirectAnalysisDocument(response))
@@ -243,11 +334,11 @@ internal static class DrawingApiResultMapper
     {
         return !string.IsNullOrWhiteSpace(response.SchemaVersion)
             || response.Metadata is not null
-            || response.Symbols is not null
-            || response.Edges is not null
             || response.Texts is not null
             || response.Connections is not null
-            || response.Warnings is not null;
+            || response.Warnings is not null
+            || HasDocumentLikeSymbols(response.Symbols)
+            || HasDocumentLikeEdges(response.Edges);
     }
 
     private static AnalysisElement MapSymbolElement(AnalysisSymbol symbol)
@@ -274,6 +365,30 @@ internal static class DrawingApiResultMapper
             Type = FirstNotEmpty(edge.LineKind, edge.Fluid, edge.Direction) ?? "edge",
             Confidence = FirstConfidence(edge.Confidence),
             Position = $"{edge.Polyline.Count} point(s)"
+        };
+    }
+
+    private static AnalysisElement MapSceneNodeElement(DiagramNode node)
+    {
+        return new AnalysisElement
+        {
+            Id = node.Id,
+            Name = string.IsNullOrWhiteSpace(node.Label) ? node.Id : node.Label,
+            Type = string.IsNullOrWhiteSpace(node.Type) ? node.TemplateKey : node.Type,
+            Confidence = null,
+            Position = FormattableString.Invariant($"x={node.X:0}, y={node.Y:0}")
+        };
+    }
+
+    private static AnalysisElement MapSceneEdgeElement(DiagramEdge edge)
+    {
+        return new AnalysisElement
+        {
+            Id = edge.Id,
+            Name = $"{edge.From} -> {edge.To}",
+            Type = "edge",
+            Confidence = null,
+            Position = $"{edge.Segments.Count} segment(s)"
         };
     }
 
@@ -354,6 +469,14 @@ internal static class DrawingApiResultMapper
             .ToArray();
     }
 
+    private static string DescribeSceneNode(DiagramNode node)
+    {
+        string name = string.IsNullOrWhiteSpace(node.Label) ? node.Id : node.Label;
+        string type = string.IsNullOrWhiteSpace(node.Type) ? node.TemplateKey : node.Type;
+        string assetMode = string.IsNullOrWhiteSpace(node.SymbolAssetKey) ? "fallback asset" : "explicit asset";
+        return $"{name} ({type}, {assetMode})";
+    }
+
     private static IReadOnlyList<string> BuildReflectedElements(AnalysisDocument document)
     {
         return
@@ -390,6 +513,12 @@ internal static class DrawingApiResultMapper
 
         return $"{source} produced a renderer document with {document.Symbols.Count} nodes, {document.Edges.Count} pipe paths, "
             + $"{document.Texts.Count} text annotations, and drawing extents {extents.Width:0.##}x{extents.Height:0.##}.";
+    }
+
+    private static bool IsSymbolNode(DiagramNode node)
+    {
+        string value = $"{node.TemplateKey} {node.Type}".ToLowerInvariant();
+        return value.Contains("valve", StringComparison.Ordinal);
     }
 
     private static bool IsEquipmentSymbol(AnalysisSymbol symbol)
@@ -815,13 +944,114 @@ internal static class DrawingApiResultMapper
         return value > 1d ? value / 100d : value;
     }
 
-    private static bool HasAnyProperty(JsonElement element, params string[] propertyNames)
+    private static bool HasDocumentLikeSymbols(IReadOnlyList<DrawingAnalysisSymbolDto>? symbols)
     {
-        HashSet<string> names = propertyNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return symbols is { Count: > 0 } && symbols.Any(IsDocumentLikeSymbol);
+    }
 
-        foreach (JsonProperty property in element.EnumerateObject())
+    private static bool HasDocumentLikeEdges(IReadOnlyList<DrawingAnalysisEdgeDto>? edges)
+    {
+        return edges is { Count: > 0 } && edges.Any(IsDocumentLikeEdge);
+    }
+
+    private static bool LooksLikeAnalysisSymbolArray(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
         {
-            if (names.Contains(property.Name))
+            return false;
+        }
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (HasNonNullProperty(
+                item,
+                "bbox",
+                "center",
+                "class_image",
+                "class_text",
+                "class_final",
+                "class_hint",
+                "category",
+                "tag",
+                "conf"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool LooksLikeAnalysisEdgeArray(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (HasNonNullProperty(
+                item,
+                "from_node",
+                "to_node",
+                "a",
+                "b",
+                "direction",
+                "line_kind",
+                "fluid",
+                "polyline",
+                "conf"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsDocumentLikeSymbol(DrawingAnalysisSymbolDto symbol)
+    {
+        return symbol.Bbox is not null
+            || symbol.Center is not null
+            || !string.IsNullOrWhiteSpace(symbol.ClassImage)
+            || !string.IsNullOrWhiteSpace(symbol.ClassText)
+            || !string.IsNullOrWhiteSpace(symbol.ClassFinal)
+            || !string.IsNullOrWhiteSpace(symbol.ClassHint)
+            || !string.IsNullOrWhiteSpace(symbol.Category)
+            || !string.IsNullOrWhiteSpace(symbol.Tag)
+            || symbol.Confidence is not null;
+    }
+
+    private static bool IsDocumentLikeEdge(DrawingAnalysisEdgeDto edge)
+    {
+        return !string.IsNullOrWhiteSpace(edge.FromNode)
+            || !string.IsNullOrWhiteSpace(edge.ToNode)
+            || !string.IsNullOrWhiteSpace(edge.A)
+            || !string.IsNullOrWhiteSpace(edge.B)
+            || !string.IsNullOrWhiteSpace(edge.Direction)
+            || !string.IsNullOrWhiteSpace(edge.LineKind)
+            || !string.IsNullOrWhiteSpace(edge.Fluid)
+            || edge.Polyline is { Count: > 0 }
+            || edge.Confidence is not null;
+    }
+
+    private static bool HasNonNullProperty(JsonElement element, params string[] propertyNames)
+    {
+        foreach (string propertyName in propertyNames)
+        {
+            JsonElement? value = FindElement(element, propertyName);
+            if (value is not null && value.Value.ValueKind != JsonValueKind.Null)
             {
                 return true;
             }
