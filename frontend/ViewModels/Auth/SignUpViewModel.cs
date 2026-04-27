@@ -214,9 +214,6 @@ public class SignUpViewModel : ViewModelBase
 
     public ICommand ContactEnterpriseCommand { get; }
 
-    // 풋터/상태 바 표시용(데모 데이터). 나중에 Session/헬스체크 값으로 교체 가능.
-    public string NominalServerLabel => "SYSTEM INTEGRITY: NOMINALSERVER: EU-WEST-04";
-
     private bool CanSubmit()
     {
         if (IsSubmitting)
