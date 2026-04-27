@@ -75,15 +75,13 @@ internal static class DrawingApiResultMapper
             throw new InvalidOperationException("Analysis result payload must be a JSON object.");
         }
 
-        JsonElement payload = FindPayload(root) ?? root;
-
-        if (DiagramSceneMapper.LooksLikeDiagramScene(payload))
+        DiagramScene? scenePayload = DiagramSceneMapper.TryMapLegacy(root);
+        if (scenePayload is not null)
         {
-            DiagramScene scene = DiagramSceneMapper.TryMapLegacy(payload)
-                ?? throw new InvalidOperationException("Scene payload looked like a legacy diagram scene but could not be mapped.");
-
-            return ToDiagramSceneAnalysisResult(drawingId, scene);
+            return ToDiagramSceneAnalysisResult(drawingId, scenePayload);
         }
+
+        JsonElement payload = FindPayload(root) ?? root;
 
         if (LooksLikeAnalysisDocument(payload))
         {
