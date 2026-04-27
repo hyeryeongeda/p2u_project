@@ -63,9 +63,9 @@
                             </Grid>
                         </StackPanel>
 
-                        <!-- ===== 기업 이메일 ===== -->
+                        <!-- ===== 사내 이메일 ===== -->
                         <StackPanel Margin="0,22,0,0">
-                            <TextBlock Text="기업 이메일"
+                            <TextBlock Text="사내 이메일"
                                        Style="{StaticResource AuthFieldLabelTextStyle}" />
                             <Grid>
                                 <TextBox x:Name="EmailTextBox"
@@ -86,6 +86,30 @@
                                 <TextBlock Text="&#xE715;"
                                            Style="{StaticResource AuthFieldIconTextStyle}" />
                             </Grid>
+
+                            <!-- 사내 이메일 중복 확인 결과(자동/디바운스 호출). 상태별 색상은 DataTrigger 로 분기. -->
+                            <TextBlock Margin="2,6,0,0"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Text="{Binding EmailStatusMessage}"
+                                       Visibility="{Binding HasEmailStatus, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EmailCheckStatus}" Value="Available">
+                                                <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EmailCheckStatus}" Value="Duplicated">
+                                                <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding EmailCheckStatus}" Value="Error">
+                                                <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- ===== 부서 ===== -->

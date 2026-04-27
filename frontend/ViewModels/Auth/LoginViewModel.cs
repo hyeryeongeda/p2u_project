@@ -199,7 +199,7 @@ public class LoginViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Email))
         {
-            return "기업 이메일을 입력해주세요.";
+            return "사내 이메일을 입력해주세요.";
         }
 
         if (!EmailRegex.IsMatch(Email.Trim()))
