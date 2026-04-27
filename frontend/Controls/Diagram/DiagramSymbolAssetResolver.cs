@@ -9,7 +9,7 @@ namespace frontend.Controls.Diagram;
 internal static class DiagramSymbolAssetResolver
 {
     private const string DiagramSymbolRoot = "Assets/DiagramSymbols/";
-    private const string Tank1Prefix = "\uD0F1\uD06C1";
+    private const string Tank1Prefix = "Tank1";
 
     public static ImageSource? ResolveNodeImage(DiagramNode node)
     {
