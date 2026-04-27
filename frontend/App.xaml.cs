@@ -3,6 +3,7 @@ using System.Windows;
 using frontend.Services.Api;
 using frontend.Services.Analysis;
 using frontend.Services.Dialog;
+using frontend.Services.Drawings;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
@@ -44,8 +45,9 @@ public partial class App : Application
         }
 
         IAnalysisService analysisService = CreateAnalysisService(apiClient);
+        IDrawingListService drawingListService = new MockDrawingListService();
 
-        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService));

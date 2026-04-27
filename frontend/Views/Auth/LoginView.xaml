@@ -51,21 +51,11 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
                     <Grid>
+                        <!-- placeholder 는 AuthTextBoxStyle 의 ControlTemplate 안에서 Tag 를 받아 그린다. -->
                         <TextBox x:Name="EmailTextBox"
                                  Style="{StaticResource AuthTextBoxStyle}"
+                                 Tag="name@company.com"
                                  Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Text="name@company.com">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource AuthFieldPlaceholderTextStyle}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=EmailTextBox}" Value="">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
                     </Grid>
                 </StackPanel>
 
