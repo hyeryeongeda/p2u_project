@@ -40,9 +40,12 @@ class Settings(BaseSettings):
     ML_IOU_THRESHOLD: float = 0.45
 
     # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
-    SEED_ADMIN_LOGIN_ID: str = "admin"
-    SEED_ADMIN_PASSWORD: str = "change-me-now"
+    SEED_ADMIN_LOGIN_ID: str = "admin@test.com"
+    SEED_ADMIN_PASSWORD: str = "admin"
     SEED_ADMIN_EMPLOYEE_ID: str = "EMP-0000-0000"
+    SEED_ADMIN_NAME: str = "관리자"
+    SEED_ADMIN_DEPARTMENT_NAME: str = "관리부"
+    SEED_ADMIN_DEPARTMENT_CODE: str = "ADMIN"
 
 
 @lru_cache

@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from database import get_db
 from models.user import User, UserStatus
@@ -47,7 +48,11 @@ async def get_current_user(
     except (ValueError, TypeError):
         raise _unauthorized("Malformed session subject")
 
-    user = await db.scalar(select(User).where(User.id == user_uuid))
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.department))
+        .where(User.id == user_uuid)
+    )
     if user is None:
         raise _unauthorized("User no longer exists")
     if user.deleted_at is not None:

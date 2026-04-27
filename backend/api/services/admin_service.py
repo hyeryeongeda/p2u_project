@@ -6,13 +6,23 @@ from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from models.user import User, UserStatus
-from utils.exceptions import InvalidStatusTransition, NotFound
+from models.user import User, UserRole, UserStatus
+from services import department_service
+from utils.exceptions import (
+    AdminSelfActionForbidden,
+    InvalidStatusTransition,
+    NotFound,
+)
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: uuid.UUID) -> User:
-    user = await db.get(User, user_id)
+    user = await db.scalar(
+        select(User)
+        .options(selectinload(User.department))
+        .where(User.id == user_id)
+    )
     if user is None:
         raise NotFound("User not found")
     return user
@@ -24,7 +34,10 @@ async def list_pending(
     base = select(User).where(User.status == UserStatus.PENDING)
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
-        base.order_by(User.created_at.asc()).offset(skip).limit(limit)
+        base.options(selectinload(User.department))
+        .order_by(User.created_at.asc())
+        .offset(skip)
+        .limit(limit)
     )
     items = list(result)
     return items, total
@@ -42,7 +55,10 @@ async def list_users(
         base = base.where(User.status == status)
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
-        base.order_by(User.created_at.desc()).offset(skip).limit(limit)
+        base.options(selectinload(User.department))
+        .order_by(User.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     items = list(result)
     return items, total
@@ -55,6 +71,8 @@ async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User:
 async def approve_user(
     db: AsyncSession, target_id: uuid.UUID, admin: User
 ) -> User:
+    if target_id == admin.id:
+        raise AdminSelfActionForbidden()
     user = await _get_user_or_404(db, target_id)
     if user.status != UserStatus.PENDING:
         raise InvalidStatusTransition(
@@ -76,6 +94,8 @@ async def reject_user(
     admin: User,
     reason: str | None = None,
 ) -> User:
+    if target_id == admin.id:
+        raise AdminSelfActionForbidden()
     user = await _get_user_or_404(db, target_id)
     if user.status != UserStatus.PENDING:
         raise InvalidStatusTransition(
@@ -87,6 +107,43 @@ async def reject_user(
     user.rejected_by = admin.id
     user.rejected_at = datetime.now(timezone.utc)
     user.rejection_reason = reason
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def update_user(
+    db: AsyncSession,
+    target_id: uuid.UUID,
+    admin: User,
+    *,
+    name: str | None = None,
+    department_id: uuid.UUID | None = None,
+    role: UserRole | None = None,
+) -> User:
+    """admin 이 사용자 정보를 수정 (이름/부서/역할).
+
+    DELETED 사용자는 수정 불가. 자기 자신의 role 변경은 차단(권한 회수 사고 방지).
+    department_id 가 주어지면 부서 존재 여부를 검증.
+    """
+    user = await _get_user_or_404(db, target_id)
+
+    if user.status == UserStatus.DELETED:
+        raise InvalidStatusTransition("Cannot modify a DELETED user.")
+
+    if name is not None:
+        user.name = name
+
+    if department_id is not None:
+        await department_service.ensure_exists(db, department_id)
+        user.department_id = department_id
+
+    if role is not None:
+        if target_id == admin.id and role != admin.role:
+            # 자기 자신의 role 회수/변경은 차단 (락아웃 방지)
+            raise AdminSelfActionForbidden()
+        user.role = role
+
     await db.commit()
     await db.refresh(user)
     return user
