@@ -1,6 +1,7 @@
 """Auth endpoints: signup / login / logout / duplicate check (async)."""
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import EmailStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -20,9 +21,9 @@ from utils.security import create_access_token, revoke_access_token
 router = APIRouter()
 
 
-@router.get("/check/login-id", summary="login_id 중복 확인")
+@router.get("/check/login-id", summary="login_id(이메일) 중복 확인")
 async def check_login_id(
-    login_id: str = Query(..., min_length=1),
+    login_id: EmailStr = Query(...),
     db: AsyncSession = Depends(get_db),
 ):
     taken = await auth_service.is_login_id_taken(db, login_id)
