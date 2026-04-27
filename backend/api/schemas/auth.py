@@ -24,11 +24,6 @@ class LoginIdCheckResponse(BaseModel):
     available: bool
 
 
-class EmployeeIdCheckResponse(BaseModel):
-    employee_id: str
-    available: bool
-
-
 # ---------- Signup ----------
 class SignupRequest(BaseModel):
     """회원가입 요청.
@@ -38,27 +33,24 @@ class SignupRequest(BaseModel):
       - 사내 이메일 -> login_id (소문자로 정규화)
       - 부서        -> department_id (UUID)
       - 비밀번호    -> password (8~128자, argon2id)
-      - 사번        -> employee_id ('EMP-' 로 시작)
       - 약관 동의   -> terms_agreed (필수, false면 422)
 
-    role 은 일반 회원가입에서는 받지 않는다 (항상 ENGINEER로 생성).
-    admin 계정은 시드 또는 admin 라우터의 사용자 수정 API로만 발급.
+    role 은 회원가입에서 받지 않는다 (항상 ENGINEER 로 생성).
+    사번은 사용하지 않는다 — 사용자 식별은 login_id(이메일) 로만.
     """
     login_id: EmailStr
     # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용 (해싱 비용 폭주 방지)
     password: str = Field(..., min_length=8, max_length=128)
     name: str = Field(..., min_length=1, max_length=100)
-    employee_id: str = Field(..., min_length=1, max_length=100)
     department_id: uuid.UUID
     terms_agreed: bool = Field(..., description="이용약관 + 개인정보 수집·이용 동의 (필수)")
 
     @field_validator("login_id")
     @classmethod
     def _login_id_lower(cls, v: EmailStr) -> EmailStr:
-        # EmailStr 는 단순 str 호환. lower() 적용.
         return v.lower()
 
-    @field_validator("name", "employee_id")
+    @field_validator("name")
     @classmethod
     def _strip_text(cls, v: str) -> str:
         return _strip_or_raise(v)
@@ -68,14 +60,6 @@ class SignupRequest(BaseModel):
     def _password_not_blank(cls, v: str) -> str:
         if not v or not v.strip():
             raise ValueError("must not be empty")
-        return v
-
-    @field_validator("employee_id")
-    @classmethod
-    def _employee_id_prefix(cls, v: str) -> str:
-        # 명세상 사번은 "EMP-" 로 시작. 그 이후 형식은 운영팀 자율.
-        if not v.startswith("EMP-"):
-            raise ValueError("employee_id must start with 'EMP-'")
         return v
 
     @field_validator("terms_agreed")
@@ -93,7 +77,6 @@ class SignupResponse(BaseModel):
     login_id: EmailStr
     name: str | None = None
     role: UserRole
-    employee_id: str
     status: UserStatus
     department: DepartmentBriefResponse | None = None
     terms_agreed_at: datetime | None = None
@@ -124,7 +107,6 @@ class LoginResponse(BaseModel):
     login_id: EmailStr
     name: str | None = None
     role: UserRole
-    employee_id: str
     status: UserStatus
     department: DepartmentBriefResponse | None = None
     access_token: str

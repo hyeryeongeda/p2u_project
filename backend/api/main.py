@@ -53,7 +53,6 @@ async def _ensure_seed_admin() -> None:
             # 2) seed admin 생성 (시스템 시드라 약관 동의 시각도 기록)
             admin = User(
                 login_id=settings.SEED_ADMIN_LOGIN_ID,
-                employee_id=settings.SEED_ADMIN_EMPLOYEE_ID,
                 hashed_password=hash_password(settings.SEED_ADMIN_PASSWORD),
                 name=settings.SEED_ADMIN_NAME,
                 role=UserRole.ADMIN,
