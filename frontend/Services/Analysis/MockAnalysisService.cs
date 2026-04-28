@@ -9,30 +9,31 @@ public class MockAnalysisService : IAnalysisService
 {
     public async Task<AnalysisResult> AnalyzeAsync(
         DrawingFile drawingFile,
-        Action<int, string> progressCallback,
+        Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);
 
-        (int Progress, string Message)[] steps =
+        AnalysisProgressUpdate[] steps =
         [
-            (0, "Validating the uploaded drawing file."),
-            (30, "Extracting symbols and labels."),
-            (60, "Resolving connections and scene layout."),
-            (100, "Preparing the automatic renderer output.")
+            new(0, "도면 파일을 업로드하는 중입니다...", true),
+            new(10, "분석을 요청하는 중입니다...", true),
+            new(55, "AI가 도면을 분석하는 중입니다...", true),
+            new(90, "분석 결과를 불러오는 중입니다...", true),
+            new(100, "분석이 완료되었습니다.", false)
         ];
 
-        foreach ((int progress, string message) in steps)
+        foreach (AnalysisProgressUpdate step in steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progressCallback(progress, message);
-            await Task.Delay(progress == 100 ? 300 : 700, cancellationToken);
+            progressCallback(step);
+            await Task.Delay(step.Progress == 100 ? 300 : 700, cancellationToken);
 
-            if (simulateFailure && progress == 60)
+            if (simulateFailure && step.Progress == 55)
             {
-                throw new InvalidOperationException("The mock analysis service failed while preparing the automatic renderer result.");
+                throw new InvalidOperationException("모의 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
             }
         }
 

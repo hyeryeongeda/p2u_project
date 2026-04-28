@@ -9,7 +9,7 @@ public interface IAnalysisService
 {
     Task<AnalysisResult> AnalyzeAsync(
         DrawingFile drawingFile,
-        Action<int, string> progressCallback,
+        Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken);
 }
