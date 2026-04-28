@@ -36,13 +36,30 @@ public sealed class LoginResponseDto
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
 
+/// <summary>
+/// GET /api/v1/users/me 응답 표준 래퍼.
+/// 백엔드 utils.responses.ok() 가 { data, message } 로 감싸 반환한다.
+/// </summary>
 public sealed class UserMeResponseDto
+{
+    [JsonPropertyName("data")]
+    public UserMeDataDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
+/// <summary>
+/// /users/me 응답의 data 본체. 백엔드 schemas.user.UserResponse 에 대응.
+/// role 은 소문자("admin", "engineer" 등) 로 직렬화되어 옴(enum value).
+/// </summary>
+public sealed class UserMeDataDto
 {
     [JsonPropertyName("id")]
     public string? Id { get; init; }
 
-    [JsonPropertyName("email")]
-    public string? Email { get; init; }
+    [JsonPropertyName("login_id")]
+    public string? LoginId { get; init; }
 
     [JsonPropertyName("name")]
     public string? Name { get; init; }
@@ -50,11 +67,35 @@ public sealed class UserMeResponseDto
     [JsonPropertyName("role")]
     public string? Role { get; init; }
 
-    [JsonPropertyName("data")]
-    public JsonElement? Data { get; init; }
+    [JsonPropertyName("status")]
+    public string? Status { get; init; }
 
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? Extra { get; init; }
+    [JsonPropertyName("department")]
+    public UserDepartmentDto? Department { get; init; }
+
+    [JsonPropertyName("terms_agreed_at")]
+    public DateTimeOffset? TermsAgreedAt { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public DateTimeOffset? UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// 사용자 응답에 임베드되는 축약 부서 정보(schemas.department.DepartmentBriefResponse).
+/// </summary>
+public sealed class UserDepartmentDto
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
 }
 
 /// <summary>
