@@ -24,6 +24,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     private readonly RelayCommand _dashboardCommand;
     private readonly RelayCommand _newDrawingCommand;
     private CancellationTokenSource? _analysisCancellationTokenSource;
+    private bool _hasAttemptedInitialStart;
 
     public AnalysisProgressViewModel(
         AppSession session,
@@ -53,37 +54,47 @@ public class AnalysisProgressViewModel : ViewModelBase
         ? $"{DocumentDisplayName} 분석 완료"
         : HasError
             ? $"{DocumentDisplayName} 분석 실패"
-            : $"{DocumentDisplayName} 처리 중 · {AnalysisProgress}% · {EstimatedRemainingSeconds}초 남음";
+            : $"{DocumentDisplayName} {ResolveStageTitle(StatusMessage)}";
 
     public string HeaderTitle => HasCompletedAnalysis
-        ? $"{DocumentDisplayName} 자동 처리 완료"
+        ? $"{DocumentDisplayName} 분석 완료"
         : HasError
-            ? $"{DocumentDisplayName} 분석 재시도 필요"
-            : $"{DocumentDisplayName} 자동 처리 중";
+            ? $"{DocumentDisplayName} 분석 실패"
+            : $"{DocumentDisplayName} 처리 중";
 
     public string HeaderDescription => HasCompletedAnalysis
-        ? "분석 결과가 준비되었습니다. 결과 화면을 열어 바로 검토할 수 있습니다."
+        ? "분석 결과가 준비되었습니다. 결과 화면으로 이동해 바로 확인할 수 있습니다."
         : HasError
-            ? "분석 중 문제가 발생했습니다. 다시 시도하거나 다른 작업 화면으로 이동할 수 있습니다."
-            : "완료되면 자동으로 결과가 열립니다.\n이 화면을 닫거나 다른 작업을 하셔도 됩니다.";
+            ? "분석 중 문제가 발생했습니다. 다시 시도하거나 다른 화면으로 이동할 수 있습니다."
+            : "화면이 먼저 표시된 뒤 업로드와 분석이 비동기로 이어집니다. 진행 중 메시지는 계속 유지됩니다.";
 
     public string DocumentDisplayName => Session.SelectedDrawingFile is null
-        ? "CDU-02 Rev.4"
+        ? "도면"
         : Path.GetFileNameWithoutExtension(Session.SelectedDrawingFile.FileName);
 
     public int AnalysisProgress => Session.AnalysisProgress;
 
-    public string ProgressPercentText => $"{AnalysisProgress}%";
+    public bool IsProgressIndeterminate => Session.IsAnalysisProgressIndeterminate;
+
+    public string ProgressPercentText => HasCompletedAnalysis
+        ? "100%"
+        : HasError
+            ? "오류"
+            : IsProgressIndeterminate
+                ? "..."
+                : $"{AnalysisProgress}%";
 
     public string ProgressStageText => HasCompletedAnalysis
-        ? "파싱 → 심볼 인식 → 토폴로지 → UI 생성 완료"
-        : "파싱 → 심볼 인식 → 토폴로지 → UI 생성";
+        ? "분석 결과 준비 완료"
+        : HasError
+            ? "재시도가 필요합니다."
+            : ResolveStageTitle(StatusMessage);
 
     public string ProgressDetailsText => HasCompletedAnalysis
-        ? $"{Math.Max(1, Session.AnalysisResult?.ExtractedObjects.Count ?? 20)}개 객체 분석 완료"
+        ? "결과를 불러왔습니다. 검토 화면으로 이동할 수 있습니다."
         : HasError
             ? "오류 내용을 확인한 뒤 다시 시도해 주세요."
-            : $"20개 객체 중 {EstimatedRecognizedCount}개 인식됨";
+            : StatusMessage;
 
     public string StatusMessage => Session.StatusMessage;
 
@@ -117,6 +128,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         {
             Session.StatusMessage = "선택된 도면 파일이 없습니다. 업로드 화면으로 돌아가 주세요.";
             Session.ErrorMessage = "선택된 도면 파일이 없습니다.";
+            Session.IsAnalysisProgressIndeterminate = false;
             return;
         }
 
@@ -125,15 +137,31 @@ public class AnalysisProgressViewModel : ViewModelBase
             Session.AutoOpenResultWhenReady = true;
         }
 
-        if (!Session.IsAnalyzing && Session.AnalysisResult is null)
+        if (!Session.IsAnalyzing && Session.AnalysisResult is null && !HasError)
         {
-            _ = RunAnalysisAsync();
+            Session.StatusMessage = "분석 진행 화면을 준비하는 중입니다...";
+            Session.IsAnalysisProgressIndeterminate = true;
         }
+    }
+
+    public async Task EnsureAnalysisStartedAsync()
+    {
+        if (_hasAttemptedInitialStart
+            || Session.SelectedDrawingFile is null
+            || Session.AnalysisResult is not null
+            || Session.IsAnalyzing)
+        {
+            return;
+        }
+
+        _hasAttemptedInitialStart = true;
+        await _retryCommand.ExecuteAsync();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AppSession.AnalysisProgress)
+            or nameof(AppSession.IsAnalysisProgressIndeterminate)
             or nameof(AppSession.StatusMessage)
             or nameof(AppSession.ErrorMessage)
             or nameof(AppSession.IsAnalyzing)
@@ -146,9 +174,8 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private async Task RunAnalysisAsync()
     {
-        if (Session.SelectedDrawingFile is null)
+        if (Session.SelectedDrawingFile is null || Session.IsAnalyzing)
         {
-            Session.ErrorMessage = "선택된 도면 파일이 없습니다.";
             return;
         }
 
@@ -163,7 +190,8 @@ public class AnalysisProgressViewModel : ViewModelBase
         Session.ResetResults();
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
         Session.IsAnalyzing = true;
-        Session.StatusMessage = "도면 분석을 시작합니다.";
+        Session.IsAnalysisProgressIndeterminate = true;
+        Session.StatusMessage = "도면 파일을 업로드하는 중입니다...";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
 
@@ -177,8 +205,9 @@ public class AnalysisProgressViewModel : ViewModelBase
 
             Session.AnalysisResult = analysisResult;
             Session.AnalysisProgress = 100;
+            Session.IsAnalysisProgressIndeterminate = false;
             Session.StatusMessage = "분석이 완료되었습니다.";
-            Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검토 이슈가 생성되었습니다.";
+            Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
             Session.HasUnsavedChanges = true;
             navigateToResult = Session.AutoOpenResultWhenReady && HasDisplayableResult(analysisResult);
         }
@@ -186,6 +215,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         {
             Session.StatusMessage = "분석이 취소되었습니다. 업로드 화면으로 돌아갑니다.";
             Session.ErrorMessage = string.Empty;
+            Session.IsAnalysisProgressIndeterminate = false;
             Session.CurrentStep = WorkflowStep.Upload;
 
             if (_navigationService.CanGoBack)
@@ -200,7 +230,8 @@ public class AnalysisProgressViewModel : ViewModelBase
         catch (Exception ex)
         {
             Session.AnalysisProgress = 0;
-            Session.StatusMessage = "분석 중 문제가 발생했습니다. 다시 시도하거나 업로드 화면으로 이동해 주세요.";
+            Session.IsAnalysisProgressIndeterminate = false;
+            Session.StatusMessage = "분석에 실패했습니다. 다시 시도하거나 업로드 화면으로 돌아가 주세요.";
             Session.ErrorMessage = ex.Message;
         }
         finally
@@ -217,10 +248,11 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
     }
 
-    private void UpdateProgress(int progress, string message)
+    private void UpdateProgress(AnalysisProgressUpdate update)
     {
-        Session.AnalysisProgress = progress;
-        Session.StatusMessage = message;
+        Session.AnalysisProgress = update.Progress;
+        Session.IsAnalysisProgressIndeterminate = update.IsIndeterminate;
+        Session.StatusMessage = update.Message;
     }
 
     private void CancelAnalysis()
@@ -276,6 +308,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         OnPropertyChanged(nameof(HeaderDescription));
         OnPropertyChanged(nameof(DocumentDisplayName));
         OnPropertyChanged(nameof(AnalysisProgress));
+        OnPropertyChanged(nameof(IsProgressIndeterminate));
         OnPropertyChanged(nameof(ProgressPercentText));
         OnPropertyChanged(nameof(ProgressStageText));
         OnPropertyChanged(nameof(ProgressDetailsText));
@@ -297,9 +330,45 @@ public class AnalysisProgressViewModel : ViewModelBase
         _newDrawingCommand.RaiseCanExecuteChanged();
     }
 
-    private int EstimatedRemainingSeconds => Math.Max(3, (int)Math.Ceiling((100 - AnalysisProgress) * 0.3));
+    private static string ResolveStageTitle(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return "처리 중";
+        }
 
-    private int EstimatedRecognizedCount => Math.Min(20, Math.Max(1, 11 + (AnalysisProgress / 3)));
+        if (message.Contains("업로드", StringComparison.Ordinal))
+        {
+            return "업로드 중";
+        }
+
+        if (message.Contains("준비", StringComparison.Ordinal))
+        {
+            return "준비 중";
+        }
+
+        if (message.Contains("요청", StringComparison.Ordinal))
+        {
+            return "분석 요청 중";
+        }
+
+        if (message.Contains("결과", StringComparison.Ordinal) && message.Contains("불러", StringComparison.Ordinal))
+        {
+            return "결과 조회 중";
+        }
+
+        if (message.Contains("완료", StringComparison.Ordinal))
+        {
+            return "분석 완료";
+        }
+
+        if (message.Contains("실패", StringComparison.Ordinal) || message.Contains("오류", StringComparison.Ordinal))
+        {
+            return "오류 발생";
+        }
+
+        return "AI 분석 중";
+    }
 
     private static bool HasDisplayableResult(AnalysisResult? result)
     {

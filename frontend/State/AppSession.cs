@@ -7,12 +7,13 @@ public class AppSession : ObservableObject
 {
     private DrawingFile? _selectedDrawingFile;
     private WorkflowStep _currentStep = WorkflowStep.Home;
-    private string _statusMessage = "새 작업을 시작할 준비가 되었습니다.";
+    private string _statusMessage = "작업을 시작할 준비가 되었습니다.";
     private string _errorMessage = string.Empty;
     private string _confirmationMessage = string.Empty;
     private bool _isAnalyzing;
     private bool _isSaving;
     private int _analysisProgress;
+    private bool _isAnalysisProgressIndeterminate;
     private AnalysisResult? _analysisResult;
     private SaveResult? _saveResult;
     private bool _hasUnsavedChanges;
@@ -94,6 +95,12 @@ public class AppSession : ObservableObject
         set => SetProperty(ref _analysisProgress, value);
     }
 
+    public bool IsAnalysisProgressIndeterminate
+    {
+        get => _isAnalysisProgressIndeterminate;
+        set => SetProperty(ref _isAnalysisProgressIndeterminate, value);
+    }
+
     public AnalysisResult? AnalysisResult
     {
         get => _analysisResult;
@@ -130,10 +137,6 @@ public class AppSession : ObservableObject
         set => SetProperty(ref _autoOpenResultWhenReady, value);
     }
 
-    /// <summary>
-    /// 현재 로그인한 사용자 식별자(이메일 또는 사번).
-    /// 로그인 성공 시 LoginViewModel 에서 설정하며, 로그아웃/세션 정리 시 null 로 돌린다.
-    /// </summary>
     public string? CurrentUserIdentifier
     {
         get => _currentUserIdentifier;
@@ -146,38 +149,24 @@ public class AppSession : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 현재 로그인한 사용자의 역할(예: "USER", "ADMIN"). 권한 기반 화면 노출에 사용.
-    /// </summary>
     public string? CurrentUserRole
     {
         get => _currentUserRole;
         set => SetProperty(ref _currentUserRole, value);
     }
 
-    /// <summary>
-    /// 현재 로그인한 사용자의 표시 이름(회원가입 시 입력한 '성함').
-    /// 로그인 성공 후 /users/me 응답으로 채워지며, 없으면 호출 측이 이메일 로컬파트로 fallback 한다.
-    /// </summary>
     public string? CurrentUserName
     {
         get => _currentUserName;
         set => SetProperty(ref _currentUserName, value);
     }
 
-    /// <summary>
-    /// 대시보드에서 진입한 도면의 메타데이터(제목, 등록일/수정일 등).
-    /// 도면 상세 화면이 표시할 정보의 출처. 새 도면 업로드 플로우에서는 null.
-    /// </summary>
     public DrawingListItem? CurrentDrawingItem
     {
         get => _currentDrawingItem;
         set => SetProperty(ref _currentDrawingItem, value);
     }
 
-    /// <summary>
-    /// 사용자가 로그인된 상태인지 여부. CurrentUserIdentifier 가 비어있지 않으면 true.
-    /// </summary>
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(_currentUserIdentifier);
 
     public string SelectedFileSummary =>
@@ -226,6 +215,7 @@ public class AppSession : ObservableObject
         IsAnalyzing = false;
         IsSaving = false;
         AnalysisProgress = 0;
+        IsAnalysisProgressIndeterminate = false;
         AnalysisResult = null;
         SaveResult = null;
         HasUnsavedChanges = false;

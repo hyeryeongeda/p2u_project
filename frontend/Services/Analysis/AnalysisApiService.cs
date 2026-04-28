@@ -4,8 +4,8 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using frontend.Models;
-using frontend.Services.Api;
 using frontend.Services.Analysis.Dtos;
+using frontend.Services.Api;
 
 namespace frontend.Services.Analysis;
 
@@ -28,7 +28,7 @@ public sealed class AnalysisApiService : IAnalysisService
 
     public async Task<AnalysisResult> AnalyzeAsync(
         DrawingFile drawingFile,
-        Action<int, string> progressCallback,
+        Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken)
     {
@@ -40,7 +40,7 @@ public sealed class AnalysisApiService : IAnalysisService
             throw new FileNotFoundException("선택한 도면 파일을 찾을 수 없습니다.", drawingFile.FilePath);
         }
 
-        progressCallback(0, "도면 파일을 업로드하고 있습니다.");
+        progressCallback(new AnalysisProgressUpdate(0, "도면 파일을 업로드하는 중입니다...", true));
 
         DrawingUploadResponseDto uploadResponse = await ExecuteAsync(
             DrawingApiOperation.Upload,
@@ -51,7 +51,7 @@ public sealed class AnalysisApiService : IAnalysisService
 
         string drawingId = DrawingApiResultMapper.GetDrawingId(uploadResponse);
 
-        progressCallback(20, "업로드가 완료되었습니다. 분석 실행을 요청하고 있습니다.");
+        progressCallback(new AnalysisProgressUpdate(15, "분석을 요청하는 중입니다...", true));
 
         await ExecuteAsync(
             DrawingApiOperation.Run,
@@ -59,11 +59,11 @@ public sealed class AnalysisApiService : IAnalysisService
                 $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run",
                 cancellationToken));
 
-        progressCallback(35, "분석 상태를 확인하고 있습니다.");
+        progressCallback(new AnalysisProgressUpdate(30, "AI가 도면을 분석하는 중입니다...", true));
 
         await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
 
-        progressCallback(95, "분석 결과를 불러오고 있습니다.");
+        progressCallback(new AnalysisProgressUpdate(90, "분석 결과를 불러오는 중입니다...", true));
 
         string resultJson = await ExecuteAsync(
             DrawingApiOperation.Result,
@@ -72,7 +72,7 @@ public sealed class AnalysisApiService : IAnalysisService
                 cancellationToken));
 
         AnalysisResult analysisResult = DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
-        progressCallback(100, "분석 결과 조회가 완료되었습니다.");
+        progressCallback(new AnalysisProgressUpdate(100, "분석이 완료되었습니다.", false));
         return analysisResult;
     }
 
@@ -105,7 +105,7 @@ public sealed class AnalysisApiService : IAnalysisService
 
     private async Task PollUntilCompletedAsync(
         string drawingId,
-        Action<int, string> progressCallback,
+        Action<AnalysisProgressUpdate> progressCallback,
         CancellationToken cancellationToken)
     {
         for (int attempt = 1; attempt <= _maxPollingAttempts; attempt++)
@@ -118,11 +118,11 @@ public sealed class AnalysisApiService : IAnalysisService
 
             string status = DrawingApiResultMapper.GetStatus(statusResponse);
             AnalysisStatusState state = ParseStatus(status);
-            int progress = ResolveProgress(state, DrawingApiResultMapper.GetProgress(statusResponse));
-            string message = DrawingApiResultMapper.GetStatusMessage(statusResponse)
-                ?? BuildStatusMessage(state, status);
+            int? apiProgress = DrawingApiResultMapper.GetProgress(statusResponse);
+            int progress = ResolveProgress(state, apiProgress);
+            bool isIndeterminate = !apiProgress.HasValue && state is not AnalysisStatusState.Completed;
 
-            progressCallback(progress, message);
+            progressCallback(new AnalysisProgressUpdate(progress, ResolveStatusMessage(state), isIndeterminate));
 
             if (state == AnalysisStatusState.Completed)
             {
@@ -131,6 +131,8 @@ public sealed class AnalysisApiService : IAnalysisService
 
             if (state == AnalysisStatusState.Failed)
             {
+                string message = DrawingApiResultMapper.GetStatusMessage(statusResponse)
+                    ?? "분석 처리 중 오류가 발생했습니다.";
                 throw new InvalidOperationException(message);
             }
 
@@ -185,28 +187,28 @@ public sealed class AnalysisApiService : IAnalysisService
     {
         if (apiProgress.HasValue)
         {
-            return Math.Clamp(apiProgress.Value, 35, state == AnalysisStatusState.Completed ? 95 : 90);
+            return Math.Clamp(apiProgress.Value, 30, state == AnalysisStatusState.Completed ? 95 : 90);
         }
 
         return state switch
         {
-            AnalysisStatusState.Pending => 35,
-            AnalysisStatusState.Running => 65,
+            AnalysisStatusState.Pending => 30,
+            AnalysisStatusState.Running => 60,
             AnalysisStatusState.Completed => 95,
             AnalysisStatusState.Failed => 0,
-            _ => 50
+            _ => 45
         };
     }
 
-    private static string BuildStatusMessage(AnalysisStatusState state, string rawStatus)
+    private static string ResolveStatusMessage(AnalysisStatusState state)
     {
         return state switch
         {
-            AnalysisStatusState.Pending => "분석 작업이 대기 중입니다.",
-            AnalysisStatusState.Running => "분석이 진행 중입니다.",
-            AnalysisStatusState.Completed => "분석이 완료되었습니다.",
+            AnalysisStatusState.Pending => "AI가 도면을 분석할 준비를 하는 중입니다...",
+            AnalysisStatusState.Running => "AI가 도면을 분석하는 중입니다...",
+            AnalysisStatusState.Completed => "분석 결과를 정리하는 중입니다...",
             AnalysisStatusState.Failed => "분석 처리 중 오류가 발생했습니다.",
-            _ => $"분석 상태를 확인하고 있습니다. 상태: {rawStatus}"
+            _ => "분석 진행 상태를 확인하는 중입니다..."
         };
     }
 
