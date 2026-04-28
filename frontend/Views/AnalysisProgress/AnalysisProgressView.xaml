@@ -51,7 +51,7 @@
                                  Maximum="100"
                                  Minimum="0"
                                  Style="{StaticResource TopStripProgressBarStyle}"
-                                 Value="{Binding AnalysisProgress}" />
+                                 Value="{Binding AnalysisProgress, Mode=OneWay}" />
                 </Grid>
 
                 <WrapPanel Grid.Column="2"
@@ -132,7 +132,7 @@
                                      Maximum="100"
                                      Minimum="0"
                                      Style="{StaticResource HeroProgressBarStyle}"
-                                     Value="{Binding AnalysisProgress}" />
+                                     Value="{Binding AnalysisProgress, Mode=OneWay}" />
 
                         <TextBlock Grid.Row="4"
                                    Style="{StaticResource ProcessingStageTextStyle}"
