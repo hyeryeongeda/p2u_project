@@ -19,16 +19,14 @@ public sealed class AuthApiService
     }
 
     public async Task<string> LoginAsync(
-        string identifier,
+        string loginId,
         string password,
-        string? role,
         CancellationToken cancellationToken)
     {
         LoginRequestDto request = new()
         {
-            Identifier = identifier,
-            Password = password,
-            Role = role
+            LoginId = loginId,
+            Password = password
         };
 
         LoginResponseDto response = await _apiClient.PostJsonAsync<LoginRequestDto, LoginResponseDto>(
