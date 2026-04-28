@@ -4,6 +4,7 @@ namespace frontend.Services.Analysis;
 
 public enum AnalysisProgressStage
 {
+    Unknown,
     Preparing,
     Uploading,
     RequestingAnalysis,

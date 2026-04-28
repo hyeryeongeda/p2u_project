@@ -228,7 +228,7 @@ public sealed class AnalysisApiService : IAnalysisService
             AnalysisStatusState.Running => AnalysisProgressStage.Analyzing,
             AnalysisStatusState.Completed => AnalysisProgressStage.LoadingResult,
             AnalysisStatusState.Failed => AnalysisProgressStage.Failed,
-            _ => AnalysisProgressStage.Preparing
+            _ => AnalysisProgressStage.Unknown
         };
     }
 
