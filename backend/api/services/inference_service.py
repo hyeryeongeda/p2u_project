@@ -24,6 +24,7 @@ from models.drawing import Drawing, DrawingStatus
 from models.user import User
 from schemas.drawing import RunAnalysisRequest
 from services.drawing_service import ensure_owner_or_admin, get_drawing_or_404
+from utils.progress import get_progress
 from utils.exceptions import (
     AlreadyProcessing,
     ResultNotReady,
@@ -67,10 +68,12 @@ async def enqueue_analysis(
 
 async def get_status(
     db: AsyncSession, drawing_id: uuid.UUID, user: User
-) -> Drawing:
+) -> tuple[Drawing, int]:
+    """도면과 진행률(0~100)을 함께 반환. 진행률은 Redis에서 조회."""
     drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="access")
-    return drawing
+    progress = await get_progress(drawing_id)
+    return drawing, progress
 
 
 async def get_result(

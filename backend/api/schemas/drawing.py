@@ -50,13 +50,17 @@ class RunAnalysisResponse(BaseModel):
 
 # ---------- 상태 조회 응답 ----------
 class DrawingStatusResponse(BaseModel):
-    """processing/completed/failed 공통. parsed_at은 completed일 때만 채워짐."""
+    """processing/completed/failed 공통. parsed_at은 completed일 때만 채워짐.
+
+    progress: 0~100 정수. Redis에서 조회. 갱신 전이거나 PROCESSING 아닐 때 0.
+    """
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     drawing_no: str
     status: DrawingStatus
     pipeline_route: str | None
+    progress: int = 0
     parsed_at: datetime | None = None
     updated_at: datetime
 
