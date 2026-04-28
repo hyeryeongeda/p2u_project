@@ -14,6 +14,10 @@ namespace frontend.ViewModels.Workflow;
 public class UploadViewModel : ViewModelBase
 {
     private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
+    private static readonly string SupportedFormatsLabel = string.Join(", ", SupportedExtensions)
+        .Replace(".", string.Empty, StringComparison.Ordinal)
+        .ToUpperInvariant();
+
     private readonly INavigationService _navigationService;
     private readonly IFileDialogService _fileDialogService;
     private readonly RelayCommand _selectFileCommand;
@@ -45,12 +49,11 @@ public class UploadViewModel : ViewModelBase
         BackCommand = new RelayCommand(GoBack);
     }
 
-    /// <summary>상단 공유 헤더가 바인딩하는 사용자 메뉴 컨텍스트.</summary>
     public UserMenuContext UserMenu { get; }
 
     public string Title => "도면을 올려주세요";
 
-    public string Description => "파일을 놓으면 즉시 분석이 시작되고, 완료되면 UI가 바로 생성됩니다. 별도 설정/검토 없음.";
+    public string Description => "파일을 선택하면 바로 분석 단계로 이동합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
 
     public string SelectedFileName => Session.SelectedDrawingFile?.FileName ?? "-";
 
@@ -62,20 +65,18 @@ public class UploadViewModel : ViewModelBase
 
     public bool HasSelectedFile => Session.SelectedDrawingFile is not null;
 
-    public bool IsSupportedFormat => Session.SelectedDrawingFile is not null && IsSupportedExtension(Session.SelectedDrawingFile.Extension);
+    public bool IsSupportedFormat => Session.SelectedDrawingFile is not null
+        && IsSupportedExtension(Session.SelectedDrawingFile.Extension);
+
+    public bool IsWithinSizeLimit => Session.SelectedDrawingFile is not null
+        && Session.SelectedDrawingFile.FileSizeBytes <= UploadConstraints.MaxUploadSizeBytes;
 
     public bool IsUploadLocked => Session.IsAnalyzing;
 
-    public string ValidationMessage => Session.SelectedDrawingFile is null
-        ? IsUploadLocked
-            ? "현재 다른 도면을 처리 중입니다. 완료 후 새 업로드가 가능합니다."
-            : "PDF, DWG, DXF 파일을 업로드할 수 있습니다."
-        : IsSupportedFormat
-            ? "지원되는 형식입니다. 드롭 즉시 분석이 시작됩니다."
-            : "지원하지 않는 형식입니다.";
+    public string ValidationMessage => BuildValidationMessage();
 
     public string UploadLockMessage => IsUploadLocked
-        ? "다른 도면을 처리 중이라 새 업로드가 잠시 비활성화되었습니다."
+        ? "다른 도면이 처리 중이어서 새 업로드는 잠시 비활성화되었습니다."
         : string.Empty;
 
     public string StatusMessage => Session.StatusMessage;
@@ -88,7 +89,7 @@ public class UploadViewModel : ViewModelBase
         set => Session.SimulateNextAnalysisFailure = value;
     }
 
-    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && !IsUploadLocked;
+    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit && !IsUploadLocked;
 
     public ICommand SelectFileCommand { get; }
 
@@ -125,6 +126,7 @@ public class UploadViewModel : ViewModelBase
             OnPropertyChanged(nameof(SelectedFilePath));
             OnPropertyChanged(nameof(HasSelectedFile));
             OnPropertyChanged(nameof(IsSupportedFormat));
+            OnPropertyChanged(nameof(IsWithinSizeLimit));
             OnPropertyChanged(nameof(ValidationMessage));
             OnPropertyChanged(nameof(CanStartAnalysis));
             RaiseCommandState();
@@ -159,7 +161,7 @@ public class UploadViewModel : ViewModelBase
     {
         if (IsUploadLocked)
         {
-            Session.StatusMessage = "현재 다른 도면을 처리 중입니다. 완료 후 새 파일을 선택해 주세요.";
+            Session.StatusMessage = "현재 다른 도면이 처리 중입니다. 완료 후 다시 파일을 선택해 주세요.";
             return;
         }
 
@@ -168,8 +170,8 @@ public class UploadViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(filePath))
         {
             Session.StatusMessage = Session.SelectedDrawingFile is null
-                ? "파일 선택이 취소되었습니다. 파일을 선택해 주세요."
-                : "파일 선택이 취소되었습니다. 기존 선택 파일을 유지합니다.";
+                ? "파일 선택이 취소되었습니다. 다시 선택해 주세요."
+                : "파일 선택이 취소되었습니다. 기존 선택 파일은 유지됩니다.";
             Session.ErrorMessage = string.Empty;
             return;
         }
@@ -192,8 +194,8 @@ public class UploadViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
         {
-            Session.StatusMessage = "분석을 시작할 수 없습니다. 지원되는 도면 파일을 먼저 선택해 주세요.";
-            Session.ErrorMessage = "지원되는 도면 파일을 먼저 선택해 주세요.";
+            Session.StatusMessage = "분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.";
+            Session.ErrorMessage = BuildValidationErrorMessage(Session.SelectedDrawingFile);
             return;
         }
 
@@ -222,7 +224,7 @@ public class UploadViewModel : ViewModelBase
     {
         if (IsUploadLocked)
         {
-            Session.StatusMessage = "다른 도면을 처리 중이라 새 업로드를 바로 시작할 수 없습니다.";
+            Session.StatusMessage = "다른 도면이 처리 중이어서 업로드를 바로 시작할 수 없습니다.";
             return;
         }
 
@@ -237,19 +239,69 @@ public class UploadViewModel : ViewModelBase
         if (!IsSupportedExtension(drawingFile.Extension))
         {
             Session.ClearDrawingSelection();
-            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 파일을 다시 선택해 주세요.";
-            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. PDF, DWG, DXF 파일만 업로드할 수 있습니다.";
+            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 다시 선택해 주세요.";
+            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.";
+            return;
+        }
+
+        if (drawingFile.FileSizeBytes > UploadConstraints.MaxUploadSizeBytes)
+        {
+            Session.ClearDrawingSelection();
+            Session.StatusMessage = "파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.";
+            Session.ErrorMessage = $"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.";
             return;
         }
 
         Session.PrepareForDrawing(drawingFile);
         Session.ErrorMessage = string.Empty;
-        Session.StatusMessage = $"{drawingFile.FileName} 업로드 완료. 분석을 시작합니다.";
+        Session.StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.";
 
         if (startAnalysisAfterSelection)
         {
             StartAnalysis();
         }
+    }
+
+    private string BuildValidationMessage()
+    {
+        if (Session.SelectedDrawingFile is null)
+        {
+            return IsUploadLocked
+                ? "현재 다른 도면이 처리 중입니다. 완료 후 새 업로드가 가능합니다."
+                : $"{SupportedFormatsLabel} 파일만 업로드할 수 있으며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 허용됩니다.";
+        }
+
+        if (!IsSupportedFormat)
+        {
+            return "지원하지 않는 형식입니다.";
+        }
+
+        if (!IsWithinSizeLimit)
+        {
+            return $"파일 용량이 허용 기준을 초과했습니다. 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 업로드할 수 있습니다.";
+        }
+
+        return "지원 형식과 용량 기준을 만족합니다. 선택 후 바로 분석 단계로 진행합니다.";
+    }
+
+    private static string BuildValidationErrorMessage(DrawingFile? drawingFile)
+    {
+        if (drawingFile is null)
+        {
+            return $"지원 형식의 파일을 선택해 주세요. ({SupportedFormatsLabel}, 최대 {UploadConstraints.MaxUploadSizeMb}MB)";
+        }
+
+        if (!IsSupportedExtension(drawingFile.Extension))
+        {
+            return $"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.";
+        }
+
+        if (drawingFile.FileSizeBytes > UploadConstraints.MaxUploadSizeBytes)
+        {
+            return $"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.";
+        }
+
+        return string.Empty;
     }
 
     private static bool IsSupportedExtension(string extension)
