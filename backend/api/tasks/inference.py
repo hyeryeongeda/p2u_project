@@ -14,7 +14,7 @@ from database import SessionLocal
 from ml.inference import run_detection
 from models.drawing import Drawing, DrawingStatus
 from services.inference_service import _format_result, save_result_file_sync
-from utils.progress import set_progress_sync
+from utils.progress import clear_progress_sync, set_progress_sync
 
 logger = logging.getLogger(__name__)
 
@@ -72,5 +72,8 @@ def run_analysis(drawing_id: str) -> None:
             logger.exception("Analysis failed: %s", drawing_id)
             drawing.status = DrawingStatus.FAILED
             db.commit()
+            # 실패 시 진행률 키 정리. 중간값(예: 80)이 남아 사용자에게
+            # "처리 중"으로 보이는 혼란 방지.
+            clear_progress_sync(drawing_uuid)
     finally:
         db.close()
