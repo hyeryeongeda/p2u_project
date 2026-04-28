@@ -81,3 +81,41 @@ public sealed class CheckLoginIdDataDto
     [JsonPropertyName("available")]
     public bool Available { get; init; }
 }
+
+/// <summary>
+/// POST /api/v1/auth/signup 요청 바디.
+/// 회원가입 신청(PENDING 사용자 생성). 백엔드 명세 기준 snake_case 필드 사용.
+/// </summary>
+public sealed class SignUpRequestDto
+{
+    [JsonPropertyName("login_id")]
+    public string LoginId { get; init; } = string.Empty;
+
+    [JsonPropertyName("password")]
+    public string Password { get; init; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("department_id")]
+    public string DepartmentId { get; init; } = string.Empty;
+
+    [JsonPropertyName("terms_agreed")]
+    public bool TermsAgreed { get; init; }
+}
+
+/// <summary>
+/// POST /api/v1/auth/signup 응답 래퍼.
+/// 응답 스키마는 표준 래퍼({ data, message })를 가정. 정확한 data 필드는 명세 확정 후 보강.
+/// </summary>
+public sealed class SignUpResponseDto
+{
+    [JsonPropertyName("data")]
+    public JsonElement? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; init; }
+}

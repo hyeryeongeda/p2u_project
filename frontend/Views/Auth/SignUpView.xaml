@@ -104,6 +104,8 @@
                                           Style="{StaticResource AuthComboBoxStyle}"
                                           ItemsSource="{Binding DepartmentOptions}"
                                           SelectedItem="{Binding SelectedDepartment}"
+                                          DisplayMemberPath="Name"
+                                          IsEnabled="{Binding IsDepartmentSelectable}"
                                           Tag="부서를 선택하세요" />
                                 <TextBlock Text="&#xE70D;"
                                            Style="{StaticResource AuthFieldIconTextStyle}" />

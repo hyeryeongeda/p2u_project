@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Api;
+using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
 using frontend.State;
 
@@ -28,7 +31,9 @@ public class SignUpViewModel : ViewModelBase
 
     private string _name = string.Empty;
     private string _email = string.Empty;
-    private string? _selectedDepartment;
+    private DepartmentOption? _selectedDepartment;
+    private bool _isLoadingDepartments;
+    private string _departmentLoadErrorMessage = string.Empty;
     private string _password = string.Empty;
     private string _passwordConfirm = string.Empty;
     private bool _agreedToTerms;
@@ -49,18 +54,15 @@ public class SignUpViewModel : ViewModelBase
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
 
-        // TODO: 부서 항목은 백엔드/운영팀 협의 후 확정. 지금은 플레이스홀더.
-        DepartmentOptions = new ObservableCollection<string>
-        {
-            "개발1팀",
-            "개발2팀",
-            "품질팀",
-            "연구개발팀"
-        };
+        // 부서 목록은 GET /api/v1/departments 에서 동적으로 채운다.
+        // 화면이 떠있는 동안 사용자가 입력을 시작해도 막히지 않도록 비동기 로딩(fire-and-forget).
+        DepartmentOptions = new ObservableCollection<DepartmentOption>();
 
-        SubmitCommand = new RelayCommand(Submit, CanSubmit);
+        SubmitCommand = new AsyncRelayCommand(SubmitAsync, CanSubmit);
         GoToLoginCommand = new RelayCommand(GoToLogin);
         ContactEnterpriseCommand = new RelayCommand(ContactEnterprise);
+
+        _ = LoadDepartmentsAsync();
     }
 
     public string Name
@@ -89,9 +91,9 @@ public class SignUpViewModel : ViewModelBase
         }
     }
 
-    public ObservableCollection<string> DepartmentOptions { get; }
+    public ObservableCollection<DepartmentOption> DepartmentOptions { get; }
 
-    public string? SelectedDepartment
+    public DepartmentOption? SelectedDepartment
     {
         get => _selectedDepartment;
         set
@@ -102,6 +104,38 @@ public class SignUpViewModel : ViewModelBase
             }
         }
     }
+
+    /// <summary>부서 목록 로딩 중 여부. UI 가 콤보박스를 비활성화하거나 로딩 표시에 사용 가능.</summary>
+    public bool IsLoadingDepartments
+    {
+        get => _isLoadingDepartments;
+        private set
+        {
+            if (SetProperty(ref _isLoadingDepartments, value))
+            {
+                OnPropertyChanged(nameof(IsDepartmentSelectable));
+                RaiseSubmitCanExecute();
+            }
+        }
+    }
+
+    /// <summary>콤보박스 활성화 바인딩용. 로딩 중이 아니면 true.</summary>
+    public bool IsDepartmentSelectable => !IsLoadingDepartments;
+
+    /// <summary>부서 목록 로딩 실패 시 사용자에게 보여줄 안내 메시지.</summary>
+    public string DepartmentLoadErrorMessage
+    {
+        get => _departmentLoadErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _departmentLoadErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasDepartmentLoadError));
+            }
+        }
+    }
+
+    public bool HasDepartmentLoadError => !string.IsNullOrWhiteSpace(DepartmentLoadErrorMessage);
 
     public string Password
     {
@@ -231,7 +265,7 @@ public class SignUpViewModel : ViewModelBase
         return true;
     }
 
-    private void Submit()
+    private async Task SubmitAsync()
     {
         SuccessMessage = string.Empty;
         ErrorMessage = string.Empty;
@@ -243,16 +277,151 @@ public class SignUpViewModel : ViewModelBase
             return;
         }
 
-        // 프론트 전용 목업. 실제 API 연동 시 여기서 AuthApiService.SignUpAsync(...) 호출.
+        // 사용자가 콤보박스에서 선택한 옵션의 Id(UUID) 를 그대로 백엔드에 전달한다.
+        DepartmentOption? selected = SelectedDepartment;
+        if (selected is null || string.IsNullOrWhiteSpace(selected.Id))
+        {
+            ErrorMessage = "부서를 선택해주세요.";
+            return;
+        }
+
+        string departmentId = selected.Id;
+
         IsSubmitting = true;
         try
         {
+            using CancellationTokenSource submitCts = new(TimeSpan.FromSeconds(30));
+
+            await _authApiService.SignUpAsync(
+                loginId: Email.Trim(),
+                password: Password,
+                name: Name.Trim(),
+                departmentId: departmentId,
+                termsAgreed: AgreedToTerms,
+                cancellationToken: submitCts.Token);
+
+            // 성공: 대기 안내 표시. 입력 폼은 그대로 두되 SubmitCommand 는 IsSubmitting 동안 비활성화 유지.
             SuccessMessage = "계정 생성 신청이 접수되었습니다. 관리자 승인 후 로그인이 가능합니다.";
+        }
+        catch (OperationCanceledException)
+        {
+            ErrorMessage = "요청 시간이 초과되었습니다. 네트워크 상태를 확인 후 다시 시도해 주세요.";
+        }
+        catch (ApiException apiEx)
+        {
+            ErrorMessage = MapSignUpApiError(apiEx);
+        }
+        catch (Exception)
+        {
+            ErrorMessage = "계정 생성 신청에 실패했습니다. 잠시 후 다시 시도해 주세요.";
         }
         finally
         {
             IsSubmitting = false;
         }
+    }
+
+    /// <summary>
+    /// GET /api/v1/departments 호출하여 콤보박스 옵션을 채운다.
+    /// 화면 진입 직후 1회 호출(fire-and-forget). 실패 시 사용자에게 안내 메시지를 노출한다.
+    /// UI 스레드 마샬링은 Application.Current.Dispatcher 로 보장.
+    /// </summary>
+    private async Task LoadDepartmentsAsync()
+    {
+        IsLoadingDepartments = true;
+        DepartmentLoadErrorMessage = string.Empty;
+
+        try
+        {
+            using CancellationTokenSource loadCts = new(TimeSpan.FromSeconds(15));
+
+            // 한 페이지 한도(500) 안에서 부서가 모두 들어온다고 가정. 더 많아지면 페이지네이션 도입.
+            IReadOnlyList<DepartmentDto> departments =
+                await _authApiService.GetDepartmentsAsync(skip: 0, limit: 500, loadCts.Token);
+
+            DispatchToUi(() =>
+            {
+                DepartmentOption? previousSelection = SelectedDepartment;
+
+                DepartmentOptions.Clear();
+                foreach (DepartmentDto d in departments)
+                {
+                    if (string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name))
+                    {
+                        continue;
+                    }
+                    DepartmentOptions.Add(new DepartmentOption(d.Id, d.Name, d.Code));
+                }
+
+                // 사용자가 로딩 중에 미리 무언가 선택했다면 매칭되는 새 객체로 복원.
+                if (previousSelection is not null)
+                {
+                    foreach (DepartmentOption option in DepartmentOptions)
+                    {
+                        if (string.Equals(option.Id, previousSelection.Id, StringComparison.Ordinal))
+                        {
+                            SelectedDepartment = option;
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            DispatchToUi(() => DepartmentLoadErrorMessage =
+                "부서 목록을 불러오지 못했습니다(시간 초과). 잠시 후 다시 시도해 주세요.");
+        }
+        catch (ApiException)
+        {
+            DispatchToUi(() => DepartmentLoadErrorMessage =
+                "부서 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => DepartmentLoadErrorMessage =
+                "부서 목록을 불러오지 못했습니다. 네트워크 상태를 확인해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsLoadingDepartments = false);
+        }
+    }
+
+    private static void DispatchToUi(Action action)
+    {
+        Application? app = Application.Current;
+        if (app is null)
+        {
+            // 디자이너/단위테스트 등 Application 컨텍스트가 없는 환경 대비.
+            action();
+            return;
+        }
+
+        if (app.Dispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            app.Dispatcher.Invoke(action);
+        }
+    }
+
+    /// <summary>
+    /// 회원가입 API 오류를 사용자 친화 메시지로 변환.
+    /// 정확한 에러 코드 명세는 백엔드 확정 후 보강.
+    /// </summary>
+    private static string MapSignUpApiError(ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.BadRequest         => "입력값이 올바르지 않습니다. 다시 확인해 주세요.",
+            System.Net.HttpStatusCode.Conflict           => "이미 사용 중인 이메일입니다.",
+            (System.Net.HttpStatusCode)422                => "입력값을 처리할 수 없습니다. 형식을 다시 확인해 주세요.",
+            System.Net.HttpStatusCode.ServiceUnavailable => "서버가 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+            _                                            => "계정 생성 신청에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        };
     }
 
     private string? Validate()
@@ -285,7 +454,7 @@ public class SignUpViewModel : ViewModelBase
                 return "이메일 중복 확인이 필요합니다.";
         }
 
-        if (string.IsNullOrWhiteSpace(SelectedDepartment))
+        if (SelectedDepartment is null || string.IsNullOrWhiteSpace(SelectedDepartment.Id))
         {
             return "부서를 선택해주세요.";
         }
@@ -412,9 +581,14 @@ public class SignUpViewModel : ViewModelBase
 
     private void RaiseSubmitCanExecute()
     {
-        if (SubmitCommand is RelayCommand command)
+        switch (SubmitCommand)
         {
-            command.RaiseCanExecuteChanged();
+            case AsyncRelayCommand asyncCommand:
+                asyncCommand.RaiseCanExecuteChanged();
+                break;
+            case RelayCommand command:
+                command.RaiseCanExecuteChanged();
+                break;
         }
     }
 }
