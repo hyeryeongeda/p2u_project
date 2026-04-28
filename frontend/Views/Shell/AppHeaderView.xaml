@@ -8,6 +8,9 @@
              d:DesignWidth="1200">
 
     <UserControl.Resources>
+        <!-- Popup 은 부모 Window 의 visual tree 와 분리되므로, 컨버터를 UserControl 자체에 등록한다. -->
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
         <!-- 좌측 로고(=홈 진입) 버튼: 배경 투명, 호버 시 살짝 강조. -->
         <Style x:Key="LogoButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="Transparent" />
@@ -146,6 +149,20 @@
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Text="{Binding UserDisplayName}" />
+
+                        <!-- ADMIN 칩: 관리자 계정에만 노출 -->
+                        <Border Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource AccentSoftBrush}"
+                                CornerRadius="4"
+                                Padding="6,2"
+                                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="ADMIN"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource AccentFillDarkBrush}" />
+                        </Border>
+
                         <TextBlock Margin="6,1,0,0"
                                    VerticalAlignment="Center"
                                    FontSize="10"
@@ -166,7 +183,7 @@
                             BorderBrush="{StaticResource CardBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
-                            MinWidth="160">
+                            MinWidth="240">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="12"
                                               ShadowDepth="2"
@@ -174,12 +191,161 @@
                                               Color="Black" />
                         </Border.Effect>
                         <StackPanel Margin="6">
-                            <Button Content="내 정보 수정"
-                                    Style="{StaticResource UserMenuItemButtonStyle}"
-                                    Command="{Binding EditProfileCommand}" />
-                            <Button Content="로그아웃"
-                                    Style="{StaticResource UserMenuItemButtonStyle}"
-                                    Command="{Binding LogoutCommand}" />
+
+                            <!-- ===== 헤더: 사용자명 + ADMIN 배지 + 이메일 ===== -->
+                            <StackPanel Margin="14,12,14,12">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock VerticalAlignment="Center"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding UserName}" />
+                                    <Border Margin="8,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Background="{StaticResource AccentSoftBrush}"
+                                            CornerRadius="4"
+                                            Padding="6,2"
+                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="ADMIN"
+                                                   FontSize="10"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource AccentFillDarkBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Margin="0,4,0,0"
+                                           FontSize="11"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding UserEmail}" />
+                            </StackPanel>
+
+                            <!-- 분리선 -->
+                            <Border Height="1"
+                                    Margin="10,0"
+                                    Background="{StaticResource CardBorderBrush}" />
+
+                            <!-- ===== 마이페이지 ===== -->
+                            <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                    Command="{Binding EditProfileCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Width="20"
+                                               Text="&#xE77B;"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource SecondaryTextBrush}" />
+                                    <TextBlock Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Text="마이페이지" />
+                                </StackPanel>
+                            </Button>
+
+                            <!-- ===== 관리자 섹션: IsAdmin 일 때만 노출 ===== -->
+                            <StackPanel Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
+
+                                <!-- 분리선 -->
+                                <Border Height="1"
+                                        Margin="10,4"
+                                        Background="{StaticResource CardBorderBrush}" />
+
+                                <!-- 섹션 라벨 -->
+                                <TextBlock Margin="14,4,14,4"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="관리자" />
+
+                                <!-- 회원가입 승인 (카운트 배지 포함) -->
+                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding GoToApprovalsCommand}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                            <TextBlock Width="20"
+                                                       Text="&#xE73E;"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{StaticResource SecondaryTextBrush}" />
+                                            <TextBlock Margin="6,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       Text="회원가입 승인" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1"
+                                                MinWidth="22"
+                                                Height="22"
+                                                Padding="6,0"
+                                                VerticalAlignment="Center"
+                                                Background="{StaticResource AccentFillDarkBrush}"
+                                                CornerRadius="11"
+                                                Visibility="{Binding HasPendingApprovals, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="11"
+                                                       FontWeight="Bold"
+                                                       Foreground="White"
+                                                       Text="{Binding PendingApprovalCount}" />
+                                        </Border>
+                                    </Grid>
+                                </Button>
+
+                                <!-- 부서 관리 -->
+                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding GoToDepartmentsCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Width="20"
+                                                   Text="&#xE7B8;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="부서 관리" />
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- 사용자 관리 -->
+                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding GoToUsersCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Width="20"
+                                                   Text="&#xE716;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="사용자 관리" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- 분리선 -->
+                            <Border Height="1"
+                                    Margin="10,4"
+                                    Background="{StaticResource CardBorderBrush}" />
+
+                            <!-- ===== 로그아웃 ===== -->
+                            <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                    Command="{Binding LogoutCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Width="20"
+                                               Text="&#xF3B1;"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="13"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentFillDarkBrush}" />
+                                    <TextBlock Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{StaticResource AccentFillDarkBrush}"
+                                               Text="로그아웃" />
+                                </StackPanel>
+                            </Button>
+
                         </StackPanel>
                     </Border>
                 </Popup>
