@@ -1,5 +1,6 @@
 using frontend.Core;
 using frontend.Models;
+using frontend.Services.Analysis;
 
 namespace frontend.State;
 
@@ -14,6 +15,7 @@ public class AppSession : ObservableObject
     private bool _isSaving;
     private int _analysisProgress;
     private bool _isAnalysisProgressIndeterminate;
+    private AnalysisProgressStage _analysisStage = AnalysisProgressStage.Preparing;
     private AnalysisResult? _analysisResult;
     private SaveResult? _saveResult;
     private bool _hasUnsavedChanges;
@@ -100,6 +102,12 @@ public class AppSession : ObservableObject
     {
         get => _isAnalysisProgressIndeterminate;
         set => SetProperty(ref _isAnalysisProgressIndeterminate, value);
+    }
+
+    public AnalysisProgressStage AnalysisStage
+    {
+        get => _analysisStage;
+        set => SetProperty(ref _analysisStage, value);
     }
 
     public AnalysisResult? AnalysisResult
@@ -231,6 +239,7 @@ public class AppSession : ObservableObject
         IsSaving = false;
         AnalysisProgress = 0;
         IsAnalysisProgressIndeterminate = false;
+        AnalysisStage = AnalysisProgressStage.Preparing;
         AnalysisResult = null;
         SaveResult = null;
         HasUnsavedChanges = false;

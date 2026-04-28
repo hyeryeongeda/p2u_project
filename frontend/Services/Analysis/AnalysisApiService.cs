@@ -12,6 +12,16 @@ namespace frontend.Services.Analysis;
 public sealed class AnalysisApiService : IAnalysisService
 {
     private const string DrawingsPath = "/api/v1/drawings";
+    private const int FailedProgress = 0;
+    private const int UploadingProgress = 0;
+    private const int RunRequestProgress = 15;
+    private const int PollingStartedProgress = 30;
+    private const int UnknownStatusProgress = 45;
+    private const int RunningAnalysisProgress = 60;
+    private const int LoadingResultProgress = 90;
+    private const int StatusCompletedProgress = 95;
+    private const int CompletedProgress = 100;
+
     private readonly ApiClient _apiClient;
     private readonly TimeSpan _pollingInterval;
     private readonly int _maxPollingAttempts;
@@ -40,7 +50,11 @@ public sealed class AnalysisApiService : IAnalysisService
             throw new FileNotFoundException("선택한 도면 파일을 찾을 수 없습니다.", drawingFile.FilePath);
         }
 
-        progressCallback(new AnalysisProgressUpdate(0, "도면 파일을 업로드하는 중입니다...", true));
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Uploading,
+            UploadingProgress,
+            "도면 파일을 업로드하는 중입니다...",
+            true));
 
         DrawingUploadResponseDto uploadResponse = await ExecuteAsync(
             DrawingApiOperation.Upload,
@@ -51,7 +65,11 @@ public sealed class AnalysisApiService : IAnalysisService
 
         string drawingId = DrawingApiResultMapper.GetDrawingId(uploadResponse);
 
-        progressCallback(new AnalysisProgressUpdate(15, "분석을 요청하는 중입니다...", true));
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.RequestingAnalysis,
+            RunRequestProgress,
+            "분석을 요청하는 중입니다...",
+            true));
 
         await ExecuteAsync(
             DrawingApiOperation.Run,
@@ -59,11 +77,19 @@ public sealed class AnalysisApiService : IAnalysisService
                 $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run",
                 cancellationToken));
 
-        progressCallback(new AnalysisProgressUpdate(30, "AI가 도면을 분석하는 중입니다...", true));
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Analyzing,
+            PollingStartedProgress,
+            "AI가 도면을 분석하는 중입니다...",
+            true));
 
         await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
 
-        progressCallback(new AnalysisProgressUpdate(90, "분석 결과를 불러오는 중입니다...", true));
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.LoadingResult,
+            LoadingResultProgress,
+            "분석 결과를 불러오는 중입니다...",
+            true));
 
         string resultJson = await ExecuteAsync(
             DrawingApiOperation.Result,
@@ -72,7 +98,13 @@ public sealed class AnalysisApiService : IAnalysisService
                 cancellationToken));
 
         AnalysisResult analysisResult = DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
-        progressCallback(new AnalysisProgressUpdate(100, "분석이 완료되었습니다.", false));
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Completed,
+            CompletedProgress,
+            "분석이 완료되었습니다.",
+            false));
+
         return analysisResult;
     }
 
@@ -119,10 +151,15 @@ public sealed class AnalysisApiService : IAnalysisService
             string status = DrawingApiResultMapper.GetStatus(statusResponse);
             AnalysisStatusState state = ParseStatus(status);
             int? apiProgress = DrawingApiResultMapper.GetProgress(statusResponse);
+            AnalysisProgressStage stage = ResolveStage(state);
             int progress = ResolveProgress(state, apiProgress);
             bool isIndeterminate = !apiProgress.HasValue && state is not AnalysisStatusState.Completed;
 
-            progressCallback(new AnalysisProgressUpdate(progress, ResolveStatusMessage(state), isIndeterminate));
+            progressCallback(new AnalysisProgressUpdate(
+                stage,
+                progress,
+                ResolveStatusMessage(state),
+                isIndeterminate));
 
             if (state == AnalysisStatusState.Completed)
             {
@@ -183,20 +220,36 @@ public sealed class AnalysisApiService : IAnalysisService
         };
     }
 
+    private static AnalysisProgressStage ResolveStage(AnalysisStatusState state)
+    {
+        return state switch
+        {
+            AnalysisStatusState.Pending => AnalysisProgressStage.Preparing,
+            AnalysisStatusState.Running => AnalysisProgressStage.Analyzing,
+            AnalysisStatusState.Completed => AnalysisProgressStage.LoadingResult,
+            AnalysisStatusState.Failed => AnalysisProgressStage.Failed,
+            _ => AnalysisProgressStage.Preparing
+        };
+    }
+
     private static int ResolveProgress(AnalysisStatusState state, int? apiProgress)
     {
         if (apiProgress.HasValue)
         {
-            return Math.Clamp(apiProgress.Value, 30, state == AnalysisStatusState.Completed ? 95 : 90);
+            int maxProgress = state == AnalysisStatusState.Completed
+                ? StatusCompletedProgress
+                : LoadingResultProgress;
+
+            return Math.Clamp(apiProgress.Value, PollingStartedProgress, maxProgress);
         }
 
         return state switch
         {
-            AnalysisStatusState.Pending => 30,
-            AnalysisStatusState.Running => 60,
-            AnalysisStatusState.Completed => 95,
-            AnalysisStatusState.Failed => 0,
-            _ => 45
+            AnalysisStatusState.Pending => PollingStartedProgress,
+            AnalysisStatusState.Running => RunningAnalysisProgress,
+            AnalysisStatusState.Completed => StatusCompletedProgress,
+            AnalysisStatusState.Failed => FailedProgress,
+            _ => UnknownStatusProgress
         };
     }
 
