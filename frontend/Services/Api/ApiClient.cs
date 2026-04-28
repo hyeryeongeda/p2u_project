@@ -34,19 +34,19 @@ public sealed class ApiClient
         _httpClient.Timeout = TimeSpan.FromSeconds(100);
     }
 
-    public Task<TResponse> GetAsync<TResponse>(string path, CancellationToken cancellationToken)
+    public async Task<TResponse> GetAsync<TResponse>(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = CreateRequest(HttpMethod.Get, path);
-        return SendAsync<TResponse>(request, path, cancellationToken);
+        return await SendAsync<TResponse>(request, path, cancellationToken);
     }
 
-    public Task<TResponse> PostAsync<TResponse>(string path, CancellationToken cancellationToken)
+    public async Task<TResponse> PostAsync<TResponse>(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = CreateRequest(HttpMethod.Post, path);
-        return SendAsync<TResponse>(request, path, cancellationToken);
+        return await SendAsync<TResponse>(request, path, cancellationToken);
     }
 
-    public Task<TResponse> PostJsonAsync<TRequest, TResponse>(
+    public async Task<TResponse> PostJsonAsync<TRequest, TResponse>(
         string path,
         TRequest body,
         CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ public sealed class ApiClient
         using HttpRequestMessage request = CreateRequest(HttpMethod.Post, path);
         string json = JsonSerializer.Serialize(body, JsonOptions);
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
-        return SendAsync<TResponse>(request, path, cancellationToken);
+        return await SendAsync<TResponse>(request, path, cancellationToken);
     }
 
     public async Task<TResponse> PostMultipartAsync<TResponse>(
