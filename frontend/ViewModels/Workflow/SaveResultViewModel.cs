@@ -3,7 +3,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
-using frontend.Models;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
@@ -25,7 +24,7 @@ public class SaveResultViewModel : ViewModelBase
         _navigationService = navigationService;
         _resultStorageService = resultStorageService;
 
-        _saveCommand = new AsyncRelayCommand(SaveAsync, () => Session.AnalysisResult is not null && !Session.IsSaving);
+        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
         SaveCommand = _saveCommand;
         GoHomeCommand = new RelayCommand(GoHome);
         BackToReviewCommand = new RelayCommand(BackToReview);
@@ -119,45 +118,7 @@ public class SaveResultViewModel : ViewModelBase
 
     private async Task SaveAsync()
     {
-        if (Session.AnalysisResult is null)
-        {
-            Session.ErrorMessage = "저장할 분석 결과가 없습니다.";
-            return;
-        }
-
-        bool simulateFailure = Session.SimulateNextSaveFailure;
-        Session.SimulateNextSaveFailure = false;
-        Session.IsSaving = true;
-        Session.StatusMessage = "결과 저장을 진행하고 있습니다.";
-        Session.ErrorMessage = string.Empty;
-        Session.ConfirmationMessage = string.Empty;
-
-        try
-        {
-            SaveResult saveResult = await _resultStorageService.SaveAsync(
-                Session,
-                simulateFailure,
-                CancellationToken.None);
-
-            Session.SaveResult = saveResult;
-
-            if (saveResult.IsSuccess)
-            {
-                Session.HasUnsavedChanges = false;
-                Session.StatusMessage = "저장이 완료되었습니다.";
-                Session.ConfirmationMessage = saveResult.Message;
-                Session.ErrorMessage = string.Empty;
-            }
-            else
-            {
-                Session.StatusMessage = "저장에 실패했습니다. 다시 시도하거나 검토 단계로 돌아갈 수 있습니다.";
-                Session.ErrorMessage = saveResult.Message;
-            }
-        }
-        finally
-        {
-            Session.IsSaving = false;
-        }
+        await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
     }
 
     private void GoHome()

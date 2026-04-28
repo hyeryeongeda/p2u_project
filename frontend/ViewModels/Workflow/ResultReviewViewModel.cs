@@ -4,12 +4,15 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.Storage;
 using frontend.State;
 using frontend.ViewModels.Diagram;
 using frontend.ViewModels.Shell;
@@ -23,6 +26,8 @@ public class ResultReviewViewModel : ViewModelBase
     private const double ZoomStep = 0.1;
 
     private readonly INavigationService _navigationService;
+    private readonly IResultStorageService _resultStorageService;
+    private readonly AsyncRelayCommand _saveCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
@@ -34,16 +39,20 @@ public class ResultReviewViewModel : ViewModelBase
     public ResultReviewViewModel(
         AppSession session,
         INavigationService navigationService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        IResultStorageService resultStorageService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+        _resultStorageService = resultStorageService ?? throw new ArgumentNullException(nameof(resultStorageService));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
+        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
+        SaveCommand = _saveCommand;
         ExportCommand = new RelayCommand(Export);
 
         StartEditTitleCommand = new RelayCommand(StartEditTitle);
@@ -143,6 +152,36 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
 
+    public bool IsSaving => Session.IsSaving;
+
+    public string SaveButtonLabel => Session.IsSaving ? "저장 중..." : "결과 저장";
+
+    public string SaveStatusMessage => Session.StatusMessage;
+
+    public bool HasSavingStatus => Session.IsSaving && !string.IsNullOrWhiteSpace(SaveStatusMessage);
+
+    public string SaveErrorMessage => Session.ErrorMessage;
+
+    public bool HasSaveErrorMessage => !string.IsNullOrWhiteSpace(SaveErrorMessage);
+
+    public bool HasSuccessfulSave => Session.SaveResult?.IsSuccess == true;
+
+    public string SaveResultMessage => HasSuccessfulSave
+        ? Session.SaveResult?.Message ?? string.Empty
+        : string.Empty;
+
+    public string SavedAtLabel => HasSuccessfulSave
+        ? Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty
+        : string.Empty;
+
+    public string StorageReference => HasSuccessfulSave
+        ? Session.SaveResult?.StorageReference ?? string.Empty
+        : string.Empty;
+
+    public bool HasStorageReference => !string.IsNullOrWhiteSpace(StorageReference);
+
+    public bool HasSaveFeedback => HasSavingStatus || HasSuccessfulSave || HasSaveErrorMessage;
+
     public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? string.Empty;
 
     public bool HasVisualizationHint => !string.IsNullOrWhiteSpace(VisualizationHint);
@@ -198,6 +237,7 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasSelectedRecognizedConnection => SelectedRecognizedConnection is not null;
 
     public ICommand GoToDashboardCommand { get; }
+    public ICommand SaveCommand { get; }
     public ICommand ExportCommand { get; }
     public ICommand StartEditTitleCommand { get; }
     public ICommand ConfirmEditTitleCommand { get; }
@@ -217,6 +257,7 @@ public class ResultReviewViewModel : ViewModelBase
             Session.ErrorMessage = "분석 결과가 비어 있습니다.";
             RefreshDiagramRenderer();
             RefreshResultCollections();
+            RaiseSaveStateChanged();
             return;
         }
 
@@ -226,6 +267,7 @@ public class ResultReviewViewModel : ViewModelBase
         Session.ErrorMessage = string.Empty;
 
         RaiseResultMetadataChanged();
+        RaiseSaveStateChanged();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -252,6 +294,14 @@ public class ResultReviewViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DrawingTitle));
+        }
+
+        if (e.PropertyName is nameof(AppSession.StatusMessage)
+            or nameof(AppSession.ErrorMessage)
+            or nameof(AppSession.SaveResult)
+            or nameof(AppSession.IsSaving))
+        {
+            RaiseSaveStateChanged();
         }
     }
 
@@ -288,6 +338,11 @@ public class ResultReviewViewModel : ViewModelBase
         Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
     }
 
+    private async Task SaveAsync()
+    {
+        await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
+    }
+
     private void RaiseResultMetadataChanged()
     {
         OnPropertyChanged(nameof(DrawingTitle));
@@ -304,6 +359,23 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasReviewIssues));
         OnPropertyChanged(nameof(ReviewIssueCountLabel));
         OnPropertyChanged(nameof(OverallConfidenceLabel));
+    }
+
+    private void RaiseSaveStateChanged()
+    {
+        OnPropertyChanged(nameof(IsSaving));
+        OnPropertyChanged(nameof(SaveButtonLabel));
+        OnPropertyChanged(nameof(SaveStatusMessage));
+        OnPropertyChanged(nameof(HasSavingStatus));
+        OnPropertyChanged(nameof(SaveErrorMessage));
+        OnPropertyChanged(nameof(HasSaveErrorMessage));
+        OnPropertyChanged(nameof(HasSuccessfulSave));
+        OnPropertyChanged(nameof(SaveResultMessage));
+        OnPropertyChanged(nameof(SavedAtLabel));
+        OnPropertyChanged(nameof(StorageReference));
+        OnPropertyChanged(nameof(HasStorageReference));
+        OnPropertyChanged(nameof(HasSaveFeedback));
+        _saveCommand.RaiseCanExecuteChanged();
     }
 
     private void RefreshDiagramRenderer()

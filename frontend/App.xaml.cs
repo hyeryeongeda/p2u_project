@@ -22,7 +22,6 @@ public partial class App : Application
         AppSession appSession = new();
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
-        IResultStorageService resultStorageService = new MockResultStorageService();
         IUserPreferencesService userPreferencesService = new JsonFileUserPreferencesService();
         INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
 
@@ -45,13 +44,15 @@ public partial class App : Application
                 ?? "env-token";
         }
 
-        IAnalysisService analysisService = CreateAnalysisService(apiClient);
+        bool useRealApi = IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API"));
+        IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi);
+        IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
         IDrawingListService drawingListService = new MockDrawingListService();
 
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
@@ -71,15 +72,27 @@ public partial class App : Application
         mainWindow.Show();
     }
 
-    private static IAnalysisService CreateAnalysisService(ApiClient apiClient)
+    private static IAnalysisService CreateAnalysisService(ApiClient apiClient, bool useRealApi)
     {
         // 기본 실행은 목업(MockAnalysisService). 실제 분석 서버 연동은 PID_USE_REAL_API=true 일 때만 활성화.
-        if (!IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API")))
+        if (!useRealApi)
         {
             return new MockAnalysisService();
         }
 
         return new AnalysisApiService(apiClient);
+    }
+
+    private static IResultStorageService CreateResultStorageService(bool useRealApi)
+    {
+        if (!useRealApi)
+        {
+            return new MockResultStorageService();
+        }
+
+        // The backend persists analysis results during the analysis pipeline,
+        // but it does not expose a separate user-triggered save endpoint yet.
+        return new UnsupportedApiResultStorageService();
     }
 
     private static bool IsEnabled(string? value)
