@@ -12,7 +12,6 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
-        <!-- 브레드크럼 링크 버튼: 텍스트 링크 외형 -->
         <Style x:Key="BreadcrumbLinkButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -39,7 +38,6 @@
             </Setter>
         </Style>
 
-        <!-- 둥근 사각형 + 테두리 — 카드 외형 -->
         <Style x:Key="DetailCardBorderStyle" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
@@ -47,7 +45,6 @@
             <Setter Property="CornerRadius" Value="8" />
         </Style>
 
-        <!-- 작은 outline 버튼(이름 수정 등) -->
         <Style x:Key="SecondaryOutlineButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
@@ -78,7 +75,6 @@
             </Setter>
         </Style>
 
-        <!-- 줌 툴바 아이콘 버튼 -->
         <Style x:Key="ZoomToolButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
             <Setter Property="Width" Value="36" />
             <Setter Property="Height" Value="36" />
@@ -87,7 +83,6 @@
             <Setter Property="FontSize" Value="14" />
         </Style>
 
-        <!-- 우상단 내보내기(다운로드) 버튼 -->
         <Style x:Key="ExportButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
             <Setter Property="Padding" Value="16,10" />
             <Setter Property="FontSize" Value="13" />
@@ -95,7 +90,6 @@
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
         </Style>
 
-        <!-- TextBox(이름 수정 모드) -->
         <Style x:Key="InlineTitleEditTextBoxStyle" TargetType="{x:Type TextBox}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
@@ -120,21 +114,69 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="MetricCardBorderStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+
+        <Style x:Key="SectionCaptionTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+
+        <Style x:Key="InspectorListBoxItemStyle" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border x:Name="ItemBorder"
+                                Margin="0,0,0,10"
+                                Padding="14,12"
+                                Background="{StaticResource WhiteBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource AccentFillBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="InspectorListBoxStyle" TargetType="{x:Type ListBox}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource InspectorListBoxItemStyle}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
     </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 상단 공유 헤더 -->
             <RowDefinition Height="Auto" />
-            <!-- 본문 -->
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
         <shell:AppHeaderView Grid.Row="0"
                              DataContext="{Binding UserMenu}" />
 
-        <!-- =================== 본문 =================== -->
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
@@ -142,7 +184,6 @@
             <StackPanel MaxWidth="1240"
                         HorizontalAlignment="Stretch">
 
-                <!-- =================== 브레드크럼 =================== -->
                 <Border Background="{StaticResource WhiteBrush}"
                         BorderBrush="{StaticResource CardBorderBrush}"
                         BorderThickness="0,0,0,1"
@@ -154,7 +195,7 @@
                         <TextBlock Margin="8,0,8,0"
                                    FontSize="13"
                                    Foreground="{StaticResource MutedTextBrush}"
-                                   Text="›" />
+                                   Text=">" />
                         <TextBlock FontSize="13"
                                    Foreground="{StaticResource PrimaryTextBrush}"
                                    FontWeight="SemiBold"
@@ -162,7 +203,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- =================== 도면 메타 카드 =================== -->
                 <Border Margin="0,16,0,0"
                         Padding="20,18"
                         Style="{StaticResource DetailCardBorderStyle}">
@@ -173,7 +213,6 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- 썸네일 자리(현재는 빈 박스) -->
                         <Border Grid.Column="0"
                                 Width="92"
                                 Height="64"
@@ -182,11 +221,9 @@
                                 Background="{StaticResource WhiteBrush}"
                                 VerticalAlignment="Center" />
 
-                        <!-- 제목 + 메타데이터 -->
                         <StackPanel Grid.Column="1"
                                     Margin="20,0,16,0"
                                     VerticalAlignment="Center">
-                            <!-- 표시 모드(기본): 제목 텍스트 + 이름 수정 버튼 -->
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
@@ -220,7 +257,6 @@
                                 </Button>
                             </StackPanel>
 
-                            <!-- 편집 모드: TextBox + 확인/취소 -->
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
@@ -246,7 +282,6 @@
                                         Content="취소" />
                             </StackPanel>
 
-                            <!-- 메타데이터 -->
                             <StackPanel Orientation="Horizontal"
                                         Margin="0,8,0,0">
                                 <TextBlock FontSize="12"
@@ -285,7 +320,6 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- 내보내기 버튼 -->
                         <Button Grid.Column="2"
                                 VerticalAlignment="Center"
                                 Style="{StaticResource ExportButtonStyle}"
@@ -303,7 +337,168 @@
                     </Grid>
                 </Border>
 
-                <!-- =================== 줌 툴바 =================== -->
+                <Border Margin="0,16,0,0"
+                        Padding="20,18"
+                        Style="{StaticResource DetailCardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   Text="분석 요약" />
+
+                        <TextBlock Margin="0,12,0,0"
+                                   FontSize="14"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding Summary}" />
+
+                        <TextBlock Margin="0,8,0,0"
+                                   FontSize="12"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding GeneratedDrawingSummary}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasGeneratedDrawingSummary}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Margin="0,6,0,0"
+                                   FontSize="12"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding VisualizationHint}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasVisualizationHint}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Row="0"
+                                    Grid.Column="0"
+                                    Margin="0,0,8,8"
+                                    Style="{StaticResource MetricCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
+                                               Text="전체 confidence" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding OverallConfidenceLabel}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="0"
+                                    Grid.Column="1"
+                                    Margin="8,0,0,8"
+                                    Style="{StaticResource MetricCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
+                                               Text="인식 객체" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding RecognizedObjectCountLabel}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1"
+                                    Grid.Column="0"
+                                    Margin="0,8,8,0"
+                                    Style="{StaticResource MetricCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
+                                               Text="연결 관계" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding RecognizedConnectionCountLabel}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1"
+                                    Grid.Column="1"
+                                    Margin="8,8,0,0"
+                                    Style="{StaticResource MetricCardBorderStyle}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
+                                               Text="검토 이슈" />
+                                    <TextBlock Margin="0,6,0,0"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding ReviewIssueCountLabel}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <ItemsControl Margin="0,16,0,0"
+                                      ItemsSource="{Binding ReviewIssues}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasReviewIssues}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,8"
+                                            Padding="12,10"
+                                            Background="{StaticResource SoftSurfaceBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6">
+                                        <StackPanel>
+                                            <TextBlock FontSize="13"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding Title}" />
+                                            <TextBlock Margin="0,4,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                                       Text="{Binding Severity}" />
+                                            <TextBlock Margin="0,4,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding Description}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <StackPanel Margin="0,16,0,8"
                             Orientation="Horizontal"
                             HorizontalAlignment="Right">
@@ -344,7 +539,6 @@
                                Text="{Binding ZoomLevelLabel}" />
                 </StackPanel>
 
-                <!-- =================== 다이어그램 카드 =================== -->
                 <Border Style="{StaticResource DetailCardBorderStyle}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -353,7 +547,6 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <!-- 다이어그램 헤더: ● 제목 [AUTO] · 우측 업데이트 시각 -->
                         <Border Grid.Row="0"
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="0,0,0,1"
@@ -397,7 +590,6 @@
                             </Grid>
                         </Border>
 
-                        <!-- 다이어그램 캔버스: ZoomLevel 을 LayoutTransform 으로 적용 -->
                         <ScrollViewer Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Auto"
@@ -423,7 +615,6 @@
                                     </ContentControl.Style>
                                 </ContentControl>
 
-                                <!-- 다이어그램이 없을 때 안내 -->
                                 <StackPanel HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             MaxWidth="420">
@@ -448,12 +639,11 @@
                                                TextWrapping="Wrap"
                                                FontSize="13"
                                                Foreground="{StaticResource MutedTextBrush}"
-                                               Text="분석 결과가 비어 있거나 자동 렌더러가 준비되지 않았습니다." />
+                                               Text="DiagramScene이 없어도 아래 인식 객체 목록과 연결 관계 목록, 요약 정보는 계속 확인할 수 있습니다." />
                                 </StackPanel>
                             </Grid>
                         </ScrollViewer>
 
-                        <!-- 레전드 -->
                         <Border Grid.Row="2"
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="0,1,0,0"
@@ -465,7 +655,6 @@
                                            Foreground="{StaticResource SecondaryTextBrush}"
                                            Text="Legend:" />
 
-                                <!-- 활성 경로(실선) -->
                                 <Line Margin="14,0,6,0"
                                       X1="0" Y1="0"
                                       X2="20" Y2="0"
@@ -475,9 +664,8 @@
                                 <TextBlock VerticalAlignment="Center"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="활성 경로" />
+                                           Text="실선 경로" />
 
-                                <!-- 선택적 경로(점선) -->
                                 <Line Margin="18,0,6,0"
                                       X1="0" Y1="0"
                                       X2="20" Y2="0"
@@ -488,12 +676,558 @@
                                 <TextBlock VerticalAlignment="Center"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="선택적 경로" />
+                                           Text="선택 경로" />
                             </StackPanel>
                         </Border>
                     </Grid>
                 </Border>
 
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Margin="0,0,8,0"
+                            Style="{StaticResource DetailCardBorderStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0"
+                                  Margin="20,18,20,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock FontSize="18"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                           Text="인식 객체" />
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding RecognizedObjectCountLabel}" />
+                            </Grid>
+
+                            <Border Grid.Row="1"
+                                    Margin="0,14,0,0"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="0,0,0,1" />
+
+                            <Grid Grid.Row="2"
+                                  Margin="20,18,20,0"
+                                  Height="300">
+                                <ListBox ItemsSource="{Binding RecognizedObjects}"
+                                         SelectedItem="{Binding SelectedRecognizedObject, Mode=TwoWay}">
+                                    <ListBox.Style>
+                                        <Style TargetType="ListBox" BasedOn="{StaticResource InspectorListBoxStyle}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasRecognizedObjects}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.Style>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel>
+                                                    <TextBlock FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                                               Text="{Binding Label}" />
+                                                    <TextBlock Margin="0,4,0,0"
+                                                               FontSize="12"
+                                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                                               Text="{Binding Type}" />
+                                                    <StackPanel Margin="0,6,0,0"
+                                                                Orientation="Horizontal">
+                                                        <TextBlock FontSize="12"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   Text="ID " />
+                                                        <TextBlock FontSize="12"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   Text="{Binding DisplayId}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1"
+                                                            HorizontalAlignment="Right">
+                                                    <TextBlock HorizontalAlignment="Right"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                                               Text="{Binding ConfidenceLabel}" />
+                                                    <Border Margin="0,10,0,0"
+                                                            Padding="8,3"
+                                                            Background="{StaticResource SoftSurfaceBrush}"
+                                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="999">
+                                                        <TextBlock FontSize="11"
+                                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                                   Text="{Binding IssueLabel}" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasRecognizedObjects}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="표시할 인식 객체가 없습니다." />
+                                    <TextBlock Margin="0,8,0,0"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Text="객체 목록이 비어 있으면 summary와 검토 이슈만 확인할 수 있습니다." />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Grid.Row="3"
+                                    Margin="20,18,20,20"
+                                    Padding="16"
+                                    Background="{StaticResource SoftSurfaceBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                <Grid>
+                                    <StackPanel>
+                                        <TextBlock FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   Text="객체 상세" />
+
+                                        <StackPanel Margin="0,14,0,0">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasSelectedRecognizedObject}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+
+                                            <TextBlock FontSize="16"
+                                                       FontWeight="Bold"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedObject.Label}" />
+
+                                            <Grid Margin="0,14,0,0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="92" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBlock Grid.Row="0" Grid.Column="0"
+                                                           Style="{StaticResource SectionCaptionTextStyle}"
+                                                           Text="객체 ID" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding SelectedRecognizedObject.DisplayId}" />
+
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,8,0,0"
+                                                           Style="{StaticResource SectionCaptionTextStyle}"
+                                                           Text="타입" />
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding SelectedRecognizedObject.Type}" />
+
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,8,0,0"
+                                                           Style="{StaticResource SectionCaptionTextStyle}"
+                                                           Text="confidence" />
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,0"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding SelectedRecognizedObject.ConfidenceLabel}" />
+
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,8,0,0"
+                                                           Style="{StaticResource SectionCaptionTextStyle}"
+                                                           Text="위치" />
+                                                <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,0"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           TextWrapping="Wrap"
+                                                           Text="{Binding SelectedRecognizedObject.Position}" />
+
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,8,0,0"
+                                                           Style="{StaticResource SectionCaptionTextStyle}"
+                                                           Text="이슈" />
+                                                <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,8,0,0"
+                                                           FontSize="12"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding SelectedRecognizedObject.IssueLabel}" />
+                                            </Grid>
+
+                                            <ItemsControl Margin="0,14,0,0"
+                                                          ItemsSource="{Binding SelectedRecognizedObject.MatchedIssues}">
+                                                <ItemsControl.Style>
+                                                    <Style TargetType="ItemsControl">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedRecognizedObject.HasIssue}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ItemsControl.Style>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Margin="0,0,0,4"
+                                                                   FontSize="12"
+                                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                                   TextWrapping="Wrap"
+                                                                   Text="{Binding Title}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+
+                                        <TextBlock Margin="0,14,0,0"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   Text="객체를 선택하면 상세 정보가 표시됩니다.">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasSelectedRecognizedObject}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="1"
+                            Margin="8,0,0,0"
+                            Style="{StaticResource DetailCardBorderStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0"
+                                  Margin="20,18,20,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock FontSize="18"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                           Text="연결 관계" />
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding RecognizedConnectionCountLabel}" />
+                            </Grid>
+
+                            <Border Grid.Row="1"
+                                    Margin="0,14,0,0"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="0,0,0,1" />
+
+                            <Grid Grid.Row="2"
+                                  Margin="20,18,20,0"
+                                  Height="300">
+                                <ListBox ItemsSource="{Binding RecognizedConnections}"
+                                         SelectedItem="{Binding SelectedRecognizedConnection, Mode=TwoWay}">
+                                    <ListBox.Style>
+                                        <Style TargetType="ListBox" BasedOn="{StaticResource InspectorListBoxStyle}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasRecognizedConnections}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.Style>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel>
+                                                    <TextBlock FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                                               TextWrapping="Wrap"
+                                                               Text="{Binding DisplayPath}" />
+                                                    <StackPanel Margin="0,6,0,0"
+                                                                Orientation="Horizontal">
+                                                        <TextBlock FontSize="12"
+                                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                                   Text="{Binding Relation}" />
+                                                        <TextBlock Margin="8,0,8,0"
+                                                                   FontSize="12"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   Text="·" />
+                                                        <TextBlock FontSize="12"
+                                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                                   Text="{Binding Direction}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1"
+                                                            HorizontalAlignment="Right">
+                                                    <TextBlock HorizontalAlignment="Right"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                                               Text="{Binding ConfidenceLabel}" />
+                                                    <TextBlock Margin="0,8,0,0"
+                                                               HorizontalAlignment="Right"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource MutedTextBrush}"
+                                                               Text="{Binding DisplayId}" />
+                                                    <TextBlock Margin="0,6,0,0"
+                                                               HorizontalAlignment="Right"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                                               Text="{Binding ReferenceStatusLabel}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <StackPanel HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasRecognizedConnections}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="표시할 연결 관계가 없습니다." />
+                                    <TextBlock Margin="0,8,0,0"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Text="연결 데이터가 없으면 빈 상태로 유지됩니다." />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Grid.Row="3"
+                                    Margin="20,18,20,20"
+                                    Padding="16"
+                                    Background="{StaticResource SoftSurfaceBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                <StackPanel>
+                                    <TextBlock FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               Text="연결 상세" />
+
+                                    <StackPanel Margin="0,14,0,0">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSelectedRecognizedConnection}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+
+                                        <TextBlock FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                                   Text="{Binding SelectedRecognizedConnection.DisplayPath}" />
+
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="연결 ID" />
+                                            <TextBlock Grid.Row="0" Grid.Column="1"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.DisplayId}" />
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="source" />
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.SourceDisplayLabel}" />
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="source ID" />
+                                            <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.SourceIdLabel}" />
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="target" />
+                                            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.TargetDisplayLabel}" />
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="target ID" />
+                                            <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.TargetIdLabel}" />
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="relation" />
+                                            <TextBlock Grid.Row="5" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.Relation}" />
+
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="direction" />
+                                            <TextBlock Grid.Row="6" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.Direction}" />
+
+                                            <TextBlock Grid.Row="7" Grid.Column="0" Margin="0,8,0,0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="confidence" />
+                                            <TextBlock Grid.Row="7" Grid.Column="1" Margin="0,8,0,0"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding SelectedRecognizedConnection.ConfidenceLabel}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="참조 상태" />
+                                            <TextBlock Grid.Column="1"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding SelectedRecognizedConnection.ReferenceStatusLabel}" />
+                                        </Grid>
+
+                                        <Grid Margin="0,8,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="92" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Style="{StaticResource SectionCaptionTextStyle}"
+                                                       Text="부가 정보" />
+                                            <TextBlock Grid.Column="1"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding SelectedRecognizedConnection.Detail}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock Margin="0,14,0,0"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Text="연결 관계를 선택하면 상세 정보가 표시됩니다.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSelectedRecognizedConnection}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
             </StackPanel>
         </ScrollViewer>
     </Grid>
