@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
@@ -15,12 +16,6 @@ using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
-/// <summary>
-/// 도면 상세 화면 ViewModel.
-/// 상단 사용자 메뉴 + 브레드크럼 + 도면 메타 카드(제목/이름수정/내보내기) + 줌 툴바 + 다이어그램 캔버스 + 레전드.
-/// 데이터 출처: <see cref="AppSession.CurrentDrawingItem"/> (대시보드에서 도면 클릭 시 채워짐) 와
-/// <see cref="AppSession.AnalysisResult"/> (mock 분석 결과 또는 실제 분석 결과).
-/// </summary>
 public class ResultReviewViewModel : ViewModelBase
 {
     private const double MinZoom = 0.4;
@@ -33,6 +28,8 @@ public class ResultReviewViewModel : ViewModelBase
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
     private double _zoomLevel = 1.0;
+    private ResultObjectListItem? _selectedRecognizedObject;
+    private ResultConnectionListItem? _selectedRecognizedConnection;
 
     public ResultReviewViewModel(
         AppSession session,
@@ -43,6 +40,8 @@ public class ResultReviewViewModel : ViewModelBase
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
+        RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
         ExportCommand = new RelayCommand(Export);
@@ -56,14 +55,8 @@ public class ResultReviewViewModel : ViewModelBase
         ResetZoomCommand = new RelayCommand(() => ZoomLevel = 1.0);
     }
 
-    /// <summary>상단 공유 헤더가 바인딩하는 사용자 메뉴 컨텍스트.</summary>
     public UserMenuContext UserMenu { get; }
 
-    /// <summary>
-    /// 화면에 표시할 도면 제목.
-    /// 사용자가 이름을 변경했으면 그것, 아니면 세션의 도면 메타에서 가져온다.
-    /// 추후 백엔드 rename API 가 추가되면 ConfirmEditTitle 에서 호출.
-    /// </summary>
     public string DrawingTitle
     {
         get
@@ -84,14 +77,12 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    /// <summary>이름 수정 모드.</summary>
     public bool IsEditingTitle
     {
         get => _isEditingTitle;
         private set => SetProperty(ref _isEditingTitle, value);
     }
 
-    /// <summary>이름 수정 모드일 때 TextBox 가 바인딩하는 임시 값.</summary>
     public string EditedTitle
     {
         get => _editedTitle;
@@ -102,7 +93,6 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string DisplayModifiedDate => Session.CurrentDrawingItem?.DisplayModifiedDate ?? "-";
 
-    /// <summary>표시용 파일명. 분석 결과 파일이 있으면 그것을 우선 사용.</summary>
     public string DisplayFileName
     {
         get
@@ -118,7 +108,6 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    /// <summary>현재 줌 배율(0.4 ~ 3.0).</summary>
     public double ZoomLevel
     {
         get => _zoomLevel;
@@ -132,7 +121,6 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    /// <summary>"100%" 형식의 줌 배율 라벨.</summary>
     public string ZoomLevelLabel => ((int)Math.Round(ZoomLevel * 100)).ToString(CultureInfo.InvariantCulture) + "%";
 
     public DiagramRendererViewModel? DiagramRenderer
@@ -143,17 +131,71 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasDiagramRenderer => DiagramRenderer is not null;
 
-    /// <summary>다이어그램 헤더 안내 문구(예: "CDU-02 공정 모니터링").</summary>
     public string DiagramHeadline => string.IsNullOrWhiteSpace(DrawingTitle)
         ? "공정 모니터링"
         : $"{DrawingTitle} 공정 모니터링";
 
-    /// <summary>다이어그램 우상단 업데이트 시각 라벨(현재는 mock).</summary>
-    public string DiagramUpdatedLabel => "업데이트 · 방금";
+    public string DiagramUpdatedLabel => "업데이트 방금 전";
 
     public string Summary => Session.AnalysisResult?.Summary ?? "분석 결과가 없습니다.";
 
+    public string GeneratedDrawingSummary => Session.AnalysisResult?.GeneratedDrawingSummary ?? string.Empty;
+
+    public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
+
+    public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? string.Empty;
+
+    public bool HasVisualizationHint => !string.IsNullOrWhiteSpace(VisualizationHint);
+
     public IReadOnlyList<ReviewIssue> ReviewIssues => Session.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
+
+    public bool HasReviewIssues => ReviewIssues.Count > 0;
+
+    public string ReviewIssueCountLabel => ReviewIssues.Count > 0
+        ? $"{ReviewIssues.Count.ToString(CultureInfo.InvariantCulture)}개 검토 이슈"
+        : "검토 이슈 없음";
+
+    public string OverallConfidenceLabel => FormatConfidence(Session.AnalysisResult?.Confidence, "정보 없음");
+
+    public ObservableCollection<ResultObjectListItem> RecognizedObjects { get; }
+
+    public ObservableCollection<ResultConnectionListItem> RecognizedConnections { get; }
+
+    public bool HasRecognizedObjects => RecognizedObjects.Count > 0;
+
+    public bool HasRecognizedConnections => RecognizedConnections.Count > 0;
+
+    public string RecognizedObjectCountLabel => $"{RecognizedObjects.Count.ToString(CultureInfo.InvariantCulture)}개 객체";
+
+    public string RecognizedConnectionCountLabel => $"{RecognizedConnections.Count.ToString(CultureInfo.InvariantCulture)}개 연결";
+
+    public ResultObjectListItem? SelectedRecognizedObject
+    {
+        get => _selectedRecognizedObject;
+        set
+        {
+            if (SetProperty(ref _selectedRecognizedObject, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedRecognizedObject));
+            }
+        }
+    }
+
+    public bool HasSelectedRecognizedObject => SelectedRecognizedObject is not null;
+
+    public ResultConnectionListItem? SelectedRecognizedConnection
+    {
+        get => _selectedRecognizedConnection;
+        set
+        {
+            if (SetProperty(ref _selectedRecognizedConnection, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedRecognizedConnection));
+            }
+        }
+    }
+
+    public bool HasSelectedRecognizedConnection => SelectedRecognizedConnection is not null;
 
     public ICommand GoToDashboardCommand { get; }
     public ICommand ExportCommand { get; }
@@ -171,36 +213,33 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (Session.AnalysisResult is null)
         {
-            Session.StatusMessage = "표시할 분석 결과가 없습니다. 도면을 먼저 분석해 주세요.";
+            Session.StatusMessage = "표시할 분석 결과가 없습니다. 화면을 먼저 분석해 주세요.";
             Session.ErrorMessage = "분석 결과가 비어 있습니다.";
             RefreshDiagramRenderer();
+            RefreshResultCollections();
             return;
         }
 
         RefreshDiagramRenderer();
-        Session.StatusMessage = "도면 상세 화면을 불러왔습니다.";
+        RefreshResultCollections();
+        Session.StatusMessage = "화면 상세 화면을 불러왔습니다.";
         Session.ErrorMessage = string.Empty;
 
-        OnPropertyChanged(nameof(DrawingTitle));
-        OnPropertyChanged(nameof(DisplayUploadDate));
-        OnPropertyChanged(nameof(DisplayModifiedDate));
-        OnPropertyChanged(nameof(DisplayFileName));
-        OnPropertyChanged(nameof(DiagramHeadline));
+        RaiseResultMetadataChanged();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AppSession.AnalysisResult))
         {
-            OnPropertyChanged(nameof(Summary));
-            OnPropertyChanged(nameof(ReviewIssues));
+            RaiseResultMetadataChanged();
+            RefreshResultCollections();
             RefreshDiagramRenderer();
             OnPropertyChanged(nameof(HasDiagramRenderer));
         }
 
         if (e.PropertyName == nameof(AppSession.CurrentDrawingItem))
         {
-            // 도면 메타 변경 시 표시값들 새로 고침.
             _drawingTitleOverride = string.Empty;
             OnPropertyChanged(nameof(DrawingTitle));
             OnPropertyChanged(nameof(DisplayUploadDate));
@@ -227,17 +266,15 @@ public class ResultReviewViewModel : ViewModelBase
         string trimmed = (EditedTitle ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(trimmed))
         {
-            // 빈 값으로 저장하지 않음. 그냥 편집 모드만 종료.
             IsEditingTitle = false;
             return;
         }
 
-        // 클라이언트 단에서만 표시명을 갈아끼움. 서버 rename API 가 추가되면 이 자리에서 호출.
         _drawingTitleOverride = trimmed;
         IsEditingTitle = false;
         OnPropertyChanged(nameof(DrawingTitle));
         OnPropertyChanged(nameof(DiagramHeadline));
-        Session.StatusMessage = "도면 이름을 변경했습니다(로컬 표시).";
+        Session.StatusMessage = "화면 이름을 변경했습니다. (로컬 표시)";
     }
 
     private void CancelEditTitle()
@@ -248,8 +285,25 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void Export()
     {
-        // TODO: 백엔드 export API(또는 클라이언트 PDF/이미지 생성) 연결.
         Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
+    }
+
+    private void RaiseResultMetadataChanged()
+    {
+        OnPropertyChanged(nameof(DrawingTitle));
+        OnPropertyChanged(nameof(DisplayUploadDate));
+        OnPropertyChanged(nameof(DisplayModifiedDate));
+        OnPropertyChanged(nameof(DisplayFileName));
+        OnPropertyChanged(nameof(DiagramHeadline));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(GeneratedDrawingSummary));
+        OnPropertyChanged(nameof(HasGeneratedDrawingSummary));
+        OnPropertyChanged(nameof(VisualizationHint));
+        OnPropertyChanged(nameof(HasVisualizationHint));
+        OnPropertyChanged(nameof(ReviewIssues));
+        OnPropertyChanged(nameof(HasReviewIssues));
+        OnPropertyChanged(nameof(ReviewIssueCountLabel));
+        OnPropertyChanged(nameof(OverallConfidenceLabel));
     }
 
     private void RefreshDiagramRenderer()
@@ -267,10 +321,589 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasDiagramRenderer));
     }
 
+    private void RefreshResultCollections()
+    {
+        RecognizedObjects.Clear();
+        RecognizedConnections.Clear();
+
+        SelectedRecognizedObject = null;
+        SelectedRecognizedConnection = null;
+
+        AnalysisResult? result = Session.AnalysisResult;
+        if (result is null)
+        {
+            RaiseResultCollectionStateChanged();
+            return;
+        }
+
+        Dictionary<string, List<ReviewIssue>> issueLookup = BuildIssueLookup(result.ReviewIssues);
+        IReadOnlyList<ResultObjectListItem> objectItems = BuildRecognizedObjectItems(result, issueLookup);
+
+        foreach (ResultObjectListItem item in objectItems)
+        {
+            RecognizedObjects.Add(item);
+        }
+
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup = BuildObjectLookup(objectItems);
+        IReadOnlyList<ResultConnectionListItem> connectionItems = BuildRecognizedConnectionItems(result, objectLookup);
+
+        foreach (ResultConnectionListItem item in connectionItems)
+        {
+            RecognizedConnections.Add(item);
+        }
+
+        SelectedRecognizedObject = RecognizedObjects.FirstOrDefault();
+        SelectedRecognizedConnection = RecognizedConnections.FirstOrDefault();
+
+        RaiseResultCollectionStateChanged();
+    }
+
+    private void RaiseResultCollectionStateChanged()
+    {
+        OnPropertyChanged(nameof(HasRecognizedObjects));
+        OnPropertyChanged(nameof(HasRecognizedConnections));
+        OnPropertyChanged(nameof(RecognizedObjectCountLabel));
+        OnPropertyChanged(nameof(RecognizedConnectionCountLabel));
+    }
+
+    private static IReadOnlyList<ResultObjectListItem> BuildRecognizedObjectItems(
+        AnalysisResult result,
+        IReadOnlyDictionary<string, List<ReviewIssue>> issueLookup)
+    {
+        List<ResultObjectListItem> items = [];
+        HashSet<string> seenKeys = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (AnalysisElement element in EnumerateRecognizedObjectElements(result))
+        {
+            string selectionKey = BuildObjectSelectionKey(element);
+            if (!seenKeys.Add(selectionKey))
+            {
+                continue;
+            }
+
+            string normalizedId = NormalizeText(element.Id) ?? string.Empty;
+            string label = FirstNotEmpty(element.Name, element.Id, "알 수 없는 객체") ?? "알 수 없는 객체";
+            string type = DisplayText(element.Type, "정보 없음");
+            string position = DisplayText(element.Position, "-");
+
+            List<ReviewIssue> matchedIssues = !string.IsNullOrWhiteSpace(normalizedId)
+                && issueLookup.TryGetValue(normalizedId, out List<ReviewIssue>? issues)
+                ? issues
+                : [];
+
+            items.Add(new ResultObjectListItem
+            {
+                SelectionKey = selectionKey,
+                Id = normalizedId,
+                DisplayId = DisplayText(normalizedId, "-"),
+                Label = label,
+                Type = type,
+                Confidence = element.Confidence,
+                ConfidenceLabel = FormatConfidence(element.Confidence),
+                Position = position,
+                HasIssue = matchedIssues.Count > 0,
+                IssueLabel = matchedIssues.Count > 0
+                    ? $"{matchedIssues.Count.ToString(CultureInfo.InvariantCulture)}건"
+                    : "-",
+                MatchedIssues = matchedIssues.ToArray()
+            });
+        }
+
+        if (items.Count > 0)
+        {
+            return items;
+        }
+
+        int fallbackIndex = 0;
+        foreach (string rawObject in result.ExtractedObjects.Where(value => !string.IsNullOrWhiteSpace(value)))
+        {
+            (string label, string type) = ParseRawObject(rawObject);
+
+            items.Add(new ResultObjectListItem
+            {
+                SelectionKey = $"raw-object-{fallbackIndex.ToString(CultureInfo.InvariantCulture)}",
+                Id = string.Empty,
+                DisplayId = "-",
+                Label = label,
+                Type = type,
+                Confidence = null,
+                ConfidenceLabel = "-",
+                Position = "-",
+                HasIssue = false,
+                IssueLabel = "-",
+                MatchedIssues = Array.Empty<ReviewIssue>()
+            });
+
+            fallbackIndex++;
+        }
+
+        return items;
+    }
+
+    private static IReadOnlyList<ResultConnectionListItem> BuildRecognizedConnectionItems(
+        AnalysisResult result,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        List<ResultConnectionListItem> items = [];
+
+        if (result.Document is { } document)
+        {
+            if (document.Connections.Count > 0)
+            {
+                foreach (AnalysisConnection connection in document.Connections)
+                {
+                    items.Add(MapDocumentConnection(connection, document.Edges, objectLookup));
+                }
+            }
+            else if (document.Edges.Count > 0)
+            {
+                foreach (AnalysisEdge edge in document.Edges)
+                {
+                    items.Add(MapDocumentEdge(edge, objectLookup));
+                }
+            }
+        }
+
+        if (items.Count == 0 && result.Pipes.Count > 0)
+        {
+            foreach (AnalysisElement pipe in result.Pipes)
+            {
+                items.Add(MapPipeElement(pipe, objectLookup));
+            }
+        }
+
+        if (items.Count == 0)
+        {
+            int fallbackIndex = 0;
+            foreach (string rawConnection in result.Connections.Where(value => !string.IsNullOrWhiteSpace(value)))
+            {
+                items.Add(MapRawConnection(rawConnection, objectLookup, fallbackIndex));
+                fallbackIndex++;
+            }
+        }
+
+        return items;
+    }
+
+    private static IEnumerable<AnalysisElement> EnumerateRecognizedObjectElements(AnalysisResult result)
+    {
+        foreach (AnalysisElement symbol in result.Symbols)
+        {
+            yield return symbol;
+        }
+
+        foreach (AnalysisElement equipment in result.Equipment)
+        {
+            yield return equipment;
+        }
+    }
+
+    private static string BuildObjectSelectionKey(AnalysisElement element)
+    {
+        string? id = NormalizeText(element.Id);
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            return id;
+        }
+
+        return string.Join(
+            "|",
+            DisplayText(element.Name, "알 수 없는 객체"),
+            DisplayText(element.Type, "정보 없음"),
+            DisplayText(element.Position, "-"));
+    }
+
+    private static Dictionary<string, List<ReviewIssue>> BuildIssueLookup(IReadOnlyList<ReviewIssue> reviewIssues)
+    {
+        Dictionary<string, List<ReviewIssue>> lookup = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (ReviewIssue issue in reviewIssues)
+        {
+            string? key = NormalizeText(issue.Position);
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            if (!lookup.TryGetValue(key, out List<ReviewIssue>? items))
+            {
+                items = [];
+                lookup[key] = items;
+            }
+
+            items.Add(issue);
+        }
+
+        return lookup;
+    }
+
+    private static IReadOnlyDictionary<string, ResultObjectListItem> BuildObjectLookup(IEnumerable<ResultObjectListItem> objects)
+    {
+        Dictionary<string, ResultObjectListItem> lookup = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (ResultObjectListItem item in objects)
+        {
+            string? id = NormalizeText(item.Id);
+            if (string.IsNullOrWhiteSpace(id) || lookup.ContainsKey(id))
+            {
+                continue;
+            }
+
+            lookup[id] = item;
+        }
+
+        return lookup;
+    }
+
+    private static ResultConnectionListItem MapDocumentConnection(
+        AnalysisConnection connection,
+        IReadOnlyList<AnalysisEdge> edges,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        AnalysisEdge? matchedEdge = FindMatchingEdge(connection, edges);
+
+        string sourceId = FirstNotEmpty(connection.FromNode, matchedEdge?.FromNode, matchedEdge?.A) ?? string.Empty;
+        string targetId = FirstNotEmpty(connection.ToNode, matchedEdge?.ToNode, matchedEdge?.B) ?? string.Empty;
+        string relation = FirstNotEmpty(connection.Via, matchedEdge?.LineKind, matchedEdge?.Fluid) ?? "connection";
+        string direction = DisplayText(matchedEdge?.Direction, "-");
+        double? confidence = FirstConfidence(connection.Confidence) ?? FirstConfidence(matchedEdge?.Confidence);
+
+        List<string> details = [];
+
+        if (connection.ViaComponent.HasValue)
+        {
+            details.Add($"component {connection.ViaComponent.Value.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        if (connection.ViaPipeCount.HasValue)
+        {
+            details.Add($"pipe {connection.ViaPipeCount.Value.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        if (matchedEdge?.Polyline.Count > 0)
+        {
+            details.Add($"{matchedEdge.Polyline.Count.ToString(CultureInfo.InvariantCulture)} point(s)");
+        }
+
+        return BuildConnectionItem(
+            id: FirstNotEmpty(connection.Id, matchedEdge?.Id) ?? string.Empty,
+            sourceId: sourceId,
+            targetId: targetId,
+            relation: relation,
+            direction: direction,
+            confidence: confidence,
+            detail: details.Count > 0 ? string.Join(", ", details) : "-",
+            rawLabel: $"{DisplayText(sourceId, "알 수 없는 객체")} -> {DisplayText(targetId, "알 수 없는 객체")}",
+            objectLookup: objectLookup);
+    }
+
+    private static ResultConnectionListItem MapDocumentEdge(
+        AnalysisEdge edge,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        string sourceId = FirstNotEmpty(edge.FromNode, edge.A) ?? string.Empty;
+        string targetId = FirstNotEmpty(edge.ToNode, edge.B) ?? string.Empty;
+
+        return BuildConnectionItem(
+            id: edge.Id,
+            sourceId: sourceId,
+            targetId: targetId,
+            relation: FirstNotEmpty(edge.LineKind, edge.Fluid, "edge") ?? "edge",
+            direction: DisplayText(edge.Direction, "-"),
+            confidence: FirstConfidence(edge.Confidence),
+            detail: edge.Polyline.Count > 0
+                ? $"{edge.Polyline.Count.ToString(CultureInfo.InvariantCulture)} point(s)"
+                : "-",
+            rawLabel: $"{DisplayText(sourceId, "알 수 없는 객체")} -> {DisplayText(targetId, "알 수 없는 객체")}",
+            objectLookup: objectLookup);
+    }
+
+    private static ResultConnectionListItem MapPipeElement(
+        AnalysisElement pipe,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        (string sourceId, string targetId) = ParseConnectionPair(pipe.Name);
+
+        return BuildConnectionItem(
+            id: pipe.Id,
+            sourceId: sourceId,
+            targetId: targetId,
+            relation: FirstNotEmpty(pipe.Type, "connection") ?? "connection",
+            direction: "-",
+            confidence: pipe.Confidence,
+            detail: DisplayText(pipe.Position, "-"),
+            rawLabel: DisplayText(pipe.Name, "연결 관계"),
+            objectLookup: objectLookup);
+    }
+
+    private static ResultConnectionListItem MapRawConnection(
+        string rawConnection,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup,
+        int fallbackIndex)
+    {
+        (string sourceId, string targetId) = ParseConnectionPair(rawConnection);
+
+        return BuildConnectionItem(
+            id: $"raw-connection-{fallbackIndex.ToString(CultureInfo.InvariantCulture)}",
+            sourceId: sourceId,
+            targetId: targetId,
+            relation: "connection",
+            direction: "-",
+            confidence: null,
+            detail: "-",
+            rawLabel: rawConnection,
+            objectLookup: objectLookup);
+    }
+
+    private static ResultConnectionListItem BuildConnectionItem(
+        string id,
+        string sourceId,
+        string targetId,
+        string relation,
+        string direction,
+        double? confidence,
+        string detail,
+        string rawLabel,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        string normalizedSourceId = NormalizeText(sourceId) ?? string.Empty;
+        string normalizedTargetId = NormalizeText(targetId) ?? string.Empty;
+
+        bool hasSourceReference = !string.IsNullOrWhiteSpace(normalizedSourceId);
+        bool hasTargetReference = !string.IsNullOrWhiteSpace(normalizedTargetId);
+
+        (string sourceDisplayLabel, bool isSourceResolved) = ResolveObjectReference(normalizedSourceId, objectLookup);
+        (string targetDisplayLabel, bool isTargetResolved) = ResolveObjectReference(normalizedTargetId, objectLookup);
+
+        string displayPath = (!hasSourceReference && !hasTargetReference) && !string.IsNullOrWhiteSpace(rawLabel)
+            ? rawLabel
+            : $"{sourceDisplayLabel} -> {targetDisplayLabel}";
+
+        string referenceStatusLabel = (!hasSourceReference && !hasTargetReference)
+            ? "객체 참조 정보 없음"
+            : isSourceResolved && isTargetResolved
+                ? "정상 매핑"
+                : "일부 객체 매핑 실패";
+
+        return new ResultConnectionListItem
+        {
+            Id = NormalizeText(id) ?? string.Empty,
+            DisplayId = DisplayText(id, "-"),
+            SourceId = normalizedSourceId,
+            SourceIdLabel = DisplayText(normalizedSourceId, "-"),
+            SourceDisplayLabel = sourceDisplayLabel,
+            TargetId = normalizedTargetId,
+            TargetIdLabel = DisplayText(normalizedTargetId, "-"),
+            TargetDisplayLabel = targetDisplayLabel,
+            Relation = DisplayText(relation, "connection"),
+            Direction = DisplayText(direction, "-"),
+            Confidence = confidence,
+            ConfidenceLabel = FormatConfidence(confidence),
+            Detail = DisplayText(detail, "-"),
+            DisplayPath = displayPath,
+            HasEndpointFallback = !isSourceResolved || !isTargetResolved,
+            ReferenceStatusLabel = referenceStatusLabel
+        };
+    }
+
+    private static AnalysisEdge? FindMatchingEdge(AnalysisConnection connection, IReadOnlyList<AnalysisEdge> edges)
+    {
+        string? connectionId = NormalizeText(connection.Id);
+        if (!string.IsNullOrWhiteSpace(connectionId))
+        {
+            AnalysisEdge? matchedById = edges.FirstOrDefault(edge =>
+                string.Equals(NormalizeText(edge.Id), connectionId, StringComparison.OrdinalIgnoreCase));
+
+            if (matchedById is not null)
+            {
+                return matchedById;
+            }
+        }
+
+        string fromNode = NormalizeText(connection.FromNode) ?? string.Empty;
+        string toNode = NormalizeText(connection.ToNode) ?? string.Empty;
+
+        return edges.FirstOrDefault(edge =>
+            MatchesEndpoint(fromNode, FirstNotEmpty(edge.FromNode, edge.A))
+            && MatchesEndpoint(toNode, FirstNotEmpty(edge.ToNode, edge.B)));
+    }
+
+    private static bool MatchesEndpoint(string expected, string? actual)
+    {
+        if (string.IsNullOrWhiteSpace(expected))
+        {
+            return false;
+        }
+
+        return string.Equals(expected, NormalizeText(actual), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static (string SourceId, string TargetId) ParseConnectionPair(string? value)
+    {
+        string? normalized = NormalizeText(value);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return (string.Empty, string.Empty);
+        }
+
+        foreach (string separator in new[] { "->", "→" })
+        {
+            string[] parts = normalized.Split(new[] { separator }, 2, StringSplitOptions.None);
+            if (parts.Length != 2)
+            {
+                continue;
+            }
+
+            return (parts[0].Trim(), parts[1].Trim());
+        }
+
+        return (string.Empty, string.Empty);
+    }
+
+    private static (string Label, string Type) ParseRawObject(string rawObject)
+    {
+        string value = rawObject.Trim();
+        int suffixStart = value.LastIndexOf(" (", StringComparison.Ordinal);
+
+        if (suffixStart > 0 && value.EndsWith(")", StringComparison.Ordinal))
+        {
+            string label = value[..suffixStart].Trim();
+            string type = value[(suffixStart + 2)..^1].Trim();
+
+            return (
+                DisplayText(label, "알 수 없는 객체"),
+                DisplayText(type, "정보 없음"));
+        }
+
+        return (DisplayText(value, "알 수 없는 객체"), "정보 없음");
+    }
+
+    private static (string Label, bool IsResolved) ResolveObjectReference(
+        string objectId,
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+    {
+        if (string.IsNullOrWhiteSpace(objectId))
+        {
+            return ("알 수 없는 객체", false);
+        }
+
+        if (objectLookup.TryGetValue(objectId, out ResultObjectListItem? item))
+        {
+            return (DisplayText(item.Label, objectId), true);
+        }
+
+        return ($"알 수 없는 객체 ({objectId})", false);
+    }
+
+    private static double? FirstConfidence(AnalysisConfidence? confidence)
+    {
+        if (confidence is null)
+        {
+            return null;
+        }
+
+        return confidence.Classification
+            ?? confidence.Detect
+            ?? confidence.Match
+            ?? confidence.Geometry;
+    }
+
+    private static string FormatConfidence(double? confidence, string missingLabel = "-")
+    {
+        if (!confidence.HasValue || double.IsNaN(confidence.Value) || double.IsInfinity(confidence.Value))
+        {
+            return missingLabel;
+        }
+
+        double normalized = confidence.Value > 1d ? confidence.Value / 100d : confidence.Value;
+
+        if (double.IsNaN(normalized) || double.IsInfinity(normalized))
+        {
+            return missingLabel;
+        }
+
+        return normalized.ToString("P0", CultureInfo.InvariantCulture);
+    }
+
+    private static string DisplayText(string? value, string fallback)
+    {
+        return string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    }
+
+    private static string? NormalizeText(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
     private static double Clamp(double value)
     {
         if (value < MinZoom) { return MinZoom; }
         if (value > MaxZoom) { return MaxZoom; }
         return value;
+    }
+
+    public sealed class ResultObjectListItem
+    {
+        public string SelectionKey { get; init; } = string.Empty;
+
+        public string Id { get; init; } = string.Empty;
+
+        public string DisplayId { get; init; } = "-";
+
+        public string Label { get; init; } = "알 수 없는 객체";
+
+        public string Type { get; init; } = "정보 없음";
+
+        public double? Confidence { get; init; }
+
+        public string ConfidenceLabel { get; init; } = "-";
+
+        public string Position { get; init; } = "-";
+
+        public bool HasIssue { get; init; }
+
+        public string IssueLabel { get; init; } = "-";
+
+        public IReadOnlyList<ReviewIssue> MatchedIssues { get; init; } = Array.Empty<ReviewIssue>();
+    }
+
+    public sealed class ResultConnectionListItem
+    {
+        public string Id { get; init; } = string.Empty;
+
+        public string DisplayId { get; init; } = "-";
+
+        public string SourceId { get; init; } = string.Empty;
+
+        public string SourceIdLabel { get; init; } = "-";
+
+        public string SourceDisplayLabel { get; init; } = "알 수 없는 객체";
+
+        public string TargetId { get; init; } = string.Empty;
+
+        public string TargetIdLabel { get; init; } = "-";
+
+        public string TargetDisplayLabel { get; init; } = "알 수 없는 객체";
+
+        public string Relation { get; init; } = "connection";
+
+        public string Direction { get; init; } = "-";
+
+        public double? Confidence { get; init; }
+
+        public string ConfidenceLabel { get; init; } = "-";
+
+        public string Detail { get; init; } = "-";
+
+        public string DisplayPath { get; init; } = string.Empty;
+
+        public bool HasEndpointFallback { get; init; }
+
+        public string ReferenceStatusLabel { get; init; } = "객체 참조 정보 없음";
     }
 }
