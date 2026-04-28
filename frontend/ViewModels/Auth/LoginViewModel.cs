@@ -192,10 +192,12 @@ public class LoginViewModel : ViewModelBase
             try
             {
                 UserMeResponseDto me = await _authApiService.GetCurrentUserAsync(cts.Token);
-                Session.CurrentUserName = me.Name;
-                if (!string.IsNullOrWhiteSpace(me.Role))
+                // 응답은 { data: {...}, message: "OK" } 표준 래퍼. 사용자 정보는 me.Data 에 들어 있다.
+                UserMeDataDto? data = me.Data;
+                Session.CurrentUserName = data?.Name;
+                if (!string.IsNullOrWhiteSpace(data?.Role))
                 {
-                    Session.CurrentUserRole = me.Role;
+                    Session.CurrentUserRole = data.Role;
                 }
             }
             catch (Exception)
