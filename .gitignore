@@ -1,10 +1,16 @@
 .idea
 .venv
 .claude/
+.codex/config.toml
+.codex/hooks/log_trouble_event.py
+.codex/hooks/stop_troubleshooting_check.py
 .dotnet/
 *.lscache
+AGENTS.md
+CLAUDE.md
 frontend/HE-troubleshooting.md
 frontend/HR-troubleshooting.md
+frontend/.troubleshooting/
 
 # Visual Studio / .NET build artifacts
 **/.vs/
