@@ -35,7 +35,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         _retryCommand = new AsyncRelayCommand(RunAnalysisAsync, () => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing);
         _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.IsAnalyzing);
-        _viewResultCommand = new RelayCommand(OpenResultReview, () => Session.AnalysisResult is not null && !Session.IsAnalyzing);
+        _viewResultCommand = new RelayCommand(OpenResultReview, () => CanOpenResultReview);
         _backgroundRunCommand = new RelayCommand(RunInBackground, () => Session.IsAnalyzing);
         _dashboardCommand = new RelayCommand(ReturnToDashboard);
         _newDrawingCommand = new RelayCommand(OpenNewDrawing);
@@ -93,6 +93,8 @@ public class AnalysisProgressViewModel : ViewModelBase
     public bool IsAnalyzing => Session.IsAnalyzing;
 
     public bool HasCompletedAnalysis => Session.AnalysisResult is not null && !Session.IsAnalyzing;
+
+    private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
 
     public ICommand RetryCommand { get; }
 
@@ -177,7 +179,7 @@ public class AnalysisProgressViewModel : ViewModelBase
             Session.StatusMessage = "분석이 완료되었습니다.";
             Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검토 이슈가 생성되었습니다.";
             Session.HasUnsavedChanges = true;
-            navigateToResult = analysisResult.DiagramScene is not null && Session.AutoOpenResultWhenReady;
+            navigateToResult = Session.AutoOpenResultWhenReady && HasDisplayableResult(analysisResult);
         }
         catch (OperationCanceledException)
         {
@@ -228,7 +230,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void OpenResultReview()
     {
-        if (Session.AnalysisResult is null)
+        if (!CanOpenResultReview)
         {
             return;
         }
@@ -297,4 +299,36 @@ public class AnalysisProgressViewModel : ViewModelBase
     private int EstimatedRemainingSeconds => Math.Max(3, (int)Math.Ceiling((100 - AnalysisProgress) * 0.3));
 
     private int EstimatedRecognizedCount => Math.Min(20, Math.Max(1, 11 + (AnalysisProgress / 3)));
+
+    private static bool HasDisplayableResult(AnalysisResult? result)
+    {
+        if (result is null)
+        {
+            return false;
+        }
+
+        if (result.DiagramScene is not null)
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.Summary)
+            || !string.IsNullOrWhiteSpace(result.GeneratedDrawingSummary))
+        {
+            return true;
+        }
+
+        if (result.ExtractedObjects.Count > 0
+            || result.Symbols.Count > 0
+            || result.Equipment.Count > 0
+            || result.Connections.Count > 0
+            || result.Pipes.Count > 0
+            || result.ReviewIssues.Count > 0)
+        {
+            return true;
+        }
+
+        return result.Document is { } document
+            && (document.Connections.Count > 0 || document.Edges.Count > 0);
+    }
 }
