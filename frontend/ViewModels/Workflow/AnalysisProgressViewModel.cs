@@ -56,6 +56,9 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         AnalysisProgressStage.Completed => $"{DocumentDisplayName} 분석 완료",
         AnalysisProgressStage.Failed => $"{DocumentDisplayName} 분석 실패",
+        AnalysisProgressStage.Unknown => HasError
+            ? $"{DocumentDisplayName} 상태 확인 필요"
+            : $"{DocumentDisplayName} 분석 상태 확인 중",
         _ => $"{DocumentDisplayName} 처리 중"
     };
 
@@ -121,10 +124,10 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         if (Session.SelectedDrawingFile is null)
         {
-            Session.AnalysisStage = AnalysisProgressStage.Failed;
-            Session.StatusMessage = "선택된 도면 파일이 없습니다. 업로드 화면으로 돌아가 주세요.";
-            Session.ErrorMessage = "선택된 도면 파일이 없습니다.";
-            Session.IsAnalysisProgressIndeterminate = false;
+            SetErrorState(
+                AnalysisProgressStage.Unknown,
+                "선택된 도면 파일이 없습니다. 업로드 화면으로 돌아가 주세요.",
+                "선택된 도면 파일이 없습니다.");
             return;
         }
 
@@ -135,9 +138,11 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         if (!Session.IsAnalyzing && Session.AnalysisResult is null && !HasError)
         {
-            Session.AnalysisStage = AnalysisProgressStage.Preparing;
-            Session.StatusMessage = "분석 진행 화면을 준비하는 중입니다...";
-            Session.IsAnalysisProgressIndeterminate = true;
+            SetProgressState(
+                AnalysisProgressStage.Preparing,
+                "분석 진행 화면을 준비하는 중입니다...",
+                0,
+                true);
         }
     }
 
@@ -188,9 +193,11 @@ public class AnalysisProgressViewModel : ViewModelBase
         Session.ResetResults();
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
         Session.IsAnalyzing = true;
-        Session.AnalysisStage = AnalysisProgressStage.Uploading;
-        Session.IsAnalysisProgressIndeterminate = true;
-        Session.StatusMessage = "도면 파일을 업로드하는 중입니다...";
+        SetProgressState(
+            AnalysisProgressStage.Uploading,
+            "도면 파일을 업로드하는 중입니다...",
+            0,
+            true);
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
 
@@ -203,20 +210,23 @@ public class AnalysisProgressViewModel : ViewModelBase
                 _analysisCancellationTokenSource.Token);
 
             Session.AnalysisResult = analysisResult;
-            Session.AnalysisProgress = 100;
-            Session.AnalysisStage = AnalysisProgressStage.Completed;
-            Session.IsAnalysisProgressIndeterminate = false;
-            Session.StatusMessage = "분석이 완료되었습니다.";
+            ApplyProgressUpdate(new AnalysisProgressUpdate(
+                AnalysisProgressStage.Completed,
+                100,
+                "분석이 완료되었습니다.",
+                false));
             Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
             Session.HasUnsavedChanges = true;
             navigateToResult = Session.AutoOpenResultWhenReady && HasDisplayableResult(analysisResult);
         }
         catch (OperationCanceledException)
         {
-            Session.AnalysisStage = AnalysisProgressStage.Preparing;
-            Session.StatusMessage = "분석이 취소되었습니다. 업로드 화면으로 돌아갑니다.";
+            SetProgressState(
+                AnalysisProgressStage.Preparing,
+                "분석이 취소되었습니다. 업로드 화면으로 돌아갑니다.",
+                Session.AnalysisProgress,
+                false);
             Session.ErrorMessage = string.Empty;
-            Session.IsAnalysisProgressIndeterminate = false;
             Session.CurrentStep = WorkflowStep.Upload;
 
             if (_navigationService.CanGoBack)
@@ -230,11 +240,10 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Session.AnalysisProgress = 0;
-            Session.AnalysisStage = AnalysisProgressStage.Failed;
-            Session.IsAnalysisProgressIndeterminate = false;
-            Session.StatusMessage = "분석에 실패했습니다. 다시 시도하거나 업로드 화면으로 돌아가 주세요.";
-            Session.ErrorMessage = ex.Message;
+            SetErrorState(
+                AnalysisProgressStage.Failed,
+                "분석에 실패했습니다. 다시 시도하거나 업로드 화면으로 돌아가 주세요.",
+                ex.Message);
         }
         finally
         {
@@ -252,10 +261,34 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void UpdateProgress(AnalysisProgressUpdate update)
     {
+        ApplyProgressUpdate(update);
+    }
+
+    private void ApplyProgressUpdate(AnalysisProgressUpdate update)
+    {
         Session.AnalysisProgress = update.Progress;
         Session.AnalysisStage = update.Stage;
         Session.IsAnalysisProgressIndeterminate = update.IsIndeterminate;
         Session.StatusMessage = update.Message;
+    }
+
+    private void SetProgressState(
+        AnalysisProgressStage stage,
+        string message,
+        int progress,
+        bool isIndeterminate)
+    {
+        ApplyProgressUpdate(new AnalysisProgressUpdate(stage, progress, message, isIndeterminate));
+    }
+
+    private void SetErrorState(
+        AnalysisProgressStage stage,
+        string statusMessage,
+        string errorMessage,
+        int progress = 0)
+    {
+        ApplyProgressUpdate(new AnalysisProgressUpdate(stage, progress, statusMessage, false));
+        Session.ErrorMessage = errorMessage;
     }
 
     private void CancelAnalysis()
@@ -338,6 +371,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         return stage switch
         {
+            AnalysisProgressStage.Unknown => "분석 상태 확인 중",
             AnalysisProgressStage.Preparing => "준비 중",
             AnalysisProgressStage.Uploading => "업로드 중",
             AnalysisProgressStage.RequestingAnalysis => "분석 요청 중",
@@ -353,6 +387,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         return stage switch
         {
+            AnalysisProgressStage.Unknown => "분석 상태 확인 중",
             AnalysisProgressStage.Preparing => "준비 중",
             AnalysisProgressStage.Uploading => "업로드 중",
             AnalysisProgressStage.RequestingAnalysis => "분석 요청 중",
