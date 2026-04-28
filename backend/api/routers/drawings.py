@@ -5,7 +5,6 @@ from pathlib import Path
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -56,7 +55,6 @@ async def upload(
 @router.post("/{drawing_id}/run", summary="분석 실행 (큐 적재)")
 async def run_analysis(
     drawing_id: uuid.UUID,
-    background_tasks: BackgroundTasks,
     payload: RunAnalysisRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -66,7 +64,6 @@ async def run_analysis(
         drawing_id,
         current_user,
         payload or RunAnalysisRequest(),
-        background_tasks,
     )
     data = RunAnalysisResponse.model_validate(drawing).model_dump(mode="json")
     return ok(data, message="Analysis queued", status_code=status.HTTP_202_ACCEPTED)
