@@ -187,6 +187,7 @@ public class AppSession : ObservableObject
 
     public void BeginNewWorkflow()
     {
+        CurrentDrawingItem = null;
         SelectedDrawingFile = null;
         ResetResults();
         CurrentStep = WorkflowStep.Upload;
@@ -198,6 +199,7 @@ public class AppSession : ObservableObject
 
     public void PrepareForDrawing(DrawingFile drawingFile)
     {
+        CurrentDrawingItem = null;
         SelectedDrawingFile = drawingFile;
         ResetResults();
         CurrentStep = WorkflowStep.Upload;
@@ -209,6 +211,7 @@ public class AppSession : ObservableObject
 
     public void ClearDrawingSelection()
     {
+        CurrentDrawingItem = null;
         SelectedDrawingFile = null;
         ResetResults();
         CurrentStep = WorkflowStep.Upload;
