@@ -169,13 +169,12 @@ public class LoginViewModel : ViewModelBase
                 return;
             }
 
-            // 백엔드 로그인 스펙: identifier / password / role.
-            // 현재 클라이언트는 role 을 지정하지 않고 서버가 식별자 기준으로 매칭하도록 맡긴다.
+            // 백엔드 로그인 스펙(schemas/auth.py): { login_id (EmailStr), password }.
+            // role 은 서버가 사용자 레코드 기반으로 판별하므로 클라이언트에서 보내지 않는다.
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(15));
             string accessToken = await _authApiService.LoginAsync(
-                identifier,
-                Password,
-                role: null,
+                loginId: identifier,
+                password: Password,
                 cancellationToken: cts.Token);
 
             // 토큰은 AuthApiService.LoginAsync 내부에서 이미 AuthTokenProvider 에 저장되었지만,

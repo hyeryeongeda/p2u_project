@@ -6,16 +6,13 @@ namespace frontend.Services.Api.Dtos;
 
 public sealed class LoginRequestDto
 {
-    // TODO: Backend login body must be confirmed. Current assumption follows the published
-    // API usage: identifier/password/role. Some local backend stubs use username instead.
-    [JsonPropertyName("identifier")]
-    public string Identifier { get; init; } = string.Empty;
+    // 백엔드 schemas/auth.py 와 일치: { login_id (EmailStr), password }.
+    // role 은 받지 않으며, 사용자 권한은 서버가 보유한 사용자 레코드로 판별한다.
+    [JsonPropertyName("login_id")]
+    public string LoginId { get; init; } = string.Empty;
 
     [JsonPropertyName("password")]
     public string Password { get; init; } = string.Empty;
-
-    [JsonPropertyName("role")]
-    public string? Role { get; init; }
 }
 
 public sealed class LoginResponseDto
