@@ -92,7 +92,7 @@ public partial class App : Application
 
         // The backend persists analysis results during the analysis pipeline,
         // but it does not expose a separate user-triggered save endpoint yet.
-        return new UnsupportedApiResultStorageService();
+        return new AutoSavedResultStorageService();
     }
 
     private static bool IsEnabled(string? value)

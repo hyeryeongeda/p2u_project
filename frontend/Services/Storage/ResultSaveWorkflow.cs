@@ -16,21 +16,8 @@ public static class ResultSaveWorkflow
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(resultStorageService);
 
-        if (session.AnalysisResult is null)
+        if (!ValidateSaveRequest(session))
         {
-            session.SaveResult = null;
-            session.StatusMessage = "저장할 분석 결과가 없습니다.";
-            session.ErrorMessage = "분석 결과가 없어 저장 요청을 보낼 수 없습니다.";
-            session.ConfirmationMessage = string.Empty;
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(session.AnalysisResult.DrawingId))
-        {
-            session.SaveResult = null;
-            session.StatusMessage = "저장 요청을 준비할 수 없습니다.";
-            session.ErrorMessage = "drawingId가 없어 저장 요청을 보낼 수 없습니다.";
-            session.ConfirmationMessage = string.Empty;
             return;
         }
 
@@ -72,5 +59,28 @@ public static class ResultSaveWorkflow
         {
             session.IsSaving = false;
         }
+    }
+
+    private static bool ValidateSaveRequest(AppSession session)
+    {
+        if (session.AnalysisResult is null)
+        {
+            session.SaveResult = null;
+            session.StatusMessage = "저장할 분석 결과가 없습니다.";
+            session.ErrorMessage = "분석 결과가 없어 저장 요청을 보낼 수 없습니다.";
+            session.ConfirmationMessage = string.Empty;
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(session.AnalysisResult.DrawingId))
+        {
+            session.SaveResult = null;
+            session.StatusMessage = "저장 요청을 준비할 수 없습니다.";
+            session.ErrorMessage = "drawingId가 없어 저장 요청을 보낼 수 없습니다.";
+            session.ConfirmationMessage = string.Empty;
+            return false;
+        }
+
+        return true;
     }
 }

@@ -12,24 +12,7 @@ public class MockResultStorageService : IResultStorageService
     public async Task<SaveResult> SaveAsync(AppSession session, bool simulateFailure, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
-
-        if (session.AnalysisResult is null)
-        {
-            return new SaveResult
-            {
-                IsSuccess = false,
-                Message = "저장할 분석 결과가 없습니다."
-            };
-        }
-
-        if (string.IsNullOrWhiteSpace(session.AnalysisResult.DrawingId))
-        {
-            return new SaveResult
-            {
-                IsSuccess = false,
-                Message = "drawingId가 없어 mock 저장 요청을 처리할 수 없습니다."
-            };
-        }
+        AnalysisResult analysisResult = session.AnalysisResult!;
 
         await Task.Delay(900, cancellationToken);
 
@@ -42,12 +25,12 @@ public class MockResultStorageService : IResultStorageService
             };
         }
 
-        string reference = $"mock:{session.AnalysisResult.DrawingId}";
+        string reference = $"mock:{analysisResult.DrawingId}";
         string targetName = FirstNotEmpty(
                 session.CurrentDrawingItem?.Title,
                 session.SelectedDrawingFile?.FileName,
-                session.AnalysisResult.DrawingId)
-            ?? session.AnalysisResult.DrawingId;
+                analysisResult.DrawingId)
+            ?? analysisResult.DrawingId;
 
         return new SaveResult
         {

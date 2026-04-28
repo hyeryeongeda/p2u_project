@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Threading;
@@ -307,28 +308,65 @@ public class AnalysisProgressViewModel : ViewModelBase
             return false;
         }
 
-        if (result.DiagramScene is not null)
-        {
-            return true;
-        }
+        return HasDisplayableDiagramScene(result)
+            || HasDisplayableRecognizedObjects(result)
+            || HasDisplayableRecognizedConnections(result)
+            || HasDisplayableReviewIssues(result);
+    }
 
-        if (!string.IsNullOrWhiteSpace(result.Summary)
-            || !string.IsNullOrWhiteSpace(result.GeneratedDrawingSummary))
-        {
-            return true;
-        }
+    private static bool HasDisplayableDiagramScene(AnalysisResult result)
+    {
+        return result.DiagramScene is { } scene
+            && (scene.Nodes.Count > 0
+                || scene.Edges.Count > 0
+                || scene.Panels.Count > 0
+                || scene.Annotations.Count > 0);
+    }
 
-        if (result.ExtractedObjects.Count > 0
-            || result.Symbols.Count > 0
+    private static bool HasDisplayableRecognizedObjects(AnalysisResult result)
+    {
+        return result.Symbols.Count > 0
             || result.Equipment.Count > 0
-            || result.Connections.Count > 0
-            || result.Pipes.Count > 0
-            || result.ReviewIssues.Count > 0)
+            || HasNonBlankValues(result.ExtractedObjects);
+    }
+
+    private static bool HasDisplayableRecognizedConnections(AnalysisResult result)
+    {
+        if (result.Document is { } document
+            && (document.Connections.Count > 0 || document.Edges.Count > 0))
         {
             return true;
         }
 
-        return result.Document is { } document
-            && (document.Connections.Count > 0 || document.Edges.Count > 0);
+        return result.Pipes.Count > 0
+            || HasNonBlankValues(result.Connections);
+    }
+
+    private static bool HasDisplayableReviewIssues(AnalysisResult result)
+    {
+        foreach (ReviewIssue issue in result.ReviewIssues)
+        {
+            if (!string.IsNullOrWhiteSpace(issue.Title)
+                || !string.IsNullOrWhiteSpace(issue.Severity)
+                || !string.IsNullOrWhiteSpace(issue.Description))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNonBlankValues(IReadOnlyList<string> values)
+    {
+        foreach (string value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
