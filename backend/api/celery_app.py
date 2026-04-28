@@ -7,7 +7,7 @@ celery_app = Celery(
     "pid_worker",
     broker=settings.RABBITMQ_URL,
     backend=settings.REDIS_URL,
-    include=["tasks.example"],
+    include=["tasks.example", "tasks.inference"],
 )
 
 celery_app.conf.update(

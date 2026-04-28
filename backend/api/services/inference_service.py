@@ -1,8 +1,7 @@
-"""Inference 업무 로직: 분석 실행 큐/상태/결과 (async).
+"""Inference 업무 로직: 분석 실행 큐/상태/결과.
 
-명세상 RabbitMQ + GPU 워커 풀 사용을 전제로 함. 현재 구현은:
-- publish_inference_task: 실제 큐 연동 자리 (현재는 FastAPI BackgroundTasks로 대체)
-- run_analysis_inline: 동기 fallback (개발/단일 서버용)
+분석 실제 처리는 Celery worker(`tasks.inference.run_analysis`)가 담당.
+이 모듈은 enqueue/상태조회/결과조회/결과파일 핸들링만.
 """
 from __future__ import annotations
 
@@ -13,17 +12,15 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from database import AsyncSessionLocal
-from ml.inference import run_detection
 from ml.model_loader import model_loader
 from models.drawing import Drawing, DrawingStatus
 from models.user import User
 from schemas.drawing import RunAnalysisRequest
 from services.drawing_service import ensure_owner_or_admin, get_drawing_or_404
+from utils.progress import get_progress
 from utils.exceptions import (
     AlreadyProcessing,
     ResultNotReady,
@@ -38,7 +35,6 @@ async def enqueue_analysis(
     drawing_id: uuid.UUID,
     user: User,
     payload: RunAnalysisRequest,
-    background_tasks: BackgroundTasks,
 ) -> Drawing:
     drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="run")
@@ -60,17 +56,20 @@ async def enqueue_analysis(
     await db.commit()
     await db.refresh(drawing)
 
-    # 큐에 작업 발행 (현재: 백그라운드 태스크)
-    background_tasks.add_task(_run_in_background, drawing.id)
+    # Celery worker에 분석 task dispatch
+    from tasks.inference import run_analysis as run_analysis_task
+    run_analysis_task.delay(str(drawing.id))
     return drawing
 
 
 async def get_status(
     db: AsyncSession, drawing_id: uuid.UUID, user: User
-) -> Drawing:
+) -> tuple[Drawing, int]:
+    """도면과 진행률(0~100)을 함께 반환. 진행률은 Redis에서 조회."""
     drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner_or_admin(drawing, user, action="access")
-    return drawing
+    progress = await get_progress(drawing_id)
+    return drawing, progress
 
 
 async def get_result(
@@ -107,6 +106,25 @@ async def _save_result_file(
     await asyncio.to_thread(path.write_text, text, encoding="utf-8")
 
 
+def save_result_file_sync(
+    drawing_id: uuid.UUID,
+    parsed_at: datetime,
+    result: dict,
+) -> None:
+    """결과 JSON 을 디스크에 저장 (sync, Celery worker용)."""
+    payload = {
+        "drawing_id": str(drawing_id),
+        "parsed_at": parsed_at.isoformat(),
+        "result": result,
+    }
+    settings.RESULT_DIR.mkdir(parents=True, exist_ok=True)
+    path = result_file_path(drawing_id)
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
 async def ensure_result_file(drawing: Drawing) -> Path:
     """결과 파일이 없으면 DB의 result 값으로 즉시 생성. 항상 파일 경로 반환.
 
@@ -131,44 +149,6 @@ def _is_worker_available() -> bool:
     """실제 구현: Redis/RabbitMQ ping 및 워커 풀 상태 확인.
     현재는 로컬 모델만 확인."""
     return True
-
-
-async def _run_in_background(drawing_id: uuid.UUID) -> None:
-    """백그라운드에서 실제 분석 실행. 새 async DB 세션 사용."""
-    async with AsyncSessionLocal() as db:
-        drawing = await db.get(Drawing, drawing_id)
-        if drawing is None:
-            logger.warning("drawing not found during background run: %s", drawing_id)
-            return
-
-        try:
-            source = Path(drawing.source_file)
-            # CPU-bound ML 호출은 threadpool로
-            inf = await asyncio.to_thread(
-                run_detection,
-                source,
-                confidence_threshold=settings.ML_CONFIDENCE_THRESHOLD,
-                iou_threshold=settings.ML_IOU_THRESHOLD,
-                output_dir=settings.RESULT_DIR,
-            )
-
-            # 명세 결과 포맷으로 변환
-            detections = (
-                inf.get("detections", []) if isinstance(inf, dict)
-                else getattr(inf, "detections", [])
-            )
-            result = _format_result(detections)
-            drawing.result = result
-            drawing.status = DrawingStatus.COMPLETED
-            drawing.parsed_at = datetime.now(timezone.utc)
-            await db.commit()
-
-            # 결과 JSON을 디스크에도 저장 (drawing_id 가 키)
-            await _save_result_file(drawing_id, drawing.parsed_at, result)
-        except Exception:
-            logger.exception("Analysis failed for drawing %s", drawing_id)
-            drawing.status = DrawingStatus.FAILED
-            await db.commit()
 
 
 def _format_result(raw_detections: list[dict]) -> dict:
