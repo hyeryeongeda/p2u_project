@@ -24,6 +24,7 @@ public class AppSession : ObservableObject
     private string? _currentUserRole;
     private string? _currentUserName;
     private DrawingListItem? _currentDrawingItem;
+    private SignUpCompletionInfo? _pendingSignUpInfo;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -167,6 +168,20 @@ public class AppSession : ObservableObject
         set => SetProperty(ref _currentDrawingItem, value);
     }
 
+    /// <summary>
+    /// 회원가입 신청 직후 "계정 생성 신청 완료" 화면이 표시할 정보.
+    /// SignUpViewModel 이 가입 성공 시 세팅하고, SignUpCompleteViewModel 이 진입 시 1회 읽고 비운다.
+    /// 미세팅 상태로 완료 화면이 진입할 경우 화면이 안전한 fallback 표시를 한다.
+    /// </summary>
+    public SignUpCompletionInfo? PendingSignUpInfo
+    {
+        get => _pendingSignUpInfo;
+        set => SetProperty(ref _pendingSignUpInfo, value);
+    }
+
+    /// <summary>
+    /// 사용자가 로그인된 상태인지 여부. CurrentUserIdentifier 가 비어있지 않으면 true.
+    /// </summary>
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(_currentUserIdentifier);
 
     public string SelectedFileSummary =>

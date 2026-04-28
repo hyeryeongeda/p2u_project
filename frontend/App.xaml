@@ -54,6 +54,10 @@
             <DataTemplate DataType="{x:Type authViewModels:LoginViewModel}">
                 <authViews:LoginView />
             </DataTemplate>
+
+            <DataTemplate DataType="{x:Type authViewModels:SignUpCompleteViewModel}">
+                <authViews:SignUpCompleteView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

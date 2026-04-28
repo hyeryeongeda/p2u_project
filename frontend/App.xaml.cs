@@ -56,10 +56,12 @@ public partial class App : Application
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
+        viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();
         navigationService.AllowUnauthenticated<SignUpViewModel>();
+        navigationService.AllowUnauthenticated<SignUpCompleteViewModel>();
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

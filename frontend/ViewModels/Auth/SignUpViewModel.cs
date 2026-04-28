@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using frontend.Core;
+using frontend.Models;
 using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
@@ -300,8 +301,15 @@ public class SignUpViewModel : ViewModelBase
                 termsAgreed: AgreedToTerms,
                 cancellationToken: submitCts.Token);
 
-            // 성공: 대기 안내 표시. 입력 폼은 그대로 두되 SubmitCommand 는 IsSubmitting 동안 비활성화 유지.
-            SuccessMessage = "계정 생성 신청이 접수되었습니다. 관리자 승인 후 로그인이 가능합니다.";
+            // 성공 시 입력값 + 신청 시각을 세션 슬롯에 보관하고 "계정 생성 신청 완료" 화면으로 이동.
+            // history 를 비워(LoginView/SignUpView 로 뒤로가기 방지) 새 화면이 진입의 시작점이 되도록 한다.
+            Session.PendingSignUpInfo = new SignUpCompletionInfo(
+                name: Name.Trim(),
+                email: Email.Trim(),
+                departmentName: selected.Name,
+                submittedAt: DateTimeOffset.Now);
+
+            _navigationService.NavigateTo<SignUpCompleteViewModel>(clearHistory: true);
         }
         catch (OperationCanceledException)
         {
