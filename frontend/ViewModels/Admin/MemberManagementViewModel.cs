@@ -69,8 +69,10 @@ public sealed class MemberManagementViewModel : ViewModelBase
         Members = new ObservableCollection<MemberItemViewModel>();
         DepartmentNodes.CollectionChanged += OnDepartmentsCollectionChanged;
 
-        // 권한/상태 필터 옵션은 향후 화면 재도입 시 재사용을 위해 보존하지만,
-        // 이번 스프린트에서는 화면에서 분리하여 항상 '모든 권한·전체 상태'(=null) 로 고정한다.
+        // 권한/상태 필터 옵션은 향후 화면 재도입 시 재사용을 위해 보존한다.
+        // 이번 스프린트에서는 화면에서 분리하여 권한은 '모든 권한'(=null), 상태는 항상 ACTIVE 로 고정.
+        // 구성원 관리 화면 의미상 '구성원'은 활성 사용자만을 가리키므로 PENDING/REJECTED/INACTIVE 는
+        // 이 목록에서 노출되어선 안 된다(승인 대기 사용자는 회원가입 승인 화면이 별도로 다룬다).
         RoleOptions = new ObservableCollection<RoleFilterOption>
         {
             new(null, "모든 권한"),
@@ -79,14 +81,14 @@ public sealed class MemberManagementViewModel : ViewModelBase
         };
         StatusOptions = new ObservableCollection<StatusFilterOption>
         {
-            new(null,       "전체 상태"),
             new("ACTIVE",   "활성"),
+            new(null,       "전체 상태"),
             new("PENDING",  "대기"),
             new("REJECTED", "거절"),
             new("INACTIVE", "비활성"),
         };
         _selectedRoleFilter = RoleOptions[0];     // null = 필터 미적용
-        _selectedStatusFilter = StatusOptions[0]; // null = 필터 미적용
+        _selectedStatusFilter = StatusOptions[0]; // ACTIVE 고정
 
         ToggleEditDepartmentsCommand = new RelayCommand(ToggleEditDepartments, () => !IsBusy);
 
@@ -434,10 +436,14 @@ public sealed class MemberManagementViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
+            // 백엔드 /admin/users 계열 엔드포인트는 limit 최대값이 100 으로 통일돼 있다는 가정
+            // (HE-troubleshooting.md 2026-04-28 14:00 항목 참고). 100 초과로 호출하면 422 가 떨어진다.
+            // 좌측 부서 인원 카운트도 우측 멤버 테이블과 동일하게 ACTIVE 사용자 기준으로 집계해야
+            // 사용자 수가 좌/우 일치한다.
             (IReadOnlyList<UserMeDataDto> items, int total) =
                 await _adminUserApiService.GetUsersAsync(
-                    departmentId: null, role: null, status: null, query: null,
-                    skip: 0, limit: 500, cts.Token);
+                    departmentId: null, role: null, status: "ACTIVE", query: null,
+                    skip: 0, limit: 100, cts.Token);
 
             Dictionary<string, int> countsByDept = new();
             foreach (UserMeDataDto u in items)
@@ -494,7 +500,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
                     status: status,
                     query: query,
                     skip: 0,
-                    limit: 200,
+                    limit: 100,  // /admin/users 계열은 백엔드 limit 최대값 100
                     timeoutCts.Token);
 
             if (ct.IsCancellationRequested) { return; }
@@ -517,10 +523,14 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
         catch (ApiException apiEx)
         {
+            // 디버깅이 다시 필요하면 ResponseBody/StatusCode 를 Debug.WriteLine 으로 임시 노출.
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] HTTP {(int)apiEx.StatusCode} @ {apiEx.RequestPath} :: {apiEx.ResponseBody}");
             DispatchToUi(() => ErrorMessage = MapMemberLoadError(apiEx));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"[admin/users] {ex.GetType().Name}: {ex.Message}");
             DispatchToUi(() => ErrorMessage = "구성원 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
         finally
