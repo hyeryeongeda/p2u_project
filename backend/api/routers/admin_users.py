@@ -8,12 +8,13 @@ from database import get_db
 from dependencies.permissions import require_admin
 from models.user import User, UserStatus
 from schemas.user import (
+    AdminUserDeleteRequest,
     AdminUserResponse,
     AdminUserUpdateRequest,
     RejectRequest,
 )
 from services import admin_service
-from utils.responses import ok
+from utils.responses import no_content, ok
 
 router = APIRouter()
 
@@ -109,3 +110,13 @@ async def reject(
     reason = payload.reason if payload else None
     user = await admin_service.reject_user(db, user_id, admin, reason=reason)
     return ok(_to_admin_data(user), message="User rejected")
+
+
+@router.delete("/users", summary="사용자 삭제 (대상 role != admin)")
+async def delete_user(
+    payload: AdminUserDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    await admin_service.delete_user(db, payload.user_id, admin)
+    return no_content()
