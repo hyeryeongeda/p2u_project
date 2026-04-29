@@ -10,7 +10,9 @@
              xmlns:analysisViews="clr-namespace:frontend.Views.AnalysisProgress"
              xmlns:reviewViews="clr-namespace:frontend.Views.ResultReview"
              xmlns:saveViews="clr-namespace:frontend.Views.SaveResult"
-             xmlns:authViews="clr-namespace:frontend.Views.Auth">
+             xmlns:authViews="clr-namespace:frontend.Views.Auth"
+             xmlns:adminViewModels="clr-namespace:frontend.ViewModels.Admin"
+             xmlns:adminViews="clr-namespace:frontend.Views.Admin">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -57,6 +59,10 @@
 
             <DataTemplate DataType="{x:Type authViewModels:SignUpCompleteViewModel}">
                 <authViews:SignUpCompleteView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type adminViewModels:UserApprovalViewModel}">
+                <adminViews:UserApprovalView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

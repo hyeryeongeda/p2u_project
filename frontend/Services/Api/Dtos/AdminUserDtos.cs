@@ -1,0 +1,46 @@
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace frontend.Services.Api.Dtos;
+
+/// <summary>
+/// GET /api/v1/admin/users/pending 응답의 data 본체.
+/// 다른 페이지네이션 응답들과 동일한 { items, total, skip, limit } 패턴을 가정.
+/// 실제 응답 모양이 다르면 이 타입만 보강하면 된다.
+/// </summary>
+public sealed class PendingUserListDataDto
+{
+    [JsonPropertyName("items")]
+    public List<UserMeDataDto> Items { get; init; } = new();
+
+    [JsonPropertyName("total")]
+    public int Total { get; init; }
+
+    [JsonPropertyName("skip")]
+    public int Skip { get; init; }
+
+    [JsonPropertyName("limit")]
+    public int Limit { get; init; }
+}
+
+/// <summary>
+/// GET /api/v1/admin/users/pending 응답 표준 래퍼.
+/// </summary>
+public sealed class PendingUserListResponseDto
+{
+    [JsonPropertyName("data")]
+    public PendingUserListDataDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
+/// <summary>
+/// PATCH /api/v1/admin/users/{user_id}/approve 요청 본문.
+/// 부서를 변경할 때만 department_id 를 포함해 보낸다(기본값은 신청 시 부서 그대로).
+/// </summary>
+public sealed class ApproveUserRequestDto
+{
+    [JsonPropertyName("department_id")]
+    public string? DepartmentId { get; init; }
+}

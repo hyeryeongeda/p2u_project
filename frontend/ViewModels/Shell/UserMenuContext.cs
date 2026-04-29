@@ -215,9 +215,8 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void GoToApprovals()
     {
-        // S14P31S306-257~259 (회원가입 승인 화면) 가 추가되면 NavigateTo<UserApprovalViewModel> 으로 교체.
         IsOpen = false;
-        _session.StatusMessage = "회원가입 승인 화면은 추후 제공될 예정입니다.";
+        _navigationService.NavigateTo<frontend.ViewModels.Admin.UserApprovalViewModel>();
     }
 
     private void GoToDepartments()
