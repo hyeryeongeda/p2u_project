@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     ML_CONFIDENCE_THRESHOLD: float = 0.25
     ML_IOU_THRESHOLD: float = 0.45
 
+    # Dummy inference (진행률 시뮬레이션 — 진짜 ML 붙으면 False)
+    USE_DUMMY_INFERENCE: bool = True
+    DUMMY_INFERENCE_SLEEP: float = 0.2  # step 당 sleep, 70 step → 약 14s
+
     # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
     SEED_ADMIN_LOGIN_ID: str = "admin@test.com"
     SEED_ADMIN_PASSWORD: str = "admin"
