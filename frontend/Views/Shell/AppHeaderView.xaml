@@ -291,25 +291,9 @@
                                     </Grid>
                                 </Button>
 
-                                <!-- 부서 관리 -->
+                                <!-- 구성원 관리 (구성원/부서 통합) -->
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToDepartmentsCommand}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Width="20"
-                                                   Text="&#xE7B8;"
-                                                   FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="13"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{StaticResource SecondaryTextBrush}" />
-                                        <TextBlock Margin="6,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   Text="부서 관리" />
-                                    </StackPanel>
-                                </Button>
-
-                                <!-- 사용자 관리 -->
-                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToUsersCommand}">
+                                        Command="{Binding GoToMembersCommand}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Width="20"
                                                    Text="&#xE716;"
@@ -319,7 +303,7 @@
                                                    Foreground="{StaticResource SecondaryTextBrush}" />
                                         <TextBlock Margin="6,0,0,0"
                                                    VerticalAlignment="Center"
-                                                   Text="사용자 관리" />
+                                                   Text="구성원 관리" />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
