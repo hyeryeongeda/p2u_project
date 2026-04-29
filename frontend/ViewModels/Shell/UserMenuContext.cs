@@ -43,8 +43,7 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 관리자 메뉴 항목들. 대상 화면이 아직 없어 현재는 안내 메시지만 표시한다.
         // 화면이 추가되면 본문에서 NavigationService.NavigateTo<...> 한 줄로 교체.
         GoToApprovalsCommand = new RelayCommand(GoToApprovals);
-        GoToDepartmentsCommand = new RelayCommand(GoToDepartments);
-        GoToUsersCommand = new RelayCommand(GoToUsers);
+        GoToMembersCommand = new RelayCommand(GoToMembers);
     }
 
     /// <summary>
@@ -171,11 +170,8 @@ public class UserMenuContext : ObservableObject, IDisposable
     /// <summary>관리자 메뉴: 회원가입 승인 화면으로. (아직 화면 없음 → 자리표시)</summary>
     public ICommand GoToApprovalsCommand { get; }
 
-    /// <summary>관리자 메뉴: 부서 관리 화면으로. (아직 화면 없음 → 자리표시)</summary>
-    public ICommand GoToDepartmentsCommand { get; }
-
-    /// <summary>관리자 메뉴: 사용자 관리 화면으로. (아직 화면 없음 → 자리표시)</summary>
-    public ICommand GoToUsersCommand { get; }
+    /// <summary>관리자 메뉴: 구성원 관리 화면으로. (구성원/부서를 하나의 화면에서 통합 관리)</summary>
+    public ICommand GoToMembersCommand { get; }
 
     /// <summary>
     /// 페이지 ViewModel 가 화면 진입 시 호출하면 이름/이니셜 표시가 갱신된다(로그인 직후 비동기 채움 등에 대비).
@@ -219,18 +215,11 @@ public class UserMenuContext : ObservableObject, IDisposable
         _navigationService.NavigateTo<frontend.ViewModels.Admin.UserApprovalViewModel>();
     }
 
-    private void GoToDepartments()
+    private void GoToMembers()
     {
-        // 부서 관리 화면이 추가되면 NavigateTo<DepartmentManagementViewModel> 으로 교체.
+        // 구성원/부서를 하나의 화면(탭 또는 섹션)에서 함께 관리한다.
         IsOpen = false;
-        _session.StatusMessage = "부서 관리 화면은 추후 제공될 예정입니다.";
-    }
-
-    private void GoToUsers()
-    {
-        // 사용자 관리 화면이 추가되면 NavigateTo<UserManagementViewModel> 으로 교체.
-        IsOpen = false;
-        _session.StatusMessage = "사용자 관리 화면은 추후 제공될 예정입니다.";
+        _navigationService.NavigateTo<frontend.ViewModels.Admin.MemberManagementViewModel>();
     }
 
     private void GoHome()

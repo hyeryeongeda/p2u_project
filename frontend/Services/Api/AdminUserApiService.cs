@@ -86,4 +86,61 @@ public sealed class AdminUserApiService
         // 빈 객체 본문. 서버가 본문을 무시해도 안전.
         return _apiClient.PatchJsonAsync<object, object>(path, new { }, cancellationToken);
     }
+
+    /// <summary>
+    /// 전체 사용자 목록(필터/검색 가능). 구성원 관리 화면 우측 테이블에 사용한다.
+    /// GET /api/v1/admin/users?department_id=&amp;role=&amp;status=&amp;q=&amp;skip=&amp;limit=
+    /// 모든 필터는 선택값이며 빈 값이면 쿼리에서 생략한다.
+    /// </summary>
+    public async Task<(IReadOnlyList<UserMeDataDto> Items, int Total)> GetUsersAsync(
+        string? departmentId,
+        string? role,
+        string? status,
+        string? query,
+        int skip,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        if (skip < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(skip), "skip must be >= 0.");
+        }
+
+        if (limit < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit), "limit must be >= 1.");
+        }
+
+        List<string> parts = new()
+        {
+            $"skip={skip}",
+            $"limit={limit}"
+        };
+        if (!string.IsNullOrWhiteSpace(departmentId))
+        {
+            parts.Add($"department_id={Uri.EscapeDataString(departmentId)}");
+        }
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            parts.Add($"role={Uri.EscapeDataString(role)}");
+        }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            parts.Add($"status={Uri.EscapeDataString(status)}");
+        }
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            parts.Add($"q={Uri.EscapeDataString(query)}");
+        }
+
+        string path = "/api/v1/admin/users?" + string.Join("&", parts);
+
+        AdminUserListResponseDto response = await _apiClient.GetAsync<AdminUserListResponseDto>(
+            path,
+            cancellationToken);
+
+        IReadOnlyList<UserMeDataDto> items = response.Data?.Items ?? new List<UserMeDataDto>();
+        int total = response.Data?.Total ?? items.Count;
+        return (items, total);
+    }
 }

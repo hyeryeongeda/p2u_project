@@ -57,3 +57,26 @@ public sealed class DepartmentListResponseDto
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 }
+
+/// <summary>
+/// POST /api/v1/departments 요청 본문. 새 부서 추가(어드민 전용, S14P31S306-346).
+/// code 는 선택값이며 미지정 시 백엔드가 name 기반으로 자동 생성하거나 null 을 허용한다고 가정.
+/// </summary>
+public sealed class CreateDepartmentRequestDto
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
+}
+
+/// <summary>POST /api/v1/departments 응답 래퍼. 생성된 부서를 그대로 반환.</summary>
+public sealed class CreateDepartmentResponseDto
+{
+    [JsonPropertyName("data")]
+    public DepartmentDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}

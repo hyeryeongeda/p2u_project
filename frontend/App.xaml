@@ -64,6 +64,10 @@
             <DataTemplate DataType="{x:Type adminViewModels:UserApprovalViewModel}">
                 <adminViews:UserApprovalView />
             </DataTemplate>
+
+            <DataTemplate DataType="{x:Type adminViewModels:MemberManagementViewModel}">
+                <adminViews:MemberManagementView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

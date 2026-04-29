@@ -1,0 +1,861 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using frontend.Core;
+using frontend.Services.Api;
+using frontend.Services.Api.Dtos;
+using frontend.Services.Navigation;
+using frontend.State;
+using frontend.ViewModels.Auth;
+using frontend.ViewModels.Shell;
+
+namespace frontend.ViewModels.Admin;
+
+/// <summary>
+/// 관리자 - 구성원 관리 화면 ViewModel.
+/// 좌측: 부서 목록(+ 전체 사용자 항목). 부서 추가/삭제 액션 포함.
+/// 우측: 선택된 부서의 구성원 목록(권한/상태 필터, 상단 전역 검색 박스 적용).
+/// 관련 티켓: S14P31S306-344, S14P31S306-346.
+/// 사용자 초대/편집/제거 및 부서 이름 변경 등 일부 액션은 백엔드 명세 확정 후 본 VM 의
+/// Placeholder 메서드 본문을 실제 API 호출로 교체한다.
+/// </summary>
+public sealed class MemberManagementViewModel : ViewModelBase
+{
+    private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(20);
+
+    private readonly INavigationService _navigationService;
+    private readonly AdminUserApiService _adminUserApiService;
+    private readonly AuthApiService _authApiService;
+    private readonly DepartmentApiService _departmentApiService;
+
+    private DepartmentNodeViewModel? _selectedDepartmentNode;
+    private RoleFilterOption _selectedRoleFilter;
+    private StatusFilterOption _selectedStatusFilter;
+    private string _globalSearchText = string.Empty;
+    private string _newDepartmentName = string.Empty;
+    private bool _isEditingDepartments;
+    private bool _isAddingDepartment;
+    private bool _isConfirmingDelete;
+    private bool _isLoadingDepartments;
+    private bool _isLoadingMembers;
+    private bool _isSubmitting;
+    private string _errorMessage = string.Empty;
+    private CancellationTokenSource? _membersReloadCts;
+
+    public MemberManagementViewModel(
+        AppSession session,
+        INavigationService navigationService,
+        AdminUserApiService adminUserApiService,
+        AuthApiService authApiService,
+        DepartmentApiService departmentApiService,
+        IAuthTokenProvider authTokenProvider)
+        : base(session)
+    {
+        _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+        _adminUserApiService = adminUserApiService ?? throw new ArgumentNullException(nameof(adminUserApiService));
+        _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
+        _departmentApiService = departmentApiService ?? throw new ArgumentNullException(nameof(departmentApiService));
+
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+
+        DepartmentNodes = new ObservableCollection<DepartmentNodeViewModel>();
+        Members = new ObservableCollection<MemberItemViewModel>();
+        DepartmentNodes.CollectionChanged += OnDepartmentsCollectionChanged;
+
+        // 권한/상태 필터 옵션은 향후 화면 재도입 시 재사용을 위해 보존하지만,
+        // 이번 스프린트에서는 화면에서 분리하여 항상 '모든 권한·전체 상태'(=null) 로 고정한다.
+        RoleOptions = new ObservableCollection<RoleFilterOption>
+        {
+            new(null, "모든 권한"),
+            new("ADMIN", "관리자"),
+            new("ENGINEER", "엔지니어"),
+        };
+        StatusOptions = new ObservableCollection<StatusFilterOption>
+        {
+            new(null,       "전체 상태"),
+            new("ACTIVE",   "활성"),
+            new("PENDING",  "대기"),
+            new("REJECTED", "거절"),
+            new("INACTIVE", "비활성"),
+        };
+        _selectedRoleFilter = RoleOptions[0];     // null = 필터 미적용
+        _selectedStatusFilter = StatusOptions[0]; // null = 필터 미적용
+
+        ToggleEditDepartmentsCommand = new RelayCommand(ToggleEditDepartments, () => !IsBusy);
+
+        StartAddDepartmentCommand = new RelayCommand(StartAddDepartment, () => IsEditingDepartments && !IsAddingDepartment && !IsBusy);
+        ConfirmAddDepartmentCommand = new AsyncRelayCommand(ConfirmAddDepartmentAsync, CanConfirmAddDepartment);
+        CancelAddDepartmentCommand = new RelayCommand(CancelAddDepartment);
+
+        StartDeleteDepartmentCommand = new RelayCommand(StartDeleteDepartment, CanDeleteSelectedDepartment);
+        ConfirmDeleteDepartmentCommand = new AsyncRelayCommand(ConfirmDeleteDepartmentAsync, CanDeleteSelectedDepartment);
+        CancelDeleteDepartmentCommand = new RelayCommand(CancelDeleteDepartment);
+
+        SelectAllUsersCommand = new RelayCommand(() => SelectedDepartmentNode = AllUsersNode);
+        ClearGlobalSearchCommand = new RelayCommand(() => GlobalSearchText = string.Empty);
+
+        InviteUserCommand = new RelayCommand(InviteUser);
+        EditMemberCommand = new RelayCommand<MemberItemViewModel>(EditMember);
+        RemoveMemberCommand = new RelayCommand<MemberItemViewModel>(RemoveMember);
+
+        AllUsersNode = DepartmentNodeViewModel.CreateAllUsers();
+        DepartmentNodes.Add(AllUsersNode);
+        SelectedDepartmentNode = AllUsersNode;
+
+        _ = LoadDepartmentsAsync();
+    }
+
+    /// <summary>상단 헤더 사용자 메뉴 컨텍스트.</summary>
+    public UserMenuContext UserMenu { get; }
+
+    /// <summary>좌측 패널의 부서 목록(0번 인덱스는 항상 "전체 사용자" 합성 항목).</summary>
+    public ObservableCollection<DepartmentNodeViewModel> DepartmentNodes { get; }
+
+    /// <summary>좌측 패널 합성 항목: "전체 사용자". 부서 카운트와 분리하여 노출.</summary>
+    public DepartmentNodeViewModel AllUsersNode { get; }
+
+    /// <summary>우측 패널 멤버 목록.</summary>
+    public ObservableCollection<MemberItemViewModel> Members { get; }
+
+    /// <summary>권한 필터 콤보박스 옵션.</summary>
+    public ObservableCollection<RoleFilterOption> RoleOptions { get; }
+
+    /// <summary>상태 필터 콤보박스 옵션.</summary>
+    public ObservableCollection<StatusFilterOption> StatusOptions { get; }
+
+    public DepartmentNodeViewModel? SelectedDepartmentNode
+    {
+        get => _selectedDepartmentNode;
+        set
+        {
+            if (SetProperty(ref _selectedDepartmentNode, value))
+            {
+                CancelDeleteDepartment();
+                OnPropertyChanged(nameof(IsAllUsersSelected));
+                OnPropertyChanged(nameof(SelectedDepartmentName));
+                OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
+                OnPropertyChanged(nameof(CanShowDeleteDepartment));
+                RaiseCommandCanExecute();
+                _ = ReloadMembersAsync();
+            }
+        }
+    }
+
+    public bool IsAllUsersSelected => SelectedDepartmentNode?.IsAllUsers == true;
+
+    /// <summary>우측 패널 상단의 부서명 라벨에 노출되는 표시값.</summary>
+    public string SelectedDepartmentName =>
+        SelectedDepartmentNode?.Name ?? string.Empty;
+
+    /// <summary>우측 패널 우상단 "인원 N명".</summary>
+    public int SelectedDepartmentMemberCount =>
+        SelectedDepartmentNode?.MemberCount ?? Members.Count;
+
+    /// <summary>합성 항목(전체 사용자) 선택 시 부서 삭제 버튼은 숨긴다.</summary>
+    public bool CanShowDeleteDepartment =>
+        SelectedDepartmentNode is { IsAllUsers: false };
+
+    /// <summary>좌측 패널의 "부서 (N)" 카운트. 합성 항목은 제외한 실제 부서 수.</summary>
+    public int DepartmentCount
+    {
+        get
+        {
+            int count = 0;
+            foreach (DepartmentNodeViewModel node in DepartmentNodes)
+            {
+                if (!node.IsAllUsers) { count++; }
+            }
+            return count;
+        }
+    }
+
+    public RoleFilterOption SelectedRoleFilter
+    {
+        get => _selectedRoleFilter;
+        set
+        {
+            if (SetProperty(ref _selectedRoleFilter, value))
+            {
+                _ = ReloadMembersAsync();
+            }
+        }
+    }
+
+    public StatusFilterOption SelectedStatusFilter
+    {
+        get => _selectedStatusFilter;
+        set
+        {
+            if (SetProperty(ref _selectedStatusFilter, value))
+            {
+                _ = ReloadMembersAsync();
+            }
+        }
+    }
+
+    /// <summary>상단 전역 검색 박스에 입력된 텍스트(이름·이메일·부서 부분일치).</summary>
+    public string GlobalSearchText
+    {
+        get => _globalSearchText;
+        set
+        {
+            string normalized = value ?? string.Empty;
+            if (SetProperty(ref _globalSearchText, normalized))
+            {
+                OnPropertyChanged(nameof(HasGlobalSearchText));
+                _ = ReloadMembersAsync();
+            }
+        }
+    }
+
+    public bool HasGlobalSearchText => !string.IsNullOrWhiteSpace(_globalSearchText);
+
+    /// <summary>
+    /// 좌측 '부서 편집' 모드 여부.
+    /// true 이면 '+ 새 부서' 와 '부서 삭제' 버튼이 노출되고, '편집 완료' 버튼으로 빠져나온다.
+    /// 모드를 빠져나갈 때 인라인 입력/삭제 확인 상태도 함께 정리한다.
+    /// </summary>
+    public bool IsEditingDepartments
+    {
+        get => _isEditingDepartments;
+        private set
+        {
+            if (SetProperty(ref _isEditingDepartments, value))
+            {
+                OnPropertyChanged(nameof(EditDepartmentsButtonLabel));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    /// <summary>토글 버튼에 노출할 라벨. true → '편집 완료', false → '부서 편집'.</summary>
+    public string EditDepartmentsButtonLabel =>
+        IsEditingDepartments ? "편집 완료" : "부서 편집";
+
+    /// <summary>좌측 패널의 부서 추가 인라인 입력 노출 여부.</summary>
+    public bool IsAddingDepartment
+    {
+        get => _isAddingDepartment;
+        private set
+        {
+            if (SetProperty(ref _isAddingDepartment, value))
+            {
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    /// <summary>부서 추가 인라인 입력의 텍스트.</summary>
+    public string NewDepartmentName
+    {
+        get => _newDepartmentName;
+        set
+        {
+            if (SetProperty(ref _newDepartmentName, value ?? string.Empty))
+            {
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    /// <summary>부서 삭제 확인 오버레이 노출 여부.</summary>
+    public bool IsConfirmingDelete
+    {
+        get => _isConfirmingDelete;
+        private set
+        {
+            if (SetProperty(ref _isConfirmingDelete, value))
+            {
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsLoadingDepartments
+    {
+        get => _isLoadingDepartments;
+        private set
+        {
+            if (SetProperty(ref _isLoadingDepartments, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsLoadingMembers
+    {
+        get => _isLoadingMembers;
+        private set
+        {
+            if (SetProperty(ref _isLoadingMembers, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(IsMembersEmpty));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsSubmitting
+    {
+        get => _isSubmitting;
+        private set
+        {
+            if (SetProperty(ref _isSubmitting, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsBusy => IsLoadingDepartments || IsLoadingMembers || IsSubmitting;
+
+    /// <summary>로딩이 끝났는데 결과가 0건일 때 빈 상태 안내를 표시.</summary>
+    public bool IsMembersEmpty => !IsLoadingMembers && Members.Count == 0;
+
+    public string ErrorMessage
+    {
+        get => _errorMessage;
+        private set
+        {
+            if (SetProperty(ref _errorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasError));
+            }
+        }
+    }
+
+    public bool HasError => !string.IsNullOrWhiteSpace(_errorMessage);
+
+    // ---------------- Commands ----------------
+
+    public ICommand ToggleEditDepartmentsCommand { get; }
+
+    public ICommand StartAddDepartmentCommand { get; }
+    public ICommand ConfirmAddDepartmentCommand { get; }
+    public ICommand CancelAddDepartmentCommand { get; }
+
+    public ICommand StartDeleteDepartmentCommand { get; }
+    public ICommand ConfirmDeleteDepartmentCommand { get; }
+    public ICommand CancelDeleteDepartmentCommand { get; }
+
+    public ICommand SelectAllUsersCommand { get; }
+    public ICommand ClearGlobalSearchCommand { get; }
+
+    public ICommand InviteUserCommand { get; }
+    public ICommand EditMemberCommand { get; }
+    public ICommand RemoveMemberCommand { get; }
+
+    // ---------------- Loading ----------------
+
+    private async Task LoadDepartmentsAsync()
+    {
+        IsLoadingDepartments = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            IReadOnlyList<DepartmentDto> list =
+                await _authApiService.GetDepartmentsAsync(skip: 0, limit: 500, cts.Token);
+
+            DispatchToUi(() =>
+            {
+                // 합성 항목(전체 사용자)은 유지하고 실제 부서만 갈아끼운다.
+                for (int i = DepartmentNodes.Count - 1; i >= 0; i--)
+                {
+                    if (!DepartmentNodes[i].IsAllUsers)
+                    {
+                        DepartmentNodes.RemoveAt(i);
+                    }
+                }
+
+                foreach (DepartmentDto d in list)
+                {
+                    if (string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name))
+                    {
+                        continue;
+                    }
+                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.Code, memberCount: 0));
+                }
+            });
+
+            // 인원 수는 멤버 목록 로드 결과와 동기화. 첫 진입에서는 전체 사용자 목록을 한 번 불러와
+            // 부서별 카운트를 채우고, 좌측 카운트는 로컬 집계를 우선 사용한다(서버가 dept별 count 를
+            // 별도로 주지 않는 경우의 fallback).
+            await RefreshDepartmentMemberCountsAsync();
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() => ErrorMessage = MapDepartmentLoadError(apiEx));
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => ErrorMessage = "부서 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsLoadingDepartments = false);
+        }
+
+        // 부서 로딩 완료 후 첫 멤버 로드.
+        await ReloadMembersAsync();
+    }
+
+    /// <summary>
+    /// 좌측 부서별 카운트 + 합성 "전체 사용자" 카운트를 한 번에 채우기 위해
+    /// 필터 없이 사용자 목록을 1회 조회해 클라이언트에서 집계한다.
+    /// 사용자 수가 매우 많아지면 백엔드에 카운트 전용 엔드포인트가 추가되는 즉시 교체.
+    /// </summary>
+    private async Task RefreshDepartmentMemberCountsAsync()
+    {
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            (IReadOnlyList<UserMeDataDto> items, int total) =
+                await _adminUserApiService.GetUsersAsync(
+                    departmentId: null, role: null, status: null, query: null,
+                    skip: 0, limit: 500, cts.Token);
+
+            Dictionary<string, int> countsByDept = new();
+            foreach (UserMeDataDto u in items)
+            {
+                string? deptId = u.Department?.Id;
+                if (string.IsNullOrWhiteSpace(deptId)) { continue; }
+                countsByDept[deptId] = countsByDept.TryGetValue(deptId, out int v) ? v + 1 : 1;
+            }
+
+            DispatchToUi(() =>
+            {
+                AllUsersNode.UpdateMemberCount(total);
+                foreach (DepartmentNodeViewModel node in DepartmentNodes)
+                {
+                    if (node.IsAllUsers || string.IsNullOrWhiteSpace(node.Id)) { continue; }
+                    int count = countsByDept.TryGetValue(node.Id!, out int v) ? v : 0;
+                    node.UpdateMemberCount(count);
+                }
+                OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
+            });
+        }
+        catch
+        {
+            // 카운트 갱신은 best-effort. 실패해도 화면 동작에는 지장 없음.
+        }
+    }
+
+    private async Task ReloadMembersAsync()
+    {
+        // 이전 호출이 진행 중이면 취소.
+        _membersReloadCts?.Cancel();
+        _membersReloadCts?.Dispose();
+        _membersReloadCts = new CancellationTokenSource();
+        CancellationToken ct = _membersReloadCts.Token;
+
+        IsLoadingMembers = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(ApiTimeout);
+
+            string? deptId = SelectedDepartmentNode?.IsAllUsers == true
+                ? null
+                : SelectedDepartmentNode?.Id;
+            string? role = _selectedRoleFilter?.Value;
+            string? status = _selectedStatusFilter?.Value;
+            string? query = string.IsNullOrWhiteSpace(_globalSearchText) ? null : _globalSearchText.Trim();
+
+            (IReadOnlyList<UserMeDataDto> items, int _) =
+                await _adminUserApiService.GetUsersAsync(
+                    departmentId: deptId,
+                    role: role,
+                    status: status,
+                    query: query,
+                    skip: 0,
+                    limit: 200,
+                    timeoutCts.Token);
+
+            if (ct.IsCancellationRequested) { return; }
+
+            DispatchToUi(() =>
+            {
+                Members.Clear();
+                foreach (UserMeDataDto u in items)
+                {
+                    if (string.IsNullOrWhiteSpace(u.Id)) { continue; }
+                    Members.Add(new MemberItemViewModel(u));
+                }
+                OnPropertyChanged(nameof(IsMembersEmpty));
+                OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // 다음 호출에 의해 취소된 케이스. 무시.
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() => ErrorMessage = MapMemberLoadError(apiEx));
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => ErrorMessage = "구성원 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsLoadingMembers = false);
+        }
+    }
+
+    // ---------------- Edit-Mode Toggle ----------------
+
+    private void ToggleEditDepartments()
+    {
+        if (IsEditingDepartments)
+        {
+            // 편집 종료 시 부속 상태(추가 입력/삭제 확인) 도 함께 초기화한다.
+            IsAddingDepartment = false;
+            NewDepartmentName = string.Empty;
+            IsConfirmingDelete = false;
+            IsEditingDepartments = false;
+        }
+        else
+        {
+            ErrorMessage = string.Empty;
+            IsEditingDepartments = true;
+        }
+    }
+
+    // ---------------- Add Department ----------------
+
+    private void StartAddDepartment()
+    {
+        NewDepartmentName = string.Empty;
+        IsAddingDepartment = true;
+        ErrorMessage = string.Empty;
+    }
+
+    private void CancelAddDepartment()
+    {
+        IsAddingDepartment = false;
+        NewDepartmentName = string.Empty;
+    }
+
+    private bool CanConfirmAddDepartment()
+    {
+        return IsAddingDepartment
+               && !IsSubmitting
+               && !string.IsNullOrWhiteSpace(_newDepartmentName);
+    }
+
+    private async Task ConfirmAddDepartmentAsync()
+    {
+        string name = _newDepartmentName.Trim();
+        if (string.IsNullOrWhiteSpace(name)) { return; }
+
+        IsSubmitting = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, code: null, cts.Token);
+
+            DispatchToUi(() =>
+            {
+                DepartmentNodeViewModel node = new(created.Id, created.Name, created.Code, memberCount: 0);
+                DepartmentNodes.Add(node);
+                SelectedDepartmentNode = node;
+                IsAddingDepartment = false;
+                NewDepartmentName = string.Empty;
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() => ErrorMessage = MapDepartmentMutationError("부서 추가", apiEx));
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => ErrorMessage = "부서 추가에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsSubmitting = false);
+        }
+    }
+
+    // ---------------- Delete Department ----------------
+
+    private bool CanDeleteSelectedDepartment()
+    {
+        // 부서 삭제는 편집 모드에서만 노출/가능. 합성 항목(전체 사용자) 선택 시 비활성화.
+        return IsEditingDepartments
+               && !IsSubmitting
+               && SelectedDepartmentNode is { IsAllUsers: false } node
+               && !string.IsNullOrWhiteSpace(node.Id);
+    }
+
+    private void StartDeleteDepartment()
+    {
+        if (!CanDeleteSelectedDepartment()) { return; }
+        ErrorMessage = string.Empty;
+        IsConfirmingDelete = true;
+    }
+
+    private void CancelDeleteDepartment()
+    {
+        IsConfirmingDelete = false;
+    }
+
+    private async Task ConfirmDeleteDepartmentAsync()
+    {
+        DepartmentNodeViewModel? node = SelectedDepartmentNode;
+        if (node is null || node.IsAllUsers || string.IsNullOrWhiteSpace(node.Id))
+        {
+            IsConfirmingDelete = false;
+            return;
+        }
+
+        IsSubmitting = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            await _departmentApiService.DeleteDepartmentAsync(node.Id!, cts.Token);
+
+            DispatchToUi(() =>
+            {
+                DepartmentNodes.Remove(node);
+                IsConfirmingDelete = false;
+                SelectedDepartmentNode = AllUsersNode;
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() => ErrorMessage = MapDepartmentMutationError("부서 삭제", apiEx));
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => ErrorMessage = "부서 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsSubmitting = false);
+        }
+    }
+
+    // ---------------- Member-row placeholders ----------------
+
+    private void InviteUser()
+    {
+        // 사용자 초대 화면/다이얼로그가 추가되면 NavigateTo 또는 Dialog 호출로 교체.
+        Session.StatusMessage = "사용자 초대 기능은 추후 제공될 예정입니다.";
+    }
+
+    private void EditMember(MemberItemViewModel? member)
+    {
+        if (member is null) { return; }
+        Session.StatusMessage = $"'{member.Name}' 편집 기능은 추후 제공될 예정입니다.";
+    }
+
+    private void RemoveMember(MemberItemViewModel? member)
+    {
+        if (member is null) { return; }
+        Session.StatusMessage = $"'{member.Name}' 제거 기능은 추후 제공될 예정입니다.";
+    }
+
+    // ---------------- Helpers ----------------
+
+    private void OnDepartmentsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
+        OnPropertyChanged(nameof(DepartmentCount));
+    }
+
+    private void RaiseCommandCanExecute()
+    {
+        (ToggleEditDepartmentsCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (StartAddDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (ConfirmAddDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (StartDeleteDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (ConfirmDeleteDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private static string MapDepartmentLoadError(ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => "인증이 만료되었습니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden    => "이 화면에 접근할 권한이 없습니다.",
+            _                                       => "부서 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+        };
+    }
+
+    private static string MapMemberLoadError(ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => "인증이 만료되었습니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden    => "구성원 목록을 볼 권한이 없습니다.",
+            _                                       => "구성원 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+        };
+    }
+
+    private static string MapDepartmentMutationError(string action, ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => $"{action} 권한이 필요합니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden    => $"{action} 권한이 없습니다.",
+            System.Net.HttpStatusCode.NotFound     => "해당 부서를 찾을 수 없습니다(이미 삭제되었을 수 있습니다).",
+            System.Net.HttpStatusCode.Conflict     => "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.",
+            (System.Net.HttpStatusCode)422         => "요청 형식이 올바르지 않습니다.",
+            _                                       => $"{action}에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        };
+    }
+
+    private static void DispatchToUi(Action action)
+    {
+        Application? app = Application.Current;
+        if (app is null) { action(); return; }
+        if (app.Dispatcher.CheckAccess()) { action(); }
+        else { app.Dispatcher.Invoke(action); }
+    }
+}
+
+// ====================================================================
+// 좌측 부서 트리 한 항목.
+// IsAllUsers = true 인 합성 항목은 부서 카운트와 분리된 "전체 사용자" 노드로 사용된다.
+// ====================================================================
+public sealed class DepartmentNodeViewModel : ObservableObject
+{
+    private int _memberCount;
+    private bool _isChecked;
+
+    private DepartmentNodeViewModel(string? id, string name, string? code, int memberCount, bool isAllUsers)
+    {
+        Id = id;
+        Name = name;
+        Code = code;
+        _memberCount = memberCount;
+        IsAllUsers = isAllUsers;
+    }
+
+    public DepartmentNodeViewModel(string id, string name, string? code, int memberCount)
+        : this(id, name, code, memberCount, isAllUsers: false)
+    {
+    }
+
+    public static DepartmentNodeViewModel CreateAllUsers()
+        => new(id: null, name: "전체 사용자", code: null, memberCount: 0, isAllUsers: true);
+
+    public string? Id { get; }
+    public string Name { get; }
+    public string? Code { get; }
+    public bool IsAllUsers { get; }
+
+    public int MemberCount
+    {
+        get => _memberCount;
+        private set => SetProperty(ref _memberCount, value);
+    }
+
+    /// <summary>
+    /// 편집 모드의 부서 행 좌측 체크박스 상태. 합성 항목('전체 사용자')에는 체크박스가 노출되지 않으므로 의미 없음.
+    /// 추후 다중 선택 삭제 등 일괄 액션이 추가될 때 이 값을 묶어서 처리한다.
+    /// </summary>
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set => SetProperty(ref _isChecked, value);
+    }
+
+    public void UpdateMemberCount(int count) => MemberCount = count < 0 ? 0 : count;
+}
+
+// ====================================================================
+// 우측 멤버 테이블 한 행.
+// UserMeDataDto 응답을 표시 친화 형태로 가공.
+// ====================================================================
+public sealed class MemberItemViewModel
+{
+    public MemberItemViewModel(UserMeDataDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        Id = dto.Id ?? string.Empty;
+        Name = string.IsNullOrWhiteSpace(dto.Name) ? "—" : dto.Name;
+        Email = string.IsNullOrWhiteSpace(dto.LoginId) ? "—" : dto.LoginId;
+        DepartmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
+        DepartmentId = dto.Department?.Id ?? string.Empty;
+
+        RoleRaw = (dto.Role ?? string.Empty).ToUpperInvariant();
+        RoleLabel = RoleRaw switch
+        {
+            "ADMIN"    => "관리자",
+            "ENGINEER" => "엔지니어",
+            ""         => "—",
+            _           => dto.Role!
+        };
+
+        StatusRaw = (dto.Status ?? string.Empty).ToUpperInvariant();
+        StatusLabel = StatusRaw switch
+        {
+            "ACTIVE"   => "활성",
+            "PENDING"  => "대기",
+            "REJECTED" => "거절",
+            "INACTIVE" => "비활성",
+            ""         => "—",
+            _           => dto.Status!
+        };
+        IsActive = StatusRaw == "ACTIVE";
+
+        Initial = string.IsNullOrWhiteSpace(Name) || Name == "—" ? "?" : Name[..1];
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    public string Email { get; }
+    public string DepartmentId { get; }
+    public string DepartmentName { get; }
+    public string RoleRaw { get; }
+    public string RoleLabel { get; }
+    public string StatusRaw { get; }
+    public string StatusLabel { get; }
+    public bool IsActive { get; }
+    public string Initial { get; }
+}
+
+/// <summary>권한 필터 콤보 옵션.</summary>
+public sealed class RoleFilterOption
+{
+    public RoleFilterOption(string? value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    /// <summary>API 의 role 파라미터에 그대로 실어 보낼 값. null 이면 필터 적용 안 함.</summary>
+    public string? Value { get; }
+    public string Label { get; }
+}
+
+/// <summary>상태 필터 콤보 옵션.</summary>
+public sealed class StatusFilterOption
+{
+    public StatusFilterOption(string? value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    /// <summary>API 의 status 파라미터. null 이면 필터 적용 안 함.</summary>
+    public string? Value { get; }
+    public string Label { get; }
+}

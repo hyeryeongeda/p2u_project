@@ -44,3 +44,32 @@ public sealed class ApproveUserRequestDto
     [JsonPropertyName("department_id")]
     public string? DepartmentId { get; init; }
 }
+
+/// <summary>
+/// GET /api/v1/admin/users 응답의 data 본체. PendingUserList 와 동일 구조이지만
+/// 의미가 다르므로(전체/필터된 사용자 목록) 별도 타입으로 분리한다.
+/// </summary>
+public sealed class AdminUserListDataDto
+{
+    [JsonPropertyName("items")]
+    public List<UserMeDataDto> Items { get; init; } = new();
+
+    [JsonPropertyName("total")]
+    public int Total { get; init; }
+
+    [JsonPropertyName("skip")]
+    public int Skip { get; init; }
+
+    [JsonPropertyName("limit")]
+    public int Limit { get; init; }
+}
+
+/// <summary>GET /api/v1/admin/users 응답 표준 래퍼.</summary>
+public sealed class AdminUserListResponseDto
+{
+    [JsonPropertyName("data")]
+    public AdminUserListDataDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
