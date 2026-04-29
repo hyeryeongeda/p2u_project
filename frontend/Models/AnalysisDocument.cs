@@ -159,6 +159,10 @@ public sealed class AnalysisConnection
     public int? ViaPipeCount { get; init; }
 
     public AnalysisConfidence? Confidence { get; init; }
+
+    public string Note { get; init; } = string.Empty;
+
+    public bool HasParsingIssue { get; init; }
 }
 
 public sealed class AnalysisWarning

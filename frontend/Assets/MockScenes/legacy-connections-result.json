@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "0.4",
+  "metadata": {
+    "sourceFile": "legacy-connections-result.dxf",
+    "parseDate": "2026-04-29T09:15:00+09:00",
+    "coordinateSystem": "cad_unit_mm",
+    "drawingExtents": {
+      "x": 0,
+      "y": 0,
+      "width": 1600,
+      "height": 900
+    },
+    "totals": {
+      "symbols": 2,
+      "pipes": 0,
+      "texts": 0,
+      "connections": 3,
+      "orphanPipes": 1
+    }
+  },
+  "symbols": [
+    {
+      "id": "T-101",
+      "bbox": {
+        "xmin": 140,
+        "ymin": 180,
+        "xmax": 290,
+        "ymax": 410,
+        "width": 150,
+        "height": 230
+      },
+      "center": {
+        "x": 215,
+        "y": 295
+      },
+      "class_final": "TANK",
+      "category": "tank",
+      "tag": "T-101",
+      "conf": {
+        "detect": 0.94,
+        "class": 0.91
+      }
+    },
+    {
+      "id": "P-201",
+      "bbox": {
+        "xmin": 760,
+        "ymin": 220,
+        "xmax": 900,
+        "ymax": 360,
+        "width": 140,
+        "height": 140
+      },
+      "center": {
+        "x": 830,
+        "y": 290
+      },
+      "class_final": "PUMP",
+      "category": "pump",
+      "tag": "P-201",
+      "conf": {
+        "detect": 0.93,
+        "class": 0.89
+      }
+    }
+  ],
+  "edges": [],
+  "texts": [],
+  "connections": [
+    {
+      "id": "conn-1",
+      "fromNode": "T-101",
+      "toNode": "P-201",
+      "type": "process",
+      "confidence": 0.88
+    },
+    {
+      "id": "conn-2",
+      "source_id": "P-201",
+      "target_id": "UNRESOLVED-NODE",
+      "connection_type": "drain",
+      "score": 77,
+      "warning": "target symbol not found in the current payload"
+    },
+    {
+      "id": "conn-3",
+      "relation": "unknown",
+      "warning": "endpoint fields were omitted in the legacy payload"
+    }
+  ],
+  "warnings": []
+}

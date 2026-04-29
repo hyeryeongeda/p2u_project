@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using frontend.Models;
 using frontend.Services.Analysis.Dtos;
 
@@ -122,15 +124,57 @@ internal static class AnalysisDocumentMapper
 
     private static AnalysisConnection MapConnection(DrawingAnalysisConnectionDto dto)
     {
+        string fromNode = FirstNotEmpty(
+            dto.FromNode,
+            FindString(
+                dto.Extra,
+                "fromNode",
+                "from_node",
+                "source",
+                "source_id",
+                "sourceId",
+                "from",
+                "start",
+                "start_node",
+                "startNode")) ?? string.Empty;
+
+        string toNode = FirstNotEmpty(
+            dto.ToNode,
+            FindString(
+                dto.Extra,
+                "toNode",
+                "to_node",
+                "target",
+                "target_id",
+                "targetId",
+                "to",
+                "end",
+                "end_node",
+                "endNode")) ?? string.Empty;
+
+        string note = FindNote(dto.Extra);
+
         return new AnalysisConnection
         {
-            Id = dto.Id ?? string.Empty,
-            FromNode = dto.FromNode ?? string.Empty,
-            ToNode = dto.ToNode ?? string.Empty,
-            Via = dto.Via ?? string.Empty,
-            ViaComponent = dto.ViaComponent,
-            ViaPipeCount = dto.ViaPipeCount,
-            Confidence = MapConfidence(dto.Confidence)
+            Id = FirstNotEmpty(dto.Id, FindString(dto.Extra, "id")) ?? string.Empty,
+            FromNode = fromNode,
+            ToNode = toNode,
+            Via = FirstNotEmpty(
+                dto.Via,
+                FindString(
+                    dto.Extra,
+                    "type",
+                    "label",
+                    "relation",
+                    "connection_type",
+                    "pipe_type")) ?? string.Empty,
+            ViaComponent = dto.ViaComponent ?? FindInt(dto.Extra, "via_component", "viaComponent"),
+            ViaPipeCount = dto.ViaPipeCount ?? FindInt(dto.Extra, "via_pipe_count", "viaPipeCount"),
+            Confidence = MapConfidence(dto.Confidence) ?? MapConfidence(dto.Extra),
+            Note = note,
+            HasParsingIssue = string.IsNullOrWhiteSpace(fromNode)
+                && string.IsNullOrWhiteSpace(toNode)
+                && dto.Extra is { Count: > 0 }
         };
     }
 
@@ -227,6 +271,19 @@ internal static class AnalysisDocumentMapper
         };
     }
 
+    private static AnalysisConfidence? MapConfidence(Dictionary<string, JsonElement>? extra)
+    {
+        if (extra is null)
+        {
+            return null;
+        }
+
+        double? value = FindDouble(extra, "confidence", "score");
+        return value.HasValue
+            ? new AnalysisConfidence { Detect = value.Value }
+            : null;
+    }
+
     private static DateTimeOffset? ParseDate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -246,5 +303,123 @@ internal static class AnalysisDocumentMapper
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static string? FindString(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        JsonElement? value = FindElement(extra, names);
+        return ToDisplayValue(value);
+    }
+
+    private static int? FindInt(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        JsonElement? value = FindElement(extra, names);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.Number && value.Value.TryGetInt32(out int number))
+        {
+            return number;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.String
+            && int.TryParse(value.Value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+        {
+            return number;
+        }
+
+        return null;
+    }
+
+    private static double? FindDouble(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        JsonElement? value = FindElement(extra, names);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.Number && value.Value.TryGetDouble(out double number))
+        {
+            return number > 1d ? number / 100d : number;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.String
+            && double.TryParse(value.Value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number))
+        {
+            return number > 1d ? number / 100d : number;
+        }
+
+        return null;
+    }
+
+    private static string FindNote(Dictionary<string, JsonElement>? extra)
+    {
+        if (extra is null)
+        {
+            return string.Empty;
+        }
+
+        string?[] values =
+        [
+            ToDisplayValue(FindElement(extra, "warning")),
+            JoinArrayValues(FindElement(extra, "warnings")),
+            ToDisplayValue(FindElement(extra, "issue")),
+            JoinArrayValues(FindElement(extra, "issues"))
+        ];
+
+        return string.Join("; ", values.Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    private static string JoinArrayValues(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return string.Empty;
+        }
+
+        return string.Join(
+            ", ",
+            element.Value.EnumerateArray()
+                .Select(item => ToDisplayValue(item))
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    private static JsonElement? FindElement(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        if (extra is null)
+        {
+            return null;
+        }
+
+        foreach (string name in names)
+        {
+            foreach ((string key, JsonElement value) in extra)
+            {
+                if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return value;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ToDisplayValue(JsonElement? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        return value.Value.ValueKind switch
+        {
+            JsonValueKind.String => value.Value.GetString(),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => value.Value.ToString(),
+            _ => null
+        };
     }
 }

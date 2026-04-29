@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "0.4",
+  "metadata": {
+    "sourceFile": "empty-result.dxf",
+    "parseDate": "2026-04-29T09:00:00+09:00",
+    "coordinateSystem": "cad_unit_mm",
+    "drawingExtents": {
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 800
+    },
+    "totals": {
+      "symbols": 0,
+      "pipes": 0,
+      "texts": 0,
+      "connections": 0,
+      "orphanPipes": 0
+    }
+  },
+  "symbols": [],
+  "edges": [],
+  "texts": [],
+  "connections": [],
+  "warnings": []
+}
