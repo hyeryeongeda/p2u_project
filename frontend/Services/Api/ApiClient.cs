@@ -98,6 +98,29 @@ public sealed class ApiClient
         }
     }
 
+    /// <summary>
+    /// DELETE 요청에 JSON 본문을 함께 보낸다. 백엔드가 식별자를 path 가 아닌 body 로
+    /// 받는 케이스(예: DELETE /api/v1/admin/users with {"user_id": "..."})에 사용.
+    /// 응답이 비어 있어도 안전하다.
+    /// </summary>
+    public async Task DeleteJsonAsync<TRequest>(
+        string path,
+        TRequest body,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = CreateRequest(HttpMethod.Delete, path);
+        string json = JsonSerializer.Serialize(body, JsonOptions);
+        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new ApiException(response.StatusCode, responseBody, path);
+        }
+    }
+
     private async Task<TResponse> SendAsync<TResponse>(
         HttpRequestMessage request,
         string path,
