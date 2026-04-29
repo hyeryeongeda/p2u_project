@@ -275,10 +275,16 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <Border Background="{StaticResource AccentSoftBrush}"
                             CornerRadius="4"
-                            Padding="8,3">
+                            Padding="10,5"
+                            VerticalAlignment="Center">
                         <TextBlock Text="ADMIN"
                                    FontSize="11"
                                    FontWeight="Bold"
+                                   LineHeight="11"
+                                   LineStackingStrategy="BlockLineHeight"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
                                    Foreground="{StaticResource AccentFillDarkBrush}" />
                     </Border>
                     <TextBlock Margin="12,0,0,0"
@@ -287,11 +293,6 @@
                                FontWeight="Bold"
                                Foreground="{StaticResource PrimaryTextBrush}"
                                Text="구성원 관리" />
-                    <TextBlock Margin="14,0,0,0"
-                               VerticalAlignment="Center"
-                               FontSize="12"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="부서·사용자·권한을 한 곳에서 관리합니다." />
                 </StackPanel>
 
                 <!-- 전역 검색 박스 -->
@@ -568,8 +569,8 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" /> <!-- 편집 모드 체크박스 -->
                                             <ColumnDefinition Width="Auto" /> <!-- ▸ -->
-                                            <ColumnDefinition Width="*" />    <!-- 부서명 -->
-                                            <ColumnDefinition Width="Auto" /> <!-- 인원 -->
+                                            <ColumnDefinition Width="*" />    <!-- 부서명(읽기/입력) -->
+                                            <ColumnDefinition Width="Auto" /> <!-- 인원 / ✎ 이름 / 확인·취소 -->
                                         </Grid.ColumnDefinitions>
                                         <!-- 합성 항목(전체 사용자)은 ListBox 내부에서는 숨긴다 -->
                                         <Grid.Style>
@@ -594,17 +595,89 @@
                                                    VerticalAlignment="Center"
                                                    Foreground="{StaticResource SecondaryTextBrush}"
                                                    Text="▸" />
-                                        <TextBlock Grid.Column="2"
-                                                   Margin="8,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="13"
-                                                   Foreground="{StaticResource PrimaryTextBrush}"
-                                                   Text="{Binding Name}" />
-                                        <TextBlock Grid.Column="3"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="12"
-                                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                                   Text="{Binding MemberCount}" />
+
+                                        <!-- 부서명: 읽기 TextBlock / 편집 TextBox 토글 -->
+                                        <Grid Grid.Column="2" Margin="8,0,0,0">
+                                            <TextBlock VerticalAlignment="Center"
+                                                       FontSize="13"
+                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                       Text="{Binding Name}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsRenaming}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBox Style="{StaticResource InlineInputStyle}"
+                                                     Padding="8,4"
+                                                     FontSize="13"
+                                                     Text="{Binding EditingName, UpdateSourceTrigger=PropertyChanged}"
+                                                     Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </Grid>
+
+                                        <!-- 우측 영역: 카운트 / ✎ 이름 / 확인·취소 (3가지 상태를 같은 슬롯에 토글) -->
+                                        <Grid Grid.Column="3" VerticalAlignment="Center">
+                                            <!-- (1) 평소: 인원 수 -->
+                                            <TextBlock VerticalAlignment="Center"
+                                                       FontSize="12"
+                                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                                       Text="{Binding MemberCount}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DataContext.IsEditingDepartments, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <!-- (2) 편집 모드 + !IsRenaming: '✎ 이름' 버튼 -->
+                                            <Button Foreground="{StaticResource PrimaryTextBrush}"
+                                                    Padding="6,4"
+                                                    Command="{Binding DataContext.StartRenameDepartmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="✎ 이름">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource InlineLinkButtonStyle}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding DataContext.IsEditingDepartments, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                                    <Condition Binding="{Binding IsRenaming}" Value="False" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+
+                                            <!-- (3) IsRenaming=true: 확인 / 취소 -->
+                                            <StackPanel Orientation="Horizontal"
+                                                        Visibility="{Binding IsRenaming, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Style="{StaticResource InlineLinkButtonStyle}"
+                                                        Foreground="{StaticResource BrandPrimaryBrush}"
+                                                        FontWeight="SemiBold"
+                                                        Padding="6,4"
+                                                        Command="{Binding DataContext.ConfirmRenameDepartmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Content="확인" />
+                                                <Button Margin="6,0,0,0"
+                                                        Style="{StaticResource InlineLinkButtonStyle}"
+                                                        Foreground="{StaticResource SecondaryTextBrush}"
+                                                        Padding="6,4"
+                                                        Command="{Binding DataContext.CancelRenameDepartmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        Content="취소" />
+                                            </StackPanel>
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

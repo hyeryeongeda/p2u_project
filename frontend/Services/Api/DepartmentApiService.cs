@@ -68,4 +68,37 @@ public sealed class DepartmentApiService
         string path = $"/api/v1/departments/{departmentId}";
         return _apiClient.DeleteAsync(path, cancellationToken);
     }
+
+    /// <summary>
+    /// 부서명 변경. PATCH /api/v1/departments/{department_id}
+    /// 동일 이름이 이미 존재하면 백엔드가 409 를 돌려줄 수 있다.
+    /// 응답으로 변경된 부서가 돌아오면 그대로 반환해 호출자가 화면에 즉시 반영할 수 있게 한다.
+    /// </summary>
+    public async Task<DepartmentDto> RenameDepartmentAsync(
+        string departmentId,
+        string newName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            throw new ArgumentException("newName is required.", nameof(newName));
+        }
+
+        UpdateDepartmentRequestDto body = new() { Name = newName.Trim() };
+        string path = $"/api/v1/departments/{departmentId}";
+
+        UpdateDepartmentResponseDto response =
+            await _apiClient.PatchJsonAsync<UpdateDepartmentRequestDto, UpdateDepartmentResponseDto>(
+                path,
+                body,
+                cancellationToken);
+
+        // 응답이 비어있는 백엔드 변형(204 No Content 등)도 안전하게 다룰 수 있도록,
+        // data 가 비어있으면 입력값으로 채운 임시 객체를 반환한다.
+        return response.Data ?? new DepartmentDto { Id = departmentId, Name = newName.Trim() };
+    }
 }
