@@ -7,6 +7,7 @@ using frontend.Services.Drawings;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
+using frontend.ViewModels.Admin;
 using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
 using frontend.ViewModels.Workflow;
@@ -35,6 +36,7 @@ public partial class App : Application
         AuthTokenProvider authTokenProvider = new(initialAccessToken);
         ApiClient apiClient = new(apiBaseUrl, authTokenProvider);
         AuthApiService authApiService = new(apiClient, authTokenProvider);
+        AdminUserApiService adminUserApiService = new(apiClient);
 
         // 사전 토큰이 주입돼 있으면 세션도 인증된 상태로 부팅(비인가 접근 가드가 Home 진입을 허용하도록).
         // 식별자는 PID_API_USER_IDENTIFIER 로 보강 가능. 미지정 시 placeholder 사용.
@@ -57,6 +59,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();

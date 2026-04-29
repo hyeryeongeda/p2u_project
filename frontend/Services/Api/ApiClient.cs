@@ -57,6 +57,17 @@ public sealed class ApiClient
         return await SendAsync<TResponse>(request, path, cancellationToken);
     }
 
+    public async Task<TResponse> PatchJsonAsync<TRequest, TResponse>(
+        string path,
+        TRequest body,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = CreateRequest(HttpMethod.Patch, path);
+        string json = JsonSerializer.Serialize(body, JsonOptions);
+        request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await SendAsync<TResponse>(request, path, cancellationToken);
+    }
+
     public async Task<TResponse> PostMultipartAsync<TResponse>(
         string path,
         string filePath,
