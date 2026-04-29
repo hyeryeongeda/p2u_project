@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -46,6 +47,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private bool _isSubmitting;
     private string _errorMessage = string.Empty;
     private CancellationTokenSource? _membersReloadCts;
+    private DepartmentNodeViewModel? _renamingNode;
 
     public MemberManagementViewModel(
         AppSession session,
@@ -98,6 +100,10 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         SelectAllUsersCommand = new RelayCommand(() => SelectedDepartmentNode = AllUsersNode);
         ClearGlobalSearchCommand = new RelayCommand(() => GlobalSearchText = string.Empty);
+
+        StartRenameDepartmentCommand = new RelayCommand<DepartmentNodeViewModel>(StartRenameDepartment);
+        ConfirmRenameDepartmentCommand = new AsyncRelayCommand(ConfirmRenameDepartmentAsync, CanConfirmRenameDepartment);
+        CancelRenameDepartmentCommand = new RelayCommand(CancelRenameDepartment);
 
         InviteUserCommand = new RelayCommand(InviteUser);
         EditMemberCommand = new RelayCommand<MemberItemViewModel>(EditMember);
@@ -347,6 +353,15 @@ public sealed class MemberManagementViewModel : ViewModelBase
     public ICommand ConfirmDeleteDepartmentCommand { get; }
     public ICommand CancelDeleteDepartmentCommand { get; }
 
+    /// <summary>부서 행의 '✎ 이름' 버튼이 호출. 파라미터로 대상 노드를 받는다.</summary>
+    public ICommand StartRenameDepartmentCommand { get; }
+
+    /// <summary>인라인 편집 영역의 '확인' 버튼. 현재 _renamingNode 에 대해 동작.</summary>
+    public ICommand ConfirmRenameDepartmentCommand { get; }
+
+    /// <summary>인라인 편집 영역의 '취소' 버튼. 작업 텍스트와 노드 상태를 원복.</summary>
+    public ICommand CancelRenameDepartmentCommand { get; }
+
     public ICommand SelectAllUsersCommand { get; }
     public ICommand ClearGlobalSearchCommand { get; }
 
@@ -520,10 +535,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
     {
         if (IsEditingDepartments)
         {
-            // 편집 종료 시 부속 상태(추가 입력/삭제 확인) 도 함께 초기화한다.
+            // 편집 종료 시 부속 상태(추가 입력/삭제 확인/이름 변경) 도 함께 초기화한다.
             IsAddingDepartment = false;
             NewDepartmentName = string.Empty;
             IsConfirmingDelete = false;
+            DetachRenamingNode();
             IsEditingDepartments = false;
         }
         else
@@ -650,6 +666,104 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
+    // ---------------- Rename Department ----------------
+
+    private void StartRenameDepartment(DepartmentNodeViewModel? node)
+    {
+        if (node is null || node.IsAllUsers || string.IsNullOrWhiteSpace(node.Id))
+        {
+            return;
+        }
+
+        // 다른 노드가 이미 편집 중이라면 그 편집을 먼저 취소(이벤트 구독도 함께 정리).
+        if (_renamingNode is not null && !ReferenceEquals(_renamingNode, node))
+        {
+            DetachRenamingNode();
+        }
+
+        ErrorMessage = string.Empty;
+        node.EditingName = node.Name;
+        node.IsRenaming = true;
+        _renamingNode = node;
+        // EditingName 이 바뀔 때마다 '확인' 버튼의 CanExecute 를 재평가하도록 PropertyChanged 구독.
+        _renamingNode.PropertyChanged += OnRenamingNodePropertyChanged;
+        RaiseCommandCanExecute();
+    }
+
+    private void CancelRenameDepartment()
+    {
+        if (_renamingNode is null) { return; }
+        DetachRenamingNode();
+        RaiseCommandCanExecute();
+    }
+
+    /// <summary>편집 중인 노드의 상태를 정리하고 PropertyChanged 구독을 해제한다.</summary>
+    private void DetachRenamingNode()
+    {
+        if (_renamingNode is null) { return; }
+        _renamingNode.PropertyChanged -= OnRenamingNodePropertyChanged;
+        _renamingNode.IsRenaming = false;
+        _renamingNode.EditingName = string.Empty;
+        _renamingNode = null;
+    }
+
+    private void OnRenamingNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DepartmentNodeViewModel.EditingName)
+            || e.PropertyName == nameof(DepartmentNodeViewModel.Name))
+        {
+            (ConfirmRenameDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        }
+    }
+
+    private bool CanConfirmRenameDepartment()
+    {
+        return !IsSubmitting
+               && _renamingNode is not null
+               && !string.IsNullOrWhiteSpace(_renamingNode.EditingName)
+               && !string.Equals(_renamingNode.EditingName.Trim(), _renamingNode.Name, StringComparison.Ordinal);
+    }
+
+    private async Task ConfirmRenameDepartmentAsync()
+    {
+        DepartmentNodeViewModel? node = _renamingNode;
+        if (node is null || string.IsNullOrWhiteSpace(node.Id)) { return; }
+
+        string newName = (node.EditingName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(newName)) { return; }
+
+        IsSubmitting = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            DepartmentDto updated =
+                await _departmentApiService.RenameDepartmentAsync(node.Id!, newName, cts.Token);
+
+            DispatchToUi(() =>
+            {
+                string finalName = string.IsNullOrWhiteSpace(updated.Name) ? newName : updated.Name;
+                node.ApplyRenamed(finalName);
+                // PropertyChanged 구독 해제 + 노드 상태 정리.
+                DetachRenamingNode();
+                // 우측 패널 헤더 부서명도 동기화
+                OnPropertyChanged(nameof(SelectedDepartmentName));
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() => ErrorMessage = MapRenameDepartmentError(apiEx));
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() => ErrorMessage = "부서 이름 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsSubmitting = false);
+        }
+    }
+
     // ---------------- Member-row placeholders ----------------
 
     private void InviteUser()
@@ -685,6 +799,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         (ConfirmAddDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (StartDeleteDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (ConfirmDeleteDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (ConfirmRenameDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private static string MapDepartmentLoadError(ApiException exception)
@@ -720,6 +835,19 @@ public sealed class MemberManagementViewModel : ViewModelBase
         };
     }
 
+    private static string MapRenameDepartmentError(ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => "부서 이름 변경 권한이 필요합니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden    => "부서 이름 변경 권한이 없습니다.",
+            System.Net.HttpStatusCode.NotFound     => "해당 부서를 찾을 수 없습니다(이미 삭제되었을 수 있습니다).",
+            System.Net.HttpStatusCode.Conflict     => "이미 사용 중인 부서명입니다.",
+            (System.Net.HttpStatusCode)422         => "부서명이 올바르지 않습니다.",
+            _                                       => "부서 이름 변경에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        };
+    }
+
     private static void DispatchToUi(Action action)
     {
         Application? app = Application.Current;
@@ -737,11 +865,14 @@ public sealed class DepartmentNodeViewModel : ObservableObject
 {
     private int _memberCount;
     private bool _isChecked;
+    private bool _isRenaming;
+    private string _name;
+    private string _editingName = string.Empty;
 
     private DepartmentNodeViewModel(string? id, string name, string? code, int memberCount, bool isAllUsers)
     {
         Id = id;
-        Name = name;
+        _name = name;
         Code = code;
         _memberCount = memberCount;
         IsAllUsers = isAllUsers;
@@ -756,9 +887,15 @@ public sealed class DepartmentNodeViewModel : ObservableObject
         => new(id: null, name: "전체 사용자", code: null, memberCount: 0, isAllUsers: true);
 
     public string? Id { get; }
-    public string Name { get; }
     public string? Code { get; }
     public bool IsAllUsers { get; }
+
+    /// <summary>표시되는 부서명. 이름 변경이 성공하면 즉시 갱신된다.</summary>
+    public string Name
+    {
+        get => _name;
+        private set => SetProperty(ref _name, value);
+    }
 
     public int MemberCount
     {
@@ -776,7 +913,24 @@ public sealed class DepartmentNodeViewModel : ObservableObject
         set => SetProperty(ref _isChecked, value);
     }
 
+    /// <summary>이름 변경 인라인 입력 노출 여부.</summary>
+    public bool IsRenaming
+    {
+        get => _isRenaming;
+        internal set => SetProperty(ref _isRenaming, value);
+    }
+
+    /// <summary>이름 변경 인라인 TextBox 의 작업 텍스트.</summary>
+    public string EditingName
+    {
+        get => _editingName;
+        set => SetProperty(ref _editingName, value ?? string.Empty);
+    }
+
     public void UpdateMemberCount(int count) => MemberCount = count < 0 ? 0 : count;
+
+    /// <summary>API 응답으로 받은 새 이름을 노드에 반영한다(부모 VM 에서 호출).</summary>
+    internal void ApplyRenamed(string newName) => Name = newName;
 }
 
 // ====================================================================

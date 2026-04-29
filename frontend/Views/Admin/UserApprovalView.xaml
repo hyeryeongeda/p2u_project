@@ -149,10 +149,16 @@
             <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Background="{StaticResource AccentSoftBrush}"
                         CornerRadius="4"
-                        Padding="8,3">
+                        Padding="10,5"
+                        VerticalAlignment="Center">
                     <TextBlock Text="ADMIN"
                                FontSize="11"
                                FontWeight="Bold"
+                               LineHeight="11"
+                               LineStackingStrategy="BlockLineHeight"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
                                Foreground="{StaticResource AccentFillDarkBrush}" />
                 </Border>
                 <TextBlock Margin="12,0,0,0"
@@ -161,11 +167,6 @@
                            FontWeight="Bold"
                            Foreground="{StaticResource PrimaryTextBrush}"
                            Text="회원가입 승인" />
-                <TextBlock Margin="14,0,0,0"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{StaticResource SecondaryTextBrush}"
-                           Text="관리자 승인 대기 중인 신청을 처리합니다." />
             </StackPanel>
 
             <!-- 탭 strip: 단일 탭 + 카운트 -->

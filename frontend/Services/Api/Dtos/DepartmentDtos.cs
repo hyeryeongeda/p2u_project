@@ -80,3 +80,23 @@ public sealed class CreateDepartmentResponseDto
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 }
+
+/// <summary>
+/// PATCH /api/v1/departments/{department_id} 요청 본문. 부서명 변경 전용.
+/// 빈 값은 보내지 않고, name 만 patch 한다(필요 시 code 도 추가 필드로 확장 가능).
+/// </summary>
+public sealed class UpdateDepartmentRequestDto
+{
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+}
+
+/// <summary>PATCH /api/v1/departments/{department_id} 응답 래퍼.</summary>
+public sealed class UpdateDepartmentResponseDto
+{
+    [JsonPropertyName("data")]
+    public DepartmentDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
