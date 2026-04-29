@@ -12,6 +12,7 @@ from models.user import User, UserRole, UserStatus
 from services import department_service
 from utils.exceptions import (
     AdminSelfActionForbidden,
+    AdminTargetProtected,
     InvalidStatusTransition,
     NotFound,
 )
@@ -147,3 +148,31 @@ async def update_user(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+async def delete_user(
+    db: AsyncSession, target_id: uuid.UUID, admin: User
+) -> None:
+    """admin 이 사용자(role != admin)를 scrubbed soft delete.
+
+    user_service.delete_me 와 동일한 스크럽 규칙: PII/식별 컬럼 NULL,
+    status=DELETED, deleted_at=now. role 은 보존, drawings 는 user_id 유지.
+    """
+    if target_id == admin.id:
+        raise AdminSelfActionForbidden()
+
+    user = await _get_user_or_404(db, target_id)
+
+    if user.role == UserRole.ADMIN:
+        raise AdminTargetProtected()
+    if user.status == UserStatus.DELETED:
+        raise InvalidStatusTransition("User is already deleted.")
+
+    user.login_id = None
+    user.hashed_password = None
+    user.name = None
+    user.department_id = None
+    user.terms_agreed_at = None
+    user.status = UserStatus.DELETED
+    user.deleted_at = datetime.now(timezone.utc)
+    await db.commit()

@@ -116,6 +116,13 @@ class AdminSelfActionForbidden(APIException):
     default_message = "Admin cannot perform this action on themselves"
 
 
+class AdminTargetProtected(APIException):
+    """admin 사용자는 다른 admin이 삭제/강등할 수 없음."""
+    status_code = 403
+    error_code = "ADMIN_TARGET_PROTECTED"
+    default_message = "Admin users cannot be deleted"
+
+
 # ---------- 413 / 422 / 503 ----------
 class FileTooLarge(APIException):
     status_code = 413
