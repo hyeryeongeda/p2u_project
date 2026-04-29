@@ -13,6 +13,7 @@ using frontend.Models.Diagram;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.PidGeneration;
 using frontend.Services.Storage;
 using frontend.State;
 using frontend.ViewModels.Diagram;
@@ -28,8 +29,14 @@ public class ResultReviewViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
+    private readonly IPidGenerationService _pidGenerationService;
     private readonly AsyncRelayCommand _saveCommand;
+    private readonly AsyncRelayCommand _requestPidGenerationCommand;
     private DiagramRendererViewModel? _diagramRenderer;
+    private bool _isPidGenerationRequesting;
+    private bool _hasPidGenerationSucceeded;
+    private string _pidGenerationStatusMessage = string.Empty;
+    private string _pidGenerationErrorMessage = string.Empty;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
@@ -41,11 +48,13 @@ public class ResultReviewViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
-        IResultStorageService resultStorageService)
+        IResultStorageService resultStorageService,
+        IPidGenerationService pidGenerationService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _resultStorageService = resultStorageService ?? throw new ArgumentNullException(nameof(resultStorageService));
+        _pidGenerationService = pidGenerationService ?? throw new ArgumentNullException(nameof(pidGenerationService));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
@@ -55,6 +64,10 @@ public class ResultReviewViewModel : ViewModelBase
         _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
         SaveCommand = _saveCommand;
         ExportCommand = new RelayCommand(Export);
+        _requestPidGenerationCommand = new AsyncRelayCommand(
+            RequestPidGenerationAsync,
+            () => CanRequestPidGeneration);
+        RequestPidGenerationCommand = _requestPidGenerationCommand;
 
         StartEditTitleCommand = new RelayCommand(StartEditTitle);
         ConfirmEditTitleCommand = new RelayCommand(ConfirmEditTitle);
@@ -197,6 +210,114 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
 
+    public bool CanRequestPidGeneration => !IsPidGenerationRequesting
+        && !HasPidGenerationSucceeded
+        && Session.AnalysisResult is not null
+        && !string.IsNullOrWhiteSpace(CurrentDrawingId)
+        && HasDiagramContent
+        && !HasOverallEmptyResult
+        && !HasPartialResultNotice;
+
+    public bool IsPidGenerationRequesting
+    {
+        get => _isPidGenerationRequesting;
+        private set
+        {
+            if (SetProperty(ref _isPidGenerationRequesting, value))
+            {
+                RaisePidGenerationStateChanged();
+            }
+        }
+    }
+
+    public bool HasPidGenerationSucceeded
+    {
+        get => _hasPidGenerationSucceeded;
+        private set
+        {
+            if (SetProperty(ref _hasPidGenerationSucceeded, value))
+            {
+                RaisePidGenerationStateChanged();
+            }
+        }
+    }
+
+    public string PidGenerationStatusMessage
+    {
+        get => _pidGenerationStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _pidGenerationStatusMessage, value))
+            {
+                OnPropertyChanged(nameof(HasPidGenerationStatusMessage));
+                OnPropertyChanged(nameof(HasPidGenerationFeedback));
+            }
+        }
+    }
+
+    public bool HasPidGenerationStatusMessage => !string.IsNullOrWhiteSpace(PidGenerationStatusMessage);
+
+    public string PidGenerationErrorMessage
+    {
+        get => _pidGenerationErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _pidGenerationErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasPidGenerationErrorMessage));
+                OnPropertyChanged(nameof(HasPidGenerationFeedback));
+            }
+        }
+    }
+
+    public bool HasPidGenerationErrorMessage => !string.IsNullOrWhiteSpace(PidGenerationErrorMessage);
+
+    public bool HasPidGenerationFeedback => HasPidGenerationStatusMessage || HasPidGenerationErrorMessage;
+
+    public string PidGenerationButtonLabel => IsPidGenerationRequesting ? "P&ID 생성 요청 중..." : "P&ID 생성";
+
+    public string PidGenerationDisabledReason
+    {
+        get
+        {
+            if (Session.AnalysisResult is null)
+            {
+                return "분석 결과가 있어야 P&ID 생성을 요청할 수 있습니다.";
+            }
+
+            if (HasPidGenerationSucceeded)
+            {
+                return "이미 P&ID 생성 요청이 완료되었습니다.";
+            }
+
+            if (string.IsNullOrWhiteSpace(CurrentDrawingId))
+            {
+                return "도면 식별자가 없어 P&ID 생성을 요청할 수 없습니다.";
+            }
+
+            if (HasOverallEmptyResult)
+            {
+                return "인식된 결과가 없어 P&ID 생성을 요청할 수 없습니다.";
+            }
+
+            if (!HasDiagramContent)
+            {
+                return "도면 시각화 결과가 준비되어야 P&ID 생성을 요청할 수 있습니다.";
+            }
+
+            if (HasPartialResultNotice)
+            {
+                return "분석 결과가 일부만 준비되어 P&ID 생성을 요청할 수 없습니다.";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public bool HasPidGenerationDisabledReason => !CanRequestPidGeneration
+        && !IsPidGenerationRequesting
+        && !string.IsNullOrWhiteSpace(PidGenerationDisabledReason);
+
     public bool IsSaving => Session.IsSaving;
 
     public string SaveButtonLabel => Session.IsSaving ? "저장 중..." : "결과 저장";
@@ -284,6 +405,7 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand GoToDashboardCommand { get; }
     public ICommand SaveCommand { get; }
     public ICommand ExportCommand { get; }
+    public ICommand RequestPidGenerationCommand { get; }
     public ICommand StartEditTitleCommand { get; }
     public ICommand ConfirmEditTitleCommand { get; }
     public ICommand CancelEditTitleCommand { get; }
@@ -303,6 +425,7 @@ public class ResultReviewViewModel : ViewModelBase
             RefreshDiagramRenderer();
             RefreshResultCollections();
             RaiseSaveStateChanged();
+            RaisePidGenerationStateChanged();
             return;
         }
 
@@ -314,6 +437,7 @@ public class ResultReviewViewModel : ViewModelBase
         RaiseResultMetadataChanged();
         RaiseResultStateChanged();
         RaiseSaveStateChanged();
+        RaisePidGenerationStateChanged();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -334,6 +458,7 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DisplayModifiedDate));
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DiagramHeadline));
+            RaisePidGenerationStateChanged();
         }
 
         if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
@@ -384,9 +509,103 @@ public class ResultReviewViewModel : ViewModelBase
         Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
     }
 
+    private async Task RequestPidGenerationAsync()
+    {
+        if (IsPidGenerationRequesting)
+        {
+            return;
+        }
+
+        string drawingId = CurrentDrawingId;
+        if (Session.AnalysisResult is null)
+        {
+            SetPidGenerationBlocked("분석 결과가 없어 P&ID 생성을 요청할 수 없습니다.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(drawingId))
+        {
+            SetPidGenerationBlocked("도면 식별자가 없어 P&ID 생성을 요청할 수 없습니다.");
+            return;
+        }
+
+        if (!CanRequestPidGeneration)
+        {
+            SetPidGenerationBlocked(PidGenerationDisabledReason);
+            return;
+        }
+
+        IsPidGenerationRequesting = true;
+        HasPidGenerationSucceeded = false;
+        PidGenerationErrorMessage = string.Empty;
+        PidGenerationStatusMessage = "P&ID 생성 요청 중...";
+
+        try
+        {
+            PidGenerationRequestResult result = await _pidGenerationService.RequestGenerationAsync(
+                drawingId,
+                CancellationToken.None);
+
+            HasPidGenerationSucceeded = result.IsAccepted;
+            PidGenerationStatusMessage = result.IsAccepted
+                ? string.IsNullOrWhiteSpace(result.Message)
+                    ? "P&ID 생성 요청이 완료되었습니다."
+                    : result.Message
+                : "P&ID 생성 요청에 실패했습니다.";
+            PidGenerationErrorMessage = result.IsAccepted
+                ? string.Empty
+                : "잠시 후 다시 시도해 주세요.";
+        }
+        catch (NotSupportedException)
+        {
+            HasPidGenerationSucceeded = false;
+            PidGenerationStatusMessage = string.Empty;
+            PidGenerationErrorMessage = "P&ID 생성 요청은 API 계약 확정 후 사용할 수 있습니다.";
+        }
+        catch (OperationCanceledException)
+        {
+            HasPidGenerationSucceeded = false;
+            PidGenerationStatusMessage = string.Empty;
+            PidGenerationErrorMessage = "P&ID 생성 요청이 취소되었습니다.";
+        }
+        catch (Exception)
+        {
+            HasPidGenerationSucceeded = false;
+            PidGenerationStatusMessage = string.Empty;
+            PidGenerationErrorMessage = "P&ID 생성 요청에 실패했습니다.";
+        }
+        finally
+        {
+            IsPidGenerationRequesting = false;
+        }
+    }
+
     private async Task SaveAsync()
     {
         await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
+    }
+
+    private string CurrentDrawingId => FirstNotEmpty(
+        Session.AnalysisResult?.DrawingId,
+        Session.CurrentDrawingItem?.Id) ?? string.Empty;
+
+    private void SetPidGenerationBlocked(string? message)
+    {
+        HasPidGenerationSucceeded = false;
+        PidGenerationStatusMessage = string.Empty;
+        PidGenerationErrorMessage = string.IsNullOrWhiteSpace(message)
+            ? "현재 분석 결과로는 P&ID 생성을 요청할 수 없습니다."
+            : message;
+    }
+
+    private void RaisePidGenerationStateChanged()
+    {
+        OnPropertyChanged(nameof(CanRequestPidGeneration));
+        OnPropertyChanged(nameof(PidGenerationButtonLabel));
+        OnPropertyChanged(nameof(PidGenerationDisabledReason));
+        OnPropertyChanged(nameof(HasPidGenerationDisabledReason));
+        OnPropertyChanged(nameof(HasPidGenerationFeedback));
+        _requestPidGenerationCommand.RaiseCanExecuteChanged();
     }
 
     private void RaiseResultMetadataChanged()
@@ -996,6 +1215,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(EndpointResolutionMessage));
         OnPropertyChanged(nameof(DiagramEmptyStateTitle));
         OnPropertyChanged(nameof(DiagramEmptyStateDescription));
+        RaisePidGenerationStateChanged();
     }
 
     private static bool HasRecoverableParseWarning(AnalysisResult? result)
