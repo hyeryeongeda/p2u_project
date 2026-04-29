@@ -48,6 +48,12 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private string _errorMessage = string.Empty;
     private CancellationTokenSource? _membersReloadCts;
     private DepartmentNodeViewModel? _renamingNode;
+    private MemberItemViewModel? _editingMember;
+    private MemberItemViewModel? _removingMember;
+    // 관리자 권한 부여 확인 모달 상태 (저장 시 newRole==ADMIN 일 때만 활성).
+    private MemberItemViewModel? _promotingMember;
+    private string? _pendingEditDeptId;
+    private string? _pendingEditRole;
 
     public MemberManagementViewModel(
         AppSession session,
@@ -107,9 +113,26 @@ public sealed class MemberManagementViewModel : ViewModelBase
         ConfirmRenameDepartmentCommand = new AsyncRelayCommand(ConfirmRenameDepartmentAsync, CanConfirmRenameDepartment);
         CancelRenameDepartmentCommand = new RelayCommand(CancelRenameDepartment);
 
+        // 멤버 인라인 편집 / 제거 확인 플로우.
+        DepartmentEditOptions = new ObservableCollection<DepartmentNodeViewModel>();
+        RoleEditOptions = new ObservableCollection<RoleEditOption>
+        {
+            new("ADMIN", "관리자"),
+            new("ENGINEER", "엔지니어"),
+        };
+
         InviteUserCommand = new RelayCommand(InviteUser);
-        EditMemberCommand = new RelayCommand<MemberItemViewModel>(EditMember);
-        RemoveMemberCommand = new RelayCommand<MemberItemViewModel>(RemoveMember);
+        StartEditMemberCommand = new RelayCommand<MemberItemViewModel>(StartEditMember);
+        ConfirmEditMemberCommand = new AsyncRelayCommand(ConfirmEditMemberAsync, CanConfirmEditMember);
+        CancelEditMemberCommand = new RelayCommand(CancelEditMember);
+        StartRemoveMemberCommand = new RelayCommand<MemberItemViewModel>(StartRemoveMember);
+        ConfirmRemoveMemberCommand = new AsyncRelayCommand(ConfirmRemoveMemberAsync, CanConfirmRemoveMember);
+        CancelRemoveMemberCommand = new RelayCommand(CancelRemoveMember);
+        ConfirmAdminPromotionCommand = new AsyncRelayCommand(ConfirmAdminPromotionAsync, () => !IsSubmitting && _promotingMember is not null);
+        CancelAdminPromotionCommand = new RelayCommand(CancelAdminPromotion);
+
+        // 부서 콜렉션 변경 시 편집용 부서 옵션도 동기화(합성 항목 제외).
+        DepartmentNodes.CollectionChanged += (_, __) => RefreshDepartmentEditOptions();
 
         AllUsersNode = DepartmentNodeViewModel.CreateAllUsers();
         DepartmentNodes.Add(AllUsersNode);
@@ -368,8 +391,48 @@ public sealed class MemberManagementViewModel : ViewModelBase
     public ICommand ClearGlobalSearchCommand { get; }
 
     public ICommand InviteUserCommand { get; }
-    public ICommand EditMemberCommand { get; }
-    public ICommand RemoveMemberCommand { get; }
+
+    /// <summary>행의 '편집' 클릭 → 인라인 편집 모드 진입.</summary>
+    public ICommand StartEditMemberCommand { get; }
+
+    /// <summary>인라인 편집의 '저장' 버튼.</summary>
+    public ICommand ConfirmEditMemberCommand { get; }
+
+    /// <summary>인라인 편집의 '취소' 버튼.</summary>
+    public ICommand CancelEditMemberCommand { get; }
+
+    /// <summary>행의 '제거' 클릭 → 확인 다이얼로그 노출.</summary>
+    public ICommand StartRemoveMemberCommand { get; }
+
+    /// <summary>제거 확인 다이얼로그의 '확인' 버튼.</summary>
+    public ICommand ConfirmRemoveMemberCommand { get; }
+
+    /// <summary>제거 확인 다이얼로그의 '취소' 버튼.</summary>
+    public ICommand CancelRemoveMemberCommand { get; }
+
+    /// <summary>행 인라인 편집의 부서 콤보 옵션(합성 항목 '전체 사용자' 제외).</summary>
+    public ObservableCollection<DepartmentNodeViewModel> DepartmentEditOptions { get; }
+
+    /// <summary>행 인라인 편집의 권한 콤보 옵션.</summary>
+    public ObservableCollection<RoleEditOption> RoleEditOptions { get; }
+
+    /// <summary>제거 확인 다이얼로그가 노출돼야 하는지 여부.</summary>
+    public bool IsConfirmingRemoveMember => _removingMember is not null;
+
+    /// <summary>제거 확인 다이얼로그가 가리키는 사용자(이름 표시용).</summary>
+    public MemberItemViewModel? RemovingMember => _removingMember;
+
+    /// <summary>관리자 권한 부여 확인 모달 노출 여부.</summary>
+    public bool IsConfirmingAdminPromotion => _promotingMember is not null;
+
+    /// <summary>관리자 권한 부여 대상 사용자(이름 표시용).</summary>
+    public MemberItemViewModel? PromotingMember => _promotingMember;
+
+    /// <summary>관리자 권한 부여 확인 모달의 '확인' 버튼.</summary>
+    public ICommand ConfirmAdminPromotionCommand { get; }
+
+    /// <summary>관리자 권한 부여 확인 모달의 '취소' 버튼.</summary>
+    public ICommand CancelAdminPromotionCommand { get; }
 
     // ---------------- Loading ----------------
 
@@ -774,7 +837,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    // ---------------- Member-row placeholders ----------------
+    // ---------------- Member-row Edit / Remove ----------------
 
     private void InviteUser()
     {
@@ -782,16 +845,300 @@ public sealed class MemberManagementViewModel : ViewModelBase
         Session.StatusMessage = "사용자 초대 기능은 추후 제공될 예정입니다.";
     }
 
-    private void EditMember(MemberItemViewModel? member)
+    private void RefreshDepartmentEditOptions()
     {
-        if (member is null) { return; }
-        Session.StatusMessage = $"'{member.Name}' 편집 기능은 추후 제공될 예정입니다.";
+        DepartmentEditOptions.Clear();
+        foreach (DepartmentNodeViewModel node in DepartmentNodes)
+        {
+            if (node.IsAllUsers) { continue; }
+            DepartmentEditOptions.Add(node);
+        }
     }
 
-    private void RemoveMember(MemberItemViewModel? member)
+    private void StartEditMember(MemberItemViewModel? member)
     {
-        if (member is null) { return; }
-        Session.StatusMessage = $"'{member.Name}' 제거 기능은 추후 제공될 예정입니다.";
+        if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
+
+        // 다른 행이 편집 중이라면 먼저 정리.
+        if (_editingMember is not null && !ReferenceEquals(_editingMember, member))
+        {
+            _editingMember.PropertyChanged -= OnEditingMemberPropertyChanged;
+            _editingMember.IsEditing = false;
+            _editingMember = null;
+        }
+
+        // 부서/권한 콤보 옵션이 비어 있으면 채워 둔다(부서 로드 시점과 편집 시점 어긋남 방지).
+        if (DepartmentEditOptions.Count == 0)
+        {
+            RefreshDepartmentEditOptions();
+        }
+
+        ErrorMessage = string.Empty;
+        member.BeginEdit();
+        member.IsEditing = true;
+        _editingMember = member;
+        _editingMember.PropertyChanged += OnEditingMemberPropertyChanged;
+        RaiseCommandCanExecute();
+    }
+
+    private void CancelEditMember()
+    {
+        if (_editingMember is null) { return; }
+        _editingMember.PropertyChanged -= OnEditingMemberPropertyChanged;
+        _editingMember.IsEditing = false;
+        _editingMember = null;
+        RaiseCommandCanExecute();
+    }
+
+    private bool CanConfirmEditMember()
+    {
+        // 편집 모드 진입 시 항상 누를 수 있도록 단순화.
+        // '변경점 없음' 케이스는 ConfirmEditMemberAsync 내부에서 그냥 모드 종료로 처리.
+        return !IsSubmitting && _editingMember is not null;
+    }
+
+    private Task ConfirmEditMemberAsync()
+    {
+        MemberItemViewModel? member = _editingMember;
+        if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return Task.CompletedTask; }
+
+        string? newDeptId = string.Equals(member.EditingDepartmentId, member.DepartmentId, StringComparison.Ordinal)
+            ? null : member.EditingDepartmentId;
+        string? newRole = string.Equals(member.EditingRoleRaw, member.RoleRaw, StringComparison.OrdinalIgnoreCase)
+            ? null : member.EditingRoleRaw;
+
+        System.Diagnostics.Debug.WriteLine(
+            $"[admin/users] EDIT 시도 user_id={member.Id} dept_old='{member.DepartmentId}' dept_new='{member.EditingDepartmentId}'(send='{newDeptId ?? "null"}') role_old='{member.RoleRaw}' role_new='{member.EditingRoleRaw}'(send='{newRole ?? "null"}')");
+
+        if (string.IsNullOrWhiteSpace(newDeptId) && string.IsNullOrWhiteSpace(newRole))
+        {
+            // 변경점이 없으면 그냥 편집 모드 종료.
+            System.Diagnostics.Debug.WriteLine("[admin/users] EDIT 변경점 없음 → 모드 종료");
+            CancelEditMember();
+            return Task.CompletedTask;
+        }
+
+        // 관리자 권한 부여인 경우 즉시 저장하지 않고 확인 모달을 먼저 띄운다.
+        // 모달의 '확인'에서 ConfirmAdminPromotionAsync 가 실제 PATCH 호출을 진행한다.
+        if (!string.IsNullOrWhiteSpace(newRole)
+            && string.Equals(newRole, "ADMIN", StringComparison.OrdinalIgnoreCase))
+        {
+            _promotingMember = member;
+            _pendingEditDeptId = newDeptId;
+            _pendingEditRole = newRole;
+            ErrorMessage = string.Empty;
+            OnPropertyChanged(nameof(IsConfirmingAdminPromotion));
+            OnPropertyChanged(nameof(PromotingMember));
+            (ConfirmAdminPromotionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+            return Task.CompletedTask;
+        }
+
+        return PerformMemberEditAsync(member, newDeptId, newRole);
+    }
+
+    /// <summary>
+    /// 멤버 편집의 실제 PATCH 호출. 평소엔 ConfirmEditMemberAsync 가 직접 호출하지만,
+    /// 관리자 권한 부여 케이스에서는 ConfirmAdminPromotionAsync 가 모달 확인 후 호출한다.
+    /// </summary>
+    private async Task PerformMemberEditAsync(MemberItemViewModel member, string? newDeptId, string? newRole)
+    {
+        IsSubmitting = true;
+        ErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            UserMeDataDto updated = await _adminUserApiService.UpdateUserAsync(
+                member.Id, newDeptId, newRole, status: null, cts.Token);
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] EDIT 성공 user_id={member.Id} dept_id={updated.Department?.Id} role={updated.Role}");
+
+            DispatchToUi(() =>
+            {
+                member.ApplyUpdate(updated);
+                member.PropertyChanged -= OnEditingMemberPropertyChanged;
+                member.IsEditing = false;
+                _editingMember = null;
+                // 부서가 바뀌었으면 좌측 부서 카운트도 다시 계산.
+                if (!string.IsNullOrWhiteSpace(newDeptId))
+                {
+                    _ = RefreshDepartmentMemberCountsAsync();
+                }
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] EDIT 실패 HTTP {(int)apiEx.StatusCode} @ {apiEx.RequestPath} :: {apiEx.ResponseBody}");
+            DispatchToUi(() => ErrorMessage = MapMemberMutationError("사용자 정보 변경", apiEx));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] EDIT 예외 {ex.GetType().Name}: {ex.Message}");
+            DispatchToUi(() => ErrorMessage = "사용자 정보 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsSubmitting = false);
+        }
+    }
+
+    // ---------------- Admin Promotion Confirm ----------------
+
+    private void CancelAdminPromotion()
+    {
+        _promotingMember = null;
+        _pendingEditDeptId = null;
+        _pendingEditRole = null;
+        OnPropertyChanged(nameof(IsConfirmingAdminPromotion));
+        OnPropertyChanged(nameof(PromotingMember));
+        (ConfirmAdminPromotionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private async Task ConfirmAdminPromotionAsync()
+    {
+        MemberItemViewModel? member = _promotingMember;
+        string? deptId = _pendingEditDeptId;
+        string? role = _pendingEditRole;
+        if (member is null || string.IsNullOrWhiteSpace(role)) { return; }
+
+        // 모달은 닫고, 실제 저장 진행.
+        _promotingMember = null;
+        _pendingEditDeptId = null;
+        _pendingEditRole = null;
+        OnPropertyChanged(nameof(IsConfirmingAdminPromotion));
+        OnPropertyChanged(nameof(PromotingMember));
+        (ConfirmAdminPromotionCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+
+        await PerformMemberEditAsync(member, deptId, role);
+    }
+
+    private void OnEditingMemberPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MemberItemViewModel.EditingDepartmentId)
+            || e.PropertyName == nameof(MemberItemViewModel.EditingRoleRaw))
+        {
+            (ConfirmEditMemberCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        }
+    }
+
+    private void StartRemoveMember(MemberItemViewModel? member)
+    {
+        if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
+        ErrorMessage = string.Empty;
+        _removingMember = member;
+        OnPropertyChanged(nameof(IsConfirmingRemoveMember));
+        OnPropertyChanged(nameof(RemovingMember));
+        RaiseCommandCanExecute();
+    }
+
+    private void CancelRemoveMember()
+    {
+        if (_removingMember is null) { return; }
+        _removingMember = null;
+        OnPropertyChanged(nameof(IsConfirmingRemoveMember));
+        OnPropertyChanged(nameof(RemovingMember));
+        RaiseCommandCanExecute();
+    }
+
+    private bool CanConfirmRemoveMember()
+    {
+        return !IsSubmitting && _removingMember is not null;
+    }
+
+    private async Task ConfirmRemoveMemberAsync()
+    {
+        MemberItemViewModel? member = _removingMember;
+        if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
+
+        IsSubmitting = true;
+        ErrorMessage = string.Empty;
+        // 백엔드 admin_service.delete_user: PII 스크럽 + status=DELETED 로 soft delete.
+        // 자기 자신/관리자/이미 삭제된 사용자는 백엔드가 거절하므로 비즈니스 에러를 매핑한다.
+        System.Diagnostics.Debug.WriteLine(
+            $"[admin/users] DELETE 시도 user_id={member.Id} login_id={member.Email}");
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            await _adminUserApiService.DeleteUserAsync(member.Id, cts.Token);
+            System.Diagnostics.Debug.WriteLine($"[admin/users] DELETE 성공 user_id={member.Id}");
+
+            DispatchToUi(() =>
+            {
+                Members.Remove(member);
+                _removingMember = null;
+                OnPropertyChanged(nameof(IsConfirmingRemoveMember));
+                OnPropertyChanged(nameof(RemovingMember));
+                OnPropertyChanged(nameof(IsMembersEmpty));
+                _ = RefreshDepartmentMemberCountsAsync();
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] DELETE 실패 HTTP {(int)apiEx.StatusCode} @ {apiEx.RequestPath} :: {apiEx.ResponseBody}");
+            DispatchToUi(() => ErrorMessage = MapMemberDeleteError(apiEx));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] DELETE 예외 {ex.GetType().Name}: {ex.Message}");
+            DispatchToUi(() => ErrorMessage = "사용자 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        finally
+        {
+            DispatchToUi(() => IsSubmitting = false);
+        }
+    }
+
+    /// <summary>
+    /// 사용자 삭제 전용 에러 매퍼. 백엔드 admin_service.delete_user 가 던지는
+    /// 비즈니스 에러를 사용자 친화 메시지로 분기.
+    /// 백엔드 응답 본문 예: {"error":"ADMIN_TARGET_PROTECTED","message":"...","status_code":403}
+    /// "error" 코드(UPPER_SNAKE_CASE) 를 키워드로 분기한다.
+    /// </summary>
+    private static string MapMemberDeleteError(ApiException exception)
+    {
+        string body = exception.ResponseBody ?? string.Empty;
+        bool isSelfAction = body.Contains("ADMIN_SELF_ACTION_FORBIDDEN", StringComparison.OrdinalIgnoreCase);
+        bool isAdminProtected = body.Contains("ADMIN_TARGET_PROTECTED", StringComparison.OrdinalIgnoreCase);
+        bool isAlreadyDeleted = body.Contains("already deleted", StringComparison.OrdinalIgnoreCase)
+                                || body.Contains("INVALID_STATUS_TRANSITION", StringComparison.OrdinalIgnoreCase);
+
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => "사용자 삭제 권한이 필요합니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden when isSelfAction
+                => "본인 계정은 삭제할 수 없습니다.",
+            System.Net.HttpStatusCode.Forbidden when isAdminProtected
+                => "다른 관리자 계정은 삭제할 수 없습니다.",
+            System.Net.HttpStatusCode.Forbidden
+                => "이 사용자를 삭제할 권한이 없습니다.",
+            System.Net.HttpStatusCode.NotFound
+                => "해당 사용자를 찾을 수 없습니다(이미 삭제되었을 수 있습니다).",
+            System.Net.HttpStatusCode.Conflict when isAlreadyDeleted
+                => "이미 삭제된 사용자입니다.",
+            System.Net.HttpStatusCode.Conflict
+                => "현재 상태에서는 사용자를 삭제할 수 없습니다.",
+            (System.Net.HttpStatusCode)422 when isAlreadyDeleted
+                => "이미 삭제된 사용자입니다.",
+            (System.Net.HttpStatusCode)422
+                => "요청 형식이 올바르지 않습니다.",
+            _ => "사용자 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        };
+    }
+
+    private static string MapMemberMutationError(string action, ApiException exception)
+    {
+        return exception.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => $"{action} 권한이 필요합니다. 다시 로그인해 주세요.",
+            System.Net.HttpStatusCode.Forbidden    => $"{action} 권한이 없습니다.",
+            System.Net.HttpStatusCode.NotFound     => "해당 사용자를 찾을 수 없습니다(이미 처리되었을 수 있습니다).",
+            System.Net.HttpStatusCode.Conflict     => $"{action}을(를) 처리할 수 없는 상태입니다.",
+            (System.Net.HttpStatusCode)422         => "요청 형식이 올바르지 않습니다.",
+            _                                       => $"{action}에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        };
     }
 
     // ---------------- Helpers ----------------
@@ -810,6 +1157,8 @@ public sealed class MemberManagementViewModel : ViewModelBase
         (StartDeleteDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (ConfirmDeleteDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (ConfirmRenameDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (ConfirmEditMemberCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (ConfirmRemoveMemberCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private static string MapDepartmentLoadError(ApiException exception)
@@ -945,10 +1294,18 @@ public sealed class DepartmentNodeViewModel : ObservableObject
 
 // ====================================================================
 // 우측 멤버 테이블 한 행.
-// UserMeDataDto 응답을 표시 친화 형태로 가공.
+// UserMeDataDto 응답을 표시 친화 형태로 가공하며, 인라인 편집을 위해 ObservableObject 를 상속.
 // ====================================================================
-public sealed class MemberItemViewModel
+public sealed class MemberItemViewModel : ObservableObject
 {
+    private string _departmentId;
+    private string _departmentName;
+    private string _roleRaw;
+    private string _roleLabel;
+    private bool _isEditing;
+    private string _editingDepartmentId;
+    private string _editingRoleRaw = "ENGINEER";
+
     public MemberItemViewModel(UserMeDataDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
@@ -956,17 +1313,13 @@ public sealed class MemberItemViewModel
         Id = dto.Id ?? string.Empty;
         Name = string.IsNullOrWhiteSpace(dto.Name) ? "—" : dto.Name;
         Email = string.IsNullOrWhiteSpace(dto.LoginId) ? "—" : dto.LoginId;
-        DepartmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
-        DepartmentId = dto.Department?.Id ?? string.Empty;
+        _departmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
+        _departmentId = dto.Department?.Id ?? string.Empty;
+        _editingDepartmentId = _departmentId;
 
-        RoleRaw = (dto.Role ?? string.Empty).ToUpperInvariant();
-        RoleLabel = RoleRaw switch
-        {
-            "ADMIN"    => "관리자",
-            "ENGINEER" => "엔지니어",
-            ""         => "—",
-            _           => dto.Role!
-        };
+        _roleRaw = (dto.Role ?? string.Empty).ToUpperInvariant();
+        _editingRoleRaw = string.IsNullOrWhiteSpace(_roleRaw) ? "ENGINEER" : _roleRaw;
+        _roleLabel = MapRoleLabel(_roleRaw, dto.Role);
 
         StatusRaw = (dto.Status ?? string.Empty).ToUpperInvariant();
         StatusLabel = StatusRaw switch
@@ -986,14 +1339,84 @@ public sealed class MemberItemViewModel
     public string Id { get; }
     public string Name { get; }
     public string Email { get; }
-    public string DepartmentId { get; }
-    public string DepartmentName { get; }
-    public string RoleRaw { get; }
-    public string RoleLabel { get; }
     public string StatusRaw { get; }
     public string StatusLabel { get; }
     public bool IsActive { get; }
     public string Initial { get; }
+
+    public string DepartmentId
+    {
+        get => _departmentId;
+        private set => SetProperty(ref _departmentId, value ?? string.Empty);
+    }
+
+    public string DepartmentName
+    {
+        get => _departmentName;
+        private set => SetProperty(ref _departmentName, value ?? string.Empty);
+    }
+
+    public string RoleRaw
+    {
+        get => _roleRaw;
+        private set => SetProperty(ref _roleRaw, value ?? string.Empty);
+    }
+
+    public string RoleLabel
+    {
+        get => _roleLabel;
+        private set => SetProperty(ref _roleLabel, value ?? string.Empty);
+    }
+
+    /// <summary>편집 모드(드롭다운 표시) 여부.</summary>
+    public bool IsEditing
+    {
+        get => _isEditing;
+        internal set => SetProperty(ref _isEditing, value);
+    }
+
+    /// <summary>편집 모드의 부서 콤보박스 작업값.</summary>
+    public string EditingDepartmentId
+    {
+        get => _editingDepartmentId;
+        set => SetProperty(ref _editingDepartmentId, value ?? string.Empty);
+    }
+
+    /// <summary>편집 모드의 권한 콤보박스 작업값(ADMIN/ENGINEER).</summary>
+    public string EditingRoleRaw
+    {
+        get => _editingRoleRaw;
+        set => SetProperty(ref _editingRoleRaw, value ?? "ENGINEER");
+    }
+
+    /// <summary>편집 진입 시 작업 필드를 현재값으로 초기화.</summary>
+    internal void BeginEdit()
+    {
+        EditingDepartmentId = DepartmentId;
+        EditingRoleRaw = string.IsNullOrWhiteSpace(RoleRaw) ? "ENGINEER" : RoleRaw;
+    }
+
+    /// <summary>API 응답으로 받은 갱신 사용자 정보를 행에 반영.</summary>
+    internal void ApplyUpdate(UserMeDataDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        DepartmentId = dto.Department?.Id ?? string.Empty;
+        DepartmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
+        string normalizedRole = (dto.Role ?? string.Empty).ToUpperInvariant();
+        RoleRaw = normalizedRole;
+        RoleLabel = MapRoleLabel(normalizedRole, dto.Role);
+    }
+
+    private static string MapRoleLabel(string normalized, string? raw)
+    {
+        return normalized switch
+        {
+            "ADMIN"    => "관리자",
+            "ENGINEER" => "엔지니어",
+            ""         => "—",
+            _           => raw ?? "—"
+        };
+    }
 }
 
 /// <summary>권한 필터 콤보 옵션.</summary>
@@ -1021,5 +1444,18 @@ public sealed class StatusFilterOption
 
     /// <summary>API 의 status 파라미터. null 이면 필터 적용 안 함.</summary>
     public string? Value { get; }
+    public string Label { get; }
+}
+
+/// <summary>행 인라인 편집의 권한 콤보 옵션. 표시는 한국어 라벨, 값은 백엔드 enum.</summary>
+public sealed class RoleEditOption
+{
+    public RoleEditOption(string value, string label)
+    {
+        Value = value;
+        Label = label;
+    }
+
+    public string Value { get; }
     public string Label { get; }
 }

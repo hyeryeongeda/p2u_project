@@ -875,34 +875,107 @@
                                                                FontSize="12"
                                                                Foreground="{StaticResource SecondaryTextBrush}"
                                                                Text="{Binding Email}" />
-                                                    <TextBlock Grid.Column="3"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="12"
-                                                               Foreground="{StaticResource PrimaryTextBrush}"
-                                                               Text="{Binding DepartmentName}" />
-                                                    <TextBlock Grid.Column="4"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="12"
-                                                               Foreground="{StaticResource PrimaryTextBrush}"
-                                                               Text="{Binding RoleLabel}" />
 
-                                                    <!-- 액션: 편집 / 제거 -->
-                                                    <StackPanel Grid.Column="5"
-                                                                Orientation="Horizontal"
-                                                                HorizontalAlignment="Right"
-                                                                VerticalAlignment="Center">
-                                                        <Button Style="{StaticResource InlineLinkButtonStyle}"
-                                                                Foreground="{StaticResource PrimaryTextBrush}"
-                                                                Command="{Binding DataContext.EditMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="편집" />
-                                                        <Button Margin="10,0,0,0"
-                                                                Style="{StaticResource InlineLinkButtonStyle}"
-                                                                Foreground="{StaticResource AccentFillDarkBrush}"
-                                                                Command="{Binding DataContext.RemoveMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}"
-                                                                Content="제거" />
-                                                    </StackPanel>
+                                                    <!-- 부서 셀: 읽기 텍스트 / 편집 콤보 토글 -->
+                                                    <Grid Grid.Column="3" Margin="0,0,8,0">
+                                                        <TextBlock VerticalAlignment="Center"
+                                                                   FontSize="12"
+                                                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                                                   Text="{Binding DepartmentName}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <ComboBox VerticalAlignment="Center"
+                                                                  Padding="6,4"
+                                                                  FontSize="12"
+                                                                  ItemsSource="{Binding DataContext.DepartmentEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  SelectedValuePath="Id"
+                                                                  DisplayMemberPath="Name"
+                                                                  SelectedValue="{Binding EditingDepartmentId, Mode=TwoWay}"
+                                                                  Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    </Grid>
+
+                                                    <!-- 권한 셀: 읽기 텍스트 / 편집 콤보 토글 -->
+                                                    <Grid Grid.Column="4" Margin="0,0,8,0">
+                                                        <TextBlock VerticalAlignment="Center"
+                                                                   FontSize="12"
+                                                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                                                   Text="{Binding RoleLabel}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <ComboBox VerticalAlignment="Center"
+                                                                  Padding="6,4"
+                                                                  FontSize="12"
+                                                                  ItemsSource="{Binding DataContext.RoleEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  SelectedValuePath="Value"
+                                                                  DisplayMemberPath="Label"
+                                                                  SelectedValue="{Binding EditingRoleRaw, Mode=TwoWay}"
+                                                                  Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                    </Grid>
+
+                                                    <!-- 액션: 편집/제거 ↔ 저장/취소 -->
+                                                    <Grid Grid.Column="5">
+                                                        <!-- 평소: 편집 / 제거 -->
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    HorizontalAlignment="Right"
+                                                                    VerticalAlignment="Center">
+                                                            <StackPanel.Style>
+                                                                <Style TargetType="StackPanel">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </StackPanel.Style>
+                                                            <Button Style="{StaticResource InlineLinkButtonStyle}"
+                                                                    Foreground="{StaticResource PrimaryTextBrush}"
+                                                                    Command="{Binding DataContext.StartEditMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Content="편집" />
+                                                            <Button Margin="10,0,0,0"
+                                                                    Style="{StaticResource InlineLinkButtonStyle}"
+                                                                    Foreground="{StaticResource AccentFillDarkBrush}"
+                                                                    Command="{Binding DataContext.StartRemoveMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Content="제거" />
+                                                        </StackPanel>
+
+                                                        <!-- 편집 모드: 저장 / 취소 -->
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    HorizontalAlignment="Right"
+                                                                    VerticalAlignment="Center"
+                                                                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                            <Button Style="{StaticResource InlineLinkButtonStyle}"
+                                                                    Foreground="{StaticResource BrandPrimaryBrush}"
+                                                                    FontWeight="SemiBold"
+                                                                    Command="{Binding DataContext.ConfirmEditMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    Content="저장" />
+                                                            <Button Margin="10,0,0,0"
+                                                                    Style="{StaticResource InlineLinkButtonStyle}"
+                                                                    Foreground="{StaticResource SecondaryTextBrush}"
+                                                                    Command="{Binding DataContext.CancelEditMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    Content="취소" />
+                                                        </StackPanel>
+                                                    </Grid>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -921,6 +994,124 @@
                     </Border>
                 </Grid>
             </Grid>
+        </Grid>
+
+        <!-- ============== 관리자 권한 부여 확인 모달 ==============
+             IsConfirmingAdminPromotion=true 일 때 노출. 사용자 제거 모달과 같은 레이아웃 패턴. -->
+        <Grid Grid.Row="0" Grid.RowSpan="2"
+              Background="#80000000"
+              Visibility="{Binding IsConfirmingAdminPromotion, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Width="420"
+                    Background="{StaticResource WhiteBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="24,22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.18" Color="Black" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock FontSize="16"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="관리자 권한 부여" />
+                    <TextBlock Margin="0,10,0,0"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{StaticResource PrimaryTextBrush}">
+                        <Run Text="'" /><Run Text="{Binding PromotingMember.Name, Mode=OneWay, FallbackValue=''}" /><Run Text="' 사용자에게 관리자 권한을 부여합니다." />
+                    </TextBlock>
+                    <TextBlock Margin="0,4,0,0"
+                               FontSize="12"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               Text="관리자는 다른 사용자/부서를 관리할 수 있습니다. 계속하시겠어요?" />
+
+                    <Grid Margin="0,20,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Style="{StaticResource OutlineSecondaryButtonStyle}"
+                                Padding="0,10"
+                                Foreground="{StaticResource SecondaryTextBrush}"
+                                Command="{Binding CancelAdminPromotionCommand}"
+                                Content="취소" />
+                        <Button Grid.Column="2"
+                                Style="{StaticResource NewDepartmentButtonStyle}"
+                                Padding="0,10"
+                                Command="{Binding ConfirmAdminPromotionCommand}"
+                                Content="확인" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ============== 사용자 제거 확인 모달 오버레이 ==============
+             IsConfirmingRemoveMember=true 일 때 헤더 + 본문 위에 반투명 배경 + 중앙 카드 노출.
+             루트 Grid 의 두 행을 모두 덮기 위해 Grid.RowSpan 사용. -->
+        <Grid Grid.Row="0" Grid.RowSpan="2"
+              Background="#80000000"
+              Visibility="{Binding IsConfirmingRemoveMember, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Width="420"
+                    Background="{StaticResource WhiteBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="24,22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.18" Color="Black" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock FontSize="16"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="사용자 제거" />
+                    <TextBlock Margin="0,10,0,0"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Foreground="{StaticResource PrimaryTextBrush}">
+                        <Run Text="'" /><Run Text="{Binding RemovingMember.Name, Mode=OneWay, FallbackValue=''}" /><Run Text="' 사용자의 정보가 삭제됩니다." />
+                    </TextBlock>
+                    <TextBlock Margin="0,4,0,0"
+                               FontSize="12"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               Text="이 작업은 되돌릴 수 없습니다. 계속 진행하시겠어요?" />
+
+                    <!-- 삭제 실패 시 모달 내부에서 즉시 확인 가능하도록 에러 노출 -->
+                    <TextBlock Margin="0,12,0,0"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{StaticResource AccentFillDarkBrush}"
+                               Text="{Binding ErrorMessage}"
+                               Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                    <Grid Margin="0,20,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Style="{StaticResource OutlineSecondaryButtonStyle}"
+                                Padding="0,10"
+                                Foreground="{StaticResource SecondaryTextBrush}"
+                                Command="{Binding CancelRemoveMemberCommand}"
+                                Content="취소" />
+                        <Button Grid.Column="2"
+                                Style="{StaticResource NewDepartmentButtonStyle}"
+                                Background="{StaticResource AccentFillDarkBrush}"
+                                Padding="0,10"
+                                Command="{Binding ConfirmRemoveMemberCommand}"
+                                Content="확인" />
+                    </Grid>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
