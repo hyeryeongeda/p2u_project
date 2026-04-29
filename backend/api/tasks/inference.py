@@ -4,6 +4,7 @@
 FastAPI 라우터는 `enqueue_analysis`에서 이 task를 dispatch만 하고 즉시 응답.
 """
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,8 +46,15 @@ def run_analysis(drawing_id: str) -> None:
         try:
             set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE)
 
-            # TODO: ML 모델 도입 후 run_detection 내부 또는 콜백으로
-            # PROGRESS_ML_INFERENCE ~ PROGRESS_ML_DONE 사이를 세분 갱신
+            # USE_DUMMY_INFERENCE=True 일 때만 진행률 시뮬레이션. 진짜 ML 붙으면
+            # run_detection 내부에서 progress_cb 등으로 10~80 구간을 직접 갱신.
+            if settings.USE_DUMMY_INFERENCE:
+                steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE  # 70
+                for step in range(1, steps + 1):
+                    time.sleep(settings.DUMMY_INFERENCE_SLEEP)
+                    pct = PROGRESS_ML_INFERENCE + step
+                    set_progress_sync(drawing_uuid, pct)
+
             inf = run_detection(
                 Path(drawing.source_file),
                 confidence_threshold=settings.ML_CONFIDENCE_THRESHOLD,
