@@ -197,7 +197,7 @@ internal static class DrawingApiResultMapper
             return false;
         }
 
-        if (HasNonNullProperty(root, "schemaVersion", "metadata", "texts", "warnings"))
+        if (HasNonNullProperty(root, "schemaVersion", "schema_version", "metadata", "texts"))
         {
             return true;
         }

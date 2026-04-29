@@ -26,9 +26,9 @@ internal static class MockAnalysisSceneLoader
 
         using JsonDocument document = JsonDocument.Parse(json);
 
-        AnalysisResult result = LooksLikeDrawingResult(document.RootElement)
-            ? LoadDrawingResult(drawingId, sceneFileName, document.RootElement, json)
-            : LoadSceneOnlyResult(drawingId, json);
+        AnalysisResult result = DiagramSceneMapper.LooksLikeDiagramScene(document.RootElement)
+            ? LoadSceneOnlyResult(drawingId, document.RootElement)
+            : LoadDrawingResult(drawingId, sceneFileName, document.RootElement, json);
 
         return AppendMockSource(result, sceneFileName);
     }
@@ -46,12 +46,10 @@ internal static class MockAnalysisSceneLoader
         return DrawingApiResultMapper.ToAnalysisResult(drawingId, json);
     }
 
-    private static AnalysisResult LoadSceneOnlyResult(string drawingId, string json)
+    private static AnalysisResult LoadSceneOnlyResult(string drawingId, JsonElement root)
     {
-        DiagramSceneDto dto = JsonSerializer.Deserialize<DiagramSceneDto>(json, ApiClient.JsonOptions)
-            ?? throw new InvalidOperationException("Failed to deserialize the mock JSON as DiagramSceneDto.");
-
-        DiagramScene scene = DiagramSceneMapper.MapLegacy(dto);
+        DiagramScene scene = DiagramSceneMapper.TryMapLegacy(root)
+            ?? throw new InvalidOperationException("Failed to map the mock JSON through the scene-only adapter.");
 
         IReadOnlyList<AnalysisElement> symbols = scene.Nodes
             .Where(IsSymbolNode)
@@ -258,44 +256,6 @@ internal static class MockAnalysisSceneLoader
 
         return string.Equals(fileName, selection, StringComparison.OrdinalIgnoreCase)
             || string.Equals(baseName, selection, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool LooksLikeDrawingResult(JsonElement root)
-    {
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        return HasAnyProperty(
-            root,
-            "schemaVersion",
-            "metadata",
-            "summary",
-            "confidence",
-            "symbols",
-            "edges",
-            "texts",
-            "data",
-            "result",
-            "drawing",
-            "connections",
-            "warnings");
-    }
-
-    private static bool HasAnyProperty(JsonElement element, params string[] propertyNames)
-    {
-        HashSet<string> names = propertyNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (JsonProperty property in element.EnumerateObject())
-        {
-            if (names.Contains(property.Name))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string? FirstNotEmpty(params string?[] values)
