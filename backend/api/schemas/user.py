@@ -76,6 +76,12 @@ class RejectRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+# ---------- DELETE /admin/users ----------
+class AdminUserDeleteRequest(BaseModel):
+    """admin 이 특정 사용자를 삭제. 대상 user_id 를 body 로 전달."""
+    user_id: uuid.UUID
+
+
 # ---------- PATCH /admin/users/{id} ----------
 class AdminUserUpdateRequest(BaseModel):
     """admin 이 사용자 정보를 수정 (이름/부서/역할).
