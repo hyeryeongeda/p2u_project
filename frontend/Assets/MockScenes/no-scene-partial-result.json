@@ -1,0 +1,14 @@
+{
+  "summary": "Legacy payload without scene metadata.",
+  "confidence": 0.82,
+  "objects": [
+    "P-101 (pump)",
+    "XV-201 (valve)"
+  ],
+  "pipeConnections": [
+    "P-101 -> XV-201"
+  ],
+  "warnings": [
+    "Scene metadata was not included in the legacy payload."
+  ]
+}

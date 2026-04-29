@@ -30,12 +30,6 @@ internal static class MockAnalysisSceneLoader
             ? LoadDrawingResult(drawingId, sceneFileName, document.RootElement, json)
             : LoadSceneOnlyResult(drawingId, json);
 
-        if (result.DiagramScene is null)
-        {
-            throw new InvalidOperationException(
-                $"Mock scene '{sceneFileName}' did not produce a DiagramScene. The result screen requires a scene graph.");
-        }
-
         return AppendMockSource(result, sceneFileName);
     }
 

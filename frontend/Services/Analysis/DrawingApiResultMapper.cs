@@ -12,6 +12,8 @@ namespace frontend.Services.Analysis;
 
 internal static class DrawingApiResultMapper
 {
+    private const string ParseWarningDiagnostic = "diagnostic:parse-warning";
+
     public static string GetDrawingId(DrawingUploadResponseDto response)
     {
         string? drawingId = FirstNotEmpty(
@@ -195,7 +197,12 @@ internal static class DrawingApiResultMapper
             return false;
         }
 
-        if (HasNonNullProperty(root, "schemaVersion", "metadata", "texts", "connections", "warnings"))
+        if (HasNonNullProperty(root, "schemaVersion", "metadata", "texts", "warnings"))
+        {
+            return true;
+        }
+
+        if (LooksLikeAnalysisConnectionArray(FindElement(root, "connections")))
         {
             return true;
         }
@@ -213,7 +220,13 @@ internal static class DrawingApiResultMapper
             ReadElements(payload, "symbols", "detectedSymbols", "detected_symbols"));
 
         IReadOnlyList<AnalysisElement> pipes = FirstElementList(
-            ReadElements(payload, "pipes", "lines", "connections", "edges"));
+            ReadElements(payload, "pipes", "lines", "edges"));
+
+        IReadOnlyList<AnalysisConnection> legacyConnections = ReadConnections(
+            payload,
+            "connections",
+            "pipeConnections",
+            "pipe_connections");
 
         IReadOnlyList<AnalysisElement> equipment = FirstElementList(
             ReadElements(payload, "equipment", "equipments", "devices", "nodes"));
@@ -227,17 +240,22 @@ internal static class DrawingApiResultMapper
             ?? BuildFallbackSummary(symbols, pipes, equipment);
 
         IReadOnlyList<string> extractedObjects = FirstStringList(
-            ReadStrings(payload, "extractedObjects", "extracted_objects", "objects"),
+            ReadScalarStrings(payload, "extractedObjects", "extracted_objects", "objects"),
             ToDisplayStrings(symbols.Concat(equipment)));
 
         IReadOnlyList<string> connections = FirstStringList(
-            ReadStrings(payload, "connections", "pipeConnections", "pipe_connections"),
+            ReadScalarStrings(payload, "connections", "pipeConnections", "pipe_connections"),
+            BuildConnectionDisplayStrings(legacyConnections),
             ToDisplayStrings(pipes));
+
+        AnalysisDocument? legacyDocument = legacyConnections.Count > 0
+            ? BuildLegacyDocument(legacyConnections)
+            : null;
 
         return new AnalysisResult
         {
             DrawingId = drawingId,
-            Document = null,
+            Document = legacyDocument,
             Summary = summary,
             DiagramScene = diagramScene,
             Symbols = symbols,
@@ -248,7 +266,7 @@ internal static class DrawingApiResultMapper
             ExtractedObjects = extractedObjects,
             Connections = connections,
             GeneratedDrawingSummary = summary,
-            ReflectedElements = BuildLegacyReflectedElements(symbols, pipes, equipment, issues, confidence),
+            ReflectedElements = BuildLegacyReflectedElements(symbols, pipes, equipment, issues, confidence, legacyConnections),
             VisualizationHint = diagramScene is null
                 ? "Legacy payload loaded. No target-schema scene adapter was available."
                 : "Legacy scene graph loaded through the compatibility adapter."
@@ -458,7 +476,7 @@ internal static class DrawingApiResultMapper
         if (document.Connections.Count > 0)
         {
             return document.Connections
-                .Select(connection => $"{connection.FromNode} -> {connection.ToNode}")
+                .Select(connection => $"{FirstNotEmpty(connection.FromNode, "?")} -> {FirstNotEmpty(connection.ToNode, "?")}")
                 .ToArray();
         }
 
@@ -477,7 +495,7 @@ internal static class DrawingApiResultMapper
 
     private static IReadOnlyList<string> BuildReflectedElements(AnalysisDocument document)
     {
-        return
+        List<string> values =
         [
             $"schemaVersion: {document.SchemaVersion}",
             $"symbols: {document.Symbols.Count}",
@@ -486,6 +504,13 @@ internal static class DrawingApiResultMapper
             $"connections: {document.Connections.Count}",
             $"warnings: {document.Warnings.Count}"
         ];
+
+        if (document.Connections.Any(connection => connection.HasParsingIssue))
+        {
+            values.Add(ParseWarningDiagnostic);
+        }
+
+        return values;
     }
 
     private static string BuildSummary(string drawingId, AnalysisDocument document)
@@ -656,7 +681,7 @@ internal static class DrawingApiResultMapper
         return values;
     }
 
-    private static IReadOnlyList<string> ReadStrings(JsonElement? payload, params string[] names)
+    private static IReadOnlyList<string> ReadScalarStrings(JsonElement? payload, params string[] names)
     {
         JsonElement? element = FindElement(payload, names);
 
@@ -666,10 +691,53 @@ internal static class DrawingApiResultMapper
         }
 
         return element.Value.EnumerateArray()
+            .Where(item => item.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
             .Select(item => ToDisplayValue(item))
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value!)
             .ToArray();
+    }
+
+    private static IReadOnlyList<AnalysisConnection> ReadConnections(JsonElement? payload, params string[] names)
+    {
+        JsonElement? element = FindElement(payload, names);
+        if (element is null || element.Value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<AnalysisConnection>();
+        }
+
+        List<AnalysisConnection> values = [];
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            string fromNode = FirstNotEmpty(
+                FindString(item, "from_node", "fromNode", "source", "source_id", "sourceId", "from", "start", "start_node", "startNode"),
+                FindString(item, "a")) ?? string.Empty;
+
+            string toNode = FirstNotEmpty(
+                FindString(item, "to_node", "toNode", "target", "target_id", "targetId", "to", "end", "end_node", "endNode"),
+                FindString(item, "b")) ?? string.Empty;
+
+            values.Add(new AnalysisConnection
+            {
+                Id = FindString(item, "id") ?? string.Empty,
+                FromNode = fromNode,
+                ToNode = toNode,
+                Via = FirstNotEmpty(
+                    FindString(item, "relation", "connection_type", "pipe_type", "type", "label"),
+                    "connection") ?? "connection",
+                Confidence = BuildLooseConfidence(item),
+                Note = BuildConnectionNote(item),
+                HasParsingIssue = string.IsNullOrWhiteSpace(fromNode) && string.IsNullOrWhiteSpace(toNode)
+            });
+        }
+
+        return values;
     }
 
     private static IReadOnlyList<DrawingSummaryDto> ReadDrawingSummaries(JsonElement? payload, params string[] names)
@@ -906,24 +974,38 @@ internal static class DrawingApiResultMapper
             .ToArray();
     }
 
+    private static IReadOnlyList<string> BuildConnectionDisplayStrings(IEnumerable<AnalysisConnection> values)
+    {
+        return values
+            .Select(connection => $"{FirstNotEmpty(connection.FromNode, "?")} -> {FirstNotEmpty(connection.ToNode, "?")}")
+            .ToArray();
+    }
+
     private static IReadOnlyList<string> BuildLegacyReflectedElements(
         IReadOnlyList<AnalysisElement> symbols,
         IReadOnlyList<AnalysisElement> pipes,
         IReadOnlyList<AnalysisElement> equipment,
         IReadOnlyList<ReviewIssue> issues,
-        double? confidence)
+        double? confidence,
+        IReadOnlyList<AnalysisConnection> connections)
     {
         List<string> values =
         [
             $"symbols: {symbols.Count}",
             $"pipes: {pipes.Count}",
             $"equipment: {equipment.Count}",
-            $"issues: {issues.Count}"
+            $"issues: {issues.Count}",
+            $"connections: {connections.Count}"
         ];
 
         if (confidence.HasValue)
         {
             values.Add($"confidence: {confidence.Value.ToString("P0", CultureInfo.InvariantCulture)}");
+        }
+
+        if (connections.Any(connection => connection.HasParsingIssue))
+        {
+            values.Add(ParseWarningDiagnostic);
         }
 
         return values;
@@ -1018,6 +1100,55 @@ internal static class DrawingApiResultMapper
         return false;
     }
 
+    private static bool LooksLikeAnalysisConnectionArray(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        foreach (JsonElement item in element.Value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (HasNonNullProperty(
+                item,
+                "from_node",
+                "to_node",
+                "fromNode",
+                "toNode",
+                "source",
+                "target",
+                "source_id",
+                "target_id",
+                "sourceId",
+                "targetId",
+                "from",
+                "to",
+                "start",
+                "end",
+                "start_node",
+                "end_node",
+                "startNode",
+                "endNode",
+                "relation",
+                "connection_type",
+                "pipe_type",
+                "via",
+                "conf",
+                "confidence",
+                "score"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsDocumentLikeSymbol(DrawingAnalysisSymbolDto symbol)
     {
         return symbol.Bbox is not null
@@ -1061,5 +1192,67 @@ internal static class DrawingApiResultMapper
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static AnalysisDocument BuildLegacyDocument(IReadOnlyList<AnalysisConnection> connections)
+    {
+        return new AnalysisDocument
+        {
+            Connections = connections
+        };
+    }
+
+    private static AnalysisConfidence? BuildLooseConfidence(JsonElement item)
+    {
+        JsonElement? conf = FindElement(item, "conf");
+        if (conf is { ValueKind: JsonValueKind.Object })
+        {
+            DrawingAnalysisConfidenceDto? dto = JsonSerializer.Deserialize<DrawingAnalysisConfidenceDto>(
+                conf.Value.GetRawText(),
+                ApiClient.JsonOptions);
+
+            if (dto is not null)
+            {
+                return new AnalysisConfidence
+                {
+                    Detect = dto.Detect,
+                    Classification = dto.Classification,
+                    Match = dto.Match,
+                    Geometry = dto.Geometry
+                };
+            }
+        }
+
+        double? value = FindDouble(item, "conf", "confidence", "score");
+        return value.HasValue
+            ? new AnalysisConfidence { Detect = value.Value }
+            : null;
+    }
+
+    private static string BuildConnectionNote(JsonElement item)
+    {
+        string?[] values =
+        [
+            FindString(item, "warning"),
+            JoinArrayValues(FindElement(item, "warnings")),
+            FindString(item, "issue"),
+            JoinArrayValues(FindElement(item, "issues"))
+        ];
+
+        return string.Join("; ", values.Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    private static string JoinArrayValues(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array })
+        {
+            return string.Empty;
+        }
+
+        return string.Join(
+            ", ",
+            element.Value.EnumerateArray()
+                .Select(item => ToDisplayValue(item))
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
     }
 }

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
+using frontend.Models.Diagram;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
@@ -140,6 +141,50 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasDiagramRenderer => DiagramRenderer is not null;
 
+    public bool HasScenePayload => Session.AnalysisResult?.DiagramScene is not null;
+
+    public bool HasDiagramContent => HasDisplayableDiagramScene(Session.AnalysisResult?.DiagramScene);
+
+    public bool HasOverallEmptyResult => Session.AnalysisResult is not null
+        && !HasDiagramContent
+        && !HasRecognizedObjects
+        && !HasRecognizedConnections;
+
+    public bool HasParseFailureNotice => HasRecoverableParseWarning(Session.AnalysisResult)
+        || RecognizedConnections.Any(item => item.HasParsingIssue);
+
+    public bool HasNoSceneNotice => Session.AnalysisResult is not null
+        && !HasOverallEmptyResult
+        && !HasScenePayload;
+
+    public bool HasEndpointResolutionNotice => RecognizedConnections.Any(item => item.HasEndpointFallback);
+
+    public bool HasPartialResultNotice => Session.AnalysisResult is not null
+        && !HasOverallEmptyResult
+        && (HasParseFailureNotice || HasNoSceneNotice || HasEndpointResolutionNotice);
+
+    public string EmptyResultMessage => "분석은 완료되었지만 표시할 인식 객체나 연결 관계가 없습니다.";
+
+    public string PartialResultMessage => "일부 분석 결과만 표시됩니다. 누락된 항목이 있을 수 있습니다.";
+
+    public string ParseFailureMessage => "결과 데이터 일부를 해석하지 못했습니다. 원본 응답 구조 확인이 필요합니다.";
+
+    public string NoSceneMessage => "도면 시각화 정보가 없어 목록 중심으로 결과를 표시합니다.";
+
+    public string EndpointResolutionMessage => "일부 연결 관계의 시작점 또는 도착점을 확인하지 못했습니다.";
+
+    public string DiagramEmptyStateTitle => HasOverallEmptyResult
+        ? "표시할 분석 결과가 없습니다."
+        : HasScenePayload
+            ? "도면 시각화 결과가 비어 있습니다."
+            : "도면 시각화 정보가 없습니다.";
+
+    public string DiagramEmptyStateDescription => HasOverallEmptyResult
+        ? "분석은 완료되었지만 표시할 인식 객체나 연결 관계가 없습니다."
+        : HasScenePayload
+            ? "scene 데이터가 비어 있어 목록과 상세 패널 중심으로 결과를 표시합니다."
+            : "scene 정보가 없어 목록과 상세 패널 중심으로 결과를 표시합니다.";
+
     public string DiagramHeadline => string.IsNullOrWhiteSpace(DrawingTitle)
         ? "공정 모니터링"
         : $"{DrawingTitle} 공정 모니터링";
@@ -267,6 +312,7 @@ public class ResultReviewViewModel : ViewModelBase
         Session.ErrorMessage = string.Empty;
 
         RaiseResultMetadataChanged();
+        RaiseResultStateChanged();
         RaiseSaveStateChanged();
     }
 
@@ -359,6 +405,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasReviewIssues));
         OnPropertyChanged(nameof(ReviewIssueCountLabel));
         OnPropertyChanged(nameof(OverallConfidenceLabel));
+        RaiseResultStateChanged();
     }
 
     private void RaiseSaveStateChanged()
@@ -380,7 +427,8 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void RefreshDiagramRenderer()
     {
-        if (Session.AnalysisResult?.DiagramScene is { } scene)
+        if (Session.AnalysisResult?.DiagramScene is { } scene
+            && HasDisplayableDiagramScene(scene))
         {
             RenderDiagnosticsLogger.LogRendererBinding("ResultReviewViewModel", scene);
             DiagramRenderer = new DiagramRendererViewModel(scene);
@@ -391,6 +439,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(HasDiagramRenderer));
+        RaiseResultStateChanged();
     }
 
     private void RefreshResultCollections()
@@ -436,6 +485,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasRecognizedConnections));
         OnPropertyChanged(nameof(RecognizedObjectCountLabel));
         OnPropertyChanged(nameof(RecognizedConnectionCountLabel));
+        RaiseResultStateChanged();
     }
 
     private static IReadOnlyList<ResultObjectListItem> BuildRecognizedObjectItems(
@@ -657,6 +707,11 @@ public class ResultReviewViewModel : ViewModelBase
             details.Add($"{matchedEdge.Polyline.Count.ToString(CultureInfo.InvariantCulture)} point(s)");
         }
 
+        if (!string.IsNullOrWhiteSpace(connection.Note))
+        {
+            details.Add(connection.Note);
+        }
+
         return BuildConnectionItem(
             id: FirstNotEmpty(connection.Id, matchedEdge?.Id) ?? string.Empty,
             sourceId: sourceId,
@@ -666,7 +721,8 @@ public class ResultReviewViewModel : ViewModelBase
             confidence: confidence,
             detail: details.Count > 0 ? string.Join(", ", details) : "-",
             rawLabel: $"{DisplayText(sourceId, "알 수 없는 객체")} -> {DisplayText(targetId, "알 수 없는 객체")}",
-            objectLookup: objectLookup);
+            objectLookup: objectLookup,
+            hasParsingIssue: connection.HasParsingIssue);
     }
 
     private static ResultConnectionListItem MapDocumentEdge(
@@ -687,7 +743,8 @@ public class ResultReviewViewModel : ViewModelBase
                 ? $"{edge.Polyline.Count.ToString(CultureInfo.InvariantCulture)} point(s)"
                 : "-",
             rawLabel: $"{DisplayText(sourceId, "알 수 없는 객체")} -> {DisplayText(targetId, "알 수 없는 객체")}",
-            objectLookup: objectLookup);
+            objectLookup: objectLookup,
+            hasParsingIssue: false);
     }
 
     private static ResultConnectionListItem MapPipeElement(
@@ -705,7 +762,8 @@ public class ResultReviewViewModel : ViewModelBase
             confidence: pipe.Confidence,
             detail: DisplayText(pipe.Position, "-"),
             rawLabel: DisplayText(pipe.Name, "연결 관계"),
-            objectLookup: objectLookup);
+            objectLookup: objectLookup,
+            hasParsingIssue: false);
     }
 
     private static ResultConnectionListItem MapRawConnection(
@@ -724,7 +782,8 @@ public class ResultReviewViewModel : ViewModelBase
             confidence: null,
             detail: "-",
             rawLabel: rawConnection,
-            objectLookup: objectLookup);
+            objectLookup: objectLookup,
+            hasParsingIssue: false);
     }
 
     private static ResultConnectionListItem BuildConnectionItem(
@@ -736,7 +795,8 @@ public class ResultReviewViewModel : ViewModelBase
         double? confidence,
         string detail,
         string rawLabel,
-        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup)
+        IReadOnlyDictionary<string, ResultObjectListItem> objectLookup,
+        bool hasParsingIssue)
     {
         string normalizedSourceId = NormalizeText(sourceId) ?? string.Empty;
         string normalizedTargetId = NormalizeText(targetId) ?? string.Empty;
@@ -774,7 +834,8 @@ public class ResultReviewViewModel : ViewModelBase
             Detail = DisplayText(detail, "-"),
             DisplayPath = displayPath,
             HasEndpointFallback = !isSourceResolved || !isTargetResolved,
-            ReferenceStatusLabel = referenceStatusLabel
+            ReferenceStatusLabel = referenceStatusLabel,
+            HasParsingIssue = hasParsingIssue
         };
     }
 
@@ -919,6 +980,44 @@ public class ResultReviewViewModel : ViewModelBase
         return value;
     }
 
+    private void RaiseResultStateChanged()
+    {
+        OnPropertyChanged(nameof(HasScenePayload));
+        OnPropertyChanged(nameof(HasDiagramContent));
+        OnPropertyChanged(nameof(HasOverallEmptyResult));
+        OnPropertyChanged(nameof(HasParseFailureNotice));
+        OnPropertyChanged(nameof(HasNoSceneNotice));
+        OnPropertyChanged(nameof(HasEndpointResolutionNotice));
+        OnPropertyChanged(nameof(HasPartialResultNotice));
+        OnPropertyChanged(nameof(EmptyResultMessage));
+        OnPropertyChanged(nameof(PartialResultMessage));
+        OnPropertyChanged(nameof(ParseFailureMessage));
+        OnPropertyChanged(nameof(NoSceneMessage));
+        OnPropertyChanged(nameof(EndpointResolutionMessage));
+        OnPropertyChanged(nameof(DiagramEmptyStateTitle));
+        OnPropertyChanged(nameof(DiagramEmptyStateDescription));
+    }
+
+    private static bool HasRecoverableParseWarning(AnalysisResult? result)
+    {
+        if (result is null)
+        {
+            return false;
+        }
+
+        return result.ReflectedElements.Any(value =>
+            value.Contains("diagnostic:parse-warning", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool HasDisplayableDiagramScene(DiagramScene? scene)
+    {
+        return scene is not null
+            && (scene.Nodes.Count > 0
+                || scene.Edges.Count > 0
+                || scene.Panels.Count > 0
+                || scene.Annotations.Count > 0);
+    }
+
     public sealed class ResultObjectListItem
     {
         public string SelectionKey { get; init; } = string.Empty;
@@ -975,6 +1074,8 @@ public class ResultReviewViewModel : ViewModelBase
         public string DisplayPath { get; init; } = string.Empty;
 
         public bool HasEndpointFallback { get; init; }
+
+        public bool HasParsingIssue { get; init; }
 
         public string ReferenceStatusLabel { get; init; } = "객체 참조 정보 없음";
     }
