@@ -13,7 +13,6 @@ using frontend.Models.Diagram;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
-using frontend.Services.PidGeneration;
 using frontend.Services.Storage;
 using frontend.State;
 using frontend.ViewModels.Diagram;
@@ -29,11 +28,9 @@ public class ResultReviewViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
-    private readonly IPidGenerationService _pidGenerationService;
     private readonly AsyncRelayCommand _saveCommand;
     private readonly AsyncRelayCommand _requestPidGenerationCommand;
     private DiagramRendererViewModel? _diagramRenderer;
-    private bool _isPidGenerationRequesting;
     private bool _hasPidGenerationSucceeded;
     private string _pidGenerationStatusMessage = string.Empty;
     private string _pidGenerationErrorMessage = string.Empty;
@@ -48,13 +45,11 @@ public class ResultReviewViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
-        IResultStorageService resultStorageService,
-        IPidGenerationService pidGenerationService)
+        IResultStorageService resultStorageService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _resultStorageService = resultStorageService ?? throw new ArgumentNullException(nameof(resultStorageService));
-        _pidGenerationService = pidGenerationService ?? throw new ArgumentNullException(nameof(pidGenerationService));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
@@ -210,25 +205,11 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
 
-    public bool CanRequestPidGeneration => !IsPidGenerationRequesting
-        && !HasPidGenerationSucceeded
+    public bool CanRequestPidGeneration => !HasPidGenerationSucceeded
         && Session.AnalysisResult is not null
-        && !string.IsNullOrWhiteSpace(CurrentDrawingId)
-        && HasDiagramContent
-        && !HasOverallEmptyResult
-        && !HasPartialResultNotice;
+        && HasDiagramContent;
 
-    public bool IsPidGenerationRequesting
-    {
-        get => _isPidGenerationRequesting;
-        private set
-        {
-            if (SetProperty(ref _isPidGenerationRequesting, value))
-            {
-                RaisePidGenerationStateChanged();
-            }
-        }
-    }
+    public bool IsPidGenerationRequesting => false;
 
     public bool HasPidGenerationSucceeded
     {
@@ -274,7 +255,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasPidGenerationFeedback => HasPidGenerationStatusMessage || HasPidGenerationErrorMessage;
 
-    public string PidGenerationButtonLabel => IsPidGenerationRequesting ? "P&ID 생성 요청 중..." : "P&ID 생성";
+    public string PidGenerationButtonLabel => "P&ID 도면 보기";
 
     public string PidGenerationDisabledReason
     {
@@ -282,32 +263,27 @@ public class ResultReviewViewModel : ViewModelBase
         {
             if (Session.AnalysisResult is null)
             {
-                return "분석 결과가 있어야 P&ID 생성을 요청할 수 있습니다.";
+                return "분석 결과가 있어야 P&ID 도면을 표시할 수 있습니다.";
             }
 
             if (HasPidGenerationSucceeded)
             {
-                return "이미 P&ID 생성 요청이 완료되었습니다.";
-            }
-
-            if (string.IsNullOrWhiteSpace(CurrentDrawingId))
-            {
-                return "도면 식별자가 없어 P&ID 생성을 요청할 수 없습니다.";
+                return "현재 화면에 생성된 P&ID 도면이 표시되어 있습니다.";
             }
 
             if (HasOverallEmptyResult)
             {
-                return "인식된 결과가 없어 P&ID 생성을 요청할 수 없습니다.";
+                return "인식된 분석 결과가 없어 P&ID 도면을 표시할 수 없습니다.";
             }
 
             if (!HasDiagramContent)
             {
-                return "도면 시각화 결과가 준비되어야 P&ID 생성을 요청할 수 있습니다.";
+                return "분석 결과에서 표시 가능한 도면 장면을 찾을 수 없습니다.";
             }
 
             if (HasPartialResultNotice)
             {
-                return "분석 결과가 일부만 준비되어 P&ID 생성을 요청할 수 없습니다.";
+                return "분석 결과가 일부만 준비되어 P&ID 도면을 확정 표시할 수 없습니다.";
             }
 
             return string.Empty;
@@ -509,75 +485,33 @@ public class ResultReviewViewModel : ViewModelBase
         Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
     }
 
-    private async Task RequestPidGenerationAsync()
+    private Task RequestPidGenerationAsync()
     {
-        if (IsPidGenerationRequesting)
-        {
-            return;
-        }
-
-        string drawingId = CurrentDrawingId;
         if (Session.AnalysisResult is null)
         {
-            SetPidGenerationBlocked("분석 결과가 없어 P&ID 생성을 요청할 수 없습니다.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(drawingId))
-        {
-            SetPidGenerationBlocked("도면 식별자가 없어 P&ID 생성을 요청할 수 없습니다.");
-            return;
+            SetPidGenerationBlocked("분석 결과가 없어 P&ID 도면을 표시할 수 없습니다.");
+            return Task.CompletedTask;
         }
 
         if (!CanRequestPidGeneration)
         {
             SetPidGenerationBlocked(PidGenerationDisabledReason);
-            return;
+            return Task.CompletedTask;
         }
 
-        IsPidGenerationRequesting = true;
-        HasPidGenerationSucceeded = false;
         PidGenerationErrorMessage = string.Empty;
-        PidGenerationStatusMessage = "P&ID 생성 요청 중...";
+        RefreshDiagramRenderer();
 
-        try
+        if (DiagramRenderer is null)
         {
-            PidGenerationRequestResult result = await _pidGenerationService.RequestGenerationAsync(
-                drawingId,
-                CancellationToken.None);
+            SetPidGenerationBlocked("분석 결과에서 P&ID 도면을 표시할 수 없습니다.");
+            return Task.CompletedTask;
+        }
 
-            HasPidGenerationSucceeded = result.IsAccepted;
-            PidGenerationStatusMessage = result.IsAccepted
-                ? string.IsNullOrWhiteSpace(result.Message)
-                    ? "P&ID 생성 요청이 완료되었습니다."
-                    : result.Message
-                : "P&ID 생성 요청에 실패했습니다.";
-            PidGenerationErrorMessage = result.IsAccepted
-                ? string.Empty
-                : "잠시 후 다시 시도해 주세요.";
-        }
-        catch (NotSupportedException)
-        {
-            HasPidGenerationSucceeded = false;
-            PidGenerationStatusMessage = string.Empty;
-            PidGenerationErrorMessage = "P&ID 생성 요청은 API 계약 확정 후 사용할 수 있습니다.";
-        }
-        catch (OperationCanceledException)
-        {
-            HasPidGenerationSucceeded = false;
-            PidGenerationStatusMessage = string.Empty;
-            PidGenerationErrorMessage = "P&ID 생성 요청이 취소되었습니다.";
-        }
-        catch (Exception)
-        {
-            HasPidGenerationSucceeded = false;
-            PidGenerationStatusMessage = string.Empty;
-            PidGenerationErrorMessage = "P&ID 생성 요청에 실패했습니다.";
-        }
-        finally
-        {
-            IsPidGenerationRequesting = false;
-        }
+        HasPidGenerationSucceeded = true;
+        PidGenerationStatusMessage = "분석 결과를 기반으로 P&ID 도면이 표시되었습니다.";
+        Session.StatusMessage = "현재 화면에 생성된 P&ID 도면이 표시되어 있습니다.";
+        return Task.CompletedTask;
     }
 
     private async Task SaveAsync()
@@ -585,16 +519,12 @@ public class ResultReviewViewModel : ViewModelBase
         await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
     }
 
-    private string CurrentDrawingId => FirstNotEmpty(
-        Session.AnalysisResult?.DrawingId,
-        Session.CurrentDrawingItem?.Id) ?? string.Empty;
-
     private void SetPidGenerationBlocked(string? message)
     {
         HasPidGenerationSucceeded = false;
         PidGenerationStatusMessage = string.Empty;
         PidGenerationErrorMessage = string.IsNullOrWhiteSpace(message)
-            ? "현재 분석 결과로는 P&ID 생성을 요청할 수 없습니다."
+            ? "현재 분석 결과로는 P&ID 도면을 표시할 수 없습니다."
             : message;
     }
 

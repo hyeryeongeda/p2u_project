@@ -5,6 +5,7 @@
 .codex/hooks/log_trouble_event.py
 .codex/hooks/stop_troubleshooting_check.py
 .dotnet/
+docs/
 *.lscache
 AGENTS.md
 CLAUDE.md
