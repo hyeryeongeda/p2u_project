@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies.permissions import require_admin
-from models.user import User, UserStatus
+from models.user import User, UserRole, UserStatus
 from schemas.user import (
     AdminUserDeleteRequest,
     AdminUserResponse,
@@ -44,13 +44,22 @@ async def list_pending(
 @router.get("/users", summary="전체 사용자 목록")
 async def list_users(
     status: UserStatus | None = None,
+    department_id: uuid.UUID | None = None,
+    role: UserRole | None = None,
+    q: str | None = Query(None, min_length=1, max_length=100),
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_admin),
 ):
     items, total = await admin_service.list_users(
-        db, status=status, skip=skip, limit=limit
+        db,
+        status=status,
+        department_id=department_id,
+        role=role,
+        q=q,
+        skip=skip,
+        limit=limit,
     )
     return ok(
         {
