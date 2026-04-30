@@ -877,6 +877,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
@@ -916,21 +917,78 @@
                                     </Border>
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="1"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           Foreground="{StaticResource MutedTextBrush}"
-                                           Text="{Binding DiagramUpdatedLabel}" />
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <TextBlock VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Text="{Binding DiagramUpdatedLabel}" />
+                                    <Button Margin="14,0,0,0"
+                                            Style="{StaticResource ExportButtonStyle}"
+                                            Content="도면 이미지 저장"
+                                            Click="OnSaveDiagramImageClick"
+                                            IsEnabled="{Binding HasDiagramRenderer}"
+                                            ToolTip="현재 렌더링된 도면을 PNG 이미지로 저장" />
+                                </StackPanel>
                             </Grid>
                         </Border>
 
-                        <ScrollViewer Grid.Row="1"
+                        <Border Grid.Row="1"
+                                Margin="20,12,20,0"
+                                Padding="12,10"
+                                Background="{StaticResource SoftSurfaceBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasDrawingImageSaveFeedback}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock Text="{Binding DrawingImageSaveStatusMessage}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource SuccessTextStyle}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Margin" Value="0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDrawingImageSaveStatusMessage}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding DrawingImageSaveErrorMessage}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource ErrorTextStyle}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Setter Property="Margin" Value="0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasDrawingImageSaveErrorMessage}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="2"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Auto"
                                       Padding="20,20"
                                       MinHeight="420">
                             <Grid>
-                                <ContentControl Content="{Binding DiagramRenderer}"
+                                <ContentControl x:Name="DiagramImageCaptureTarget"
+                                                Content="{Binding DiagramRenderer}"
                                                 HorizontalContentAlignment="Stretch"
                                                 VerticalContentAlignment="Stretch">
                                     <ContentControl.LayoutTransform>
@@ -978,7 +1036,7 @@
                             </Grid>
                         </ScrollViewer>
 
-                        <Border Grid.Row="2"
+                        <Border Grid.Row="3"
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="0,1,0,0"
                                 Padding="20,12">

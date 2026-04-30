@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,6 +38,8 @@ public class ResultReviewViewModel : ViewModelBase
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
+    private string _drawingImageSaveStatusMessage = string.Empty;
+    private string _drawingImageSaveErrorMessage = string.Empty;
     private double _zoomLevel = 1.0;
     private ResultObjectListItem? _selectedRecognizedObject;
     private ResultConnectionListItem? _selectedRecognizedConnection;
@@ -349,6 +352,38 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSaveFeedback => HasSavingStatus || HasSuccessfulSave || HasSaveErrorMessage;
 
+    public string DrawingImageSaveStatusMessage
+    {
+        get => _drawingImageSaveStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _drawingImageSaveStatusMessage, value))
+            {
+                OnPropertyChanged(nameof(HasDrawingImageSaveStatusMessage));
+                OnPropertyChanged(nameof(HasDrawingImageSaveFeedback));
+            }
+        }
+    }
+
+    public bool HasDrawingImageSaveStatusMessage => !string.IsNullOrWhiteSpace(DrawingImageSaveStatusMessage);
+
+    public string DrawingImageSaveErrorMessage
+    {
+        get => _drawingImageSaveErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _drawingImageSaveErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasDrawingImageSaveErrorMessage));
+                OnPropertyChanged(nameof(HasDrawingImageSaveFeedback));
+            }
+        }
+    }
+
+    public bool HasDrawingImageSaveErrorMessage => !string.IsNullOrWhiteSpace(DrawingImageSaveErrorMessage);
+
+    public bool HasDrawingImageSaveFeedback => HasDrawingImageSaveStatusMessage || HasDrawingImageSaveErrorMessage;
+
     public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? string.Empty;
 
     public bool HasVisualizationHint => !string.IsNullOrWhiteSpace(VisualizationHint);
@@ -516,6 +551,53 @@ public class ResultReviewViewModel : ViewModelBase
     private void Export()
     {
         Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
+    }
+
+    public string GetDefaultDrawingImageFileName()
+    {
+        string? sourceFileName = FirstNotEmpty(
+            Session.SelectedDrawingFile?.FileName,
+            Session.CurrentDrawingItem?.FileName,
+            Session.CurrentDrawingItem?.SourceFile);
+
+        if (!string.IsNullOrWhiteSpace(sourceFileName))
+        {
+            string baseName = Path.GetFileNameWithoutExtension(sourceFileName.Trim());
+            return $"{SanitizeFileName(baseName)}-result.png";
+        }
+
+        string drawingId = FirstNotEmpty(
+            Session.AnalysisResult?.DrawingId,
+            Session.CurrentDrawingItem?.Id) ?? "drawing";
+
+        return $"pid-result-{SanitizeFileName(drawingId)}.png";
+    }
+
+    public void NotifyDrawingImageSaveUnavailable()
+    {
+        DrawingImageSaveStatusMessage = string.Empty;
+        DrawingImageSaveErrorMessage = "저장할 도면 이미지가 없습니다. P&ID 도면이 표시된 뒤 다시 시도해 주세요.";
+    }
+
+    public void NotifyDrawingImageSaveCanceled()
+    {
+        DrawingImageSaveStatusMessage = "도면 이미지 저장을 취소했습니다.";
+        DrawingImageSaveErrorMessage = string.Empty;
+    }
+
+    public void NotifyDrawingImageSaveSucceeded(string filePath)
+    {
+        string fileName = Path.GetFileName(filePath);
+        DrawingImageSaveStatusMessage = $"{fileName} 파일로 도면 이미지를 저장했습니다.";
+        DrawingImageSaveErrorMessage = string.Empty;
+    }
+
+    public void NotifyDrawingImageSaveFailed(string message)
+    {
+        DrawingImageSaveStatusMessage = string.Empty;
+        DrawingImageSaveErrorMessage = string.IsNullOrWhiteSpace(message)
+            ? "도면 이미지 저장에 실패했습니다. 저장 위치와 파일 권한을 확인해 주세요."
+            : $"도면 이미지 저장에 실패했습니다. {message}";
     }
 
     private Task RequestPidGenerationAsync()
@@ -1196,6 +1278,14 @@ public class ResultReviewViewModel : ViewModelBase
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static string SanitizeFileName(string value)
+    {
+        string trimmed = string.IsNullOrWhiteSpace(value) ? "drawing" : value.Trim();
+        char[] invalidChars = Path.GetInvalidFileNameChars();
+        string sanitized = new(trimmed.Select(ch => invalidChars.Contains(ch) ? '-' : ch).ToArray());
+        return string.IsNullOrWhiteSpace(sanitized) ? "drawing" : sanitized;
     }
 
     private static double Clamp(double value)
