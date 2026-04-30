@@ -453,6 +453,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.ResultReview;
         UserMenu.Refresh();
+        ClearDrawingImageSaveFeedback();
 
         if (Session.AnalysisResult is null)
         {
@@ -480,6 +481,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         if (e.PropertyName == nameof(AppSession.AnalysisResult))
         {
+            ClearDrawingImageSaveFeedback();
             RaiseResultMetadataChanged();
             RefreshResultCollections();
             RefreshDiagramRenderer();
@@ -489,6 +491,7 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (e.PropertyName == nameof(AppSession.CurrentDrawingItem))
         {
+            ClearDrawingImageSaveFeedback();
             _drawingTitleOverride = string.Empty;
             OnPropertyChanged(nameof(DrawingTitle));
             OnPropertyChanged(nameof(DisplayUploadDate));
@@ -576,7 +579,7 @@ public class ResultReviewViewModel : ViewModelBase
     public void NotifyDrawingImageSaveUnavailable()
     {
         DrawingImageSaveStatusMessage = string.Empty;
-        DrawingImageSaveErrorMessage = "저장할 도면 이미지가 없습니다. P&ID 도면이 표시된 뒤 다시 시도해 주세요.";
+        DrawingImageSaveErrorMessage = "도면 렌더링이 완료된 뒤 다시 시도해 주세요.";
     }
 
     public void NotifyDrawingImageSaveCanceled()
@@ -592,12 +595,16 @@ public class ResultReviewViewModel : ViewModelBase
         DrawingImageSaveErrorMessage = string.Empty;
     }
 
-    public void NotifyDrawingImageSaveFailed(string message)
+    public void NotifyDrawingImageSaveFailed()
     {
         DrawingImageSaveStatusMessage = string.Empty;
-        DrawingImageSaveErrorMessage = string.IsNullOrWhiteSpace(message)
-            ? "도면 이미지 저장에 실패했습니다. 저장 위치와 파일 권한을 확인해 주세요."
-            : $"도면 이미지 저장에 실패했습니다. {message}";
+        DrawingImageSaveErrorMessage = "도면 이미지 저장에 실패했습니다. 저장 위치를 확인한 뒤 다시 시도해 주세요.";
+    }
+
+    private void ClearDrawingImageSaveFeedback()
+    {
+        DrawingImageSaveStatusMessage = string.Empty;
+        DrawingImageSaveErrorMessage = string.Empty;
     }
 
     private Task RequestPidGenerationAsync()
