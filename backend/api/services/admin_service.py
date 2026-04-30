@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -48,12 +48,22 @@ async def list_users(
     db: AsyncSession,
     *,
     status: UserStatus | None = None,
+    department_id: uuid.UUID | None = None,
+    role: UserRole | None = None,
+    q: str | None = None,
     skip: int = 0,
     limit: int = 20,
 ) -> tuple[list[User], int]:
     base = select(User)
     if status is not None:
         base = base.where(User.status == status)
+    if department_id is not None:
+        base = base.where(User.department_id == department_id)
+    if role is not None:
+        base = base.where(User.role == role)
+    if q:
+        like = f"%{q.strip()}%"
+        base = base.where(or_(User.name.ilike(like), User.login_id.ilike(like)))
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
         base.options(selectinload(User.department))
