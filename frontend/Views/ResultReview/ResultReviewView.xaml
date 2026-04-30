@@ -459,8 +459,7 @@
                                         Content="Cancel" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal"
-                                        Margin="0,8,0,0">
+                            <WrapPanel Margin="0,8,0,0">
                                 <TextBlock FontSize="12"
                                            Foreground="{StaticResource MutedTextBrush}"
                                            Text="Uploaded" />
@@ -491,10 +490,30 @@
                                            Foreground="{StaticResource MutedTextBrush}"
                                            Text="File" />
                                 <TextBlock Margin="6,0,0,0"
+                                            FontSize="12"
+                                            Foreground="{StaticResource SecondaryTextBrush}"
+                                            Text="{Binding DisplayFileName}" />
+
+                                <TextBlock Margin="14,0,14,0"
                                            FontSize="12"
-                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="{Binding DisplayFileName}" />
-                            </StackPanel>
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="|" />
+
+                                <TextBlock FontSize="12"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="Status" />
+                                <Border Margin="6,0,0,0"
+                                        Padding="8,2"
+                                        Background="#EEF7FF"
+                                        BorderBrush="#C7E1FF"
+                                        BorderThickness="1"
+                                        CornerRadius="999">
+                                    <TextBlock FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding DrawingStatusLabel}" />
+                                </Border>
+                            </WrapPanel>
                         </StackPanel>
 
                         <Button Grid.Column="2"

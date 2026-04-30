@@ -111,6 +111,8 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string DisplayModifiedDate => Session.CurrentDrawingItem?.DisplayModifiedDate ?? "-";
 
+    public string DrawingStatusLabel => ResolveDrawingStatusLabel();
+
     public string DisplayFileName
     {
         get
@@ -432,6 +434,7 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingTitle));
             OnPropertyChanged(nameof(DisplayUploadDate));
             OnPropertyChanged(nameof(DisplayModifiedDate));
+            OnPropertyChanged(nameof(DrawingStatusLabel));
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DiagramHeadline));
             RaisePidGenerationStateChanged();
@@ -441,6 +444,12 @@ public class ResultReviewViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DrawingTitle));
+        }
+
+        if (e.PropertyName is nameof(AppSession.AnalysisStage)
+            or nameof(AppSession.AnalysisProgress))
+        {
+            OnPropertyChanged(nameof(DrawingStatusLabel));
         }
 
         if (e.PropertyName is nameof(AppSession.StatusMessage)
@@ -543,6 +552,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(DrawingTitle));
         OnPropertyChanged(nameof(DisplayUploadDate));
         OnPropertyChanged(nameof(DisplayModifiedDate));
+        OnPropertyChanged(nameof(DrawingStatusLabel));
         OnPropertyChanged(nameof(DisplayFileName));
         OnPropertyChanged(nameof(DiagramHeadline));
         OnPropertyChanged(nameof(Summary));
@@ -555,6 +565,47 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(ReviewIssueCountLabel));
         OnPropertyChanged(nameof(OverallConfidenceLabel));
         RaiseResultStateChanged();
+    }
+
+    private string ResolveDrawingStatusLabel()
+    {
+        string? status = NormalizeText(Session.CurrentDrawingItem?.Status);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            return MapDrawingStatusLabel(status);
+        }
+
+        return Session.AnalysisStage switch
+        {
+            AnalysisProgressStage.Completed => "분석 완료",
+            AnalysisProgressStage.Failed => "분석 실패",
+            AnalysisProgressStage.Uploading
+                or AnalysisProgressStage.RequestingAnalysis
+                or AnalysisProgressStage.Analyzing
+                or AnalysisProgressStage.LoadingResult => "분석 중",
+            AnalysisProgressStage.Preparing when Session.AnalysisProgress > 0 => "분석 중",
+            _ when Session.AnalysisResult is not null => "분석 완료",
+            _ => "상태 정보 없음"
+        };
+    }
+
+    private static string MapDrawingStatusLabel(string status)
+    {
+        string key = status.Trim().Replace("-", "_").Replace(" ", "_").ToUpperInvariant();
+        return key switch
+        {
+            "COMPLETED" or "COMPLETE" or "DONE" or "SUCCESS" or "SUCCEEDED" => "분석 완료",
+            "PROCESSING" or "RUNNING" or "IN_PROGRESS" or "INPROGRESS" or "ANALYZING" => "분석 중",
+            "PENDING" or "WAITING" or "QUEUED" or "READY" => "대기 중",
+            "FAILED" or "ERROR" or "FAILURE" or "CANCELED" or "CANCELLED" => "분석 실패",
+            _ => $"상태 정보: {TrimStatusForDisplay(status)}"
+        };
+    }
+
+    private static string TrimStatusForDisplay(string status)
+    {
+        string trimmed = status.Trim();
+        return trimmed.Length <= 24 ? trimmed : trimmed[..24] + "...";
     }
 
     private void RaiseSaveStateChanged()
