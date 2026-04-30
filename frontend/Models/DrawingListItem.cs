@@ -26,6 +26,18 @@ public class DrawingListItem
     /// </summary>
     public string SceneFileName { get; init; } = string.Empty;
 
+    public string FileName { get; init; } = string.Empty;
+
+    public string SourceFile { get; init; } = string.Empty;
+
+    public string InputFormat { get; init; } = string.Empty;
+
+    public string Status { get; init; } = string.Empty;
+
+    public string PipelineRoute { get; init; } = string.Empty;
+
+    public long FileSizeBytes { get; init; }
+
     /// <summary>UI 표시용 등록 일자(yyyy-MM-dd).</summary>
     public string DisplayCreatedDate => CreatedAt.ToString("yyyy-MM-dd");
 

@@ -10,6 +10,8 @@
              Background="{StaticResource ContentSurfaceBrush}">
 
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
         <!--
             대시보드 전용 로컬 스타일.
             상단 헤더(브랜드/사용자 메뉴) 관련 스타일은 공유 컴포넌트(AppHeaderView) 로 이전됨.
@@ -379,6 +381,31 @@
 
                 <!-- 도면 리스트 -->
                 <Border Margin="0,12,0,0"
+                        Padding="12,9"
+                        Background="{StaticResource SoftSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Visibility="{Binding HasHomeStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock FontSize="12"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               Text="{Binding HomeStatusMessage}" />
+                </Border>
+
+                <Border Margin="0,12,0,0"
+                        Padding="12,9"
+                        Background="{StaticResource WhiteBrush}"
+                        BorderBrush="{StaticResource ErrorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Visibility="{Binding HasHomeErrorMessage, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock FontSize="12"
+                               Foreground="{StaticResource ErrorBrush}"
+                               Text="{Binding HomeErrorMessage}"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <Border Margin="0,12,0,0"
                         BorderBrush="{StaticResource CardBorderBrush}"
                         BorderThickness="1"
                         Background="{StaticResource WhiteBrush}"
@@ -449,6 +476,9 @@
                         <Style TargetType="Border">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDrawingListEmpty}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding ItemCountLabel}" Value="0개 · 정렬">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>

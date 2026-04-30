@@ -201,6 +201,36 @@ public sealed class DrawingSummaryDto
     [JsonPropertyName("file_name")]
     public string? FileNameSnake { get; init; }
 
+    [JsonPropertyName("drawingNo")]
+    public string? DrawingNo { get; init; }
+
+    [JsonPropertyName("drawing_no")]
+    public string? DrawingNoSnake { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    [JsonPropertyName("sourceFile")]
+    public string? SourceFile { get; init; }
+
+    [JsonPropertyName("source_file")]
+    public string? SourceFileSnake { get; init; }
+
+    [JsonPropertyName("inputFormat")]
+    public string? InputFormat { get; init; }
+
+    [JsonPropertyName("input_format")]
+    public string? InputFormatSnake { get; init; }
+
+    [JsonPropertyName("pipelineRoute")]
+    public string? PipelineRoute { get; init; }
+
+    [JsonPropertyName("pipeline_route")]
+    public string? PipelineRouteSnake { get; init; }
+
     [JsonPropertyName("status")]
     public string? Status { get; init; }
 
@@ -209,6 +239,24 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("created_at")]
     public string? CreatedAtSnake { get; init; }
+
+    [JsonPropertyName("updatedAt")]
+    public string? UpdatedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public string? UpdatedAtSnake { get; init; }
+
+    [JsonPropertyName("parsedAt")]
+    public string? ParsedAt { get; init; }
+
+    [JsonPropertyName("parsed_at")]
+    public string? ParsedAtSnake { get; init; }
+
+    [JsonPropertyName("sizeBytes")]
+    public long? SizeBytes { get; init; }
+
+    [JsonPropertyName("size_bytes")]
+    public long? SizeBytesSnake { get; init; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }

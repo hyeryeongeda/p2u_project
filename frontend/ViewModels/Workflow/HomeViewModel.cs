@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,31 +19,32 @@ using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
-/// <summary>
-/// 메인 대시보드 ViewModel.
-/// 본문: 도면 목록 검색, 정렬(최신순/수정순/오래된순), 새 도면 UI 생성 진입.
-/// 상단 사용자 메뉴는 공유 헤더(<see cref="UserMenuContext"/>) 로 위임.
-/// 도면 데이터: <see cref="IDrawingListService"/> 가 제공(현재 mock).
-/// </summary>
 public class HomeViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
     private readonly IDrawingListService _drawingListService;
+    private readonly IDrawingResultService? _drawingResultService;
+    private readonly RelayCommand<DrawingListItem> _openDrawingCommand;
 
     private readonly ObservableCollection<DrawingListItem> _allItems = new();
     private string _searchText = string.Empty;
     private DrawingSortMode _sortMode = DrawingSortMode.Latest;
     private bool _isLoading;
+    private bool _isOpeningDrawing;
+    private string _homeStatusMessage = string.Empty;
+    private string _homeErrorMessage = string.Empty;
 
     public HomeViewModel(
         AppSession session,
         INavigationService navigationService,
         IDrawingListService drawingListService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        IDrawingResultService? drawingResultService = null)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _drawingListService = drawingListService ?? throw new ArgumentNullException(nameof(drawingListService));
+        _drawingResultService = drawingResultService;
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
@@ -57,18 +59,18 @@ public class HomeViewModel : ViewModelBase
         SortModifiedCommand = new RelayCommand(() => SortMode = DrawingSortMode.Modified);
         SortOldestCommand = new RelayCommand(() => SortMode = DrawingSortMode.Oldest);
 
-        OpenDrawingCommand = new RelayCommand<DrawingListItem>(OpenDrawing);
+        _openDrawingCommand = new RelayCommand<DrawingListItem>(
+            item => _ = OpenDrawingAsync(item),
+            item => item is not null && !IsLoading && !IsOpeningDrawing);
+        OpenDrawingCommand = _openDrawingCommand;
 
         _ = LoadAsync();
     }
 
-    /// <summary>상단 헤더가 바인딩하는 사용자 메뉴 컨텍스트.</summary>
     public UserMenuContext UserMenu { get; }
 
-    /// <summary>도면 목록(필터/정렬 적용된 뷰).</summary>
     public ICollectionView DrawingsView { get; }
 
-    /// <summary>현재 검색 텍스트(제목 부분 일치).</summary>
     public string SearchText
     {
         get => _searchText;
@@ -78,11 +80,11 @@ public class HomeViewModel : ViewModelBase
             {
                 DrawingsView.Refresh();
                 OnPropertyChanged(nameof(ItemCountLabel));
+                OnPropertyChanged(nameof(IsDrawingListEmpty));
             }
         }
     }
 
-    /// <summary>현재 적용된 정렬 모드.</summary>
     public DrawingSortMode SortMode
     {
         get => _sortMode;
@@ -102,14 +104,60 @@ public class HomeViewModel : ViewModelBase
     public bool IsModifiedSort => SortMode == DrawingSortMode.Modified;
     public bool IsOldestSort => SortMode == DrawingSortMode.Oldest;
 
-    /// <summary>로딩 상태(목록 가져오는 중).</summary>
     public bool IsLoading
     {
         get => _isLoading;
-        private set => SetProperty(ref _isLoading, value);
+        private set
+        {
+            if (SetProperty(ref _isLoading, value))
+            {
+                RaiseCommandState();
+            }
+        }
     }
 
-    /// <summary>"X개 · 정렬" 형식의 카운트 라벨.</summary>
+    public bool IsOpeningDrawing
+    {
+        get => _isOpeningDrawing;
+        private set
+        {
+            if (SetProperty(ref _isOpeningDrawing, value))
+            {
+                RaiseCommandState();
+            }
+        }
+    }
+
+    public string HomeStatusMessage
+    {
+        get => _homeStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _homeStatusMessage, value))
+            {
+                OnPropertyChanged(nameof(HasHomeStatusMessage));
+            }
+        }
+    }
+
+    public bool HasHomeStatusMessage => !string.IsNullOrWhiteSpace(HomeStatusMessage);
+
+    public string HomeErrorMessage
+    {
+        get => _homeErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _homeErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasHomeErrorMessage));
+            }
+        }
+    }
+
+    public bool HasHomeErrorMessage => !string.IsNullOrWhiteSpace(HomeErrorMessage);
+
+    public bool IsDrawingListEmpty => DrawingsView.Cast<object>().Count() == 0;
+
     public string ItemCountLabel
     {
         get
@@ -131,13 +179,14 @@ public class HomeViewModel : ViewModelBase
     public override void OnNavigatedTo()
     {
         Session.CurrentStep = WorkflowStep.Home;
-        // 사용자 식별자가 비동기로 갱신될 수 있으므로 표시 정보도 새로 고침.
         UserMenu.Refresh();
     }
 
     private async Task LoadAsync()
     {
         IsLoading = true;
+        HomeErrorMessage = string.Empty;
+
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
@@ -151,10 +200,15 @@ public class HomeViewModel : ViewModelBase
 
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(IsDrawingListEmpty));
+            HomeStatusMessage = items.Count == 0
+                ? "No drawings were found."
+                : string.Empty;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // 목록 로딩 실패는 빈 화면으로 표시(상태 표시는 추후 보강).
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = $"Failed to load drawings. {ex.Message}";
         }
         finally
         {
@@ -192,8 +246,10 @@ public class HomeViewModel : ViewModelBase
                 DrawingsView.SortDescriptions.Add(new SortDescription(nameof(DrawingListItem.CreatedAt), ListSortDirection.Ascending));
                 break;
         }
+
         DrawingsView.Refresh();
         OnPropertyChanged(nameof(ItemCountLabel));
+        OnPropertyChanged(nameof(IsDrawingListEmpty));
     }
 
     private void StartNewDrawing()
@@ -202,24 +258,98 @@ public class HomeViewModel : ViewModelBase
         _navigationService.NavigateTo<UploadViewModel>();
     }
 
-    private void OpenDrawing(DrawingListItem? item)
+    private async Task OpenDrawingAsync(DrawingListItem? item)
     {
-        if (item is null) { return; }
+        if (item is null)
+        {
+            return;
+        }
 
-        // 클릭한 도면을 mock 분석 결과로 만들어 결과 리뷰 화면으로 진입.
-        // 추후 백엔드 도면 상세 API 연동 시 교체.
+        if (_drawingResultService is not { } drawingResultService)
+        {
+            OpenMockDrawing(item);
+            return;
+        }
+
+        await OpenRealDrawingAsync(item, drawingResultService);
+    }
+
+    private async Task OpenRealDrawingAsync(
+        DrawingListItem item,
+        IDrawingResultService drawingResultService)
+    {
+        if (IsOpeningDrawing)
+        {
+            return;
+        }
+
+        if (!Guid.TryParse(item.Id, out _))
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = "This drawing cannot be opened from the real API because its id is not a valid server drawing id.";
+            return;
+        }
+
+        if (!CanRequestResult(item))
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = $"'{item.Title}' is not ready yet. Current status: {item.Status}.";
+            return;
+        }
+
+        IsOpeningDrawing = true;
+        HomeStatusMessage = $"Opening '{item.Title}'...";
+        HomeErrorMessage = string.Empty;
+
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
+            DrawingFile drawingFile = CreateDrawingFile(item);
+            AnalysisResult analysisResult = await drawingResultService.GetAnalysisResultAsync(item.Id, cts.Token);
+
+            Session.CurrentDrawingItem = item;
+            Session.SelectedDrawingFile = drawingFile;
+            Session.ResetResults();
+            Session.AnalysisProgress = 100;
+            Session.AnalysisStage = AnalysisProgressStage.Completed;
+            Session.AnalysisResult = analysisResult;
+            Session.StatusMessage = $"{item.Title} analysis result loaded.";
+            Session.ErrorMessage = string.Empty;
+            Session.ConfirmationMessage = string.Empty;
+            Session.AutoOpenResultWhenReady = false;
+            Session.CurrentStep = WorkflowStep.ResultReview;
+
+            HomeStatusMessage = string.Empty;
+            _navigationService.NavigateTo<ResultReviewViewModel>();
+        }
+        catch (OperationCanceledException)
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = "Opening the drawing timed out. Please try again.";
+        }
+        catch (Exception ex)
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = BuildOpenErrorMessage(ex);
+        }
+        finally
+        {
+            IsOpeningDrawing = false;
+        }
+    }
+
+    private void OpenMockDrawing(DrawingListItem item)
+    {
         DrawingFile drawingFile = CreateDrawingFile(item);
 
-        // 상세 화면이 표시할 메타데이터(제목/등록일/수정일/파일명) 출처로 세션에 저장.
         Session.CurrentDrawingItem = item;
-
         Session.SelectedDrawingFile = drawingFile;
         Session.ResetResults();
         Session.AnalysisProgress = 100;
         Session.AnalysisResult = MockAnalysisService.CreateMockResult(
             drawingFile,
             requestedSceneName: item.SceneFileName);
-        Session.StatusMessage = $"{item.Title} 의 분석 결과를 열었습니다.";
+        Session.StatusMessage = $"{item.Title} mock analysis result loaded.";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
         Session.AutoOpenResultWhenReady = false;
@@ -230,26 +360,77 @@ public class HomeViewModel : ViewModelBase
 
     private static DrawingFile CreateDrawingFile(DrawingListItem item)
     {
-        string fileName = item.Title.Replace("  ", " ").Trim();
+        string fileName = FirstNotEmpty(item.FileName, item.Title.Replace("  ", " ").Trim()) ?? "drawing";
+        string extension = NormalizeExtension(item.InputFormat, fileName);
+        string filePath = string.IsNullOrWhiteSpace(item.SourceFile)
+            ? $@"C:\PIDAutoUI\Drawings\{item.Id}\{Path.GetFileNameWithoutExtension(fileName)}{extension}"
+            : item.SourceFile;
+
         return new DrawingFile
         {
-            FileName = $"{fileName}.dwg",
-            FilePath = $@"C:\PIDAutoUI\Drawings\{item.Id}\{fileName}.dwg",
-            Extension = ".dwg",
-            FileSizeBytes = 3_145_728
+            FileName = Path.HasExtension(fileName) ? fileName : $"{fileName}{extension}",
+            FilePath = filePath,
+            Extension = extension,
+            FileSizeBytes = item.FileSizeBytes > 0 ? item.FileSizeBytes : 3_145_728
         };
+    }
+
+    private static bool CanRequestResult(DrawingListItem item)
+    {
+        return string.IsNullOrWhiteSpace(item.Status)
+            || string.Equals(item.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string BuildOpenErrorMessage(Exception exception)
+    {
+        string message = exception.Message;
+
+        if (message.Contains("HTTP 404", StringComparison.OrdinalIgnoreCase))
+        {
+            return "The drawing could not be found on the server.";
+        }
+
+        if (message.Contains("HTTP 409", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase))
+        {
+            return "The analysis result is not ready yet. Please try again after analysis is completed.";
+        }
+
+        if (message.Contains("HTTP 422", StringComparison.OrdinalIgnoreCase))
+        {
+            return "The drawing id was rejected by the server. Refresh the list and try again.";
+        }
+
+        return $"Failed to open the drawing. {message}";
+    }
+
+    private static string NormalizeExtension(string? inputFormat, string fileName)
+    {
+        string extension = Path.GetExtension(fileName);
+        if (!string.IsNullOrWhiteSpace(extension))
+        {
+            return extension.ToLowerInvariant();
+        }
+
+        string normalized = (inputFormat ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
+        return string.IsNullOrWhiteSpace(normalized) ? ".dwg" : $".{normalized}";
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
+    }
+
+    private void RaiseCommandState()
+    {
+        _openDrawingCommand.RaiseCanExecuteChanged();
     }
 }
 
-/// <summary>도면 목록 정렬 모드.</summary>
 public enum DrawingSortMode
 {
-    /// <summary>최신순(등록일 내림차순).</summary>
     Latest,
-
-    /// <summary>수정순(수정일 내림차순).</summary>
     Modified,
-
-    /// <summary>오래된순(등록일 오름차순).</summary>
     Oldest
 }

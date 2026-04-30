@@ -9,7 +9,7 @@ using frontend.Services.Api;
 
 namespace frontend.Services.Analysis;
 
-public sealed class AnalysisApiService : IAnalysisService
+public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 {
     private const string DrawingsPath = "/api/v1/drawings";
     private const int FailedProgress = 0;
@@ -91,13 +91,7 @@ public sealed class AnalysisApiService : IAnalysisService
             "분석 결과를 불러오는 중입니다...",
             true));
 
-        string resultJson = await ExecuteAsync(
-            DrawingApiOperation.Result,
-            () => _apiClient.GetAsync<string>(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result",
-                cancellationToken));
-
-        AnalysisResult analysisResult = DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
+        AnalysisResult analysisResult = await GetAnalysisResultAsync(drawingId, cancellationToken);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.Completed,
@@ -115,6 +109,21 @@ public sealed class AnalysisApiService : IAnalysisService
             () => _apiClient.GetAsync<DrawingsListResponseDto>(DrawingsPath, cancellationToken));
 
         return DrawingApiResultMapper.ToDrawingSummaries(response);
+    }
+
+    public async Task<AnalysisResult> GetAnalysisResultAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        string resultJson = await ExecuteAsync(
+            DrawingApiOperation.Result,
+            () => _apiClient.GetAsync<string>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result",
+                cancellationToken));
+
+        return DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
     }
 
     public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
