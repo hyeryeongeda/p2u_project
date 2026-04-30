@@ -102,8 +102,8 @@ public sealed class MemberManagementViewModel : ViewModelBase
         ConfirmAddDepartmentCommand = new AsyncRelayCommand(ConfirmAddDepartmentAsync, CanConfirmAddDepartment);
         CancelAddDepartmentCommand = new RelayCommand(CancelAddDepartment);
 
-        StartDeleteDepartmentCommand = new RelayCommand(StartDeleteDepartment, CanDeleteSelectedDepartment);
-        ConfirmDeleteDepartmentCommand = new AsyncRelayCommand(ConfirmDeleteDepartmentAsync, CanDeleteSelectedDepartment);
+        StartDeleteDepartmentCommand = new RelayCommand(StartDeleteDepartment, CanDeleteCheckedDepartments);
+        ConfirmDeleteDepartmentCommand = new AsyncRelayCommand(ConfirmDeleteDepartmentAsync, CanDeleteCheckedDepartments);
         CancelDeleteDepartmentCommand = new RelayCommand(CancelDeleteDepartment);
 
         SelectAllUsersCommand = new RelayCommand(() => SelectedDepartmentNode = AllUsersNode);
@@ -608,17 +608,27 @@ public sealed class MemberManagementViewModel : ViewModelBase
     {
         if (IsEditingDepartments)
         {
-            // 편집 종료 시 부속 상태(추가 입력/삭제 확인/이름 변경) 도 함께 초기화한다.
+            // 편집 종료 시 부속 상태(추가 입력/삭제 확인/이름 변경/체크박스) 도 함께 초기화한다.
             IsAddingDepartment = false;
             NewDepartmentName = string.Empty;
             IsConfirmingDelete = false;
             DetachRenamingNode();
+            ClearAllChecks();
             IsEditingDepartments = false;
         }
         else
         {
             ErrorMessage = string.Empty;
             IsEditingDepartments = true;
+        }
+    }
+
+    /// <summary>모든 부서 노드의 체크박스를 해제한다(편집 종료/삭제 후 재진입 대비).</summary>
+    private void ClearAllChecks()
+    {
+        foreach (DepartmentNodeViewModel node in DepartmentNodes)
+        {
+            if (node.IsChecked) { node.IsChecked = false; }
         }
     }
 
@@ -679,20 +689,39 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    // ---------------- Delete Department ----------------
+    // ---------------- Delete Department(s) ----------------
+    // 편집 모드에서 좌측 부서 행 체크박스로 다중 선택 후 일괄 삭제한다.
+    // 기존: 좌측에서 단일 선택된 부서 1건을 삭제하는 동작이었음.
+    // 변경: 사용성 개선 차원에서 체크박스 기반 다중 선택 → 한 번에 일괄 삭제로 변경.
 
-    private bool CanDeleteSelectedDepartment()
+    /// <summary>현재 체크된 부서 노드 수(합성 항목 '전체 사용자' 제외).</summary>
+    public int CheckedDepartmentCount
     {
-        // 부서 삭제는 편집 모드에서만 노출/가능. 합성 항목(전체 사용자) 선택 시 비활성화.
+        get
+        {
+            int count = 0;
+            foreach (DepartmentNodeViewModel node in DepartmentNodes)
+            {
+                if (!node.IsAllUsers && node.IsChecked) { count++; }
+            }
+            return count;
+        }
+    }
+
+    /// <summary>체크된 부서가 1개 이상 존재하는지 여부(부서 삭제 버튼 활성 조건).</summary>
+    public bool HasCheckedDepartments => CheckedDepartmentCount > 0;
+
+    private bool CanDeleteCheckedDepartments()
+    {
+        // 부서 삭제는 편집 모드에서만 노출/가능. 체크된 부서가 1건 이상일 때 활성화.
         return IsEditingDepartments
                && !IsSubmitting
-               && SelectedDepartmentNode is { IsAllUsers: false } node
-               && !string.IsNullOrWhiteSpace(node.Id);
+               && HasCheckedDepartments;
     }
 
     private void StartDeleteDepartment()
     {
-        if (!CanDeleteSelectedDepartment()) { return; }
+        if (!CanDeleteCheckedDepartments()) { return; }
         ErrorMessage = string.Empty;
         IsConfirmingDelete = true;
     }
@@ -704,8 +733,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     private async Task ConfirmDeleteDepartmentAsync()
     {
-        DepartmentNodeViewModel? node = SelectedDepartmentNode;
-        if (node is null || node.IsAllUsers || string.IsNullOrWhiteSpace(node.Id))
+        // 체크된 노드들을 한꺼번에 삭제. 한 건씩 순차 호출하고, 부분 실패 메시지를 모아 노출.
+        // (백엔드가 사용자 잔존 시 409/422 등으로 거절할 수 있으므로 일부 성공/일부 실패 케이스를 가정.)
+        List<DepartmentNodeViewModel> targets = new();
+        foreach (DepartmentNodeViewModel node in DepartmentNodes)
+        {
+            if (!node.IsAllUsers && node.IsChecked && !string.IsNullOrWhiteSpace(node.Id))
+            {
+                targets.Add(node);
+            }
+        }
+        if (targets.Count == 0)
         {
             IsConfirmingDelete = false;
             return;
@@ -713,25 +751,39 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         IsSubmitting = true;
         ErrorMessage = string.Empty;
+        List<string> failures = new();
         try
         {
-            using CancellationTokenSource cts = new(ApiTimeout);
-            await _departmentApiService.DeleteDepartmentAsync(node.Id!, cts.Token);
+            foreach (DepartmentNodeViewModel node in targets)
+            {
+                try
+                {
+                    using CancellationTokenSource cts = new(ApiTimeout);
+                    await _departmentApiService.DeleteDepartmentAsync(node.Id!, cts.Token);
+                    DispatchToUi(() => DepartmentNodes.Remove(node));
+                }
+                catch (ApiException apiEx)
+                {
+                    failures.Add($"'{node.Name}': {MapDepartmentMutationError("부서 삭제", apiEx)}");
+                }
+                catch (Exception)
+                {
+                    failures.Add($"'{node.Name}' 부서 삭제에 실패했습니다.");
+                }
+            }
 
             DispatchToUi(() =>
             {
-                DepartmentNodes.Remove(node);
                 IsConfirmingDelete = false;
-                SelectedDepartmentNode = AllUsersNode;
+                // 삭제 결과로 현재 선택된 노드가 사라졌으면 우측 패널을 '전체 사용자'로 복귀.
+                if (SelectedDepartmentNode is null || !DepartmentNodes.Contains(SelectedDepartmentNode))
+                {
+                    SelectedDepartmentNode = AllUsersNode;
+                }
+                ErrorMessage = failures.Count > 0 ? string.Join(" / ", failures) : string.Empty;
+                OnPropertyChanged(nameof(CheckedDepartmentCount));
+                OnPropertyChanged(nameof(HasCheckedDepartments));
             });
-        }
-        catch (ApiException apiEx)
-        {
-            DispatchToUi(() => ErrorMessage = MapDepartmentMutationError("부서 삭제", apiEx));
-        }
-        catch (Exception)
-        {
-            DispatchToUi(() => ErrorMessage = "부서 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
         }
         finally
         {
@@ -1145,8 +1197,46 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     private void OnDepartmentsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        // 새로 추가된 노드의 IsChecked 변경을 감지하기 위해 PropertyChanged 를 구독한다.
+        if (e.NewItems is not null)
+        {
+            foreach (object? item in e.NewItems)
+            {
+                if (item is DepartmentNodeViewModel node)
+                {
+                    node.PropertyChanged += OnDepartmentNodePropertyChanged;
+                }
+            }
+        }
+        if (e.OldItems is not null)
+        {
+            foreach (object? item in e.OldItems)
+            {
+                if (item is DepartmentNodeViewModel node)
+                {
+                    node.PropertyChanged -= OnDepartmentNodePropertyChanged;
+                }
+            }
+        }
         OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
         OnPropertyChanged(nameof(DepartmentCount));
+        OnPropertyChanged(nameof(CheckedDepartmentCount));
+        OnPropertyChanged(nameof(HasCheckedDepartments));
+    }
+
+    /// <summary>
+    /// 각 부서 노드의 IsChecked 변경을 받아 '부서 삭제' 버튼 활성/비활성을 즉시 반영한다.
+    /// (체크 0건 → 비활성, 1건 이상 → 활성.)
+    /// </summary>
+    private void OnDepartmentNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DepartmentNodeViewModel.IsChecked))
+        {
+            OnPropertyChanged(nameof(CheckedDepartmentCount));
+            OnPropertyChanged(nameof(HasCheckedDepartments));
+            (StartDeleteDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            (ConfirmDeleteDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        }
     }
 
     private void RaiseCommandCanExecute()
