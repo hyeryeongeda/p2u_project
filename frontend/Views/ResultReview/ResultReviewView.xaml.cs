@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,7 +64,8 @@ public partial class ResultReviewView : UserControl
         }
         catch (Exception ex)
         {
-            viewModel.NotifyDrawingImageSaveFailed(ex.Message);
+            Debug.WriteLine($"[ResultReview] Diagram image save failed: {ex}");
+            viewModel.NotifyDrawingImageSaveFailed();
         }
     }
 
