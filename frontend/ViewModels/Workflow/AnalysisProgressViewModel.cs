@@ -25,6 +25,8 @@ public class AnalysisProgressViewModel : ViewModelBase
     private readonly RelayCommand _newDrawingCommand;
     private CancellationTokenSource? _analysisCancellationTokenSource;
     private bool _hasAttemptedInitialStart;
+    private bool _isLeavingProgressView;
+    private bool _isDisposed;
 
     public AnalysisProgressViewModel(
         AppSession session,
@@ -209,6 +211,11 @@ public class AnalysisProgressViewModel : ViewModelBase
                 simulateFailure,
                 _analysisCancellationTokenSource.Token);
 
+            if (_isDisposed || _isLeavingProgressView)
+            {
+                return;
+            }
+
             Session.AnalysisResult = analysisResult;
             ApplyProgressUpdate(new AnalysisProgressUpdate(
                 AnalysisProgressStage.Completed,
@@ -221,6 +228,12 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
+            if (_isDisposed || _isLeavingProgressView)
+            {
+                Session.ErrorMessage = string.Empty;
+                return;
+            }
+
             SetProgressState(
                 AnalysisProgressStage.Preparing,
                 "분석이 취소되었습니다. 업로드 화면으로 돌아갑니다.",
@@ -261,6 +274,11 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void UpdateProgress(AnalysisProgressUpdate update)
     {
+        if (_isDisposed || _isLeavingProgressView)
+        {
+            return;
+        }
+
         ApplyProgressUpdate(update);
     }
 
@@ -294,7 +312,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     private void CancelAnalysis()
     {
         Session.AutoOpenResultWhenReady = false;
-        _analysisCancellationTokenSource?.Cancel();
+        CancelActiveAnalysis();
     }
 
     private void OpenResultReview()
@@ -310,8 +328,9 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void RunInBackground()
     {
+        CancelAnalysisForNavigation();
         Session.AutoOpenResultWhenReady = false;
-        Session.StatusMessage = "처리는 계속됩니다. 대시보드에서 다른 작업을 이어갈 수 있습니다.";
+        Session.StatusMessage = "분석 진행 상태 확인을 중단하고 대시보드로 이동합니다.";
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
@@ -319,8 +338,9 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         if (Session.IsAnalyzing)
         {
+            CancelAnalysisForNavigation();
             Session.AutoOpenResultWhenReady = false;
-            Session.StatusMessage = "처리는 계속됩니다. 대시보드에서 진행 상황을 다시 확인할 수 있습니다.";
+            Session.StatusMessage = "분석 진행 상태 확인을 중단하고 대시보드로 이동합니다.";
         }
 
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
@@ -330,11 +350,37 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         if (Session.IsAnalyzing)
         {
+            CancelAnalysisForNavigation();
             Session.AutoOpenResultWhenReady = false;
-            Session.StatusMessage = "현재 작업은 계속 진행됩니다. 업로드 화면에서 다음 도면을 준비할 수 있습니다.";
+            Session.StatusMessage = "분석 진행 상태 확인을 중단하고 새 도면 업로드로 이동합니다.";
         }
 
         _navigationService.NavigateTo<UploadViewModel>();
+    }
+
+    protected override void DisposeCore()
+    {
+        _isDisposed = true;
+        CancelAnalysisForNavigation();
+        base.DisposeCore();
+    }
+
+    private void CancelAnalysisForNavigation()
+    {
+        _isLeavingProgressView = true;
+        Session.AutoOpenResultWhenReady = false;
+        CancelActiveAnalysis();
+    }
+
+    private void CancelActiveAnalysis()
+    {
+        try
+        {
+            _analysisCancellationTokenSource?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     private void RaiseViewState()
