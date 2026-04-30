@@ -297,7 +297,8 @@
 
                 <!-- 전역 검색 박스 -->
                 <Grid Grid.Column="1" Width="380" VerticalAlignment="Center">
-                    <TextBox Style="{StaticResource SearchBoxStyle}"
+                    <TextBox x:Name="GlobalSearchTextBox"
+                             Style="{StaticResource SearchBoxStyle}"
                              Text="{Binding GlobalSearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
                     <TextBlock Margin="14,0,0,0"
                                HorizontalAlignment="Left"
@@ -307,6 +308,13 @@
                                Foreground="{StaticResource SecondaryTextBrush}"
                                Text="&#xE721;"
                                IsHitTestVisible="False" />
+                    <!--
+                        Placeholder 가시성:
+                        - ViewModel(GlobalSearchText) 바인딩에 Delay=250 이 걸려 있어 그 속성에 묶으면
+                          IME 조합/타이핑 중 placeholder 가 그대로 남아 글자와 겹쳐 보이는 문제가 있었음.
+                        - 따라서 placeholder 는 TextBox 자체의 Text/포커스 상태에 직접 묶어 즉시 반응시킨다.
+                          (포커스 인 → 숨김, 텍스트 1자 이상 → 숨김. 둘 다 해당 안 될 때만 노출.)
+                    -->
                     <TextBlock Margin="46,0,0,0"
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center"
@@ -318,9 +326,13 @@
                             <Style TargetType="TextBlock">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasGlobalSearchText}" Value="False">
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=GlobalSearchTextBox}" Value="False" />
+                                            <Condition Binding="{Binding Text, ElementName=GlobalSearchTextBox}" Value="" />
+                                        </MultiDataTrigger.Conditions>
                                         <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
@@ -762,7 +774,7 @@
                                        VerticalAlignment="Center"
                                        FontSize="13"
                                        Foreground="{StaticResource AccentFillDarkBrush}">
-                                <Run Text="'" /><Run Text="{Binding SelectedDepartmentName, Mode=OneWay}" /><Run Text="' 부서를 정말 삭제하시겠어요? 부서에 사용자가 있으면 삭제되지 않습니다." />
+                                <Run Text="선택한 " /><Run Text="{Binding CheckedDepartmentCount, Mode=OneWay}" /><Run Text="개 부서를 정말 삭제하시겠어요? 부서에 사용자가 있으면 해당 부서는 삭제되지 않습니다." />
                             </TextBlock>
                             <Button Grid.Column="1"
                                     Margin="12,0,0,0"
@@ -801,19 +813,17 @@
                                     Padding="16,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
                                         <ColumnDefinition Width="220" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="180" />
                                         <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="120" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox Grid.Column="0" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderStyle}" Text="이름" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="이메일" />
-                                    <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderStyle}" Text="부서" />
-                                    <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderStyle}" Text="권한" />
-                                    <TextBlock Grid.Column="5" Style="{StaticResource ColumnHeaderStyle}" HorizontalAlignment="Right" Text="액션" />
+                                    <TextBlock Grid.Column="0" Style="{StaticResource ColumnHeaderStyle}" Text="이름" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeaderStyle}" Text="이메일" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeaderStyle}" Text="부서" />
+                                    <TextBlock Grid.Column="3" Style="{StaticResource ColumnHeaderStyle}" Text="권한" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource ColumnHeaderStyle}" HorizontalAlignment="Right" Text="액션" />
                                 </Grid>
                             </Border>
 
@@ -836,7 +846,6 @@
                                                     Padding="16,12">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="36" />
                                                         <ColumnDefinition Width="220" />
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="180" />
@@ -844,10 +853,8 @@
                                                         <ColumnDefinition Width="120" />
                                                     </Grid.ColumnDefinitions>
 
-                                                    <CheckBox Grid.Column="0" VerticalAlignment="Center" />
-
                                                     <!-- 아바타 + 이름 -->
-                                                    <StackPanel Grid.Column="1"
+                                                    <StackPanel Grid.Column="0"
                                                                 Orientation="Horizontal"
                                                                 VerticalAlignment="Center">
                                                         <Border Width="32" Height="32"
@@ -870,14 +877,14 @@
                                                                    Text="{Binding Name}" />
                                                     </StackPanel>
 
-                                                    <TextBlock Grid.Column="2"
+                                                    <TextBlock Grid.Column="1"
                                                                VerticalAlignment="Center"
                                                                FontSize="12"
                                                                Foreground="{StaticResource SecondaryTextBrush}"
                                                                Text="{Binding Email}" />
 
                                                     <!-- 부서 셀: 읽기 텍스트 / 편집 콤보 토글 -->
-                                                    <Grid Grid.Column="3" Margin="0,0,8,0">
+                                                    <Grid Grid.Column="2" Margin="0,0,8,0">
                                                         <TextBlock VerticalAlignment="Center"
                                                                    FontSize="12"
                                                                    Foreground="{StaticResource PrimaryTextBrush}"
@@ -904,7 +911,7 @@
                                                     </Grid>
 
                                                     <!-- 권한 셀: 읽기 텍스트 / 편집 콤보 토글 -->
-                                                    <Grid Grid.Column="4" Margin="0,0,8,0">
+                                                    <Grid Grid.Column="3" Margin="0,0,8,0">
                                                         <TextBlock VerticalAlignment="Center"
                                                                    FontSize="12"
                                                                    Foreground="{StaticResource PrimaryTextBrush}"
@@ -931,7 +938,7 @@
                                                     </Grid>
 
                                                     <!-- 액션: 편집/제거 ↔ 저장/취소 -->
-                                                    <Grid Grid.Column="5">
+                                                    <Grid Grid.Column="4">
                                                         <!-- 평소: 편집 / 제거 -->
                                                         <StackPanel Orientation="Horizontal"
                                                                     HorizontalAlignment="Right"
