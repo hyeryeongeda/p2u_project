@@ -27,9 +27,14 @@ public abstract class ViewModelBase : ObservableObject, IDisposable
             return;
         }
 
+        DisposeCore();
         Session.PropertyChanged -= HandleSessionPropertyChanged;
         _isDisposed = true;
         GC.SuppressFinalize(this);
+    }
+
+    protected virtual void DisposeCore()
+    {
     }
 
     protected virtual void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)

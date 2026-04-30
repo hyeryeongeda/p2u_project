@@ -56,10 +56,10 @@ internal static class DrawingApiResultMapper
         JsonElement? payload = FindPayload(response.Data, response.Result, response.Extra);
 
         return FirstNotEmpty(
-            response.Message,
+            FindString(payload, "message", "detail", "error", "reason"),
             response.Detail,
             response.Error,
-            FindString(payload, "message", "detail", "error", "reason"));
+            IsSuccessWrapperMessage(response.Message) ? null : response.Message);
     }
 
     public static AnalysisResult ToAnalysisResult(string drawingId, string json)
@@ -1192,6 +1192,11 @@ internal static class DrawingApiResultMapper
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+    }
+
+    private static bool IsSuccessWrapperMessage(string? value)
+    {
+        return string.Equals(value?.Trim(), "OK", StringComparison.OrdinalIgnoreCase);
     }
 
     private static AnalysisDocument BuildLegacyDocument(IReadOnlyList<AnalysisConnection> connections)
