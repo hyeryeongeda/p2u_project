@@ -298,9 +298,32 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool IsSaving => Session.IsSaving;
 
-    public string SaveButtonLabel => Session.IsSaving ? "저장 중..." : "결과 저장";
+    public bool HasAutoSavedResult => Session.AnalysisResult is not null
+        && !string.IsNullOrWhiteSpace(Session.AnalysisResult.DrawingId);
 
-    public string SaveStatusMessage => Session.StatusMessage;
+    public string SaveButtonLabel => Session.IsSaving
+        ? "상태 확인 중..."
+        : HasSuccessfulSave
+            ? "저장 완료"
+            : "자동 저장 대기";
+
+    public string SaveStatusMessage
+    {
+        get
+        {
+            if (Session.AnalysisResult is null)
+            {
+                return "저장할 분석 결과가 없습니다.";
+            }
+
+            if (!HasAutoSavedResult)
+            {
+                return "서버 자동 저장 상태를 확인할 수 없습니다.";
+            }
+
+            return "분석 결과는 서버에 자동 저장되었습니다.";
+        }
+    }
 
     public bool HasSavingStatus => Session.IsSaving && !string.IsNullOrWhiteSpace(SaveStatusMessage);
 
@@ -308,18 +331,18 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSaveErrorMessage => !string.IsNullOrWhiteSpace(SaveErrorMessage);
 
-    public bool HasSuccessfulSave => Session.SaveResult?.IsSuccess == true;
+    public bool HasSuccessfulSave => HasAutoSavedResult || Session.SaveResult?.IsSuccess == true;
 
     public string SaveResultMessage => HasSuccessfulSave
-        ? Session.SaveResult?.Message ?? string.Empty
-        : string.Empty;
+        ? Session.SaveResult?.Message ?? "별도 저장 요청 없이 결과 목록에서 다시 확인할 수 있습니다."
+        : "분석 완료 후 결과가 준비되면 자동 저장 상태가 표시됩니다.";
 
     public string SavedAtLabel => HasSuccessfulSave
-        ? Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? string.Empty
+        ? Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "서버 기록 기준"
         : string.Empty;
 
     public string StorageReference => HasSuccessfulSave
-        ? Session.SaveResult?.StorageReference ?? string.Empty
+        ? Session.SaveResult?.StorageReference ?? $"drawing:{Session.AnalysisResult?.DrawingId}"
         : string.Empty;
 
     public bool HasStorageReference => !string.IsNullOrWhiteSpace(StorageReference);
@@ -426,6 +449,7 @@ public class ResultReviewViewModel : ViewModelBase
             RefreshResultCollections();
             RefreshDiagramRenderer();
             OnPropertyChanged(nameof(HasDiagramRenderer));
+            RaiseSaveStateChanged();
         }
 
         if (e.PropertyName == nameof(AppSession.CurrentDrawingItem))
@@ -611,6 +635,7 @@ public class ResultReviewViewModel : ViewModelBase
     private void RaiseSaveStateChanged()
     {
         OnPropertyChanged(nameof(IsSaving));
+        OnPropertyChanged(nameof(HasAutoSavedResult));
         OnPropertyChanged(nameof(SaveButtonLabel));
         OnPropertyChanged(nameof(SaveStatusMessage));
         OnPropertyChanged(nameof(HasSavingStatus));

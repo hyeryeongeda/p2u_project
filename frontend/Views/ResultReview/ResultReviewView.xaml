@@ -221,19 +221,9 @@
 
                         <StackPanel Grid.Column="0">
                             <TextBlock FontSize="13"
-                                       Foreground="{StaticResource BodyTextBrush}"
-                                       Text="{Binding SaveStatusMessage}">
-                                <TextBlock.Style>
-                                    <Style TargetType="{x:Type TextBlock}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasSavingStatus}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                       Text="{Binding SaveStatusMessage}" />
 
                             <TextBlock Text="{Binding SaveResultMessage}">
                                 <TextBlock.Style>
@@ -279,11 +269,11 @@
 
                                 <TextBlock FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="{Binding SavedAtLabel, StringFormat=?????????? {0}}" />
+                                           Text="{Binding SavedAtLabel, StringFormat=저장 시각 {0}}" />
                                 <TextBlock Margin="12,0,0,0"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="{Binding StorageReference, StringFormat=?????꿔꺂??癰????嚥??? {0}}">
+                                           Text="{Binding StorageReference, StringFormat=저장 참조 {0}}">
                                     <TextBlock.Style>
                                         <Style TargetType="{x:Type TextBlock}">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -298,21 +288,28 @@
                             </WrapPanel>
                         </StackPanel>
 
-                        <Button Grid.Column="1"
+                        <Border Grid.Column="1"
                                 Margin="16,0,0,0"
+                                Padding="14,8"
                                 VerticalAlignment="Top"
-                                Style="{StaticResource ExportButtonStyle}"
-                                Command="{Binding SaveCommand}">
+                                Background="{StaticResource SoftSurfaceBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE74E;"
+                                <TextBlock Text="&#xE73E;"
                                            FontFamily="Segoe MDL2 Assets"
                                            FontSize="14"
+                                           Foreground="{StaticResource PrimaryTextBrush}"
                                            VerticalAlignment="Center" />
                                 <TextBlock Margin="8,0,0,0"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource PrimaryTextBrush}"
                                            Text="{Binding SaveButtonLabel}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
-                        </Button>
+                        </Border>
                     </Grid>
                 </Border>
 
