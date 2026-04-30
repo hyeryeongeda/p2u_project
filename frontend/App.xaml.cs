@@ -48,11 +48,15 @@ public partial class App : Application
         }
 
         bool useRealApi = IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API"));
-        IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi);
+        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient) : null;
+        IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi, analysisApiService);
         IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
-        IDrawingListService drawingListService = new MockDrawingListService();
+        IDrawingListService drawingListService = useRealApi && analysisApiService is not null
+            ? new ApiDrawingListService(analysisApiService)
+            : new MockDrawingListService();
+        IDrawingResultService? drawingResultService = analysisApiService;
 
-        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider));
+        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService));
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService));
@@ -79,7 +83,10 @@ public partial class App : Application
         mainWindow.Show();
     }
 
-    private static IAnalysisService CreateAnalysisService(ApiClient apiClient, bool useRealApi)
+    private static IAnalysisService CreateAnalysisService(
+        ApiClient apiClient,
+        bool useRealApi,
+        AnalysisApiService? analysisApiService)
     {
         // 기본 실행은 목업(MockAnalysisService). 실제 분석 서버 연동은 PID_USE_REAL_API=true 일 때만 활성화.
         if (!useRealApi)
@@ -87,7 +94,7 @@ public partial class App : Application
             return new MockAnalysisService();
         }
 
-        return new AnalysisApiService(apiClient);
+        return analysisApiService ?? new AnalysisApiService(apiClient);
     }
 
     private static IResultStorageService CreateResultStorageService(bool useRealApi)
