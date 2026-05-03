@@ -11,6 +11,9 @@ namespace frontend.Models;
 public class DrawingListItem : ObservableObject
 {
     private string _status = string.Empty;
+    private int _progress;
+    private string _currentStepText = string.Empty;
+    private string _completedAtText = string.Empty;
 
     /// <summary>도면 식별자(예: "DR-2026-001"). 백엔드 연동 후엔 서버에서 부여.</summary>
     public string Id { get; init; } = string.Empty;
@@ -51,6 +54,7 @@ public class DrawingListItem : ObservableObject
                 OnPropertyChanged(nameof(IsReady));
                 OnPropertyChanged(nameof(IsFailed));
                 OnPropertyChanged(nameof(IsIdle));
+                OnPropertyChanged(nameof(IsCompleted));
             }
         }
     }
@@ -77,6 +81,56 @@ public class DrawingListItem : ObservableObject
 
     /// <summary>아직 어떤 상태도 부여되지 않은(빈 문자열) 상태.</summary>
     public bool IsIdle => string.IsNullOrWhiteSpace(_status);
+
+    /// <summary>처리가 명시적으로 완료된 상태(Idle 은 제외). 카드의 "✓ 완료" 뱃지 표시 조건.</summary>
+    public bool IsCompleted => string.Equals(_status, DrawingStatus.Completed, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 진행 중일 때 카드 내부에 표시되는 진행률(0~100).
+    /// HomeViewModel 이 Session.AnalysisProgress 에서 복사해 갱신한다.
+    /// </summary>
+    public int Progress
+    {
+        get => _progress;
+        set
+        {
+            int clamped = value < 0 ? 0 : value > 100 ? 100 : value;
+            if (SetProperty(ref _progress, clamped))
+            {
+                OnPropertyChanged(nameof(ProgressDisplayText));
+            }
+        }
+    }
+
+    /// <summary>UI 표시용 진행률 텍스트("68%").</summary>
+    public string ProgressDisplayText => $"{_progress}%";
+
+    /// <summary>
+    /// 진행 중일 때 카드 내부에 표시되는 현재 단계 텍스트(예: "심볼 인식 중...").
+    /// HomeViewModel 이 AnalysisStage 매핑으로 갱신한다.
+    /// </summary>
+    public string CurrentStepText
+    {
+        get => _currentStepText;
+        set => SetProperty(ref _currentStepText, value ?? string.Empty);
+    }
+
+    /// <summary>
+    /// 완료된 직후 카드에 표시할 보조 메타("정확도 100% · 201개 심볼" 등). 비어 있으면 표시되지 않는다.
+    /// </summary>
+    public string CompletedAtText
+    {
+        get => _completedAtText;
+        set
+        {
+            if (SetProperty(ref _completedAtText, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasCompletedAtText));
+            }
+        }
+    }
+
+    public bool HasCompletedAtText => !string.IsNullOrWhiteSpace(_completedAtText);
 }
 
 /// <summary>

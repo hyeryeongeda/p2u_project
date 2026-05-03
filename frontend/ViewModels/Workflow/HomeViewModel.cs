@@ -243,7 +243,9 @@ public class HomeViewModel : ViewModelBase
         if (e.PropertyName is nameof(AppSession.IsAnalyzing)
             or nameof(AppSession.AnalysisStage)
             or nameof(AppSession.AnalysisResult)
-            or nameof(AppSession.CurrentDrawingItem))
+            or nameof(AppSession.CurrentDrawingItem)
+            or nameof(AppSession.AnalysisProgress)
+            or nameof(AppSession.StatusMessage))
         {
             SyncProcessingStateFromSession();
         }
@@ -516,14 +518,20 @@ public class HomeViewModel : ViewModelBase
             if (_processingItem is not null && !ReferenceEquals(_processingItem, listItem))
             {
                 _processingItem.Status = string.Empty;
+                _processingItem.Progress = 0;
+                _processingItem.CurrentStepText = string.Empty;
             }
             listItem.Status = DrawingStatus.Processing;
+            // 진행률/단계 텍스트를 카드 내부에 노출하기 위해 세션 상태를 복사.
+            listItem.Progress = Session.AnalysisProgress;
+            listItem.CurrentStepText = ResolveStageLabel(Session.AnalysisStage);
             _processingItem = listItem;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
             return;
         }
 
         // 2) 처리 완료: 직전까지 처리 중이던 아이템이 있고 결과가 도착한 경우.
+        //    완료 시각화는 카드 내 표시 없이 우측 하단 토스트로만 알린다.
         if (!isInProgress
             && _processingItem is not null
             && Session.AnalysisStage == AnalysisProgressStage.Completed
@@ -531,6 +539,9 @@ public class HomeViewModel : ViewModelBase
         {
             DrawingListItem completed = _processingItem;
             completed.Status = DrawingStatus.Completed;
+            completed.Progress = 100;
+            completed.CurrentStepText = string.Empty;
+
             _processingItem = null;
             ShowCompletionToast(completed);
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
@@ -543,6 +554,7 @@ public class HomeViewModel : ViewModelBase
             && Session.AnalysisStage == AnalysisProgressStage.Failed)
         {
             _processingItem.Status = DrawingStatus.Failed;
+            _processingItem.CurrentStepText = "처리 실패";
             _processingItem = null;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
             return;
@@ -552,9 +564,29 @@ public class HomeViewModel : ViewModelBase
         if (!isInProgress && _processingItem is not null)
         {
             _processingItem.Status = string.Empty;
+            _processingItem.Progress = 0;
+            _processingItem.CurrentStepText = string.Empty;
             _processingItem = null;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
         }
+    }
+
+    /// <summary>
+    /// AnalysisStage → 카드 내부에 표시할 한글 단계 라벨 매핑.
+    /// </summary>
+    private static string ResolveStageLabel(AnalysisProgressStage stage)
+    {
+        return stage switch
+        {
+            AnalysisProgressStage.Preparing => "준비 중...",
+            AnalysisProgressStage.Uploading => "파싱 중...",
+            AnalysisProgressStage.RequestingAnalysis => "심볼 인식 중...",
+            AnalysisProgressStage.Analyzing => "심볼 인식 중...",
+            AnalysisProgressStage.LoadingResult => "토폴로지 분석 중...",
+            AnalysisProgressStage.Completed => "분석 완료",
+            AnalysisProgressStage.Failed => "처리 실패",
+            _ => "처리 중..."
+        };
     }
 
     private void ShowCompletionToast(DrawingListItem item)

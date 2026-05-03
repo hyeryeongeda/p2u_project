@@ -88,6 +88,36 @@
             </Setter>
         </Style>
 
+        <!--
+            카드 내부 인라인 진행률 바.
+            트랙(연한 회색)과 채워진 영역(네이비). Foreground=ProgressBar.Value 영역의 색.
+            높이는 6px 로 카드에 어울리게 미니멀하게 유지.
+        -->
+        <Style x:Key="CardInlineProgressBarStyle" TargetType="{x:Type ProgressBar}">
+            <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="MinHeight" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ProgressBar}">
+                        <Border x:Name="TrackBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="3">
+                            <Grid x:Name="PART_Track"
+                                  ClipToBounds="True">
+                                <Border x:Name="PART_Indicator"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="3"
+                                        HorizontalAlignment="Left" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- "생성 중" 상태 배지 (클릭 가능 버튼) -->
         <Style x:Key="ProcessingBadgeButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
@@ -545,29 +575,84 @@
                                                     BorderThickness="1.2"
                                                     Background="{StaticResource WhiteBrush}" />
 
-                                            <!-- 제목 + 일자 -->
+                                            <!--
+                                                제목 + 상태별 메타 영역.
+                                                · 공통        : 제목(SectionTitleTextStyle)
+                                                · IsProcessing: 단계 텍스트 + 인라인 진행률 바 + %
+                                                · 그 외       : 등록일자 (idle/완료 모두 동일)
+                                                완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 노출된다.
+                                            -->
                                             <StackPanel Grid.Column="1"
                                                         Margin="20,0,16,0"
                                                         VerticalAlignment="Center">
-                                                <TextBlock FontSize="16"
-                                                           FontWeight="Bold"
-                                                           Foreground="{StaticResource PrimaryTextBrush}"
-                                                           Text="{Binding Title}" />
+                                                <!-- 도면 명 (전 상태 공통) -->
+                                                <TextBlock Style="{StaticResource SectionTitleTextStyle}"
+                                                           Text="{Binding Title}"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <!-- 진행 중: 단계 텍스트 + 진행률 바 -->
+                                                <Grid Margin="0,8,0,0"
+                                                      Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="6" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+
+                                                    <!-- 현재 단계 + 우측 % -->
+                                                    <Grid Grid.Row="0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource NavyActionBrush}"
+                                                                   Text="{Binding CurrentStepText}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource NavyActionBrush}"
+                                                                   Text="{Binding ProgressDisplayText}"
+                                                                   Margin="12,0,0,0" />
+                                                    </Grid>
+
+                                                    <!-- 인라인 진행률 바 -->
+                                                    <ProgressBar Grid.Row="2"
+                                                                 Style="{StaticResource CardInlineProgressBarStyle}"
+                                                                 Minimum="0"
+                                                                 Maximum="100"
+                                                                 Value="{Binding Progress, Mode=OneWay}" />
+                                                </Grid>
+
+                                                <!-- 등록 일자 (진행 중일 때는 숨김; 그 외 idle/완료 모두 동일하게 노출) -->
                                                 <TextBlock Margin="0,6,0,0"
-                                                           FontSize="12"
-                                                           Foreground="{StaticResource MutedTextBrush}"
-                                                           Text="{Binding DisplayCreatedDate}" />
+                                                           Text="{Binding DisplayCreatedDate}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource InfoCaptionTextStyle}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                             </StackPanel>
 
                                             <!--
                                                 액션 영역:
-                                                - IsProcessing=True  → "● 생성 중" 배지(클릭 시 진행 상세 화면)
-                                                - 그 외             → "상세" 버튼(클릭 시 결과 화면)
-                                                둘은 Visibility 로 상호 배타.
+                                                · IsProcessing=True → "● 생성 중" 배지(클릭 시 진행 상세 화면)
+                                                · 그 외             → 상세 버튼
+                                                완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 처리.
                                             -->
-                                            <Grid Grid.Column="2"
-                                                  VerticalAlignment="Center">
-                                                <!-- 생성 중 배지 -->
+                                            <StackPanel Grid.Column="2"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <!-- 생성 중 배지(클릭 시 진행 상세 화면) -->
                                                 <Button Style="{StaticResource ProcessingBadgeButtonStyle}"
                                                         Command="{Binding DataContext.OpenProcessingDetailCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         CommandParameter="{Binding}"
@@ -579,9 +664,11 @@
                                                                  VerticalAlignment="Center"
                                                                  Fill="{StaticResource WhiteBrush}" />
                                                         <TextBlock Text="생성 중"
+                                                                   FontSize="{StaticResource Font.Body.M}"
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Margin="8,0,0,0"
                                                                    Text="›"
+                                                                   FontSize="{StaticResource Font.Body.M}"
                                                                    VerticalAlignment="Center" />
                                                     </StackPanel>
                                                 </Button>
@@ -600,13 +687,15 @@
                                                         </Style>
                                                     </Button.Style>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="상세" />
+                                                        <TextBlock Text="상세"
+                                                                   FontSize="{StaticResource Font.Body.M}" />
                                                         <TextBlock Margin="6,0,0,0"
                                                                    Text="›"
+                                                                   FontSize="{StaticResource Font.Body.M}"
                                                                    Foreground="{StaticResource SecondaryTextBrush}" />
                                                     </StackPanel>
                                                 </Button>
-                                            </Grid>
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
