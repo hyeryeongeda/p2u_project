@@ -199,6 +199,12 @@ public class UploadViewModel : ViewModelBase
             return;
         }
 
+        // 1) 대시보드에 즉시 "생성 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
+        //    (백엔드 도면 목록 응답이 오기 전이라도 사용자에게 진행 중 항목이 보이게 한다.)
+        DrawingListItem pendingItem = CreatePendingDrawingItem(Session.SelectedDrawingFile!);
+        Session.PendingDrawings.Insert(0, pendingItem);
+        Session.CurrentDrawingItem = pendingItem;
+
         Session.ResetResults();
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
         Session.AutoOpenResultWhenReady = true;
@@ -207,6 +213,34 @@ public class UploadViewModel : ViewModelBase
         Session.ConfirmationMessage = string.Empty;
 
         _navigationService.NavigateTo<AnalysisProgressViewModel>();
+    }
+
+    /// <summary>
+    /// 업로드된 도면 파일로부터 대시보드 행에 사용할 DrawingListItem 을 생성한다.
+    /// Status=PROCESSING, CreatedAt=Now 로 두어 최신순 정렬에서 최상단에 노출된다.
+    /// </summary>
+    private static DrawingListItem CreatePendingDrawingItem(DrawingFile file)
+    {
+        string title = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            title = file.FileName;
+        }
+
+        DateTime now = DateTime.Now;
+        return new DrawingListItem
+        {
+            Id = $"local-{Guid.NewGuid():N}",
+            Title = title,
+            FileName = file.FileName,
+            SourceFile = file.FilePath,
+            InputFormat = (file.Extension ?? string.Empty).TrimStart('.'),
+            FileSizeBytes = file.FileSizeBytes,
+            CreatedAt = now,
+            ModifiedAt = now,
+            SceneFileName = string.Empty,
+            Status = DrawingStatus.Processing
+        };
     }
 
     private void GoBack()

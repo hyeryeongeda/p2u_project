@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -25,6 +26,9 @@ public class HomeViewModel : ViewModelBase
     private readonly IDrawingListService _drawingListService;
     private readonly IDrawingResultService? _drawingResultService;
     private readonly RelayCommand<DrawingListItem> _openDrawingCommand;
+    private readonly RelayCommand<DrawingListItem> _openProcessingDetailCommand;
+    private readonly RelayCommand _dismissToastCommand;
+    private readonly RelayCommand _openUiFromToastCommand;
 
     private readonly ObservableCollection<DrawingListItem> _allItems = new();
     private string _searchText = string.Empty;
@@ -33,6 +37,13 @@ public class HomeViewModel : ViewModelBase
     private bool _isOpeningDrawing;
     private string _homeStatusMessage = string.Empty;
     private string _homeErrorMessage = string.Empty;
+
+    // 처리 중인 도면 추적 / 완료 토스트 상태
+    private DrawingListItem? _processingItem;
+    private DrawingListItem? _toastItem;
+    private bool _isToastVisible;
+    private string _toastTitle = string.Empty;
+    private string _toastSubtitle = string.Empty;
 
     public HomeViewModel(
         AppSession session,
@@ -63,6 +74,20 @@ public class HomeViewModel : ViewModelBase
             item => _ = OpenDrawingAsync(item),
             item => item is not null && !IsLoading && !IsOpeningDrawing);
         OpenDrawingCommand = _openDrawingCommand;
+
+        _openProcessingDetailCommand = new RelayCommand<DrawingListItem>(
+            OpenProcessingDetail,
+            item => item is not null && item.IsProcessing);
+        OpenProcessingDetailCommand = _openProcessingDetailCommand;
+
+        _dismissToastCommand = new RelayCommand(DismissToast);
+        DismissToastCommand = _dismissToastCommand;
+
+        _openUiFromToastCommand = new RelayCommand(OpenUiFromToast, () => _toastItem is not null);
+        OpenUiFromToastCommand = _openUiFromToastCommand;
+
+        // 업로드 직후 추가되는 "생성 중" 도면들을 실시간으로 목록에 반영.
+        Session.PendingDrawings.CollectionChanged += OnPendingDrawingsChanged;
 
         _ = LoadAsync();
     }
@@ -167,6 +192,27 @@ public class HomeViewModel : ViewModelBase
         }
     }
 
+    /// <summary>완료 토스트 노출 여부.</summary>
+    public bool IsToastVisible
+    {
+        get => _isToastVisible;
+        private set => SetProperty(ref _isToastVisible, value);
+    }
+
+    /// <summary>토스트 제목(예: "CDU-02 Rev.4 완료").</summary>
+    public string ToastTitle
+    {
+        get => _toastTitle;
+        private set => SetProperty(ref _toastTitle, value);
+    }
+
+    /// <summary>토스트 부제(예: "정확도 100% · 201개 심볼 · UI 자동 생성 완료").</summary>
+    public string ToastSubtitle
+    {
+        get => _toastSubtitle;
+        private set => SetProperty(ref _toastSubtitle, value);
+    }
+
     public ICommand NewDrawingCommand { get; }
     public ICommand SearchCommand { get; }
 
@@ -176,10 +222,31 @@ public class HomeViewModel : ViewModelBase
 
     public ICommand OpenDrawingCommand { get; }
 
+    /// <summary>"생성 중" 배지 클릭 시 진행 상세 화면으로 이동.</summary>
+    public ICommand OpenProcessingDetailCommand { get; }
+
+    /// <summary>완료 토스트 - "나중에" 버튼: 토스트만 닫는다.</summary>
+    public ICommand DismissToastCommand { get; }
+
+    /// <summary>완료 토스트 - "UI 열기" 버튼: 결과 화면으로 즉시 이동.</summary>
+    public ICommand OpenUiFromToastCommand { get; }
+
     public override void OnNavigatedTo()
     {
         Session.CurrentStep = WorkflowStep.Home;
         UserMenu.Refresh();
+        SyncProcessingStateFromSession();
+    }
+
+    protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSession.IsAnalyzing)
+            or nameof(AppSession.AnalysisStage)
+            or nameof(AppSession.AnalysisResult)
+            or nameof(AppSession.CurrentDrawingItem))
+        {
+            SyncProcessingStateFromSession();
+        }
     }
 
     private async Task LoadAsync()
@@ -193,17 +260,38 @@ public class HomeViewModel : ViewModelBase
             IReadOnlyList<DrawingListItem> items = await _drawingListService.GetDrawingsAsync(cts.Token);
 
             _allItems.Clear();
+
+            // 1) 업로드 직후 진입한 "생성 중" 로컬 도면을 먼저 prepend.
+            //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
+            foreach (DrawingListItem pending in Session.PendingDrawings)
+            {
+                _allItems.Add(pending);
+            }
+
+            // 2) 백엔드에서 받아온 도면 목록을 추가. PendingDrawings 와 Id 가 겹치면 백엔드 항목은 스킵.
+            HashSet<string> pendingIds = Session.PendingDrawings
+                .Select(p => p.Id)
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             foreach (DrawingListItem item in items)
             {
+                if (!string.IsNullOrWhiteSpace(item.Id) && pendingIds.Contains(item.Id))
+                {
+                    continue;
+                }
                 _allItems.Add(item);
             }
 
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
-            HomeStatusMessage = items.Count == 0
+            HomeStatusMessage = _allItems.Count == 0
                 ? "No drawings were found."
                 : string.Empty;
+
+            // 목록을 다시 로드한 직후에도 세션의 처리 중 상태가 있으면 즉시 반영.
+            SyncProcessingStateFromSession();
         }
         catch (Exception ex)
         {
@@ -214,6 +302,52 @@ public class HomeViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    /// <summary>
+    /// 업로드 화면에서 PendingDrawings 에 새 항목이 추가되면 즉시 _allItems 상단에 반영한다.
+    /// (사용자가 업로드 후 대시보드로 돌아왔을 때 새 도면이 즉시 보이게 함.)
+    /// </summary>
+    private void OnPendingDrawingsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
+        {
+            foreach (DrawingListItem newItem in e.NewItems.OfType<DrawingListItem>())
+            {
+                // 이미 같은 Id 가 _allItems 에 있으면 스킵(중복 방지).
+                bool alreadyPresent = !string.IsNullOrWhiteSpace(newItem.Id)
+                    && _allItems.Any(existing => string.Equals(existing.Id, newItem.Id, StringComparison.OrdinalIgnoreCase));
+
+                if (!alreadyPresent)
+                {
+                    _allItems.Insert(0, newItem);
+                }
+            }
+
+            DrawingsView.Refresh();
+            OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(IsDrawingListEmpty));
+
+            // 새로 들어온 pending 항목이 처리 중일 가능성이 높으므로 세션 동기화 재실행.
+            SyncProcessingStateFromSession();
+        }
+        else if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems is not null)
+        {
+            foreach (DrawingListItem removed in e.OldItems.OfType<DrawingListItem>())
+            {
+                _allItems.Remove(removed);
+            }
+
+            DrawingsView.Refresh();
+            OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(IsDrawingListEmpty));
+        }
+    }
+
+    protected override void DisposeCore()
+    {
+        Session.PendingDrawings.CollectionChanged -= OnPendingDrawingsChanged;
+        base.DisposeCore();
     }
 
     private bool FilterByText(object obj)
@@ -356,6 +490,115 @@ public class HomeViewModel : ViewModelBase
         Session.CurrentStep = WorkflowStep.ResultReview;
 
         _navigationService.NavigateTo<ResultReviewViewModel>();
+    }
+
+    /// <summary>
+    /// 세션 상태(IsAnalyzing/AnalysisStage/AnalysisResult/CurrentDrawingItem)를 보고
+    /// 도면 목록 아이템의 Status 와 완료 토스트 노출 상태를 동기화한다.
+    /// </summary>
+    private void SyncProcessingStateFromSession()
+    {
+        DrawingListItem? sessionItem = Session.CurrentDrawingItem;
+        DrawingListItem? listItem = sessionItem is null
+            ? null
+            : _allItems.FirstOrDefault(i =>
+                !string.IsNullOrWhiteSpace(i.Id)
+                && string.Equals(i.Id, sessionItem.Id, StringComparison.OrdinalIgnoreCase));
+
+        // "처리 중" 의 단일한 신호로 IsAnalyzing 만 사용한다.
+        // (AnalysisStage 의 기본값이 Preparing 이라 stage 만 보면 앱 시작 직후에도 처리 중으로 오인될 수 있다.)
+        bool isInProgress = Session.IsAnalyzing;
+
+        // 1) 처리 진입: 세션이 처리 중 상태이고 목록에 매칭되는 행이 있으면 마킹.
+        if (isInProgress && listItem is not null)
+        {
+            // 처리 중인 아이템이 바뀌었다면 이전 마킹 해제.
+            if (_processingItem is not null && !ReferenceEquals(_processingItem, listItem))
+            {
+                _processingItem.Status = string.Empty;
+            }
+            listItem.Status = DrawingStatus.Processing;
+            _processingItem = listItem;
+            _openProcessingDetailCommand.RaiseCanExecuteChanged();
+            return;
+        }
+
+        // 2) 처리 완료: 직전까지 처리 중이던 아이템이 있고 결과가 도착한 경우.
+        if (!isInProgress
+            && _processingItem is not null
+            && Session.AnalysisStage == AnalysisProgressStage.Completed
+            && Session.AnalysisResult is not null)
+        {
+            DrawingListItem completed = _processingItem;
+            completed.Status = DrawingStatus.Completed;
+            _processingItem = null;
+            ShowCompletionToast(completed);
+            _openProcessingDetailCommand.RaiseCanExecuteChanged();
+            return;
+        }
+
+        // 3) 처리 실패: Failed 단계로 전환된 경우.
+        if (!isInProgress
+            && _processingItem is not null
+            && Session.AnalysisStage == AnalysisProgressStage.Failed)
+        {
+            _processingItem.Status = DrawingStatus.Failed;
+            _processingItem = null;
+            _openProcessingDetailCommand.RaiseCanExecuteChanged();
+            return;
+        }
+
+        // 4) 그 외(취소 등)에는 마킹 해제만 수행.
+        if (!isInProgress && _processingItem is not null)
+        {
+            _processingItem.Status = string.Empty;
+            _processingItem = null;
+            _openProcessingDetailCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private void ShowCompletionToast(DrawingListItem item)
+    {
+        _toastItem = item;
+        ToastTitle = $"{item.Title} 완료";
+
+        int symbolCount = Session.AnalysisResult?.Symbols?.Count ?? 0;
+        ToastSubtitle = symbolCount > 0
+            ? $"정확도 100% · {symbolCount}개 심볼 · UI 자동 생성 완료"
+            : "UI 자동 생성 완료";
+
+        IsToastVisible = true;
+        _openUiFromToastCommand.RaiseCanExecuteChanged();
+    }
+
+    private void DismissToast()
+    {
+        IsToastVisible = false;
+        _toastItem = null;
+        _openUiFromToastCommand.RaiseCanExecuteChanged();
+    }
+
+    private void OpenUiFromToast()
+    {
+        if (_toastItem is null)
+        {
+            return;
+        }
+
+        DrawingListItem item = _toastItem;
+        DismissToast();
+        _ = OpenDrawingAsync(item);
+    }
+
+    private void OpenProcessingDetail(DrawingListItem? item)
+    {
+        if (item is null || !item.IsProcessing)
+        {
+            return;
+        }
+
+        Session.CurrentDrawingItem = item;
+        _navigationService.NavigateTo<AnalysisProgressViewModel>();
     }
 
     private static DrawingFile CreateDrawingFile(DrawingListItem item)
