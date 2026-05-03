@@ -90,6 +90,15 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public string ProgressStageText => ResolveStageTitle(CurrentStage);
 
+    /// <summary>
+    /// "파싱 → 심볼 인식 → 토폴로지 → UI 생성" 4단계 브레드크럼의 각 단계 상태.
+    /// AnalysisProgressStage 를 4개 단계의 done/active/pending 상태로 매핑.
+    /// </summary>
+    public BreadcrumbStepState ParsingStepState => ResolveStepState(0, CurrentStage, HasError);
+    public BreadcrumbStepState SymbolStepState => ResolveStepState(1, CurrentStage, HasError);
+    public BreadcrumbStepState TopologyStepState => ResolveStepState(2, CurrentStage, HasError);
+    public BreadcrumbStepState UiStepState => ResolveStepState(3, CurrentStage, HasError);
+
     public string ProgressDetailsText => HasCompletedAnalysis
         ? "결과를 불러왔습니다. 검토 화면으로 이동할 수 있습니다."
         : HasError
@@ -394,6 +403,10 @@ public class AnalysisProgressViewModel : ViewModelBase
         OnPropertyChanged(nameof(CurrentStage));
         OnPropertyChanged(nameof(ProgressPercentText));
         OnPropertyChanged(nameof(ProgressStageText));
+        OnPropertyChanged(nameof(ParsingStepState));
+        OnPropertyChanged(nameof(SymbolStepState));
+        OnPropertyChanged(nameof(TopologyStepState));
+        OnPropertyChanged(nameof(UiStepState));
         OnPropertyChanged(nameof(ProgressDetailsText));
         OnPropertyChanged(nameof(StatusMessage));
         OnPropertyChanged(nameof(ErrorMessage));
@@ -449,4 +462,54 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         return result is not null;
     }
+
+    /// <summary>
+    /// 와이어프레임의 4단계 브레드크럼 (파싱 / 심볼 인식 / 토폴로지 / UI 생성) 매핑.
+    /// 각 단계의 활성 시점을 AnalysisProgressStage 에 대해 0~3 인덱스로 정의한다.
+    /// </summary>
+    private static BreadcrumbStepState ResolveStepState(int stepIndex, AnalysisProgressStage stage, bool hasError)
+    {
+        if (hasError || stage == AnalysisProgressStage.Failed || stage == AnalysisProgressStage.Unknown)
+        {
+            return BreadcrumbStepState.Pending;
+        }
+
+        // stage 별 "현재 활성 단계" 인덱스를 결정.
+        int activeIndex = stage switch
+        {
+            AnalysisProgressStage.Preparing or AnalysisProgressStage.Uploading => 0,           // 파싱
+            AnalysisProgressStage.RequestingAnalysis or AnalysisProgressStage.Analyzing => 1,  // 심볼 인식
+            AnalysisProgressStage.LoadingResult => 2,                                          // 토폴로지
+            AnalysisProgressStage.Completed => 4,                                              // 모두 완료
+            _ => -1
+        };
+
+        if (activeIndex < 0)
+        {
+            return BreadcrumbStepState.Pending;
+        }
+
+        if (stepIndex < activeIndex)
+        {
+            return BreadcrumbStepState.Done;
+        }
+
+        if (stepIndex == activeIndex)
+        {
+            return BreadcrumbStepState.Active;
+        }
+
+        return BreadcrumbStepState.Pending;
+    }
+}
+
+/// <summary>
+/// 진행 상세 화면 브레드크럼의 단계 상태.
+/// XAML 의 DataTrigger 에서 바로 비교할 수 있도록 enum 으로 노출.
+/// </summary>
+public enum BreadcrumbStepState
+{
+    Pending,
+    Active,
+    Done
 }

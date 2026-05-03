@@ -9,6 +9,68 @@
              d:DesignWidth="1280">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <!--
+            브레드크럼 단계 라벨 스타일.
+            BreadcrumbStepState (Pending/Active/Done) 에 따라 컬러/굵기/아이콘 visibility 가 바뀐다.
+            각 step Border 의 DataContext 는 ViewModel 의 *StepState 속성이 바인딩된다.
+        -->
+        <Style x:Key="BreadcrumbStepLabelStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="Active">
+                    <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding}" Value="Done">
+                    <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- "✓" 체크 아이콘: Done 일 때만 노출 -->
+        <Style x:Key="BreadcrumbStepCheckStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="Text" Value="&#xE73E;" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="Done">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- "중..." 진행 표시: Active 일 때만 노출 -->
+        <Style x:Key="BreadcrumbStepActiveSuffixStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="Text" Value=" 중..." />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="Active">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 단계 사이 화살표 → -->
+        <Style x:Key="BreadcrumbArrowStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="14,0,14,0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Text" Value="→" />
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -137,9 +199,54 @@
                                      Style="{StaticResource HeroProgressBarStyle}"
                                      Value="{Binding AnalysisProgress, Mode=OneWay}" />
 
-                        <TextBlock Grid.Row="4"
-                                   Style="{StaticResource ProcessingStageTextStyle}"
-                                   Text="{Binding ProgressStageText}" />
+                        <!--
+                            4단계 브레드크럼: 파싱 → 심볼 인식 → 토폴로지 → UI 생성.
+                            각 단계의 DataContext 를 ViewModel 의 *StepState (BreadcrumbStepState) 로 바인딩하여
+                            Pending/Active/Done 시각화를 적용한다.
+                        -->
+                        <StackPanel Grid.Row="4"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Center">
+
+                            <!-- Step 1: 파싱 -->
+                            <StackPanel Orientation="Horizontal"
+                                        DataContext="{Binding ParsingStepState}">
+                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                           Text="파싱" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                            <!-- Step 2: 심볼 인식 -->
+                            <StackPanel Orientation="Horizontal"
+                                        DataContext="{Binding SymbolStepState}">
+                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                           Text="심볼 인식" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                            <!-- Step 3: 토폴로지 -->
+                            <StackPanel Orientation="Horizontal"
+                                        DataContext="{Binding TopologyStepState}">
+                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                           Text="토폴로지" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                            <!-- Step 4: UI 생성 -->
+                            <StackPanel Orientation="Horizontal"
+                                        DataContext="{Binding UiStepState}">
+                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                           Text="UI 생성" />
+                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                            </StackPanel>
+                        </StackPanel>
 
                         <TextBlock Grid.Row="6"
                                    Style="{StaticResource ProcessingBodyTextStyle}"

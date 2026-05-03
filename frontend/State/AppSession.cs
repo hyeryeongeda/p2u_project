@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using frontend.Core;
 using frontend.Models;
 using frontend.Services.Analysis;
@@ -175,6 +176,13 @@ public class AppSession : ObservableObject
         get => _currentDrawingItem;
         set => SetProperty(ref _currentDrawingItem, value);
     }
+
+    /// <summary>
+    /// 업로드 직후 ~ 분석 중인 "로컬" 도면들. 백엔드 도면 목록에 아직 반영되기 전에도
+    /// 대시보드에 즉시 "생성 중" 행으로 노출되도록 별도로 추적한다.
+    /// HomeViewModel 이 CollectionChanged 를 구독해 실시간 반영한다.
+    /// </summary>
+    public ObservableCollection<DrawingListItem> PendingDrawings { get; } = new();
 
     /// <summary>
     /// 회원가입 신청 직후 "계정 생성 신청 완료" 화면이 표시할 정보.
