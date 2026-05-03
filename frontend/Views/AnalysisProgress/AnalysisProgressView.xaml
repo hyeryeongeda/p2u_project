@@ -3,21 +3,25 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shell="clr-namespace:frontend.Views.Shell"
              Loaded="UserControl_Loaded"
              mc:Ignorable="d"
              d:DesignHeight="900"
-             d:DesignWidth="1280">
+             d:DesignWidth="1280"
+             Background="{StaticResource ContentSurfaceBrush}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
         <!--
-            브레드크럼 단계 라벨 스타일.
-            BreadcrumbStepState (Pending/Active/Done) 에 따라 컬러/굵기/아이콘 visibility 가 바뀐다.
-            각 step Border 의 DataContext 는 ViewModel 의 *StepState 속성이 바인딩된다.
+            =====================================================
+            단계 브레드크럼 스타일 (파싱 → 심볼 인식 → 토폴로지 → UI 생성)
+            BreadcrumbStepState (Pending/Active/Done) 에 따라
+            컬러/굵기/아이콘 visibility 가 바뀐다.
+            =====================================================
         -->
         <Style x:Key="BreadcrumbStepLabelStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
             <Setter Property="FontWeight" Value="Normal" />
             <Style.Triggers>
@@ -31,12 +35,11 @@
             </Style.Triggers>
         </Style>
 
-        <!-- "✓" 체크 아이콘: Done 일 때만 노출 -->
         <Style x:Key="BreadcrumbStepCheckStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
             <Setter Property="Text" Value="&#xE73E;" />
             <Setter Property="Visibility" Value="Collapsed" />
@@ -47,11 +50,10 @@
             </Style.Triggers>
         </Style>
 
-        <!-- "중..." 진행 표시: Active 일 때만 노출 -->
         <Style x:Key="BreadcrumbStepActiveSuffixStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="2,0,0,0" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
             <Setter Property="Text" Value=" 중..." />
@@ -63,253 +65,252 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 단계 사이 화살표 → -->
         <Style x:Key="BreadcrumbArrowStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="14,0,14,0" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="16,0,16,0" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
             <Setter Property="Text" Value="→" />
+        </Style>
+
+        <!--
+            =====================================================
+            메인 가로 진행률 바 스타일 (대형, 트랙은 옅은 회색, 채움은 네이비)
+            =====================================================
+        -->
+        <Style x:Key="HeroHorizontalProgressBarStyle" TargetType="{x:Type ProgressBar}">
+            <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="MinHeight" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ProgressBar}">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="7">
+                            <Grid x:Name="PART_Track"
+                                  ClipToBounds="True">
+                                <Border x:Name="PART_Indicator"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="7"
+                                        HorizontalAlignment="Left" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 하단 단일 액션 버튼: 메인 컬러(네이비) -->
+        <Style x:Key="DashboardActionButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Body.L}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="32,12" />
+            <Setter Property="MinWidth" Value="180" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
+            <!-- 상단 공유 헤더(P2U 로고 + 사용자 메뉴) -->
             <RowDefinition Height="Auto" />
+            <!-- 본문 -->
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0"
-                Style="{StaticResource TopSummaryBarStyle}">
-            <Grid Margin="{StaticResource Space.Margin.TopSummaryBar}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <!-- =================== 상단 헤더 (대시보드와 동일한 공유 컴포넌트) =================== -->
+        <shell:AppHeaderView Grid.Row="0"
+                             DataContext="{Binding UserMenu}" />
 
-                <Ellipse Width="18"
-                         Height="18"
-                         Margin="{StaticResource Space.Margin.InlineEnd.18}"
-                         VerticalAlignment="Center"
-                         Fill="{StaticResource AccentFillBrush}" />
+        <!-- =================== 본문 =================== -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="32,24,32,32">
+            <Grid MaxWidth="980"
+                  HorizontalAlignment="Stretch">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <!-- 페이지 타이틀: "[도면명] 처리 중" -->
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="Auto" />
+                    <!-- 단계 브레드크럼 -->
+                    <RowDefinition Height="32" />
+                    <RowDefinition Height="Auto" />
+                    <!-- 진행률(% 텍스트 + 가로 바) -->
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="Auto" />
+                    <!-- 상태 메시지 -->
+                    <RowDefinition Height="Auto" />
+                    <!-- 오류 패널 (HasError 일 때만 노출) -->
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="48" />
+                    <RowDefinition Height="Auto" />
+                    <!-- 하단 단일 버튼 -->
+                </Grid.RowDefinitions>
 
-                <Grid Grid.Column="1"
-                      Margin="{StaticResource Space.Margin.InlineEnd.20}"
-                      MinWidth="0">
+                <!-- 페이지 타이틀 -->
+                <TextBlock Grid.Row="0"
+                           FontSize="{StaticResource Font.Display.S}"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource PrimaryTextBrush}"
+                           Text="{Binding HeaderTitle}"
+                           TextTrimming="CharacterEllipsis" />
+
+                <!-- 단계 브레드크럼: 파싱 → 심볼 인식 → 토폴로지 → UI 생성 -->
+                <Border Grid.Row="2"
+                        Padding="20,14"
+                        Background="{StaticResource SoftSurfaceBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center">
+                        <StackPanel Orientation="Horizontal"
+                                    DataContext="{Binding ParsingStepState}">
+                            <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                       Text="파싱" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    DataContext="{Binding SymbolStepState}">
+                            <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                       Text="심볼 인식" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    DataContext="{Binding TopologyStepState}">
+                            <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                       Text="토폴로지" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    DataContext="{Binding UiStepState}">
+                            <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
+                                       Text="UI 생성" />
+                            <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 진행률(% 텍스트 + 가로 바) -->
+                <Grid Grid.Row="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
+                        <RowDefinition Height="14" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0"
-                               Style="{StaticResource ProcessingTopStripTextStyle}"
-                               Text="{Binding TopStatusText}"
-                               TextTrimming="CharacterEllipsis" />
+                    <!-- 단계명(좌) + 진행률 %(우) -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   FontSize="{StaticResource Font.Title.S}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   Text="{Binding ProgressStageText}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   FontSize="{StaticResource Font.Title.M}"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource NavyActionBrush}"
+                                   Text="{Binding ProgressPercentText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
 
+                    <!-- 가로 진행률 바 -->
                     <ProgressBar Grid.Row="2"
                                  HorizontalAlignment="Stretch"
                                  Minimum="0"
                                  Maximum="100"
                                  IsIndeterminate="{Binding IsProgressIndeterminate}"
-                                 Style="{StaticResource TopStripProgressBarStyle}"
+                                 Style="{StaticResource HeroHorizontalProgressBarStyle}"
                                  Value="{Binding AnalysisProgress, Mode=OneWay}" />
                 </Grid>
 
-                <WrapPanel Grid.Column="2"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Center">
-                    <Button Command="{Binding ViewResultCommand}"
-                            Content="결과 보기"
-                            Style="{StaticResource ToolbarGhostButtonStyle}" />
+                <!-- 상태 메시지 (예: "201개 객체 중 142개 인식됨"). 비어 있을 수 있음. -->
+                <TextBlock Grid.Row="6"
+                           Margin="0,4,0,0"
+                           FontSize="{StaticResource Font.Body.M}"
+                           Foreground="{StaticResource MutedTextBrush}"
+                           Text="{Binding StatusMessage}"
+                           TextWrapping="Wrap" />
 
-                    <Button Command="{Binding CancelCommand}"
-                            Content="취소"
-                            Style="{StaticResource TextLinkButtonStyle}"
-                            VerticalAlignment="Center" />
-                </WrapPanel>
-            </Grid>
-        </Border>
-
-        <ScrollViewer Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="{StaticResource Space.PagePadding.Analysis}"
-                  MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0"
-                      MaxWidth="{StaticResource Layout.MaxWidth.AnalysisPage}"
-                      HorizontalAlignment="Stretch">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="24" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <TextBlock Grid.Row="0"
-                               Style="{StaticResource ProcessingHeadlineTextStyle}"
-                               Text="{Binding HeaderTitle}" />
-
-                    <TextBlock Grid.Row="2"
-                               Style="{StaticResource ProcessingBodyTextStyle}"
-                               Text="{Binding HeaderDescription}" />
-                </Grid>
-
-                <Grid Grid.Row="1"
-                      MaxWidth="{StaticResource Layout.MaxWidth.AnalysisPage}"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Center">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0"
-                          Margin="{StaticResource Space.Margin.Stack.40}"
-                          MaxWidth="{StaticResource Layout.MaxWidth.AnalysisFocus}"
-                          HorizontalAlignment="Stretch">
+                <!-- 오류 패널 (HasError 일 때만 표시) -->
+                <Border Grid.Row="8"
+                        Margin="0,24,0,0"
+                        Padding="20,16"
+                        Background="{StaticResource WhiteBrush}"
+                        BorderBrush="{StaticResource ErrorBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="24" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="20" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="12" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="12" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-
                         <TextBlock Grid.Row="0"
-                                   Style="{StaticResource ProcessingPercentTextStyle}"
-                                   Text="{Binding ProgressPercentText}" />
-
-                        <ProgressBar Grid.Row="2"
-                                     HorizontalAlignment="Stretch"
-                                     Minimum="0"
-                                     Maximum="100"
-                                     IsIndeterminate="{Binding IsProgressIndeterminate}"
-                                     Style="{StaticResource HeroProgressBarStyle}"
-                                     Value="{Binding AnalysisProgress, Mode=OneWay}" />
-
-                        <!--
-                            4단계 브레드크럼: 파싱 → 심볼 인식 → 토폴로지 → UI 생성.
-                            각 단계의 DataContext 를 ViewModel 의 *StepState (BreadcrumbStepState) 로 바인딩하여
-                            Pending/Active/Done 시각화를 적용한다.
-                        -->
-                        <StackPanel Grid.Row="4"
-                                    Orientation="Horizontal"
-                                    HorizontalAlignment="Center">
-
-                            <!-- Step 1: 파싱 -->
-                            <StackPanel Orientation="Horizontal"
-                                        DataContext="{Binding ParsingStepState}">
-                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                           Text="파싱" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
-
-                            <!-- Step 2: 심볼 인식 -->
-                            <StackPanel Orientation="Horizontal"
-                                        DataContext="{Binding SymbolStepState}">
-                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                           Text="심볼 인식" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
-
-                            <!-- Step 3: 토폴로지 -->
-                            <StackPanel Orientation="Horizontal"
-                                        DataContext="{Binding TopologyStepState}">
-                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                           Text="토폴로지" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
-                            </StackPanel>
-                            <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
-
-                            <!-- Step 4: UI 생성 -->
-                            <StackPanel Orientation="Horizontal"
-                                        DataContext="{Binding UiStepState}">
-                                <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                           Text="UI 생성" />
-                                <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
-                            </StackPanel>
-                        </StackPanel>
-
-                        <TextBlock Grid.Row="6"
-                                   Style="{StaticResource ProcessingBodyTextStyle}"
-                                   Text="{Binding StatusMessage}"
-                                   TextAlignment="Center"
+                                   Style="{StaticResource ErrorTextStyle}"
+                                   Text="{Binding ErrorMessage}"
                                    TextWrapping="Wrap" />
-
-                        <TextBlock Grid.Row="8"
-                                   Style="{StaticResource ProcessingFootnoteTextStyle}"
-                                   Text="{Binding ProgressDetailsText}"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap" />
+                        <Button Grid.Row="2"
+                                HorizontalAlignment="Left"
+                                Command="{Binding RetryCommand}"
+                                Content="다시 시도"
+                                Style="{StaticResource AccentActionButtonStyle}" />
                     </Grid>
+                </Border>
 
-                    <Border Grid.Row="1"
-                            Margin="{StaticResource Space.Margin.Stack.24}"
-                            MaxWidth="{StaticResource Layout.MaxWidth.AnalysisFocus}"
-                            HorizontalAlignment="Stretch"
-                            Padding="{StaticResource Space.Padding.InfoPanelCard}"
-                            Style="{StaticResource InfoPanelCardStyle}"
-                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="16" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <TextBlock Grid.Row="0"
-                                       Style="{StaticResource ErrorTextStyle}"
-                                       Text="{Binding ErrorMessage}"
-                                       TextAlignment="Center"
-                                       TextWrapping="Wrap" />
-
-                            <Button Grid.Row="2"
-                                    HorizontalAlignment="Center"
-                                    Command="{Binding RetryCommand}"
-                                    Content="다시 시도"
-                                    Style="{StaticResource AccentActionButtonStyle}" />
-                        </Grid>
-                    </Border>
-
-                    <WrapPanel Grid.Row="2"
-                               Margin="{StaticResource Space.Margin.Stack.40}"
-                               HorizontalAlignment="Center">
-                        <Button Command="{Binding BackgroundRunCommand}"
-                                Content="백그라운드 실행"
-                                Style="{StaticResource PrimaryActionButtonStyle}" />
-                        <Button Command="{Binding DashboardCommand}"
-                                Content="대시보드로"
-                                Style="{StaticResource SecondaryActionButtonStyle}" />
-                        <Button Command="{Binding NewDrawingCommand}"
-                                Content="새 도면 업로드"
-                                Style="{StaticResource SecondaryActionButtonStyle}" />
-                    </WrapPanel>
-
-                    <TextBlock Grid.Row="3"
-                               Margin="{StaticResource Space.Margin.Stack.32}"
-                               Style="{StaticResource ProcessingFootnoteTextStyle}"
-                               Text="분석 상태를 확인하는 동안 이 화면과 로딩 애니메이션이 계속 표시됩니다."
-                               TextAlignment="Center"
-                               TextWrapping="Wrap" />
-                </Grid>
+                <!-- 하단 단일 버튼: 대시보드로 -->
+                <Button Grid.Row="10"
+                        HorizontalAlignment="Center"
+                        Command="{Binding DashboardCommand}"
+                        Content="대시보드로"
+                        Style="{StaticResource DashboardActionButtonStyle}" />
             </Grid>
         </ScrollViewer>
     </Grid>

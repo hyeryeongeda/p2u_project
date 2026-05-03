@@ -228,7 +228,7 @@ public class UploadViewModel : ViewModelBase
         }
 
         DateTime now = DateTime.Now;
-        return new DrawingListItem
+        DrawingListItem item = new()
         {
             Id = $"local-{Guid.NewGuid():N}",
             Title = title,
@@ -241,6 +241,10 @@ public class UploadViewModel : ViewModelBase
             SceneFileName = string.Empty,
             Status = DrawingStatus.Processing
         };
+        // 카드 내부 표시용 초기값(이후 HomeViewModel 이 세션 진행률에 맞춰 갱신).
+        item.Progress = 0;
+        item.CurrentStepText = "준비 중...";
+        return item;
     }
 
     private void GoBack()

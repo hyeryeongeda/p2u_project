@@ -8,8 +8,10 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
 using frontend.Services.Analysis;
+using frontend.Services.Api;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
@@ -31,11 +33,14 @@ public class AnalysisProgressViewModel : ViewModelBase
     public AnalysisProgressViewModel(
         AppSession session,
         INavigationService navigationService,
-        IAnalysisService analysisService)
+        IAnalysisService analysisService,
+        IAuthTokenProvider authTokenProvider)
         : base(session)
     {
         _navigationService = navigationService;
         _analysisService = analysisService;
+
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         _retryCommand = new AsyncRelayCommand(RunAnalysisAsync, () => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing);
         _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.IsAnalyzing);
@@ -52,23 +57,24 @@ public class AnalysisProgressViewModel : ViewModelBase
         NewDrawingCommand = _newDrawingCommand;
     }
 
+    /// <summary>상단 공유 헤더(AppHeaderView) 가 바인딩할 사용자 메뉴 컨텍스트.</summary>
+    public UserMenuContext UserMenu { get; }
+
     public string TopStatusText => $"{DocumentDisplayName} {ResolveTopStatusTitle(CurrentStage)}";
 
+    /// <summary>페이지 타이틀: "[도면명] 처리 중" (완료/실패 상태에서는 적절히 변경).</summary>
     public string HeaderTitle => CurrentStage switch
     {
         AnalysisProgressStage.Completed => $"{DocumentDisplayName} 분석 완료",
         AnalysisProgressStage.Failed => $"{DocumentDisplayName} 분석 실패",
         AnalysisProgressStage.Unknown => HasError
             ? $"{DocumentDisplayName} 상태 확인 필요"
-            : $"{DocumentDisplayName} 분석 상태 확인 중",
+            : $"{DocumentDisplayName} 처리 중",
         _ => $"{DocumentDisplayName} 처리 중"
     };
 
-    public string HeaderDescription => HasCompletedAnalysis
-        ? "분석 결과가 준비되었습니다. 결과 화면으로 이동해 바로 확인할 수 있습니다."
-        : HasError
-            ? "분석 중 문제가 발생했습니다. 다시 시도하거나 다른 화면으로 이동할 수 있습니다."
-            : "화면이 먼저 표시된 뒤 업로드와 분석이 비동기로 이어집니다. 진행 중 메시지는 계속 유지됩니다.";
+    // HeaderDescription 은 화면에서 제거됨(중복 설명 정리). 호환을 위해 빈 문자열 반환.
+    public string HeaderDescription => string.Empty;
 
     public string DocumentDisplayName => Session.SelectedDrawingFile is null
         ? "도면"
