@@ -212,7 +212,8 @@
 
                 <Border Margin="0,12,0,0"
                         Padding="16,14"
-                        Style="{StaticResource DetailCardBorderStyle}">
+                        Style="{StaticResource DetailCardBorderStyle}"
+                        Visibility="Collapsed">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -531,6 +532,7 @@
 
                         <Button Grid.Column="3"
                                 VerticalAlignment="Center"
+                                Visibility="Collapsed"
                                 Style="{StaticResource ExportButtonStyle}"
                                 Command="{Binding ExportCommand}">
                             <StackPanel Orientation="Horizontal">
@@ -539,7 +541,7 @@
                                            FontSize="14"
                                            VerticalAlignment="Center" />
                                 <TextBlock Margin="8,0,0,0"
-                                           Text="????????源낇꺙"
+                                           Text="원본 파일 다운로드"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -548,12 +550,13 @@
 
                 <Border Margin="0,16,0,0"
                         Padding="20,18"
+                        Visibility="Collapsed"
                         Style="{StaticResource DetailCardBorderStyle}">
                     <StackPanel>
                         <TextBlock FontSize="18"
                                    FontWeight="Bold"
                                    Foreground="{StaticResource PrimaryTextBrush}"
-                                   Text="Analysis summary" />
+                                   Text="분석 요약" />
 
                         <Border Background="#EEF7FF"
                                 BorderBrush="#C7E1FF">
@@ -736,7 +739,7 @@
                                     Style="{StaticResource MetricCardBorderStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
-                                               Text="????썹땟??confidence" />
+                                               Text="전체 신뢰도" />
                                     <TextBlock Margin="0,6,0,0"
                                                FontSize="18"
                                                FontWeight="SemiBold"
@@ -781,7 +784,7 @@
                                     Style="{StaticResource MetricCardBorderStyle}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SectionCaptionTextStyle}"
-                                               Text="?嚥▲굧????????ㅿ폍?" />
+                                               Text="검토 이슈" />
                                     <TextBlock Margin="0,6,0,0"
                                                FontSize="18"
                                                FontWeight="SemiBold"
@@ -838,7 +841,7 @@
                             HorizontalAlignment="Right">
                     <Button Style="{StaticResource ZoomToolButtonStyle}"
                             Command="{Binding ResetZoomCommand}"
-                            ToolTip="???뚯?????熬곣뫖利???100%)">
+                            ToolTip="전체 도면 맞춤">
                         <TextBlock Text="&#xE72C;"
                                    FontFamily="Segoe MDL2 Assets"
                                    FontSize="14"
@@ -847,7 +850,7 @@
                     </Button>
                     <Button Style="{StaticResource ZoomToolButtonStyle}"
                             Command="{Binding ZoomInCommand}"
-                            ToolTip="?癲?">
+                            ToolTip="확대">
                         <TextBlock Text="&#xE710;"
                                    FontFamily="Segoe MDL2 Assets"
                                    FontSize="14"
@@ -878,7 +881,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
@@ -981,20 +984,20 @@
                             </StackPanel>
                         </Border>
 
-                        <ScrollViewer Grid.Row="2"
-                                      VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Auto"
-                                      Padding="20,20"
-                                      MinHeight="420">
-                            <Grid>
+                        <Border Grid.Row="2"
+                                Margin="20,20,20,20"
+                                Height="560"
+                                Background="#091B2A"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                            <Grid ClipToBounds="True">
                                 <ContentControl x:Name="DiagramImageCaptureTarget"
                                                 Content="{Binding DiagramRenderer}"
                                                 HorizontalContentAlignment="Stretch"
-                                                VerticalContentAlignment="Stretch">
-                                    <ContentControl.LayoutTransform>
-                                        <ScaleTransform ScaleX="{Binding ZoomLevel}"
-                                                        ScaleY="{Binding ZoomLevel}" />
-                                    </ContentControl.LayoutTransform>
+                                                VerticalContentAlignment="Stretch"
+                                                HorizontalAlignment="Stretch"
+                                                VerticalAlignment="Stretch">
                                     <ContentControl.Style>
                                         <Style TargetType="ContentControl">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -1025,16 +1028,16 @@
                                                FontSize="16"
                                                FontWeight="SemiBold"
                                                Foreground="{StaticResource PrimaryTextBrush}"
-                                               Text="???繹먮굟瑗????諭?????묆궘???嶺?筌????????ㅿ폍??????딅젩." />
+                                               Text="표시할 P&amp;ID 도면이 없습니다." />
                                     <TextBlock Margin="0,8,0,0"
                                                TextAlignment="Center"
                                                TextWrapping="Wrap"
                                                FontSize="13"
                                                Foreground="{StaticResource MutedTextBrush}"
-                                               Text="DiagramScene??????ㅿ폎???????썹땟???癲ル슢???彛???醫딆┻??瑗???꿔꺂??袁ㅻ븶筌믠뫀萸???댟?????쇰뮚?????援온???꿔꺂??袁ㅻ븶筌믠뫀萸? ???됰Ŋ????癲ル슢???ъ쒜????影??낟???癲ル슢캉?????????????????딅젩." />
+                                               Text="분석 결과에 도면 렌더링 데이터가 있으면 이 영역에 표시됩니다." />
                                 </StackPanel>
                             </Grid>
-                        </ScrollViewer>
+                        </Border>
 
                         <Border Grid.Row="3"
                                 BorderBrush="{StaticResource CardBorderBrush}"
@@ -1074,7 +1077,8 @@
                     </Grid>
                 </Border>
 
-                <Grid Margin="0,16,0,0">
+                <Grid Margin="0,16,0,0"
+                      Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -1195,11 +1199,11 @@
                                     <TextBlock FontSize="15"
                                                FontWeight="SemiBold"
                                                Foreground="{StaticResource PrimaryTextBrush}"
-                                               Text="??嶺?筌???癲ル슢???彛???醫딆┻??瑗??嚥??? ????ㅿ폍??????딅젩." />
+                                               Text="표시할 객체가 없습니다." />
                                     <TextBlock Margin="0,8,0,0"
                                                FontSize="12"
                                                Foreground="{StaticResource MutedTextBrush}"
-                                               Text="??醫딆┻??瑗???꿔꺂??袁ㅻ븶筌믠뫀萸??????猷뱀쟼????繹먮겧嫄х솾?summary?? ?嚥▲굧????????ㅿ폍????癲ル슢캉?????????????????딅젩." />
+                                               Text="분석 결과에서 인식 객체가 확인되면 목록에 표시됩니다." />
                                 </StackPanel>
                             </Grid>
 
@@ -1249,7 +1253,7 @@
 
                                                 <TextBlock Grid.Row="0" Grid.Column="0"
                                                            Style="{StaticResource SectionCaptionTextStyle}"
-                                                           Text="??醫딆┻??瑗??ID" />
+                                                           Text="객체 ID" />
                                                 <TextBlock Grid.Row="0" Grid.Column="1"
                                                            FontSize="12"
                                                            Foreground="{StaticResource PrimaryTextBrush}"
@@ -1265,7 +1269,7 @@
 
                                                 <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,8,0,0"
                                                            Style="{StaticResource SectionCaptionTextStyle}"
-                                                           Text="confidence" />
+                                                           Text="신뢰도" />
                                                 <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,0"
                                                            FontSize="12"
                                                            Foreground="{StaticResource PrimaryTextBrush}"
@@ -1282,7 +1286,7 @@
 
                                                 <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,8,0,0"
                                                            Style="{StaticResource SectionCaptionTextStyle}"
-                                                           Text="????ㅿ폍?" />
+                                                           Text="검토 이슈" />
                                                 <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,8,0,0"
                                                            FontSize="12"
                                                            Foreground="{StaticResource PrimaryTextBrush}"
@@ -1316,7 +1320,7 @@
                                         <TextBlock Margin="0,14,0,0"
                                                    FontSize="12"
                                                    Foreground="{StaticResource MutedTextBrush}"
-                                                   Text="??醫딆┻??瑗????嫄?????ｋ???????????노듋???癲ル슢???ъ쒜筌믡굥夷???쎛 ??嶺?筌??嶺뚮ㅎ????">
+                                                   Text="객체를 선택하면 상세 정보가 표시됩니다.">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Visibility" Value="Visible" />
@@ -1450,11 +1454,11 @@
                                     <TextBlock FontSize="15"
                                                FontWeight="SemiBold"
                                                Foreground="{StaticResource PrimaryTextBrush}"
-                                               Text="??嶺?筌??????쇰뮚?????援온??影??퀫? ????ㅿ폍??????딅젩." />
+                                               Text="표시할 연결 관계가 없습니다." />
                                     <TextBlock Margin="0,8,0,0"
                                                FontSize="12"
                                                Foreground="{StaticResource MutedTextBrush}"
-                                               Text="????쇰뮚???????????? ????ㅼ굡?類㎮뵾???????븐뻤??쒖몱???????嶺뚮ㅎ????" />
+                                               Text="분석 결과에서 연결 관계가 확인되면 목록에 표시됩니다." />
                                 </StackPanel>
                             </Grid>
 
@@ -1506,7 +1510,7 @@
 
                                             <TextBlock Grid.Row="0" Grid.Column="0"
                                                        Style="{StaticResource SectionCaptionTextStyle}"
-                                                       Text="????쇰뮚??ID" />
+                                                       Text="연결 ID" />
                                             <TextBlock Grid.Row="0" Grid.Column="1"
                                                        FontSize="12"
                                                        Foreground="{StaticResource PrimaryTextBrush}"
@@ -1562,7 +1566,7 @@
 
                                             <TextBlock Grid.Row="7" Grid.Column="0" Margin="0,8,0,0"
                                                        Style="{StaticResource SectionCaptionTextStyle}"
-                                                       Text="confidence" />
+                                                       Text="신뢰도" />
                                             <TextBlock Grid.Row="7" Grid.Column="1" Margin="0,8,0,0"
                                                        FontSize="12"
                                                        Foreground="{StaticResource PrimaryTextBrush}"
@@ -1603,7 +1607,7 @@
                                     <TextBlock Margin="0,14,0,0"
                                                FontSize="12"
                                                Foreground="{StaticResource MutedTextBrush}"
-                                               Text="????쇰뮚?????援온??影??낄? ????ｋ???????????노듋???癲ル슢???ъ쒜筌믡굥夷???쎛 ??嶺?筌??嶺뚮ㅎ????">
+                                               Text="연결 관계를 선택하면 상세 정보가 표시됩니다.">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Visible" />

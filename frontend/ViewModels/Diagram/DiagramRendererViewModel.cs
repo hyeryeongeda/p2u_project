@@ -18,6 +18,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaxZoom = 6d;
     private const double ZoomStepFactor = 1.12d;
     private const double ZoomChangeEpsilon = 0.0001d;
+    private const double FitViewportMargin = 24d;
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
     private const double SoftClampMaxMargin = 220d;
@@ -42,6 +43,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(scene);
 
         ResetToFitCommand = new RelayCommand(ResetToFit);
+        ZoomInCommand = new RelayCommand(ZoomIn);
+        ZoomOutCommand = new RelayCommand(ZoomOut);
 
         SceneWidth = scene.Width;
         SceneHeight = scene.Height;
@@ -84,11 +87,23 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public ICommand ResetToFitCommand { get; }
 
+    public ICommand ZoomInCommand { get; }
+
+    public ICommand ZoomOutCommand { get; }
+
     public double Zoom
     {
         get => _zoom;
-        private set => SetProperty(ref _zoom, ClampZoom(value));
+        private set
+        {
+            if (SetProperty(ref _zoom, ClampZoom(value)))
+            {
+                OnPropertyChanged(nameof(ZoomLabel));
+            }
+        }
     }
+
+    public string ZoomLabel => ((int)Math.Round(Zoom * 100d)).ToString(CultureInfo.InvariantCulture) + "%";
 
     public double OffsetX
     {
@@ -133,6 +148,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
     {
         FitMode = DiagramFitMode.Fit;
         ApplyFitToViewport();
+    }
+
+    public void ZoomIn()
+    {
+        ZoomByStep(1);
+    }
+
+    public void ZoomOut()
+    {
+        ZoomByStep(-1);
     }
 
     public void ZoomAt(double viewportX, double viewportY, int wheelDelta)
@@ -213,13 +238,43 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        double fitZoom = ClampZoom(Math.Min(_viewportWidth / SceneWidth, _viewportHeight / SceneHeight));
+        double availableWidth = Math.Max(1d, _viewportWidth - (FitViewportMargin * 2d));
+        double availableHeight = Math.Max(1d, _viewportHeight - (FitViewportMargin * 2d));
+        double fitZoom = ClampZoom(Math.Min(availableWidth / SceneWidth, availableHeight / SceneHeight));
         double scaledWidth = SceneWidth * fitZoom;
         double scaledHeight = SceneHeight * fitZoom;
         double centeredOffsetX = (_viewportWidth - scaledWidth) / 2d;
         double centeredOffsetY = (_viewportHeight - scaledHeight) / 2d;
 
         SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+    }
+
+    private void ZoomByStep(int direction)
+    {
+        if (direction == 0 || _viewportWidth <= 0d || _viewportHeight <= 0d || Zoom <= 0d)
+        {
+            return;
+        }
+
+        double oldZoom = Zoom;
+        double requestedZoom = oldZoom * Math.Pow(ZoomStepFactor, direction);
+        double newZoom = ClampZoom(requestedZoom);
+
+        FitMode = DiagramFitMode.Manual;
+
+        if (Math.Abs(newZoom - oldZoom) < ZoomChangeEpsilon)
+        {
+            return;
+        }
+
+        double viewportX = _viewportWidth / 2d;
+        double viewportY = _viewportHeight / 2d;
+        double worldX = (viewportX - OffsetX) / oldZoom;
+        double worldY = (viewportY - OffsetY) / oldZoom;
+        double newOffsetX = viewportX - (worldX * newZoom);
+        double newOffsetY = viewportY - (worldY * newZoom);
+
+        SetCamera(newZoom, newOffsetX, newOffsetY);
     }
 
     private void SetCamera(double zoom, double offsetX, double offsetY)

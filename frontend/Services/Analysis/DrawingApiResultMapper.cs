@@ -85,6 +85,19 @@ internal static class DrawingApiResultMapper
 
         JsonElement payload = FindPayload(root) ?? root;
 
+        // AI graph payloads also expose top-level edges, so detect them before the
+        // broader AnalysisDocument adapter treats them as document edges.
+        if (LooksLikeAiGraphResult(payload))
+        {
+            AiGraphResultDto aiGraphDto = JsonSerializer.Deserialize<AiGraphResultDto>(
+                    payload.GetRawText(),
+                    ApiClient.JsonOptions)
+                ?? throw new InvalidOperationException("Failed to deserialize the payload as AiGraphResultDto.");
+
+            DiagramScene scene = AiGraphSceneMapper.Map(aiGraphDto);
+            return ToAiGraphAnalysisResult(drawingId, aiGraphDto, scene);
+        }
+
         if (LooksLikeAnalysisDocument(payload))
         {
             DrawingAnalysisDocumentDto documentDto = JsonSerializer.Deserialize<DrawingAnalysisDocumentDto>(
@@ -197,6 +210,11 @@ internal static class DrawingApiResultMapper
             return false;
         }
 
+        if (LooksLikeAiGraphResult(root))
+        {
+            return false;
+        }
+
         if (HasNonNullProperty(root, "schemaVersion", "schema_version", "metadata", "texts"))
         {
             return true;
@@ -209,6 +227,28 @@ internal static class DrawingApiResultMapper
 
         return LooksLikeAnalysisSymbolArray(FindElement(root, "symbols"))
             || LooksLikeAnalysisEdgeArray(FindElement(root, "edges"));
+    }
+
+    internal static bool LooksLikeAiGraphResult(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        JsonElement? imageSizePx = FindElement(root, "image_size_px");
+        JsonElement? nodes = FindElement(root, "nodes");
+        JsonElement? edges = FindElement(root, "edges");
+
+        if (imageSizePx is not { ValueKind: JsonValueKind.Array }
+            || nodes is not { ValueKind: JsonValueKind.Array }
+            || edges is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        return ArrayHasObjectProperty(nodes.Value, "bbox_px")
+            || ArrayHasObjectProperty(edges.Value, "polyline_px");
     }
 
     private static AnalysisResult ToLegacyAnalysisResult(string drawingId, DrawingResultResponseDto response)
@@ -318,6 +358,58 @@ internal static class DrawingApiResultMapper
                 $"annotations: {scene.Annotations.Count}"
             ],
             VisualizationHint = "Nodes without symbolAssetKey fall back to templateKey/type resolution through the existing renderer path."
+        };
+    }
+
+    private static AnalysisResult ToAiGraphAnalysisResult(
+        string drawingId,
+        AiGraphResultDto dto,
+        DiagramScene scene)
+    {
+        RenderDiagnosticsLogger.LogDiagramScene(drawingId, scene);
+
+        IReadOnlyList<AnalysisElement> symbols = scene.Nodes
+            .Where(IsSymbolNode)
+            .Select(MapSceneNodeElement)
+            .ToArray();
+
+        IReadOnlyList<AnalysisElement> equipment = scene.Nodes
+            .Where(node => !IsSymbolNode(node))
+            .Select(MapSceneNodeElement)
+            .ToArray();
+
+        IReadOnlyList<AnalysisElement> pipes = scene.Edges
+            .Select(MapSceneEdgeElement)
+            .ToArray();
+
+        return new AnalysisResult
+        {
+            DrawingId = drawingId,
+            Document = null,
+            Summary = $"{drawingId}: AI graph JSON payload mapped through AiGraphSceneMapper and sent to the existing DiagramScene renderer path.",
+            DiagramScene = scene,
+            Symbols = symbols,
+            Pipes = pipes,
+            Equipment = equipment,
+            ReviewIssues = Array.Empty<ReviewIssue>(),
+            Confidence = null,
+            ExtractedObjects = scene.Nodes
+                .Select(DescribeSceneNode)
+                .ToArray(),
+            Connections = scene.Edges
+                .Select(edge => $"{edge.From} -> {edge.To}")
+                .ToArray(),
+            GeneratedDrawingSummary = $"AI graph JSON produced {scene.Nodes.Count} nodes and {scene.Edges.Count} edges on a {scene.Width:0.##}x{scene.Height:0.##}px renderer scene.",
+            ReflectedElements =
+            [
+                "source: ai graph json",
+                $"image_path: {dto.ImagePath ?? string.Empty}",
+                $"nodes: {scene.Nodes.Count}",
+                $"edges: {scene.Edges.Count}",
+                $"groups: {dto.Groups?.Count ?? 0}",
+                $"segments: {scene.Edges.Sum(edge => edge.Segments.Count)}"
+            ],
+            VisualizationHint = "AI graph JSON was absorbed at the API boundary and converted to DiagramScene. Background image display is not part of this adapter."
         };
     }
 
@@ -1141,6 +1233,24 @@ internal static class DrawingApiResultMapper
                 "conf",
                 "confidence",
                 "score"))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ArrayHasObjectProperty(JsonElement array, string propertyName)
+    {
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (FindElement(item, propertyName) is { ValueKind: not JsonValueKind.Null })
             {
                 return true;
             }

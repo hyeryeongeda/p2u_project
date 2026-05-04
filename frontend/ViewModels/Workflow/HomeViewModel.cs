@@ -236,6 +236,7 @@ public class HomeViewModel : ViewModelBase
         Session.CurrentStep = WorkflowStep.Home;
         UserMenu.Refresh();
         SyncProcessingStateFromSession();
+        _ = LoadAsync();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -253,6 +254,11 @@ public class HomeViewModel : ViewModelBase
 
     private async Task LoadAsync()
     {
+        if (IsLoading)
+        {
+            return;
+        }
+
         IsLoading = true;
         HomeErrorMessage = string.Empty;
 

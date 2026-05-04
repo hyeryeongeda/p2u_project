@@ -71,9 +71,9 @@ public class ResultReviewViewModel : ViewModelBase
         ConfirmEditTitleCommand = new RelayCommand(ConfirmEditTitle);
         CancelEditTitleCommand = new RelayCommand(CancelEditTitle);
 
-        ZoomInCommand = new RelayCommand(() => ZoomLevel = Clamp(ZoomLevel + ZoomStep));
-        ZoomOutCommand = new RelayCommand(() => ZoomLevel = Clamp(ZoomLevel - ZoomStep));
-        ResetZoomCommand = new RelayCommand(() => ZoomLevel = 1.0);
+        ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
+        ZoomOutCommand = new RelayCommand(() => DiagramRenderer?.ZoomOut());
+        ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
     }
 
     public UserMenuContext UserMenu { get; }
@@ -144,12 +144,34 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    public string ZoomLevelLabel => ((int)Math.Round(ZoomLevel * 100)).ToString(CultureInfo.InvariantCulture) + "%";
+    public string ZoomLevelLabel => DiagramRenderer?.ZoomLabel
+        ?? ((int)Math.Round(ZoomLevel * 100)).ToString(CultureInfo.InvariantCulture) + "%";
 
     public DiagramRendererViewModel? DiagramRenderer
     {
         get => _diagramRenderer;
-        private set => SetProperty(ref _diagramRenderer, value);
+        private set
+        {
+            if (ReferenceEquals(_diagramRenderer, value))
+            {
+                return;
+            }
+
+            if (_diagramRenderer is not null)
+            {
+                _diagramRenderer.PropertyChanged -= OnDiagramRendererPropertyChanged;
+            }
+
+            _diagramRenderer = value;
+
+            if (_diagramRenderer is not null)
+            {
+                _diagramRenderer.PropertyChanged += OnDiagramRendererPropertyChanged;
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ZoomLevelLabel));
+        }
     }
 
     public bool HasDiagramRenderer => DiagramRenderer is not null;
@@ -685,6 +707,13 @@ public class ResultReviewViewModel : ViewModelBase
         string? status = NormalizeText(Session.CurrentDrawingItem?.Status);
         if (!string.IsNullOrWhiteSpace(status))
         {
+            if (Session.AnalysisResult is not null
+                && HasDiagramContent
+                && IsActiveDrawingStatus(status))
+            {
+                return "P&ID 생성 완료";
+            }
+
             return MapDrawingStatusLabel(status);
         }
 
@@ -713,6 +742,20 @@ public class ResultReviewViewModel : ViewModelBase
             "FAILED" or "ERROR" or "FAILURE" or "CANCELED" or "CANCELLED" => "분석 실패",
             _ => $"상태 정보: {TrimStatusForDisplay(status)}"
         };
+    }
+
+    private static bool IsActiveDrawingStatus(string status)
+    {
+        string key = status.Trim().Replace("-", "_").Replace(" ", "_").ToUpperInvariant();
+        return key is "PROCESSING"
+            or "RUNNING"
+            or "IN_PROGRESS"
+            or "INPROGRESS"
+            or "ANALYZING"
+            or "PENDING"
+            or "WAITING"
+            or "QUEUED"
+            or "READY";
     }
 
     private static string TrimStatusForDisplay(string status)
@@ -754,6 +797,15 @@ public class ResultReviewViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(HasDiagramRenderer));
         RaiseResultStateChanged();
+    }
+
+    private void OnDiagramRendererPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(DiagramRendererViewModel.Zoom), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(DiagramRendererViewModel.ZoomLabel), StringComparison.Ordinal))
+        {
+            OnPropertyChanged(nameof(ZoomLevelLabel));
+        }
     }
 
     private void RefreshResultCollections()
