@@ -238,13 +238,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
+        Rect cameraBounds = GetCameraBounds();
+        double contentWidth = Math.Max(1d, cameraBounds.Width);
+        double contentHeight = Math.Max(1d, cameraBounds.Height);
         double availableWidth = Math.Max(1d, _viewportWidth - (FitViewportMargin * 2d));
         double availableHeight = Math.Max(1d, _viewportHeight - (FitViewportMargin * 2d));
-        double fitZoom = ClampZoom(Math.Min(availableWidth / SceneWidth, availableHeight / SceneHeight));
-        double scaledWidth = SceneWidth * fitZoom;
-        double scaledHeight = SceneHeight * fitZoom;
-        double centeredOffsetX = (_viewportWidth - scaledWidth) / 2d;
-        double centeredOffsetY = (_viewportHeight - scaledHeight) / 2d;
+        double fitZoom = ClampZoom(Math.Min(availableWidth / contentWidth, availableHeight / contentHeight));
+        double scaledWidth = contentWidth * fitZoom;
+        double scaledHeight = contentHeight * fitZoom;
+        double centeredOffsetX = ((_viewportWidth - scaledWidth) / 2d) - (cameraBounds.X * fitZoom);
+        double centeredOffsetY = ((_viewportHeight - scaledHeight) / 2d) - (cameraBounds.Y * fitZoom);
 
         SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
     }
@@ -299,32 +302,125 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return new Point(offsetX, offsetY);
         }
 
-        double scaledWidth = Math.Max(0d, SceneWidth * zoom);
-        double scaledHeight = Math.Max(0d, SceneHeight * zoom);
+        Rect cameraBounds = GetCameraBounds();
+        double scaledWidth = Math.Max(0d, cameraBounds.Width * zoom);
+        double scaledHeight = Math.Max(0d, cameraBounds.Height * zoom);
 
-        double clampedOffsetX = ClampAxis(offsetX, scaledWidth, _viewportWidth);
-        double clampedOffsetY = ClampAxis(offsetY, scaledHeight, _viewportHeight);
+        double clampedOffsetX = ClampAxis(offsetX, cameraBounds.X * zoom, scaledWidth, _viewportWidth);
+        double clampedOffsetY = ClampAxis(offsetY, cameraBounds.Y * zoom, scaledHeight, _viewportHeight);
 
         return new Point(clampedOffsetX, clampedOffsetY);
     }
 
-    private static double ClampAxis(double offset, double scaledSceneSize, double viewportSize)
+    private static double ClampAxis(double offset, double scaledContentStart, double scaledContentSize, double viewportSize)
     {
         double softMargin = ClampRange(viewportSize * SoftClampRatio, SoftClampMinMargin, SoftClampMaxMargin);
+        double contentStart = offset + scaledContentStart;
 
-        if (scaledSceneSize >= viewportSize)
+        if (scaledContentSize >= viewportSize)
         {
-            double minOffset = viewportSize - softMargin - scaledSceneSize;
-            double maxOffset = softMargin;
-            return Math.Clamp(offset, minOffset, maxOffset);
+            double minContentStart = viewportSize - softMargin - scaledContentSize;
+            double maxContentStart = softMargin;
+            return Math.Clamp(contentStart, minContentStart, maxContentStart) - scaledContentStart;
         }
 
-        double centeredOffset = (viewportSize - scaledSceneSize) / 2d;
+        double centeredOffset = (viewportSize - scaledContentSize) / 2d;
         double allowedDrift = ClampRange(viewportSize * SmallSceneDriftRatio, SmallSceneDriftMin, SmallSceneDriftMax);
         double minCenteredOffset = centeredOffset - allowedDrift;
         double maxCenteredOffset = centeredOffset + allowedDrift;
 
-        return Math.Clamp(offset, minCenteredOffset, maxCenteredOffset);
+        return Math.Clamp(contentStart, minCenteredOffset, maxCenteredOffset) - scaledContentStart;
+    }
+
+    private Rect GetCameraBounds()
+    {
+        if (TryCalculateContentBounds(out Rect contentBounds))
+        {
+            return contentBounds;
+        }
+
+        return new Rect(0d, 0d, Math.Max(1d, SceneWidth), Math.Max(1d, SceneHeight));
+    }
+
+    private bool TryCalculateContentBounds(out Rect bounds)
+    {
+        bool hasBounds = false;
+        double minX = 0d;
+        double minY = 0d;
+        double maxX = 0d;
+        double maxY = 0d;
+
+        foreach (DiagramNodeViewModel node in Nodes.Where(node => node.Visibility == Visibility.Visible))
+        {
+            AddBounds(node.X, node.Y, node.Width, node.Height);
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges.Where(edge => edge.Visibility == Visibility.Visible))
+        {
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                AddPoint(segment.X1, segment.Y1);
+                AddPoint(segment.X2, segment.Y2);
+            }
+        }
+
+        foreach (DiagramPanelViewModel panel in Panels.Where(panel => panel.Visibility == Visibility.Visible))
+        {
+            AddBounds(panel.X, panel.Y, panel.Width, panel.Height);
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations.Where(annotation => annotation.Visibility == Visibility.Visible))
+        {
+            AddPoint(annotation.X, annotation.Y);
+        }
+
+        if (!hasBounds)
+        {
+            bounds = Rect.Empty;
+            return false;
+        }
+
+        bounds = new Rect(new Point(minX, minY), new Point(maxX, maxY));
+        return bounds.Width > 0d || bounds.Height > 0d;
+
+        void AddBounds(double x, double y, double width, double height)
+        {
+            if (!IsFinite(x) || !IsFinite(y) || !IsFinite(width) || !IsFinite(height))
+            {
+                return;
+            }
+
+            AddPoint(x, y);
+            AddPoint(x + width, y + height);
+        }
+
+        void AddPoint(double x, double y)
+        {
+            if (!IsFinite(x) || !IsFinite(y))
+            {
+                return;
+            }
+
+            if (!hasBounds)
+            {
+                minX = x;
+                minY = y;
+                maxX = x;
+                maxY = y;
+                hasBounds = true;
+                return;
+            }
+
+            minX = Math.Min(minX, x);
+            minY = Math.Min(minY, y);
+            maxX = Math.Max(maxX, x);
+            maxY = Math.Max(maxY, y);
+        }
+    }
+
+    private static bool IsFinite(double value)
+    {
+        return !double.IsNaN(value) && !double.IsInfinity(value);
     }
 
     private static double ClampRange(double value, double min, double max)

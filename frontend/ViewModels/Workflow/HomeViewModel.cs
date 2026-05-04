@@ -89,7 +89,6 @@ public class HomeViewModel : ViewModelBase
         // 업로드 직후 추가되는 "생성 중" 도면들을 실시간으로 목록에 반영.
         Session.PendingDrawings.CollectionChanged += OnPendingDrawingsChanged;
 
-        _ = LoadAsync();
     }
 
     public UserMenuContext UserMenu { get; }
@@ -235,21 +234,6 @@ public class HomeViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.Home;
         UserMenu.Refresh();
-        SyncProcessingStateFromSession();
-        _ = LoadAsync();
-    }
-
-    protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(AppSession.IsAnalyzing)
-            or nameof(AppSession.AnalysisStage)
-            or nameof(AppSession.AnalysisResult)
-            or nameof(AppSession.CurrentDrawingItem)
-            or nameof(AppSession.AnalysisProgress)
-            or nameof(AppSession.StatusMessage))
-        {
-            SyncProcessingStateFromSession();
-        }
     }
 
     private async Task LoadAsync()
