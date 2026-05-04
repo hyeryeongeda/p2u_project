@@ -140,6 +140,10 @@ public sealed class DiagramAnnotation
 
     public double Y { get; init; }
 
+    public double Width { get; init; }
+
+    public double Height { get; init; }
+
     public int ZIndex { get; init; }
 
     public bool IsVisible { get; init; } = true;

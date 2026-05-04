@@ -30,11 +30,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
     private readonly AsyncRelayCommand _saveCommand;
-    private readonly AsyncRelayCommand _requestPidGenerationCommand;
     private DiagramRendererViewModel? _diagramRenderer;
-    private bool _hasPidGenerationSucceeded;
-    private string _pidGenerationStatusMessage = string.Empty;
-    private string _pidGenerationErrorMessage = string.Empty;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
@@ -62,10 +58,6 @@ public class ResultReviewViewModel : ViewModelBase
         _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
         SaveCommand = _saveCommand;
         ExportCommand = new RelayCommand(Export);
-        _requestPidGenerationCommand = new AsyncRelayCommand(
-            RequestPidGenerationAsync,
-            () => CanRequestPidGeneration);
-        RequestPidGenerationCommand = _requestPidGenerationCommand;
 
         StartEditTitleCommand = new RelayCommand(StartEditTitle);
         ConfirmEditTitleCommand = new RelayCommand(ConfirmEditTitle);
@@ -171,10 +163,18 @@ public class ResultReviewViewModel : ViewModelBase
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(ZoomLevelLabel));
+            OnPropertyChanged(nameof(HasDiagramRenderer));
+            OnPropertyChanged(nameof(DiagramAspectRatio));
         }
     }
 
     public bool HasDiagramRenderer => DiagramRenderer is not null;
+
+    /// <summary>
+    /// 도면 콘텐츠의 가로/세로 비율. 호스트 컨테이너의 동적 높이 계산에 사용된다.
+    /// 도면이 없을 경우 16:9로 폴백한다.
+    /// </summary>
+    public double DiagramAspectRatio => DiagramRenderer?.ContentAspectRatio ?? (16d / 9d);
 
     public bool HasScenePayload => Session.AnalysisResult?.DiagramScene is not null;
 
@@ -231,96 +231,6 @@ public class ResultReviewViewModel : ViewModelBase
     public string GeneratedDrawingSummary => Session.AnalysisResult?.GeneratedDrawingSummary ?? string.Empty;
 
     public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
-
-    public bool CanRequestPidGeneration => !HasPidGenerationSucceeded
-        && Session.AnalysisResult is not null
-        && HasDiagramContent
-        && !HasPartialResultNotice;
-
-    public bool IsPidGenerationRequesting => false;
-
-    public bool HasPidGenerationSucceeded
-    {
-        get => _hasPidGenerationSucceeded;
-        private set
-        {
-            if (SetProperty(ref _hasPidGenerationSucceeded, value))
-            {
-                RaisePidGenerationStateChanged();
-            }
-        }
-    }
-
-    public string PidGenerationStatusMessage
-    {
-        get => _pidGenerationStatusMessage;
-        private set
-        {
-            if (SetProperty(ref _pidGenerationStatusMessage, value))
-            {
-                OnPropertyChanged(nameof(HasPidGenerationStatusMessage));
-                OnPropertyChanged(nameof(HasPidGenerationFeedback));
-            }
-        }
-    }
-
-    public bool HasPidGenerationStatusMessage => !string.IsNullOrWhiteSpace(PidGenerationStatusMessage);
-
-    public string PidGenerationErrorMessage
-    {
-        get => _pidGenerationErrorMessage;
-        private set
-        {
-            if (SetProperty(ref _pidGenerationErrorMessage, value))
-            {
-                OnPropertyChanged(nameof(HasPidGenerationErrorMessage));
-                OnPropertyChanged(nameof(HasPidGenerationFeedback));
-            }
-        }
-    }
-
-    public bool HasPidGenerationErrorMessage => !string.IsNullOrWhiteSpace(PidGenerationErrorMessage);
-
-    public bool HasPidGenerationFeedback => HasPidGenerationStatusMessage || HasPidGenerationErrorMessage;
-
-    public string PidGenerationButtonLabel => "P&ID 도면 보기";
-
-    public string PidGenerationDisabledReason
-    {
-        get
-        {
-            if (Session.AnalysisResult is null)
-            {
-                return "분석 결과가 있어야 P&ID 도면을 표시할 수 있습니다.";
-            }
-
-            if (HasPidGenerationSucceeded)
-            {
-                return "현재 화면에 생성된 P&ID 도면이 표시되어 있습니다.";
-            }
-
-            if (HasOverallEmptyResult)
-            {
-                return "인식된 분석 결과가 없어 P&ID 도면을 표시할 수 없습니다.";
-            }
-
-            if (HasPartialResultNotice)
-            {
-                return "분석 결과가 일부만 준비되어 P&ID 도면을 확정 표시할 수 없습니다.";
-            }
-
-            if (!HasDiagramContent)
-            {
-                return "분석 결과에서 표시 가능한 도면 장면을 찾을 수 없습니다.";
-            }
-
-            return string.Empty;
-        }
-    }
-
-    public bool HasPidGenerationDisabledReason => !CanRequestPidGeneration
-        && !IsPidGenerationRequesting
-        && !string.IsNullOrWhiteSpace(PidGenerationDisabledReason);
 
     public bool IsSaving => Session.IsSaving;
 
@@ -464,7 +374,6 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand GoToDashboardCommand { get; }
     public ICommand SaveCommand { get; }
     public ICommand ExportCommand { get; }
-    public ICommand RequestPidGenerationCommand { get; }
     public ICommand StartEditTitleCommand { get; }
     public ICommand ConfirmEditTitleCommand { get; }
     public ICommand CancelEditTitleCommand { get; }
@@ -485,7 +394,6 @@ public class ResultReviewViewModel : ViewModelBase
             RefreshDiagramRenderer();
             RefreshResultCollections();
             RaiseSaveStateChanged();
-            RaisePidGenerationStateChanged();
             return;
         }
 
@@ -497,7 +405,6 @@ public class ResultReviewViewModel : ViewModelBase
         RaiseResultMetadataChanged();
         RaiseResultStateChanged();
         RaiseSaveStateChanged();
-        RaisePidGenerationStateChanged();
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -522,7 +429,6 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingStatusLabel));
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DiagramHeadline));
-            RaisePidGenerationStateChanged();
         }
 
         if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
@@ -630,57 +536,9 @@ public class ResultReviewViewModel : ViewModelBase
         DrawingImageSaveErrorMessage = string.Empty;
     }
 
-    private Task RequestPidGenerationAsync()
-    {
-        if (Session.AnalysisResult is null)
-        {
-            SetPidGenerationBlocked("분석 결과가 없어 P&ID 도면을 표시할 수 없습니다.");
-            return Task.CompletedTask;
-        }
-
-        if (!CanRequestPidGeneration)
-        {
-            SetPidGenerationBlocked(PidGenerationDisabledReason);
-            return Task.CompletedTask;
-        }
-
-        PidGenerationErrorMessage = string.Empty;
-        RefreshDiagramRenderer();
-
-        if (DiagramRenderer is null)
-        {
-            SetPidGenerationBlocked("분석 결과에서 P&ID 도면을 표시할 수 없습니다.");
-            return Task.CompletedTask;
-        }
-
-        HasPidGenerationSucceeded = true;
-        PidGenerationStatusMessage = "분석 결과를 기반으로 P&ID 도면이 표시되었습니다.";
-        Session.StatusMessage = "현재 화면에 생성된 P&ID 도면이 표시되어 있습니다.";
-        return Task.CompletedTask;
-    }
-
     private async Task SaveAsync()
     {
         await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
-    }
-
-    private void SetPidGenerationBlocked(string? message)
-    {
-        HasPidGenerationSucceeded = false;
-        PidGenerationStatusMessage = string.Empty;
-        PidGenerationErrorMessage = string.IsNullOrWhiteSpace(message)
-            ? "현재 분석 결과로는 P&ID 도면을 표시할 수 없습니다."
-            : message;
-    }
-
-    private void RaisePidGenerationStateChanged()
-    {
-        OnPropertyChanged(nameof(CanRequestPidGeneration));
-        OnPropertyChanged(nameof(PidGenerationButtonLabel));
-        OnPropertyChanged(nameof(PidGenerationDisabledReason));
-        OnPropertyChanged(nameof(HasPidGenerationDisabledReason));
-        OnPropertyChanged(nameof(HasPidGenerationFeedback));
-        _requestPidGenerationCommand.RaiseCanExecuteChanged();
     }
 
     private void RaiseResultMetadataChanged()
@@ -1371,7 +1229,6 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(EndpointResolutionMessage));
         OnPropertyChanged(nameof(DiagramEmptyStateTitle));
         OnPropertyChanged(nameof(DiagramEmptyStateDescription));
-        RaisePidGenerationStateChanged();
     }
 
     private static bool HasRecoverableParseWarning(AnalysisResult? result)

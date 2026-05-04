@@ -148,12 +148,22 @@ internal static class DiagramSceneMapper
             ? text.Bbox.YMin - originY
             : (text.Center?.Y ?? 0d) - originY;
 
+        double width = text.Bbox is not null
+            ? Math.Max(0d, text.Bbox.XMax - text.Bbox.XMin)
+            : 0d;
+
+        double height = text.Bbox is not null
+            ? Math.Max(0d, text.Bbox.YMax - text.Bbox.YMin)
+            : 0d;
+
         return new DiagramAnnotation
         {
             Id = text.Id,
             Text = text.Content,
             X = x,
             Y = y,
+            Width = width,
+            Height = height,
             ZIndex = 40,
             IsVisible = true,
             Style = new DiagramTextStyle
