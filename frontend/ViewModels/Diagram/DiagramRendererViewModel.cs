@@ -371,13 +371,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         foreach (DiagramAnnotationViewModel annotation in Annotations)
         {
-            double width = Math.Max(0d, annotation.Width);
-            double height = Math.Max(0d, annotation.Height);
             Include(annotation.X, annotation.Y);
-            if (width > 0d || height > 0d)
-            {
-                Include(annotation.X + width, annotation.Y + height);
-            }
         }
 
         // 콘텐츠가 비어 있으면 scene이 선언한 (0,0)-(SceneWidth, SceneHeight)로 폴백.
