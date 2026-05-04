@@ -267,6 +267,13 @@ class GrantDurationExceeded(APIException):
         )
 
 
+class GrantExpiresTooSoon(APIException):
+    """expires_at 이 과거이거나 너무 임박해서 의미 없는 grant."""
+    status_code = 422
+    error_code = "GRANT_EXPIRES_TOO_SOON"
+    default_message = "expires_at must be sufficiently in the future"
+
+
 class GrantPermanentDisallowed(APIException):
     status_code = 422
     error_code = "GRANT_PERMANENT_DISALLOWED"

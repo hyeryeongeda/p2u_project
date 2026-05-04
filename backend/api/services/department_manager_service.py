@@ -4,6 +4,7 @@ from __future__ import annotations
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.department_manager import DepartmentManager
@@ -65,7 +66,12 @@ async def assign_manager(
         assigned_by=admin.id,
     )
     db.add(link)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # 동시 호출 race: 두 admin 이 같은 (dept, user) 를 거의 동시에 등록
+        await db.rollback()
+        raise ManagerAlreadyAssigned()
     await db.refresh(link)
     return link
 

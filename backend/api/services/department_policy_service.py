@@ -22,8 +22,18 @@ DEFAULT_POLICY_FIELDS = {
 }
 
 
-def _make_default(dept_id: uuid.UUID) -> DepartmentPolicy:
+def make_default(dept_id: uuid.UUID | None = None) -> DepartmentPolicy:
+    """저장하지 않는 transient default 정책 객체.
+
+    owner 부서가 NULL 인 엣지 케이스(탈퇴 직전 등) 에서도 정책 평가만
+    하고 버릴 때 dept_id=None 으로 호출. DB 에 commit 하지 않으면 SA
+    가 nullable 검증을 트리거하지 않으므로 안전.
+    """
     return DepartmentPolicy(department_id=dept_id, **DEFAULT_POLICY_FIELDS)
+
+
+# 하위 호환 alias (이전 _make_default 호출자가 있을 수 있음)
+_make_default = make_default
 
 
 async def get_policy_or_default(
@@ -35,7 +45,7 @@ async def get_policy_or_default(
     """
     policy = await db.get(DepartmentPolicy, dept_id)
     if policy is None:
-        return _make_default(dept_id)
+        return make_default(dept_id)
     return policy
 
 
