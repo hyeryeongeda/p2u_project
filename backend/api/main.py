@@ -11,7 +11,15 @@ from database import AsyncSessionLocal
 from ml.model_loader import model_loader
 from models.department import Department
 from models.user import User, UserRole, UserStatus
-from routers import admin_users, auth, departments, drawings, health, users
+from routers import (
+    admin_users,
+    auth,
+    departments,
+    drawings,
+    grants,
+    health,
+    users,
+)
 from utils.responses import register_exception_handlers
 from utils.security import hash_password
 
@@ -114,3 +122,4 @@ app.include_router(
 )
 app.include_router(admin_users.router, prefix=f"{API_PREFIX}/admin", tags=["Admin"])
 app.include_router(drawings.router, prefix=f"{API_PREFIX}/drawings", tags=["Drawing"])
+app.include_router(grants.router, prefix=f"{API_PREFIX}/grants", tags=["Grant"])

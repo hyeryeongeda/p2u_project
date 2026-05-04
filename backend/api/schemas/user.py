@@ -28,6 +28,8 @@ class MeResponse(BaseModel):
 # ---------- PATCH /users/me ----------
 class UserUpdateRequest(BaseModel):
     """명세: password만 수정 가능. login_id/role/status 는 불가."""
+    model_config = ConfigDict(extra="forbid")
+
     # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
@@ -88,6 +90,8 @@ class AdminUserUpdateRequest(BaseModel):
 
     모든 필드 옵션. password 는 admin 도 변경 불가 (사용자 본인이 /users/me 에서만).
     """
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(default=None, min_length=1, max_length=100)
     department_id: uuid.UUID | None = None
     role: UserRole | None = None

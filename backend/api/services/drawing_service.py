@@ -35,6 +35,10 @@ _EXT_TO_FORMAT = {
 
 
 def ensure_owner_or_admin(drawing: Drawing, user: User, action: str = "access") -> None:
+    """소유자/admin 만 통과. 분석 실행/삭제/회수 등 owner 전용 작업에 사용.
+
+    NOTE: 단순 조회는 ensure_can_view 사용 (매니저/grant 도 통과).
+    """
     if user.role == UserRole.ADMIN:
         return
     if drawing.user_id != user.id:
@@ -44,6 +48,21 @@ def ensure_owner_or_admin(drawing: Drawing, user: User, action: str = "access") 
             "delete": "You can only delete your own drawings",
         }
         raise ResourceForbidden(msg_map.get(action, msg_map["access"]))
+
+
+async def ensure_can_view(
+    db: AsyncSession, drawing: Drawing, user: User
+) -> None:
+    """가시성 통합 가드: owner/admin/manager-of-owner-dept/grantee.
+
+    permission_service.can_view_drawing 의 라우터 친화적 래퍼.
+    """
+    # local import 로 service 패키지 순환 의존 회피
+    from services import permission_service
+
+    if await permission_service.can_view_drawing(db, user, drawing):
+        return
+    raise ResourceForbidden("You do not have permission to view this drawing")
 
 
 async def get_drawing_or_404(db: AsyncSession, drawing_id: uuid.UUID) -> Drawing:
@@ -144,6 +163,7 @@ async def list_my_drawings(
     db: AsyncSession,
     user: User,
     *,
+    scope: str = "mine",
     status: DrawingStatus | None,
     pipeline_route: str | None,
     input_format: str | None,
@@ -152,7 +172,20 @@ async def list_my_drawings(
     skip: int,
     limit: int,
 ) -> tuple[list[Drawing], int]:
-    conds = [Drawing.user_id == user.id]
+    """도면 목록.
+
+    scope:
+      - 'mine'    : 본인 소유 도면만 (기존 동작)
+      - 'visible' : 가시성 규칙으로 보이는 모든 도면 (소유 + 매니저권 + grant)
+    """
+    from services import permission_service
+
+    if scope == "visible":
+        vis = await permission_service.visible_drawing_filter(db, user)
+        conds = [] if vis is None else [vis]
+    else:
+        conds = [Drawing.user_id == user.id]
+
     if status is not None:
         conds.append(Drawing.status == status)
     if pipeline_route is not None:
@@ -168,7 +201,9 @@ async def list_my_drawings(
             Drawing.created_at <= datetime.combine(to_date, time.max, timezone.utc)
         )
 
-    base = select(Drawing).where(and_(*conds))
+    base = select(Drawing)
+    if conds:
+        base = base.where(and_(*conds))
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
         base.order_by(Drawing.created_at.desc()).offset(skip).limit(limit)
@@ -181,7 +216,7 @@ async def get_drawing_detail(
     db: AsyncSession, drawing_id: uuid.UUID, user: User
 ) -> Drawing:
     drawing = await get_drawing_or_404(db, drawing_id)
-    ensure_owner_or_admin(drawing, user, action="access")
+    await ensure_can_view(db, drawing, user)
     return drawing
 
 

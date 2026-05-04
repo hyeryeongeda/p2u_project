@@ -1,7 +1,15 @@
 """ORM 모델 패키지."""
 from models.base import Base
 from models.department import Department
+from models.department_manager import DepartmentManager
+from models.department_policy import DepartmentPolicy
 from models.drawing import Drawing, DrawingStatus
+from models.drawing_access_grant import (
+    ACTIVE_GRANT_STATUSES,
+    DrawingAccessGrant,
+    DrawingGrantScope,
+    DrawingGrantStatus,
+)
 from models.user import User, UserRole, UserStatus
 
 __all__ = [
@@ -12,4 +20,10 @@ __all__ = [
     "Drawing",
     "DrawingStatus",
     "Department",
+    "DepartmentManager",
+    "DepartmentPolicy",
+    "DrawingAccessGrant",
+    "DrawingGrantStatus",
+    "DrawingGrantScope",
+    "ACTIVE_GRANT_STATUSES",
 ]

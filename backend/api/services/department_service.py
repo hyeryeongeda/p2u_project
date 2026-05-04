@@ -10,8 +10,10 @@ from models.department import Department
 from models.user import User, UserStatus
 from utils.exceptions import (
     DepartmentCodeAlreadyExists,
+    DepartmentCycleDetected,
     DepartmentHasUsers,
     DepartmentNameAlreadyExists,
+    DepartmentParentSameAsSelf,
     NotFound,
 )
 
@@ -42,6 +44,25 @@ async def is_code_taken(
     return (await db.scalar(stmt)) is not None
 
 
+async def _would_create_cycle(
+    db: AsyncSession, dept_id: uuid.UUID, new_parent_id: uuid.UUID
+) -> bool:
+    """new_parent_id 가 dept_id 의 자손이면 사이클."""
+    if dept_id == new_parent_id:
+        return True
+    # new_parent_id 의 ancestor 체인에 dept_id 가 있으면 사이클
+    visited: set[uuid.UUID] = set()
+    cur: uuid.UUID | None = new_parent_id
+    while cur is not None and cur not in visited:
+        visited.add(cur)
+        if cur == dept_id:
+            return True
+        cur = await db.scalar(
+            select(Department.parent_id).where(Department.id == cur)
+        )
+    return False
+
+
 # ---------- 조회 ----------
 async def list_departments(
     db: AsyncSession, *, skip: int = 0, limit: int = 100
@@ -58,16 +79,30 @@ async def get_department(db: AsyncSession, dept_id: uuid.UUID) -> Department:
     return await _get_or_404(db, dept_id)
 
 
+async def list_all_for_tree(db: AsyncSession) -> list[Department]:
+    """트리 빌드용 — 모든 부서 한 번에. 부서 수가 수천 미만이라 OK."""
+    rows = await db.scalars(
+        select(Department).order_by(Department.name.asc())
+    )
+    return list(rows)
+
+
 # ---------- 생성/수정/삭제 ----------
 async def create_department(
-    db: AsyncSession, *, name: str, code: str | None
+    db: AsyncSession,
+    *,
+    name: str,
+    code: str | None,
+    parent_id: uuid.UUID | None = None,
 ) -> Department:
     if await is_name_taken(db, name):
         raise DepartmentNameAlreadyExists(name)
     if code and await is_code_taken(db, code):
         raise DepartmentCodeAlreadyExists(code)
+    if parent_id is not None:
+        await _get_or_404(db, parent_id)
 
-    dept = Department(name=name, code=code)
+    dept = Department(name=name, code=code, parent_id=parent_id)
     db.add(dept)
     try:
         await db.commit()
@@ -100,6 +135,23 @@ async def update_department(
             if await is_code_taken(db, normalized, exclude_id=dept_id):
                 raise DepartmentCodeAlreadyExists(normalized)
         dept.code = normalized
+    await db.commit()
+    await db.refresh(dept)
+    return dept
+
+
+async def update_parent(
+    db: AsyncSession, dept_id: uuid.UUID, new_parent_id: uuid.UUID | None
+) -> Department:
+    """부모 부서 변경. NULL 이면 루트로 변경. 사이클은 거부."""
+    dept = await _get_or_404(db, dept_id)
+    if new_parent_id is not None:
+        if new_parent_id == dept_id:
+            raise DepartmentParentSameAsSelf()
+        await _get_or_404(db, new_parent_id)
+        if await _would_create_cycle(db, dept_id, new_parent_id):
+            raise DepartmentCycleDetected()
+    dept.parent_id = new_parent_id
     await db.commit()
     await db.refresh(dept)
     return dept

@@ -28,7 +28,8 @@ from schemas.drawing import (
     RunAnalysisRequest,
     RunAnalysisResponse,
 )
-from services import drawing_service, inference_service
+from schemas.grant import GrantCreateRequest, GrantListItem, GrantResponse
+from services import access_grant_service, drawing_service, inference_service
 from utils.exceptions import NotFound
 from utils.responses import no_content, ok
 
@@ -101,7 +102,7 @@ async def download_result(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # 권한/완료 여부 검증 (소유자/admin + status==COMPLETED)
+    # 권한/완료 여부 검증 (가시성 + status==COMPLETED)
     drawing = await inference_service.get_result(db, drawing_id, current_user)
     # 파일이 없으면 DB의 result 값으로 즉시 생성 (self-healing)
     try:
@@ -116,8 +117,13 @@ async def download_result(
 
 
 # ---------- 목록 ----------
-@router.get("", summary="도면 목록 (본인)")
-async def list_my_drawings(
+@router.get("", summary="도면 목록")
+async def list_drawings(
+    scope: str = Query(
+        default="mine",
+        pattern="^(mine|visible)$",
+        description="mine: 본인 소유만 / visible: 가시 권한 있는 모든 도면",
+    ),
     status: DrawingStatus | None = None,
     pipeline_route: str | None = None,
     input_format: str | None = None,
@@ -131,6 +137,7 @@ async def list_my_drawings(
     items, total = await drawing_service.list_my_drawings(
         db,
         current_user,
+        scope=scope,
         status=status,
         pipeline_route=pipeline_route,
         input_format=input_format,
@@ -190,3 +197,55 @@ async def delete_drawing(
 ):
     await drawing_service.delete_drawing(db, drawing_id, current_user)
     return no_content()
+
+
+# ---------- 도면 권한 부여(grant) ----------
+@router.post(
+    "/{drawing_id}/grants",
+    summary="도면 공유 요청 (owner/admin)",
+    status_code=status.HTTP_201_CREATED,
+)
+async def request_grant(
+    drawing_id: uuid.UUID,
+    payload: GrantCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    grant = await access_grant_service.request_grant(
+        db,
+        current_user,
+        drawing_id,
+        grantee_user_id=payload.grantee_user_id,
+        explicit_expires_at=payload.expires_at,
+        duration_days=payload.duration_days,
+    )
+    data = GrantResponse.model_validate(grant).model_dump(mode="json")
+    msg = (
+        "Grant auto-approved"
+        if grant.status.value == "APPROVED"
+        else "Grant request created"
+    )
+    return ok(data, message=msg, status_code=status.HTTP_201_CREATED)
+
+
+@router.get("/{drawing_id}/grants", summary="도면별 grant 목록 (owner/admin)")
+async def list_drawing_grants(
+    drawing_id: uuid.UUID,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    items, total = await access_grant_service.list_for_drawing(
+        db, current_user, drawing_id, skip=skip, limit=limit
+    )
+    return ok(
+        {
+            "items": [
+                GrantListItem.model_validate(g).model_dump(mode="json") for g in items
+            ],
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+    )
