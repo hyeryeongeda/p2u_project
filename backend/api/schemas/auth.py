@@ -37,7 +37,12 @@ class SignupRequest(BaseModel):
 
     role 은 회원가입에서 받지 않는다 (항상 ENGINEER 로 생성).
     사번은 사용하지 않는다 — 사용자 식별은 login_id(이메일) 로만.
+
+    extra="forbid" 로 알려지지 않은 필드(예: role, status) 가 들어오면
+    422 로 거부 — mass-assignment / 권한 상승 시도 차단.
     """
+    model_config = ConfigDict(extra="forbid")
+
     login_id: EmailStr
     # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용 (해싱 비용 폭주 방지)
     password: str = Field(..., min_length=8, max_length=128)
@@ -85,6 +90,8 @@ class SignupResponse(BaseModel):
 
 # ---------- Login ----------
 class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     login_id: EmailStr
     password: str
 

@@ -1,0 +1,70 @@
+"""DrawingAccessGrant 스키마."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from models.drawing_access_grant import DrawingGrantScope, DrawingGrantStatus
+
+
+# ---------- 요청 ----------
+class GrantCreateRequest(BaseModel):
+    """도면 공유 요청 생성. owner 또는 admin 만 호출.
+
+    expires_at 과 duration_days 는 둘 중 하나만 사용.
+    둘 다 없으면 부서 정책의 default_grant_duration_days 적용,
+    그것도 없으면 영구(부서 정책이 영구를 허용할 때만).
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    grantee_user_id: uuid.UUID
+    expires_at: datetime | None = None
+    duration_days: int | None = Field(default=None, ge=1, le=36500)
+
+    @field_validator("duration_days")
+    @classmethod
+    def _both_not_set(cls, v: int | None, info) -> int | None:
+        if v is not None and info.data.get("expires_at") is not None:
+            raise ValueError("Specify either expires_at or duration_days, not both")
+        return v
+
+
+class GrantRejectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+# ---------- 응답 ----------
+class GrantResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    drawing_id: uuid.UUID
+    grantee_user_id: uuid.UUID
+    requested_by: uuid.UUID | None
+    approver_user_id: uuid.UUID | None
+    status: DrawingGrantStatus
+    scope: DrawingGrantScope
+    lca_department_id: uuid.UUID | None
+    expires_at: datetime | None
+    approved_at: datetime | None
+    rejected_at: datetime | None
+    revoked_at: datetime | None
+    rejection_reason: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class GrantListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    drawing_id: uuid.UUID
+    grantee_user_id: uuid.UUID
+    status: DrawingGrantStatus
+    scope: DrawingGrantScope
+    expires_at: datetime | None
+    created_at: datetime

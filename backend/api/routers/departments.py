@@ -1,29 +1,38 @@
 """Department endpoints (async).
 
-GET    /departments              - 목록 조회 (회원가입 폼/사용자 모두 접근)
-GET    /departments/{id}         - 단건 조회
-GET    /departments/check/name   - 부서명 중복 체크 (admin 전용 — 부서 생성 폼)
-POST   /departments              - 부서 생성 (admin 전용)
-PATCH  /departments/{id}         - 부서 수정 (admin 전용)
-DELETE /departments/{id}         - 부서 삭제 (admin 전용, FK SET NULL)
+기본 CRUD + 트리 + 매니저 매핑 + 권한 정책.
 """
 from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
+from dependencies.auth import get_current_active_user
 from dependencies.permissions import require_admin
-from models.user import User
+from models.user import User, UserRole
 from schemas.department import (
     DepartmentCreateRequest,
+    DepartmentManagerAssignRequest,
+    DepartmentManagerResponse,
     DepartmentNameCheckResponse,
+    DepartmentParentUpdateRequest,
     DepartmentResponse,
+    DepartmentTreeNode,
     DepartmentUpdateRequest,
 )
-from services import department_service
+from schemas.policy import (
+    DepartmentPolicyResponse,
+    DepartmentPolicyUpdateRequest,
+)
+from services import (
+    department_manager_service,
+    department_policy_service,
+    department_service,
+    permission_service,
+)
 from utils.responses import no_content, ok
 
 router = APIRouter()
@@ -33,6 +42,7 @@ def _to_data(dept) -> dict:
     return DepartmentResponse.model_validate(dept).model_dump(mode="json")
 
 
+# ---------- 기본 CRUD ----------
 @router.get("", summary="부서 목록")
 async def list_departments(
     skip: int = Query(0, ge=0),
@@ -49,6 +59,30 @@ async def list_departments(
             "skip": skip,
             "limit": limit,
         }
+    )
+
+
+@router.get("/tree", summary="부서 트리 (계층 구조)")
+async def department_tree(
+    db: AsyncSession = Depends(get_db),
+):
+    rows = await department_service.list_all_for_tree(db)
+    by_id: dict[uuid.UUID, DepartmentTreeNode] = {
+        d.id: DepartmentTreeNode(
+            id=d.id, name=d.name, code=d.code, parent_id=d.parent_id, children=[]
+        )
+        for d in rows
+    }
+    roots: list[DepartmentTreeNode] = []
+    for d in rows:
+        node = by_id[d.id]
+        parent = by_id.get(d.parent_id) if d.parent_id else None
+        if parent is None:
+            roots.append(node)
+        else:
+            parent.children.append(node)
+    return ok(
+        {"items": [n.model_dump(mode="json") for n in roots], "total": len(rows)}
     )
 
 
@@ -82,7 +116,7 @@ async def create_department(
     _: User = Depends(require_admin),
 ):
     dept = await department_service.create_department(
-        db, name=payload.name, code=payload.code
+        db, name=payload.name, code=payload.code, parent_id=payload.parent_id
     )
     return ok(
         _to_data(dept),
@@ -104,6 +138,19 @@ async def update_department(
     return ok(_to_data(dept), message="Department updated")
 
 
+@router.patch("/{dept_id}/parent", summary="부서 부모 변경 (admin)")
+async def update_parent(
+    dept_id: uuid.UUID,
+    payload: DepartmentParentUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    dept = await department_service.update_parent(
+        db, dept_id, payload.parent_id
+    )
+    return ok(_to_data(dept), message="Department parent updated")
+
+
 @router.delete("/{dept_id}", summary="부서 삭제 (admin)")
 async def delete_department(
     dept_id: uuid.UUID,
@@ -112,3 +159,113 @@ async def delete_department(
 ):
     await department_service.delete_department(db, dept_id)
     return no_content()
+
+
+# ---------- 부서 매니저(부서장) ----------
+def _to_manager_data(link) -> dict:
+    return DepartmentManagerResponse.model_validate(link).model_dump(mode="json")
+
+
+@router.get("/{dept_id}/managers", summary="부서장 목록")
+async def list_managers(
+    dept_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_active_user),
+):
+    await department_service.ensure_exists(db, dept_id)
+    items = await department_manager_service.list_managers(db, dept_id)
+    return ok({"items": [_to_manager_data(m) for m in items], "total": len(items)})
+
+
+@router.post(
+    "/{dept_id}/managers",
+    summary="부서장 지정 (admin)",
+    status_code=status.HTTP_201_CREATED,
+)
+async def assign_manager(
+    dept_id: uuid.UUID,
+    payload: DepartmentManagerAssignRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    await department_service.ensure_exists(db, dept_id)
+    link = await department_manager_service.assign_manager(
+        db, dept_id, payload.user_id, admin
+    )
+    return ok(
+        _to_manager_data(link),
+        message="Manager assigned",
+        status_code=status.HTTP_201_CREATED,
+    )
+
+
+@router.delete(
+    "/{dept_id}/managers/{user_id}",
+    summary="부서장 해제 (admin)",
+)
+async def remove_manager(
+    dept_id: uuid.UUID,
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    await department_service.ensure_exists(db, dept_id)
+    await department_manager_service.remove_manager(db, dept_id, user_id)
+    return no_content()
+
+
+# ---------- 부서 권한 정책 ----------
+def _to_policy_data(policy) -> dict:
+    return DepartmentPolicyResponse.model_validate(policy).model_dump(mode="json")
+
+
+async def _ensure_can_edit_policy(
+    db: AsyncSession, user: User, dept_id: uuid.UUID
+) -> None:
+    """admin 또는 해당 부서(또는 그 조상)의 매니저만 정책 수정 가능."""
+    if user.role == UserRole.ADMIN:
+        return
+    if user.role == UserRole.MANAGER:
+        if await permission_service.is_manager_of_chain(db, user.id, dept_id):
+            return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Only admin or managers of this department can edit policy",
+    )
+
+
+@router.get("/{dept_id}/policy", summary="부서 권한 정책 조회")
+async def get_policy(
+    dept_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_active_user),
+):
+    await department_service.ensure_exists(db, dept_id)
+    policy = await department_policy_service.get_policy_or_default(db, dept_id)
+    return ok(_to_policy_data(policy))
+
+
+@router.put(
+    "/{dept_id}/policy",
+    summary="부서 권한 정책 수정 (admin 또는 매니저)",
+)
+async def update_policy(
+    dept_id: uuid.UUID,
+    payload: DepartmentPolicyUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    await department_service.ensure_exists(db, dept_id)
+    await _ensure_can_edit_policy(db, current_user, dept_id)
+    policy = await department_policy_service.upsert_policy(
+        db,
+        dept_id,
+        current_user,
+        auto_approve_intra_team=payload.auto_approve_intra_team,
+        auto_approve_cross_team=payload.auto_approve_cross_team,
+        allow_re_request_after_reject=payload.allow_re_request_after_reject,
+        re_request_cooldown_hours=payload.re_request_cooldown_hours,
+        max_grant_duration_days=payload.max_grant_duration_days,
+        default_grant_duration_days=payload.default_grant_duration_days,
+    )
+    return ok(_to_policy_data(policy), message="Department policy updated")

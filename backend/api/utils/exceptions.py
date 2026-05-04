@@ -173,3 +173,101 @@ class ServiceUnavailable(APIException):
     status_code = 503
     error_code = "SERVICE_UNAVAILABLE"
     default_message = "No GPU worker available. Try again later"
+
+
+# ---------- Department 계층/매니저 도메인 ----------
+class DepartmentCycleDetected(APIException):
+    status_code = 409
+    error_code = "DEPARTMENT_CYCLE"
+    default_message = "Setting this parent would create a cycle in the department tree"
+
+
+class DepartmentParentSameAsSelf(APIException):
+    status_code = 400
+    error_code = "DEPARTMENT_PARENT_SELF"
+    default_message = "Department cannot be its own parent"
+
+
+class ManagerAlreadyAssigned(APIException):
+    status_code = 409
+    error_code = "MANAGER_ALREADY_ASSIGNED"
+    default_message = "User is already a manager of this department"
+
+
+class ManagerNotAssigned(APIException):
+    status_code = 404
+    error_code = "MANAGER_NOT_ASSIGNED"
+    default_message = "User is not a manager of this department"
+
+
+class ManagerTargetInactive(APIException):
+    status_code = 409
+    error_code = "MANAGER_TARGET_INACTIVE"
+    default_message = "Cannot assign manager: target user is not ACTIVE"
+
+
+# ---------- Drawing access grant 도메인 ----------
+class ActiveGrantExists(APIException):
+    """이미 활성 상태(PENDING/APPROVED) grant 가 존재."""
+    status_code = 409
+    error_code = "ACTIVE_GRANT_EXISTS"
+    default_message = "An active grant already exists for this drawing and grantee"
+
+
+class SelfGrantForbidden(APIException):
+    status_code = 400
+    error_code = "SELF_GRANT_FORBIDDEN"
+    default_message = "Cannot grant access to drawing's owner"
+
+
+class GrantNotPending(APIException):
+    """approve/reject 시 PENDING 이 아닌 상태."""
+    status_code = 409
+    error_code = "GRANT_NOT_PENDING"
+    default_message = "Grant is not in a pending state"
+
+
+class GrantNotApproved(APIException):
+    """revoke 시 APPROVED 가 아닌 상태."""
+    status_code = 409
+    error_code = "GRANT_NOT_APPROVED"
+    default_message = "Grant is not in approved state"
+
+
+class ApproverNotEligible(APIException):
+    """현재 사용자가 해당 grant 의 승인 권한이 없음."""
+    status_code = 403
+    error_code = "APPROVER_NOT_ELIGIBLE"
+    default_message = "You are not eligible to approve this grant"
+
+
+class ReRequestDisabled(APIException):
+    status_code = 403
+    error_code = "RE_REQUEST_DISABLED"
+    default_message = "Re-requesting after rejection is disabled by department policy"
+
+
+class ReRequestCooldown(APIException):
+    status_code = 409
+    error_code = "RE_REQUEST_COOLDOWN"
+
+    def __init__(self, hours_remaining: float) -> None:
+        super().__init__(
+            f"Re-request not allowed yet. Try again in {hours_remaining:.1f}h."
+        )
+
+
+class GrantDurationExceeded(APIException):
+    status_code = 422
+    error_code = "GRANT_DURATION_EXCEEDED"
+
+    def __init__(self, max_days: int) -> None:
+        super().__init__(
+            f"Grant duration exceeds department policy maximum of {max_days} days"
+        )
+
+
+class GrantPermanentDisallowed(APIException):
+    status_code = 422
+    error_code = "GRANT_PERMANENT_DISALLOWED"
+    default_message = "Department policy requires expires_at to be set (permanent grants disallowed)"

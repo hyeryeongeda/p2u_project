@@ -28,6 +28,9 @@ class UserStatus(str, PyEnum):
 
 class UserRole(str, PyEnum):
     ADMIN = "admin"
+    # 부서장(팀장). 부서-매니저 매핑은 department_managers 테이블로.
+    MANAGER = "manager"
+    # 일반 팀원. 회원가입 기본값.
     ENGINEER = "engineer"
 
 

@@ -99,6 +99,7 @@ class DrawingListItem(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    user_id: uuid.UUID
     input_format: str
     pipeline_route: str | None
     status: DrawingStatus
