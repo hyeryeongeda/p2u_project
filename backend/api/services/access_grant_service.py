@@ -31,6 +31,7 @@ from utils.exceptions import (
     ActiveGrantExists,
     ApproverNotEligible,
     GrantDurationExceeded,
+    GrantExpiresTooSoon,
     GrantNotApproved,
     GrantNotPending,
     GrantPermanentDisallowed,
@@ -92,7 +93,7 @@ def _resolve_expires_at(
 
     # 과거/지나치게 임박한 만료 차단
     if candidate <= now + timedelta(minutes=5):
-        raise GrantDurationExceeded(0)
+        raise GrantExpiresTooSoon()
 
     if policy.max_grant_duration_days is not None:
         max_at = now + timedelta(days=policy.max_grant_duration_days)
@@ -179,11 +180,8 @@ async def request_grant(
             db, owner_dept_id
         )
     else:
-        # owner 부서가 없으면 default 정책으로 진행
-        policy = DepartmentPolicy(
-            department_id=uuid.uuid4(),
-            **department_policy_service.DEFAULT_POLICY_FIELDS,
-        )
+        # owner 부서가 없는 엣지 케이스(탈퇴 직전 등) — transient default
+        policy = department_policy_service.make_default()
 
     now = datetime.now(timezone.utc)
 
