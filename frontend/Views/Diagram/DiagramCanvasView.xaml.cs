@@ -18,11 +18,6 @@ public partial class DiagramCanvasView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
-    public void SetCaptureChromeVisible(bool isVisible)
-    {
-        ViewportToolbar.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private void OnViewportLoaded(object sender, RoutedEventArgs e)
     {
         SyncViewportToViewModel();

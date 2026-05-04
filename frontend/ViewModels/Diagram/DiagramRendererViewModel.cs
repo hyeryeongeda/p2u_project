@@ -18,7 +18,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaxZoom = 6d;
     private const double ZoomStepFactor = 1.12d;
     private const double ZoomChangeEpsilon = 0.0001d;
-    private const double FitViewportMargin = 24d;
+
+    // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율(약 2%).
+    // 너무 작은 컨테이너에서는 최소 패딩으로, 너무 큰 컨테이너에서는 최대 패딩으로 클램프한다.
+    // 도면이 컨테이너에 최대한 가깝게 채워지도록 패딩을 타이트하게 유지한다.
+    private const double FitViewportPaddingRatio = 0.02d;
+    private const double FitViewportPaddingMin = 8d;
+    private const double FitViewportPaddingMax = 32d;
+
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
     private const double SoftClampMaxMargin = 220d;
@@ -69,6 +76,33 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .OrderBy(annotation => annotation.ZIndex)
             .Select(annotation => new DiagramAnnotationViewModel(annotation))
             .ToArray();
+
+        ContentBounds = ComputeContentBounds();
+    }
+
+    /// <summary>
+    /// 실제 도면 콘텐츠(노드/엣지/패널/주석)를 모두 감싸는 월드 좌표계 바운딩 박스.
+    /// 콘텐츠가 없을 경우 scene의 선언된 크기로 폴백한다.
+    /// </summary>
+    private Rect ContentBounds { get; }
+
+    /// <summary>
+    /// 실제 도면 콘텐츠의 가로/세로 비율 (Width / Height).
+    /// 호스트 컨테이너가 도면 비율에 맞춰 높이를 자동 조정할 때 사용한다.
+    /// 콘텐츠가 비어있거나 비율이 비정상인 경우 16:9로 폴백한다.
+    /// </summary>
+    public double ContentAspectRatio
+    {
+        get
+        {
+            Rect bounds = ContentBounds;
+            if (bounds.Width <= 0d || bounds.Height <= 0d)
+            {
+                return 16d / 9d;
+            }
+
+            return bounds.Width / bounds.Height;
+        }
     }
 
     public double SceneWidth { get; }
@@ -146,7 +180,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public void ResetToFit()
     {
+        // Reset Fit: 사용자가 줌/팬을 어떻게 변경했더라도 fit 모드로 되돌리고
+        // 컨테이너 크기를 100% 기준으로 콘텐츠를 다시 계산해 중앙 정렬한다.
         FitMode = DiagramFitMode.Fit;
+
+        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        {
+            // 뷰포트 크기가 아직 측정되지 않은 경우, 다음 SizeChanged에서 자동으로 fit이 적용된다.
+            return;
+        }
+
         ApplyFitToViewport();
     }
 
@@ -232,24 +275,126 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        if (SceneWidth <= 0d || SceneHeight <= 0d)
+        Rect bounds = ContentBounds;
+
+        if (bounds.Width <= 0d || bounds.Height <= 0d)
         {
-            SetCamera(1d, 0d, 0d);
+            // 콘텐츠 정보가 없으면 기본 줌 1.0으로 두고 뷰포트 중앙에 위치시킨다.
+            SetCamera(1d, _viewportWidth / 2d, _viewportHeight / 2d);
             return;
         }
 
-        Rect cameraBounds = GetCameraBounds();
-        double contentWidth = Math.Max(1d, cameraBounds.Width);
-        double contentHeight = Math.Max(1d, cameraBounds.Height);
-        double availableWidth = Math.Max(1d, _viewportWidth - (FitViewportMargin * 2d));
-        double availableHeight = Math.Max(1d, _viewportHeight - (FitViewportMargin * 2d));
-        double fitZoom = ClampZoom(Math.Min(availableWidth / contentWidth, availableHeight / contentHeight));
-        double scaledWidth = contentWidth * fitZoom;
-        double scaledHeight = contentHeight * fitZoom;
-        double centeredOffsetX = ((_viewportWidth - scaledWidth) / 2d) - (cameraBounds.X * fitZoom);
-        double centeredOffsetY = ((_viewportHeight - scaledHeight) / 2d) - (cameraBounds.Y * fitZoom);
+        // 1) 컨테이너의 너비/높이 100%를 기준으로, 비율형 패딩(약 4%, [12,56]px)을 좌우/상하 양쪽에서 제거한다.
+        double horizontalPadding = ClampRange(
+            _viewportWidth * FitViewportPaddingRatio,
+            FitViewportPaddingMin,
+            FitViewportPaddingMax);
+        double verticalPadding = ClampRange(
+            _viewportHeight * FitViewportPaddingRatio,
+            FitViewportPaddingMin,
+            FitViewportPaddingMax);
+
+        double availableWidth = Math.Max(1d, _viewportWidth - (horizontalPadding * 2d));
+        double availableHeight = Math.Max(1d, _viewportHeight - (verticalPadding * 2d));
+
+        // 2) 종횡비(Aspect Ratio)를 유지하면서 컨테이너에 contain되도록 두 비율 중 더 작은 쪽을 채택.
+        //    fitZoom * bounds.Width  <= availableWidth
+        //    fitZoom * bounds.Height <= availableHeight
+        double zoomByWidth = availableWidth / bounds.Width;
+        double zoomByHeight = availableHeight / bounds.Height;
+        double fitZoom = ClampZoom(Math.Min(zoomByWidth, zoomByHeight));
+
+        // 3) 콘텐츠 바운딩 박스 중심점(월드 좌표)을 뷰포트 정중앙으로 이동시키는 오프셋을 산출.
+        //    viewportPos = worldPos * zoom + offset
+        //    => offset = viewportCenter - worldCenter * zoom
+        double worldCenterX = bounds.X + (bounds.Width / 2d);
+        double worldCenterY = bounds.Y + (bounds.Height / 2d);
+        double viewportCenterX = _viewportWidth / 2d;
+        double viewportCenterY = _viewportHeight / 2d;
+
+        double centeredOffsetX = viewportCenterX - (worldCenterX * fitZoom);
+        double centeredOffsetY = viewportCenterY - (worldCenterY * fitZoom);
+
+        // 4) 서브픽셀 진동 방지를 위해 0.5px 단위로 반올림.
+        centeredOffsetX = Math.Round(centeredOffsetX * 2d) / 2d;
+        centeredOffsetY = Math.Round(centeredOffsetY * 2d) / 2d;
 
         SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+    }
+
+    private Rect ComputeContentBounds()
+    {
+        double minX = double.PositiveInfinity;
+        double minY = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity;
+        double maxY = double.NegativeInfinity;
+        bool hasAnyContent = false;
+
+        void Include(double x, double y)
+        {
+            if (double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x) || double.IsInfinity(y))
+            {
+                return;
+            }
+
+            if (x < minX) { minX = x; }
+            if (y < minY) { minY = y; }
+            if (x > maxX) { maxX = x; }
+            if (y > maxY) { maxY = y; }
+            hasAnyContent = true;
+        }
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            double width = Math.Max(0d, node.Width);
+            double height = Math.Max(0d, node.Height);
+            Include(node.X, node.Y);
+            Include(node.X + width, node.Y + height);
+        }
+
+        foreach (DiagramPanelViewModel panel in Panels)
+        {
+            double width = Math.Max(0d, panel.Width);
+            double height = Math.Max(0d, panel.Height);
+            Include(panel.X, panel.Y);
+            Include(panel.X + width, panel.Y + height);
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                Include(segment.X1, segment.Y1);
+                Include(segment.X2, segment.Y2);
+            }
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            double width = Math.Max(0d, annotation.Width);
+            double height = Math.Max(0d, annotation.Height);
+            Include(annotation.X, annotation.Y);
+            if (width > 0d || height > 0d)
+            {
+                Include(annotation.X + width, annotation.Y + height);
+            }
+        }
+
+        // 콘텐츠가 비어 있으면 scene이 선언한 (0,0)-(SceneWidth, SceneHeight)로 폴백.
+        if (!hasAnyContent)
+        {
+            double fallbackWidth = SceneWidth > 0d ? SceneWidth : 0d;
+            double fallbackHeight = SceneHeight > 0d ? SceneHeight : 0d;
+            return new Rect(0d, 0d, fallbackWidth, fallbackHeight);
+        }
+
+        // 단일 점만 들어 있어 width/height가 0인 경우를 위해 최소 크기를 부여.
+        double width0 = Math.Max(0d, maxX - minX);
+        double height0 = Math.Max(0d, maxY - minY);
+        if (width0 <= 0d) { width0 = 1d; }
+        if (height0 <= 0d) { height0 = 1d; }
+
+        return new Rect(minX, minY, width0, height0);
     }
 
     private void ZoomByStep(int direction)
@@ -302,125 +447,37 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return new Point(offsetX, offsetY);
         }
 
-        Rect cameraBounds = GetCameraBounds();
-        double scaledWidth = Math.Max(0d, cameraBounds.Width * zoom);
-        double scaledHeight = Math.Max(0d, cameraBounds.Height * zoom);
+        Rect bounds = ContentBounds;
 
-        double clampedOffsetX = ClampAxis(offsetX, cameraBounds.X * zoom, scaledWidth, _viewportWidth);
-        double clampedOffsetY = ClampAxis(offsetY, cameraBounds.Y * zoom, scaledHeight, _viewportHeight);
+        double clampedOffsetX = ClampAxis(offsetX, bounds.X, bounds.Width, zoom, _viewportWidth);
+        double clampedOffsetY = ClampAxis(offsetY, bounds.Y, bounds.Height, zoom, _viewportHeight);
 
         return new Point(clampedOffsetX, clampedOffsetY);
     }
 
-    private static double ClampAxis(double offset, double scaledContentStart, double scaledContentSize, double viewportSize)
+    private static double ClampAxis(double offset, double worldMin, double worldSize, double zoom, double viewportSize)
     {
+        double scaledSize = Math.Max(0d, worldSize * zoom);
         double softMargin = ClampRange(viewportSize * SoftClampRatio, SoftClampMinMargin, SoftClampMaxMargin);
-        double contentStart = offset + scaledContentStart;
 
-        if (scaledContentSize >= viewportSize)
+        if (scaledSize >= viewportSize)
         {
-            double minContentStart = viewportSize - softMargin - scaledContentSize;
-            double maxContentStart = softMargin;
-            return Math.Clamp(contentStart, minContentStart, maxContentStart) - scaledContentStart;
+            // 콘텐츠가 뷰포트보다 큼: 사용자가 자유롭게 팬 가능하되, 콘텐츠가 완전히 화면 밖으로 사라지지 않도록 soft margin을 둔다.
+            // 콘텐츠의 viewport 좌측 가장자리: offset + worldMin * zoom  →  softMargin 이하 유지
+            // 콘텐츠의 viewport 우측 가장자리: offset + (worldMin + worldSize) * zoom  →  viewportSize - softMargin 이상 유지
+            double minOffset = viewportSize - softMargin - ((worldMin + worldSize) * zoom);
+            double maxOffset = softMargin - (worldMin * zoom);
+            return Math.Clamp(offset, minOffset, maxOffset);
         }
 
-        double centeredOffset = (viewportSize - scaledContentSize) / 2d;
+        // 콘텐츠가 뷰포트보다 작음: 콘텐츠 중심이 뷰포트 중앙에 오는 오프셋 ± 허용 드리프트로 제한.
+        double worldCenter = worldMin + (worldSize / 2d);
+        double centeredOffset = (viewportSize / 2d) - (worldCenter * zoom);
         double allowedDrift = ClampRange(viewportSize * SmallSceneDriftRatio, SmallSceneDriftMin, SmallSceneDriftMax);
         double minCenteredOffset = centeredOffset - allowedDrift;
         double maxCenteredOffset = centeredOffset + allowedDrift;
 
-        return Math.Clamp(contentStart, minCenteredOffset, maxCenteredOffset) - scaledContentStart;
-    }
-
-    private Rect GetCameraBounds()
-    {
-        if (TryCalculateContentBounds(out Rect contentBounds))
-        {
-            return contentBounds;
-        }
-
-        return new Rect(0d, 0d, Math.Max(1d, SceneWidth), Math.Max(1d, SceneHeight));
-    }
-
-    private bool TryCalculateContentBounds(out Rect bounds)
-    {
-        bool hasBounds = false;
-        double minX = 0d;
-        double minY = 0d;
-        double maxX = 0d;
-        double maxY = 0d;
-
-        foreach (DiagramNodeViewModel node in Nodes.Where(node => node.Visibility == Visibility.Visible))
-        {
-            AddBounds(node.X, node.Y, node.Width, node.Height);
-        }
-
-        foreach (DiagramEdgeViewModel edge in Edges.Where(edge => edge.Visibility == Visibility.Visible))
-        {
-            foreach (DiagramSegment segment in edge.Segments)
-            {
-                AddPoint(segment.X1, segment.Y1);
-                AddPoint(segment.X2, segment.Y2);
-            }
-        }
-
-        foreach (DiagramPanelViewModel panel in Panels.Where(panel => panel.Visibility == Visibility.Visible))
-        {
-            AddBounds(panel.X, panel.Y, panel.Width, panel.Height);
-        }
-
-        foreach (DiagramAnnotationViewModel annotation in Annotations.Where(annotation => annotation.Visibility == Visibility.Visible))
-        {
-            AddPoint(annotation.X, annotation.Y);
-        }
-
-        if (!hasBounds)
-        {
-            bounds = Rect.Empty;
-            return false;
-        }
-
-        bounds = new Rect(new Point(minX, minY), new Point(maxX, maxY));
-        return bounds.Width > 0d || bounds.Height > 0d;
-
-        void AddBounds(double x, double y, double width, double height)
-        {
-            if (!IsFinite(x) || !IsFinite(y) || !IsFinite(width) || !IsFinite(height))
-            {
-                return;
-            }
-
-            AddPoint(x, y);
-            AddPoint(x + width, y + height);
-        }
-
-        void AddPoint(double x, double y)
-        {
-            if (!IsFinite(x) || !IsFinite(y))
-            {
-                return;
-            }
-
-            if (!hasBounds)
-            {
-                minX = x;
-                minY = y;
-                maxX = x;
-                maxY = y;
-                hasBounds = true;
-                return;
-            }
-
-            minX = Math.Min(minX, x);
-            minY = Math.Min(minY, y);
-            maxX = Math.Max(maxX, x);
-            maxY = Math.Max(maxY, y);
-        }
-    }
-
-    private static bool IsFinite(double value)
-    {
-        return !double.IsNaN(value) && !double.IsInfinity(value);
+        return Math.Clamp(offset, minCenteredOffset, maxCenteredOffset);
     }
 
     private static double ClampRange(double value, double min, double max)
@@ -665,6 +722,8 @@ public sealed class DiagramAnnotationViewModel
         Text = Source.Text;
         X = Source.X;
         Y = Source.Y;
+        Width = Math.Max(0d, Source.Width);
+        Height = Math.Max(0d, Source.Height);
         ZIndex = Source.ZIndex;
         Visibility = Source.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         Foreground = DiagramVisualHelper.ToBrush(Source.Style.Color, "#EAF7FF");
@@ -682,6 +741,10 @@ public sealed class DiagramAnnotationViewModel
     public double X { get; }
 
     public double Y { get; }
+
+    public double Width { get; }
+
+    public double Height { get; }
 
     public int ZIndex { get; }
 

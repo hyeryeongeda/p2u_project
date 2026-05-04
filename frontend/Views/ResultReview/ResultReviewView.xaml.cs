@@ -1,11 +1,12 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using frontend.Views.Diagram;
+using System.Windows.Threading;
 using frontend.ViewModels.Workflow;
 using Microsoft.Win32;
 
@@ -13,9 +14,102 @@ namespace frontend.Views.ResultReview;
 
 public partial class ResultReviewView : UserControl
 {
+    private const double DiagramHostMinHeight = 420d;
+    private const double DiagramHostMaxHeight = 1400d;
+    private const double DiagramHostHeightChangeEpsilon = 0.5d;
+
+    private INotifyPropertyChanged? _observedViewModel;
+
     public ResultReviewView()
     {
         InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (_observedViewModel is not null)
+        {
+            _observedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _observedViewModel = null;
+        }
+
+        if (e.NewValue is INotifyPropertyChanged notifying)
+        {
+            _observedViewModel = notifying;
+            _observedViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        ScheduleDiagramHostHeightUpdate();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_observedViewModel is not null)
+        {
+            _observedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _observedViewModel = null;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ResultReviewViewModel.DiagramRenderer)
+            or nameof(ResultReviewViewModel.DiagramAspectRatio)
+            or nameof(ResultReviewViewModel.HasDiagramRenderer))
+        {
+            ScheduleDiagramHostHeightUpdate();
+        }
+    }
+
+    private void OnDiagramHostSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // 너비 변경에만 반응. 높이 변경은 본 핸들러가 유발한 것이거나 이미 적용된 결과이므로 무시.
+        if (!e.WidthChanged)
+        {
+            return;
+        }
+
+        UpdateDiagramHostHeight();
+    }
+
+    private void ScheduleDiagramHostHeightUpdate()
+    {
+        // 레이아웃이 한 번 안정된 뒤 적용해 ActualWidth가 결정되도록 한다.
+        Dispatcher.BeginInvoke(new Action(UpdateDiagramHostHeight), DispatcherPriority.Loaded);
+    }
+
+    private void UpdateDiagramHostHeight()
+    {
+        Border? border = DiagramHostBorder;
+        if (border is null)
+        {
+            return;
+        }
+
+        double width = border.ActualWidth;
+        if (width <= 0d)
+        {
+            return;
+        }
+
+        double aspectRatio = (DataContext as ResultReviewViewModel)?.DiagramAspectRatio ?? (16d / 9d);
+        if (aspectRatio <= 0d || double.IsNaN(aspectRatio) || double.IsInfinity(aspectRatio))
+        {
+            return;
+        }
+
+        double targetHeight = width / aspectRatio;
+        targetHeight = Math.Clamp(targetHeight, DiagramHostMinHeight, DiagramHostMaxHeight);
+
+        double currentHeight = double.IsNaN(border.Height) ? border.ActualHeight : border.Height;
+        if (Math.Abs(currentHeight - targetHeight) <= DiagramHostHeightChangeEpsilon)
+        {
+            return;
+        }
+
+        border.Height = targetHeight;
     }
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)
@@ -49,16 +143,7 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            DiagramCanvasView? diagramView = FindDescendant<DiagramCanvasView>(DiagramImageCaptureTarget);
-            diagramView?.SetCaptureChromeVisible(false);
-            try
-            {
-                SaveFrameworkElementAsPng(DiagramImageCaptureTarget, dialog.FileName);
-            }
-            finally
-            {
-                diagramView?.SetCaptureChromeVisible(true);
-            }
+            SaveFrameworkElementAsPng(DiagramImageCaptureTarget, dialog.FileName);
 
             viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
         }
@@ -101,27 +186,5 @@ public partial class ResultReviewView : UserControl
 
         using FileStream stream = new(filePath, FileMode.Create, FileAccess.Write);
         encoder.Save(stream);
-    }
-
-    private static T? FindDescendant<T>(DependencyObject root)
-        where T : DependencyObject
-    {
-        int childCount = VisualTreeHelper.GetChildrenCount(root);
-        for (int index = 0; index < childCount; index++)
-        {
-            DependencyObject child = VisualTreeHelper.GetChild(root, index);
-            if (child is T typedChild)
-            {
-                return typedChild;
-            }
-
-            T? descendant = FindDescendant<T>(child);
-            if (descendant is not null)
-            {
-                return descendant;
-            }
-        }
-
-        return null;
     }
 }
