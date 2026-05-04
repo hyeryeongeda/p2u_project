@@ -204,6 +204,8 @@ internal static class AiGraphSceneMapper
             return "symbol";
         }
 
+        // AI category/type 값을 렌더러가 지원하는 템플릿 키로 정규화한다.
+        // 알 수 없는 값은 도면 렌더링이 깨지지 않도록 기본 symbol로 처리한다.
         string normalized = value.Trim().ToLowerInvariant();
 
         if (normalized.Contains("valve", StringComparison.Ordinal)

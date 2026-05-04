@@ -20,6 +20,10 @@ public abstract class ViewModelBase : ObservableObject, IDisposable
     {
     }
 
+    public virtual void OnNavigatedFrom()
+    {
+    }
+
     public void Dispose()
     {
         if (_isDisposed)

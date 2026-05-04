@@ -305,12 +305,58 @@
                     </Grid>
                 </Border>
 
-                <!-- 하단 단일 버튼: 대시보드로 -->
-                <Button Grid.Row="10"
-                        HorizontalAlignment="Center"
-                        Command="{Binding DashboardCommand}"
-                        Content="대시보드로"
-                        Style="{StaticResource DashboardActionButtonStyle}" />
+                <!-- 하단 작업 버튼 -->
+                <WrapPanel Grid.Row="10"
+                           HorizontalAlignment="Center">
+                    <Button Margin="0,0,10,0"
+                            Command="{Binding CancelCommand}"
+                            Content="분석 취소">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AccentActionButtonStyle}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Margin="0,0,10,0"
+                            Command="{Binding BackgroundRunCommand}"
+                            Content="백그라운드로 진행">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AccentActionButtonStyle}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Margin="0,0,10,0"
+                            Command="{Binding ViewResultCommand}"
+                            Content="결과 보기">
+                        <Button.Style>
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource DashboardActionButtonStyle}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasCompletedAnalysis}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Command="{Binding DashboardCommand}"
+                            Content="대시보드로"
+                            Style="{StaticResource DashboardActionButtonStyle}" />
+                </WrapPanel>
             </Grid>
         </ScrollViewer>
     </Grid>

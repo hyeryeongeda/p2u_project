@@ -201,6 +201,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         bool navigateToResult = false;
 
+        _isLeavingProgressView = false;
         _analysisCancellationTokenSource?.Cancel();
         _analysisCancellationTokenSource?.Dispose();
         _analysisCancellationTokenSource = new CancellationTokenSource();
@@ -284,6 +285,14 @@ public class AnalysisProgressViewModel : ViewModelBase
         if (navigateToResult && Session.AnalysisResult is not null)
         {
             OpenResultReview();
+        }
+    }
+
+    public override void OnNavigatedFrom()
+    {
+        if (Session.IsAnalyzing)
+        {
+            CancelAnalysisForNavigation();
         }
     }
 

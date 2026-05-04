@@ -550,7 +550,6 @@
 
                 <Border Margin="0,16,0,0"
                         Padding="20,18"
-                        Visibility="Collapsed"
                         Style="{StaticResource DetailCardBorderStyle}">
                     <StackPanel>
                         <TextBlock FontSize="18"
@@ -1077,8 +1076,7 @@
                     </Grid>
                 </Border>
 
-                <Grid Margin="0,16,0,0"
-                      Visibility="Collapsed">
+                <Grid Margin="0,16,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />

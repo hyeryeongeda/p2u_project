@@ -64,6 +64,7 @@ public class NavigationService : ObservableObject, INavigationService
         }
 
         ViewModelBase? discardedViewModel = CurrentViewModel;
+        discardedViewModel?.OnNavigatedFrom();
         CurrentViewModel = _history.Pop();
         DisposeViewModel(discardedViewModel);
         CurrentViewModel.OnNavigatedTo();
@@ -90,6 +91,7 @@ public class NavigationService : ObservableObject, INavigationService
     private void NavigateInternal(Type viewModelType, bool clearHistory)
     {
         ViewModelBase? previousViewModel = CurrentViewModel;
+        previousViewModel?.OnNavigatedFrom();
 
         if (previousViewModel is not null && !clearHistory)
         {
