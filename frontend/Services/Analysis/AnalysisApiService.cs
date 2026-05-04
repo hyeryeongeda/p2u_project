@@ -21,6 +21,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int LoadingResultProgress = 90;
     private const int StatusCompletedProgress = 95;
     private const int CompletedProgress = 100;
+    private const int MaxConsecutiveUnknownStatusAttempts = 5;
 
     private readonly ApiClient _apiClient;
     private readonly TimeSpan _pollingInterval;
@@ -149,6 +150,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         Action<AnalysisProgressUpdate> progressCallback,
         CancellationToken cancellationToken)
     {
+        int consecutiveUnknownStatusAttempts = 0;
+
         for (int attempt = 1; attempt <= _maxPollingAttempts; attempt++)
         {
             DrawingStatusResponseDto statusResponse = await ExecuteAsync(
@@ -163,12 +166,22 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage stage = ResolveStage(state);
             int progress = ResolveProgress(state, apiProgress);
             bool isIndeterminate = !apiProgress.HasValue && state is not AnalysisStatusState.Completed;
+            consecutiveUnknownStatusAttempts = state == AnalysisStatusState.Unknown
+                ? consecutiveUnknownStatusAttempts + 1
+                : 0;
 
             progressCallback(new AnalysisProgressUpdate(
                 stage,
                 progress,
-                ResolveStatusMessage(state),
+                ResolveStatusMessage(state, consecutiveUnknownStatusAttempts),
                 isIndeterminate));
+
+            if (consecutiveUnknownStatusAttempts >= MaxConsecutiveUnknownStatusAttempts)
+            {
+                string displayStatus = string.IsNullOrWhiteSpace(status) ? "empty" : status;
+                throw new InvalidOperationException(
+                    $"분석 상태를 확인할 수 없습니다. 서버 상태값 '{displayStatus}'이 반복해서 반환되었습니다. 잠시 후 다시 시도해 주세요.");
+            }
 
             if (state == AnalysisStatusState.Completed)
             {
@@ -262,8 +275,13 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         };
     }
 
-    private static string ResolveStatusMessage(AnalysisStatusState state)
+    private static string ResolveStatusMessage(AnalysisStatusState state, int unknownAttemptCount = 0)
     {
+        if (state == AnalysisStatusState.Unknown && unknownAttemptCount > 0)
+        {
+            return $"서버의 분석 상태를 해석하는 중입니다. ({unknownAttemptCount}/{MaxConsecutiveUnknownStatusAttempts})";
+        }
+
         return state switch
         {
             AnalysisStatusState.Pending => "AI가 도면을 분석할 준비를 하는 중입니다...",

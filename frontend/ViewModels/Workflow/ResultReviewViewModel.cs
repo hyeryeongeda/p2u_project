@@ -234,7 +234,8 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool CanRequestPidGeneration => !HasPidGenerationSucceeded
         && Session.AnalysisResult is not null
-        && HasDiagramContent;
+        && HasDiagramContent
+        && !HasPartialResultNotice;
 
     public bool IsPidGenerationRequesting => false;
 
@@ -303,14 +304,14 @@ public class ResultReviewViewModel : ViewModelBase
                 return "인식된 분석 결과가 없어 P&ID 도면을 표시할 수 없습니다.";
             }
 
-            if (!HasDiagramContent)
-            {
-                return "분석 결과에서 표시 가능한 도면 장면을 찾을 수 없습니다.";
-            }
-
             if (HasPartialResultNotice)
             {
                 return "분석 결과가 일부만 준비되어 P&ID 도면을 확정 표시할 수 없습니다.";
+            }
+
+            if (!HasDiagramContent)
+            {
+                return "분석 결과에서 표시 가능한 도면 장면을 찾을 수 없습니다.";
             }
 
             return string.Empty;

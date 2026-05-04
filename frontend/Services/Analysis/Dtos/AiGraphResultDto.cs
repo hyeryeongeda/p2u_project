@@ -54,6 +54,7 @@ internal sealed class AiGraphNodeDto
     [JsonPropertyName("reachable_symbols")]
     public IReadOnlyList<JsonElement>? ReachableSymbols { get; init; }
 
+    // AI 그래프 스키마에 노드 필드가 추가되어도 역직렬화가 깨지지 않도록 보관한다.
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
@@ -99,6 +100,7 @@ internal sealed class AiGraphEdgeDto
     [JsonPropertyName("logical_group_id")]
     public JsonElement? LogicalGroupId { get; init; }
 
+    // AI 그래프 스키마에 엣지 필드가 추가되어도 역직렬화가 깨지지 않도록 보관한다.
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
@@ -123,6 +125,7 @@ internal sealed class AiGraphGroupDto
     [JsonPropertyName("symbol_ids")]
     public IReadOnlyList<string>? SymbolIds { get; init; }
 
+    // AI 그래프 스키마에 그룹 필드가 추가되어도 역직렬화가 깨지지 않도록 보관한다.
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
