@@ -15,7 +15,6 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from ml.model_loader import model_loader
 from models.drawing import Drawing, DrawingStatus
 from models.user import User
 from schemas.drawing import RunAnalysisRequest
@@ -113,25 +112,6 @@ async def _save_result_file(
     await asyncio.to_thread(path.write_text, text, encoding="utf-8")
 
 
-def save_result_file_sync(
-    drawing_id: uuid.UUID,
-    parsed_at: datetime,
-    result: dict,
-) -> None:
-    """결과 JSON 을 디스크에 저장 (sync, Celery worker용)."""
-    payload = {
-        "drawing_id": str(drawing_id),
-        "parsed_at": parsed_at.isoformat(),
-        "result": result,
-    }
-    settings.RESULT_DIR.mkdir(parents=True, exist_ok=True)
-    path = result_file_path(drawing_id)
-    path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-
 async def ensure_result_file(drawing: Drawing) -> Path:
     """결과 파일이 없으면 DB의 result 값으로 즉시 생성. 항상 파일 경로 반환.
 
@@ -151,43 +131,8 @@ async def ensure_result_file(drawing: Drawing) -> Path:
     return path
 
 
-# ---------- 워커/큐 관련 (추후 교체) ----------
+# ---------- 워커/큐 관련 ----------
 def _is_worker_available() -> bool:
     """실제 구현: Redis/RabbitMQ ping 및 워커 풀 상태 확인.
     현재는 로컬 모델만 확인."""
     return True
-
-
-def _format_result(raw_detections: list[dict]) -> dict:
-    """raw YOLO-style detections → 명세 포맷 {summary, equipment, connections}.
-
-    실제로는 P&ID 해석 파이프라인이 여기서 equipment/connection 추출을 해야 함.
-    지금은 단순 매핑(connections는 빈 리스트).
-    """
-    equipment = []
-    for i, det in enumerate(raw_detections, start=1):
-        equipment.append(
-            {
-                "id": f"E{i}",
-                "type": det.get("class", "Unknown"),
-                "tag": None,
-                "bbox": det.get("bbox", []),
-                "confidence": det.get("confidence", 0.0),
-            }
-        )
-    connections: list[dict] = []
-    conf_avg = (
-        round(sum(d.get("confidence", 0.0) for d in raw_detections) / len(raw_detections), 4)
-        if raw_detections
-        else 0.0
-    )
-    return {
-        "summary": {
-            "equipment_count": len(equipment),
-            "connection_count": len(connections),
-            "confidence_avg": conf_avg,
-            "model_version": getattr(model_loader, "version", None),
-        },
-        "equipment": equipment,
-        "connections": connections,
-    }

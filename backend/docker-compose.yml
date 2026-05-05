@@ -1,4 +1,13 @@
-# api와 worker가 공유하는 환경변수. 한 곳에서 관리하기 위해 YAML 앵커 사용.
+# build context 가 backend/ 로 올라옴 — Dockerfile 들이 backend/api/ 안에서
+# `COPY api/...` 형태로 참조하기 위함. 그래야 backend/models, backend/api/inference_kits
+# 모두 빌드/마운트 컨텍스트에서 보임.
+#
+# 컨테이너 분리:
+#   api       — FastAPI HTTP, 가벼움 (Dockerfile.web)
+#   flower    — Celery 모니터 UI, 가벼움 (Dockerfile.web 재사용)
+#   worker    — Celery worker + ML 풀스택 + DWG 변환 (Dockerfile.worker)
+# 같은 image 를 3번 띄우던 옛 구조는 ML 가져오는 순간 api/flower 까지 무거워져 폐기.
+
 x-app-env: &app_env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
   REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -6,37 +15,44 @@ x-app-env: &app_env
 
 services:
   api:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile.web
     command: sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      - "8000:8000"
+      - "${API_HOST_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_started
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     env_file: .env
     environment: *app_env
     volumes:
-      - ./api:/app   # 코드 수정 시 재빌드 없이 반영
+      - ./api:/app                          # 코드 수정 시 재빌드 없이 반영
+      - ./models:/opt/models:ro             # weight 메타 조회 (/health/ready 용 read-only)
 
   flower:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile.web
     command: celery -A celery_app flower --port=5555
     ports:
-      - "5555:5555"
+      - "${FLOWER_HOST_PORT:-5555}:5555"
     depends_on:
       redis:
         condition: service_started
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     env_file: .env
     environment: *app_env
 
   worker:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker
     command: celery -A celery_app worker --loglevel=info
     depends_on:
       db:
@@ -44,11 +60,17 @@ services:
       redis:
         condition: service_started
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     env_file: .env
-    environment: *app_env
+    environment:
+      <<: *app_env
+      # pp 가 사용할 weight (read-only mount). weight 교체는 backend/models/ 갱신 + worker restart.
+      PP_WEIGHTS: /opt/models/v21_best.pt
+      # matplotlib headless (dxf_to_pdf.py 가 import).
+      MPLBACKEND: Agg
     volumes:
-      - ./api:/app
+      - ./api:/app                          # 코드 핫리로드
+      - ./models:/opt/models:ro             # YOLO weight 마운트 (read-only)
 
   db:
     image: postgres:16
@@ -84,6 +106,11 @@ services:
       - "15672:15672"     # 관리 웹 UI (http://localhost:15672)
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
 
 volumes:
   postgres_data:

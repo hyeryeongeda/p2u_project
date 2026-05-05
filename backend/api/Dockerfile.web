@@ -1,0 +1,12 @@
+# API/Flower 컨테이너 — FastAPI + Celery client. ML 의존성 없음.
+# build context 는 backend/ (docker-compose.yml 참조).
+FROM python:3.11-slim-bookworm
+
+WORKDIR /app
+
+COPY api/requirements-web.txt .
+RUN pip install --no-cache-dir -r requirements-web.txt
+
+COPY api/ /app/
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

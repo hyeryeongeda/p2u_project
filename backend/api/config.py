@@ -31,13 +31,27 @@ class Settings(BaseSettings):
     UPLOAD_DIR: Path = Path("./backups/drawings")
     RESULT_DIR: Path = Path("./backups/results")
     MAX_UPLOAD_SIZE_MB: int = 50
-    ALLOWED_DRAWING_EXTS: set[str] = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
+    # DXF/DWG 도 허용. DWG 는 worker 가 LibreDWG 로 DXF 변환 후 처리.
+    ALLOWED_DRAWING_EXTS: set[str] = {
+        ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".dxf", ".dwg",
+    }
 
-    # ML
-    ML_MODEL_PATH: Path = Path("./models/pid_detector.pt")
-    ML_DEVICE: str = "cpu"
+    # ML — pp(=pid_extract) 가 사용할 weight. worker 컨테이너에 mount 됨.
+    PP_WEIGHTS: Path = Path("/opt/models/v21_best.pt")
+    ML_DEVICE: str = "cuda:0"                  # 런타임 자동 검출 PR 에서 override 예정
     ML_CONFIDENCE_THRESHOLD: float = 0.25
     ML_IOU_THRESHOLD: float = 0.45
+
+    # DWG → DXF 변환 (LibreDWG / dwg2dxf)
+    # 컨테이너에 `apt install libredwg-tools` 로 설치. 미설치 시 .dwg 업로드는
+    # 가능하지만 분석 시 503 (DwgConverterUnavailable) 으로 실패.
+    # ODA 대비 변환 결과 동등함을 SSAFY P&ID 4 도면 비교로 확인 (entity loss 0%).
+    LIBREDWG_BIN: str = "dwg2dxf"
+    LIBREDWG_TIMEOUT_SECONDS: int = 60
+    LIBREDWG_OVERWRITE: bool = True
+    # 출력 DXF 버전. None 이면 input 버전 그대로 (가장 안전).
+    # 명시 시 "r12/r14/r2000/r2004/r2007/r2010/r2013" 중 하나. r2018 미지원.
+    LIBREDWG_OUTPUT_VERSION: str | None = None
 
     # Dummy inference (진행률 시뮬레이션 — 진짜 ML 붙으면 False)
     USE_DUMMY_INFERENCE: bool = True

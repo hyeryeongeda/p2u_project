@@ -26,9 +26,29 @@ __pycache__/
 # env
 backend/.env
 
+# 개발자 로컬 docker-compose override (포트 충돌 등 임시 변경)
+backend/docker-compose.override.yml
+
 # backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)
+# NOTE: 디렉터리 unignore 만으론 그 안의 파일이 추적됨. 각 디렉터리 안 와일드카드도 ignore.
 backend/api/backups/*
 !backend/api/backups/drawings/
 !backend/api/backups/results/
+backend/api/backups/drawings/*
+backend/api/backups/results/*
 !backend/api/backups/drawings/.gitkeep
 !backend/api/backups/results/.gitkeep
+
+# ML weights — 사내 자산. .gitkeep 만 유지.
+backend/models/*
+!backend/models/.gitkeep
+
+# pp (P&ID 추출 키트) — 코드는 추적, weight/output/.venv/예제는 제외
+backend/api/inference_kits/pid_extract/weights/
+backend/api/inference_kits/pid_extract/outputs/
+backend/api/inference_kits/pid_extract/runs/
+backend/api/inference_kits/pid_extract/examples/
+backend/api/inference_kits/pid_extract/.venv/
+
+# pp 가 만드는 캐시
+backend/api/inference_kits/pid_extract/uv.lock

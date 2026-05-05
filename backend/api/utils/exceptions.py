@@ -175,6 +175,23 @@ class ServiceUnavailable(APIException):
     default_message = "No GPU worker available. Try again later"
 
 
+# ---------- DWG/DXF 변환 도메인 ----------
+class DwgConverterUnavailable(APIException):
+    """DWG → DXF 변환 바이너리(LibreDWG `dwg2dxf`)가 없거나 실행 불가."""
+    status_code = 503
+    error_code = "DWG_CONVERTER_UNAVAILABLE"
+    default_message = "DWG converter is not available on this worker"
+
+
+class DwgConversionFailed(APIException):
+    """변환을 시도했으나 실패 (손상 파일, unsupported 버전 등)."""
+    status_code = 422
+    error_code = "DWG_CONVERSION_FAILED"
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"DWG to DXF conversion failed: {reason}")
+
+
 # ---------- Department 계층/매니저 도메인 ----------
 class DepartmentCycleDetected(APIException):
     status_code = 409
