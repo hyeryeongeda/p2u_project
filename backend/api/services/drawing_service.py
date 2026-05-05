@@ -30,6 +30,7 @@ _EXT_TO_FORMAT = {
     ".jpeg": "JPG",
     ".tif": "TIFF",
     ".tiff": "TIFF",
+    ".dxf": "DXF",
     ".dwg": "DWG",
 }
 

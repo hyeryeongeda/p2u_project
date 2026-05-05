@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from config import settings
 from database import AsyncSessionLocal
-from ml.model_loader import model_loader
 from models.department import Department
 from models.user import User, UserRole, UserStatus
 from routers import (
@@ -81,16 +80,14 @@ async def lifespan(app: FastAPI):
     # `alembic upgrade head`로 적용. (S14P31S306-179)
     # Base.metadata.create_all(bind=engine)
     await _ensure_seed_admin()
-    model_loader.load()
+    # NOTE: ML 모델 로딩은 worker 컨테이너의 worker_process_init 시그널이 담당.
+    # web 컨테이너에는 torch/ultralytics 가 없으므로 여기서 호출 안 함.
 
     # 업로드/결과 디렉터리 보장
     settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     settings.RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
     yield
-
-    # Shutdown
-    model_loader.unload()
 
 
 app = FastAPI(
