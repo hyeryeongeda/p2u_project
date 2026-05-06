@@ -377,11 +377,19 @@
                                        FontWeight="Bold"
                                        Foreground="{StaticResource PrimaryTextBrush}"
                                        Text="공유된 사람" />
-                            <TextBlock Grid.Column="1"
-                                       VerticalAlignment="Center"
-                                       FontSize="12"
-                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                       Text="공유 대상 정보는 권한 API 연동 후 최신 상태로 표시됩니다." />
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="공유 대상 정보는 권한 API 연동 후 최신 상태로 표시됩니다." />
+                                <Button Margin="12,0,0,0"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding CreateDrawingShareCommand}"
+                                        Content="도면 공유 요청"
+                                        Visibility="{Binding CanCreateDrawingShare, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
                         </Grid>
 
                         <ItemsControl Margin="0,14,0,0"

@@ -161,6 +161,7 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken("dev-local-token");
 
                 Session.CurrentUserIdentifier = identifier;
+                Session.CurrentUserId = identifier;
                 Session.CurrentUserName = DevLocalUserName;
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
@@ -194,12 +195,9 @@ public class LoginViewModel : ViewModelBase
                 UserMeResponseDto me = await _authApiService.GetCurrentUserAsync(cts.Token);
                 // 응답은 { data: {...}, message: "OK" } 표준 래퍼. 사용자 정보는 me.Data 에 들어 있다.
                 UserMeDataDto? data = me.Data;
-<<<<<<< Updated upstream
-=======
                 Session.CurrentUserId = string.IsNullOrWhiteSpace(data?.Id)
                     ? null
                     : data.Id.Trim();
->>>>>>> Stashed changes
                 Session.CurrentUserName = data?.Name;
                 if (!string.IsNullOrWhiteSpace(data?.Role))
                 {
