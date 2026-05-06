@@ -42,10 +42,10 @@ public class UserMenuContext : ObservableObject, IDisposable
 
         // 관리자 메뉴 항목들. 대상 화면이 아직 없어 현재는 안내 메시지만 표시한다.
         // 화면이 추가되면 본문에서 NavigationService.NavigateTo<...> 한 줄로 교체.
-        GoToApprovalsCommand = new RelayCommand(GoToApprovals);
-        GoToMembersCommand = new RelayCommand(GoToMembers);
-        GoToDepartmentDrawingsCommand = new RelayCommand(GoToDepartmentDrawings);
-        GoToShareManagementCommand = new RelayCommand(GoToShareManagement);
+        GoToApprovalsCommand = new RelayCommand(GoToApprovals, () => IsAdmin);
+        GoToMembersCommand = new RelayCommand(GoToMembers, () => IsAdmin);
+        GoToDepartmentDrawingsCommand = new RelayCommand(GoToDepartmentDrawings, () => CanViewAccessibleDrawings);
+        GoToShareManagementCommand = new RelayCommand(GoToShareManagement, () => CanReviewDrawingShareApprovals);
     }
 
     /// <summary>
@@ -208,6 +208,10 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanViewDrawingAccessSection));
         OnPropertyChanged(nameof(HasRoleBadge));
         OnPropertyChanged(nameof(RoleBadgeText));
+        (GoToApprovalsCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (GoToMembersCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (GoToDepartmentDrawingsCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (GoToShareManagementCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     public void Dispose()
@@ -236,6 +240,12 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void GoToApprovals()
     {
+        if (!IsAdmin)
+        {
+            IsOpen = false;
+            return;
+        }
+
         IsOpen = false;
         _navigationService.NavigateTo<frontend.ViewModels.Admin.UserApprovalViewModel>();
     }
@@ -244,12 +254,22 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         // 구성원/부서를 하나의 화면(탭 또는 섹션)에서 함께 관리한다.
         IsOpen = false;
+        if (!IsAdmin)
+        {
+            return;
+        }
+
         _navigationService.NavigateTo<frontend.ViewModels.Admin.MemberManagementViewModel>();
     }
 
     private void GoToDepartmentDrawings()
     {
         IsOpen = false;
+        if (!CanViewAccessibleDrawings)
+        {
+            return;
+        }
+
         _session.StatusMessage = "접근 가능한 도면 목록은 대시보드의 접근 가능한 도면 탭에서 확인해 주세요.";
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
@@ -257,6 +277,11 @@ public class UserMenuContext : ObservableObject, IDisposable
     private void GoToShareManagement()
     {
         IsOpen = false;
+        if (!CanReviewDrawingShareApprovals)
+        {
+            return;
+        }
+
         _session.StatusMessage = "공유 관리 API 계약 확정 후 전용 화면으로 연결할 예정입니다.";
     }
 
