@@ -315,7 +315,31 @@ public sealed class UserApprovalViewModel : ViewModelBase
             }
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
+            // 1) 가입 승인. 백엔드 approve 엔드포인트가 department_id 를 함께 처리하지 않을 수 있어
+            //    승인은 그대로 호출하되, 부서 변경분은 아래 2) 단계에서 별도 PATCH 로 보장한다.
             await _adminUserApiService.ApproveUserAsync(user.Id, newDepartmentId, cts.Token);
+
+            // 2) 부서가 변경되었다면 승인된 사용자에 대해 PATCH /admin/users/{id} 로
+            //    department_id 를 명시적으로 갱신한다(approve 엔드포인트의 본문 처리 여부와 무관하게 정합성 보장).
+            if (newDepartmentId is not null)
+            {
+                try
+                {
+                    await _adminUserApiService.UpdateUserAsync(
+                        userId: user.Id,
+                        departmentId: newDepartmentId,
+                        role: null,
+                        status: null,
+                        cancellationToken: cts.Token);
+                }
+                catch (ApiException patchEx)
+                {
+                    // 승인 자체는 성공했지만 부서 갱신에 실패한 케이스. 사용자에게 명확히 안내한다.
+                    DispatchToUi(() =>
+                        ErrorMessage = "승인은 완료되었지만 부서 변경 적용에 실패했습니다. 구성원 관리에서 다시 변경해 주세요. "
+                            + $"(HTTP {(int)patchEx.StatusCode})");
+                }
+            }
 
             // 처리한 항목을 목록에서 제거하고 다음 항목 자동 선택.
             DispatchToUi(() => RemoveProcessedAndAdvance(user));

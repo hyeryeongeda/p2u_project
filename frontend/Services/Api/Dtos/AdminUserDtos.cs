@@ -38,10 +38,12 @@ public sealed class PendingUserListResponseDto
 /// <summary>
 /// PATCH /api/v1/admin/users/{user_id}/approve 요청 본문.
 /// 부서를 변경할 때만 department_id 를 포함해 보낸다(기본값은 신청 시 부서 그대로).
+/// 변경하지 않을 때는 직렬화에서 제외 → 본문에 "department_id": null 이 함께 가지 않도록 보장.
 /// </summary>
 public sealed class ApproveUserRequestDto
 {
     [JsonPropertyName("department_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DepartmentId { get; init; }
 }
 
