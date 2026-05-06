@@ -29,10 +29,13 @@ public class HomeViewModel : ViewModelBase
     private readonly RelayCommand<DrawingListItem> _openProcessingDetailCommand;
     private readonly RelayCommand _dismissToastCommand;
     private readonly RelayCommand _openUiFromToastCommand;
+    private readonly RelayCommand _selectMineScopeCommand;
+    private readonly RelayCommand _selectDepartmentScopeCommand;
 
     private readonly ObservableCollection<DrawingListItem> _allItems = new();
     private string _searchText = string.Empty;
     private DrawingSortMode _sortMode = DrawingSortMode.Latest;
+    private DrawingScope _selectedDrawingScope = DrawingScope.Mine;
     private bool _isLoading;
     private bool _isOpeningDrawing;
     private string _homeStatusMessage = string.Empty;
@@ -69,6 +72,14 @@ public class HomeViewModel : ViewModelBase
         SortLatestCommand = new RelayCommand(() => SortMode = DrawingSortMode.Latest);
         SortModifiedCommand = new RelayCommand(() => SortMode = DrawingSortMode.Modified);
         SortOldestCommand = new RelayCommand(() => SortMode = DrawingSortMode.Oldest);
+
+        _selectMineScopeCommand = new RelayCommand(() => SelectedDrawingScope = DrawingScope.Mine);
+        SelectMineScopeCommand = _selectMineScopeCommand;
+
+        _selectDepartmentScopeCommand = new RelayCommand(
+            () => SelectedDrawingScope = DrawingScope.Department,
+            () => CanViewDepartmentDrawings);
+        SelectDepartmentScopeCommand = _selectDepartmentScopeCommand;
 
         _openDrawingCommand = new RelayCommand<DrawingListItem>(
             item => _ = OpenDrawingAsync(item),
@@ -126,6 +137,36 @@ public class HomeViewModel : ViewModelBase
     public bool IsLatestSort => SortMode == DrawingSortMode.Latest;
     public bool IsModifiedSort => SortMode == DrawingSortMode.Modified;
     public bool IsOldestSort => SortMode == DrawingSortMode.Oldest;
+
+    public DrawingScope SelectedDrawingScope
+    {
+        get => _selectedDrawingScope;
+        private set
+        {
+            if (SetProperty(ref _selectedDrawingScope, value))
+            {
+                OnPropertyChanged(nameof(IsMineScope));
+                OnPropertyChanged(nameof(IsDepartmentScope));
+                _ = LoadAsync();
+            }
+        }
+    }
+
+    public bool IsMineScope => SelectedDrawingScope == DrawingScope.Mine;
+
+    public bool IsDepartmentScope => SelectedDrawingScope == DrawingScope.Department;
+
+    public bool IsAdmin => UserRolePolicy.IsAdmin(Session.CurrentUserRole);
+
+    public bool IsManager => UserRolePolicy.IsManager(Session.CurrentUserRole);
+
+    public bool IsEngineer => UserRolePolicy.IsEngineer(Session.CurrentUserRole);
+
+    public bool CanManageDrawingAccess => UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+
+    public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(Session.CurrentUserRole);
+
+    public bool HasDrawingScopeSelector => CanViewDepartmentDrawings;
 
     public bool IsLoading
     {
@@ -217,6 +258,8 @@ public class HomeViewModel : ViewModelBase
     public ICommand SortLatestCommand { get; }
     public ICommand SortModifiedCommand { get; }
     public ICommand SortOldestCommand { get; }
+    public ICommand SelectMineScopeCommand { get; }
+    public ICommand SelectDepartmentScopeCommand { get; }
 
     public ICommand OpenDrawingCommand { get; }
 
@@ -233,6 +276,7 @@ public class HomeViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.Home;
         UserMenu.Refresh();
+        RefreshRoleState();
         SyncProcessingStateFromSession();
         _ = LoadAsync();
     }
@@ -247,6 +291,11 @@ public class HomeViewModel : ViewModelBase
             or nameof(AppSession.StatusMessage))
         {
             SyncProcessingStateFromSession();
+        }
+
+        if (e.PropertyName == nameof(AppSession.CurrentUserRole))
+        {
+            RefreshRoleState();
         }
     }
 
@@ -263,7 +312,7 @@ public class HomeViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-            IReadOnlyList<DrawingListItem> items = await _drawingListService.GetDrawingsAsync(cts.Token);
+            IReadOnlyList<DrawingListItem> items = await _drawingListService.GetDrawingsAsync(SelectedDrawingScope, cts.Token);
 
             _allItems.Clear();
 
@@ -271,7 +320,10 @@ public class HomeViewModel : ViewModelBase
             //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
             foreach (DrawingListItem pending in Session.PendingDrawings)
             {
-                _allItems.Add(pending);
+                if (pending.Scope == SelectedDrawingScope)
+                {
+                    _allItems.Add(pending);
+                }
             }
 
             // 2) 백엔드에서 받아온 도면 목록을 추가. PendingDrawings 와 Id 가 겹치면 백엔드 항목은 스킵.
@@ -320,6 +372,11 @@ public class HomeViewModel : ViewModelBase
         {
             foreach (DrawingListItem newItem in e.NewItems.OfType<DrawingListItem>())
             {
+                if (newItem.Scope != SelectedDrawingScope)
+                {
+                    continue;
+                }
+
                 // 이미 같은 Id 가 _allItems 에 있으면 스킵(중복 방지).
                 bool alreadyPresent = !string.IsNullOrWhiteSpace(newItem.Id)
                     && _allItems.Any(existing => string.Equals(existing.Id, newItem.Id, StringComparison.OrdinalIgnoreCase));
@@ -368,7 +425,25 @@ public class HomeViewModel : ViewModelBase
             return true;
         }
 
-        return item.Title.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase);
+        string search = _searchText.Trim();
+        return item.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.DisplayAuthorLabel.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RefreshRoleState()
+    {
+        if (!CanViewDepartmentDrawings && SelectedDrawingScope == DrawingScope.Department)
+        {
+            SelectedDrawingScope = DrawingScope.Mine;
+        }
+
+        OnPropertyChanged(nameof(IsAdmin));
+        OnPropertyChanged(nameof(IsManager));
+        OnPropertyChanged(nameof(IsEngineer));
+        OnPropertyChanged(nameof(CanManageDrawingAccess));
+        OnPropertyChanged(nameof(CanViewDepartmentDrawings));
+        OnPropertyChanged(nameof(HasDrawingScopeSelector));
+        _selectDepartmentScopeCommand.RaiseCanExecuteChanged();
     }
 
     private void ApplySortInternal()

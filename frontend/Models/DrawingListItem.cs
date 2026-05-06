@@ -39,6 +39,14 @@ public class DrawingListItem : ObservableObject
 
     public string InputFormat { get; init; } = string.Empty;
 
+    public string OwnerId { get; init; } = string.Empty;
+
+    public string OwnerName { get; init; } = string.Empty;
+
+    public string DepartmentName { get; init; } = string.Empty;
+
+    public DrawingScope Scope { get; init; } = DrawingScope.Mine;
+
     /// <summary>
     /// 도면 처리 상태 (예: "PROCESSING", "COMPLETED", "FAILED", 빈 문자열=Idle).
     /// 분석 진행 중에 동적으로 갱신되며 UI 가 즉시 반영하도록 INotifyPropertyChanged 로 알림.
@@ -68,6 +76,22 @@ public class DrawingListItem : ObservableObject
 
     /// <summary>UI 표시용 수정 일자(yyyy-MM-dd).</summary>
     public string DisplayModifiedDate => ModifiedAt.ToString("yyyy-MM-dd");
+
+    public string DisplayAuthorName => string.IsNullOrWhiteSpace(OwnerName)
+        ? "작성자 미확인"
+        : OwnerName.Trim();
+
+    public string DisplayAuthorLabel
+    {
+        get
+        {
+            string author = DisplayAuthorName;
+            string department = DepartmentName?.Trim() ?? string.Empty;
+            return string.IsNullOrWhiteSpace(department)
+                ? $"작성자: {author}"
+                : $"작성자: {author} · {department}";
+        }
+    }
 
     /// <summary>분석/UI 생성 처리가 진행 중인 상태.</summary>
     public bool IsProcessing => string.Equals(_status, DrawingStatus.Processing, StringComparison.OrdinalIgnoreCase);

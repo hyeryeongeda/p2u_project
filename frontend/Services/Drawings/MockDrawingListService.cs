@@ -25,6 +25,9 @@ public sealed class MockDrawingListService : IDrawingListService
             Id = "DR-2026-001",
             Title = "Plant Distribution (High Density)",
             SceneFileName = "plant-distribution-high-density-scene",
+            OwnerName = "김혜령",
+            DepartmentName = "FE팀",
+            Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 24),
             ModifiedAt = new DateTime(2026, 4, 25)
         },
@@ -33,6 +36,9 @@ public sealed class MockDrawingListService : IDrawingListService
             Id = "DR-2026-002",
             Title = "Branch Manifold (Mid)",
             SceneFileName = "branch-manifold-mid-scene",
+            OwnerName = "박민수",
+            DepartmentName = "FE팀",
+            Scope = DrawingScope.Department,
             CreatedAt = new DateTime(2026, 4, 18),
             ModifiedAt = new DateTime(2026, 4, 22)
         },
@@ -41,6 +47,9 @@ public sealed class MockDrawingListService : IDrawingListService
             Id = "DR-2026-003",
             Title = "Asset Fallback Scene",
             SceneFileName = "asset-fallback-scene",
+            OwnerName = string.Empty,
+            DepartmentName = "FE팀",
+            Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 10),
             ModifiedAt = new DateTime(2026, 4, 23)
         },
@@ -49,6 +58,9 @@ public sealed class MockDrawingListService : IDrawingListService
             Id = "DR-2026-004",
             Title = "Response Layout Showcase",
             SceneFileName = "response-layout-showcase",
+            OwnerName = "이서연",
+            DepartmentName = "QA팀",
+            Scope = DrawingScope.Department,
             CreatedAt = new DateTime(2026, 3, 28),
             ModifiedAt = new DateTime(2026, 4, 5)
         },
@@ -57,12 +69,15 @@ public sealed class MockDrawingListService : IDrawingListService
             Id = "DR-2026-005",
             Title = "DXF3 Graph Total 2026-04-30",
             SceneFileName = "dxf3_graph_total_2026_04_30",
+            OwnerName = "최지훈",
+            DepartmentName = "FE팀",
+            Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 30),
             ModifiedAt = new DateTime(2026, 4, 30)
         }
     };
 
-    public Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(DrawingScope scope, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -73,13 +88,14 @@ public sealed class MockDrawingListService : IDrawingListService
         IReadOnlyList<DrawingListItem> items = s_seed
             .Where(item => Directory.Exists(sceneDir)
                 && File.Exists(Path.Combine(sceneDir, item.SceneFileName + ".json")))
+            .Where(item => item.Scope == scope)
             .ToArray();
 
         // 출력 디렉터리에 mock 파일을 못 찾는 환경(예: 단위 테스트)에서도
         // 화면이 비지 않도록 fallback 으로 seed 자체를 돌려준다.
         if (items.Count == 0)
         {
-            items = s_seed;
+            items = s_seed.Where(item => item.Scope == scope).ToArray();
         }
 
         return Task.FromResult(items);

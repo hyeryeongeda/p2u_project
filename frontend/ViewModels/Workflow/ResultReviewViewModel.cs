@@ -30,6 +30,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
     private readonly AsyncRelayCommand _saveCommand;
+    private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
@@ -51,6 +52,7 @@ public class ResultReviewViewModel : ViewModelBase
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
+        SharedUsers = new ObservableCollection<SharedUserListItem>();
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
         _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
@@ -64,6 +66,11 @@ public class ResultReviewViewModel : ViewModelBase
         ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
         ZoomOutCommand = new RelayCommand(() => DiagramRenderer?.ZoomOut());
         ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
+
+        _revokeShareCommand = new RelayCommand<SharedUserListItem>(
+            RevokeShare,
+            item => item is not null && item.CanRevoke && CanRevokeDrawingShare);
+        RevokeShareCommand = _revokeShareCommand;
     }
 
     public UserMenuContext UserMenu { get; }
@@ -321,6 +328,14 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasRecognizedConnections => RecognizedConnections.Count > 0;
 
+    public ObservableCollection<SharedUserListItem> SharedUsers { get; }
+
+    public bool HasSharedUsers => SharedUsers.Count > 0;
+
+    public bool CanRevokeDrawingShare => UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+
+    public bool CanViewDrawingSharePanel => Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null;
+
     public ICommand GoToDashboardCommand { get; }
     public ICommand SaveCommand { get; }
     public ICommand ExportCommand { get; }
@@ -330,6 +345,7 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand RevokeShareCommand { get; }
 
     public override void OnNavigatedTo()
     {
@@ -343,12 +359,14 @@ public class ResultReviewViewModel : ViewModelBase
             Session.ErrorMessage = "분석 결과가 비어 있습니다.";
             RefreshDiagramRenderer();
             RefreshResultCollections();
+            RefreshSharedUsers();
             RaiseSaveStateChanged();
             return;
         }
 
         RefreshDiagramRenderer();
         RefreshResultCollections();
+        RefreshSharedUsers();
         Session.StatusMessage = "화면 상세 화면을 불러왔습니다.";
         Session.ErrorMessage = string.Empty;
 
@@ -364,6 +382,7 @@ public class ResultReviewViewModel : ViewModelBase
             ClearDrawingImageSaveFeedback();
             RaiseResultMetadataChanged();
             RefreshResultCollections();
+            RefreshSharedUsers();
             RefreshDiagramRenderer();
             OnPropertyChanged(nameof(HasDiagramRenderer));
             RaiseSaveStateChanged();
@@ -379,6 +398,7 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingStatusLabel));
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DiagramHeadline));
+            RefreshSharedUsers();
         }
 
         if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
@@ -399,6 +419,11 @@ public class ResultReviewViewModel : ViewModelBase
             or nameof(AppSession.IsSaving))
         {
             RaiseSaveStateChanged();
+        }
+
+        if (e.PropertyName == nameof(AppSession.CurrentUserRole))
+        {
+            RaiseSharePanelStateChanged();
         }
     }
 
@@ -639,6 +664,74 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         RaiseResultCollectionStateChanged();
+    }
+
+    private void RefreshSharedUsers()
+    {
+        SharedUsers.Clear();
+
+        foreach (SharedUserListItem item in BuildSharedUserItems(Session.CurrentDrawingItem))
+        {
+            SharedUsers.Add(item);
+        }
+
+        RaiseSharePanelStateChanged();
+    }
+
+    private void RevokeShare(SharedUserListItem? item)
+    {
+        if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
+        {
+            Session.StatusMessage = "공유 권한을 회수할 수 없습니다.";
+            return;
+        }
+
+        SharedUsers.Remove(item);
+        Session.StatusMessage = $"{item.UserName} 공유 권한 회수 요청이 처리되었습니다.";
+        RaiseSharePanelStateChanged();
+    }
+
+    private void RaiseSharePanelStateChanged()
+    {
+        OnPropertyChanged(nameof(HasSharedUsers));
+        OnPropertyChanged(nameof(CanRevokeDrawingShare));
+        OnPropertyChanged(nameof(CanViewDrawingSharePanel));
+        _revokeShareCommand.RaiseCanExecuteChanged();
+    }
+
+    private static IReadOnlyList<SharedUserListItem> BuildSharedUserItems(DrawingListItem? drawingItem)
+    {
+        if (drawingItem is null || drawingItem.Id.EndsWith("003", StringComparison.OrdinalIgnoreCase))
+        {
+            return Array.Empty<SharedUserListItem>();
+        }
+
+        string department = string.IsNullOrWhiteSpace(drawingItem.DepartmentName)
+            ? "FE팀"
+            : drawingItem.DepartmentName;
+
+        // TODO: Replace mock share targets with the drawing-share API response.
+        return
+        [
+            new SharedUserListItem
+            {
+                UserName = "정다은",
+                DepartmentName = department,
+                RoleName = "ENGINEER",
+                SharedUntil = DateTime.Today.AddDays(14),
+                Status = "공유 중",
+                CanRevoke = true
+            },
+            new SharedUserListItem
+            {
+                UserName = "오민재",
+                DepartmentName = "QA팀",
+                RoleName = "MANAGER",
+                SharedUntil = null,
+                Status = "상시 공유",
+                CanRevoke = true
+            }
+        ];
     }
 
     private void RaiseResultCollectionStateChanged()
@@ -1246,5 +1339,38 @@ public class ResultReviewViewModel : ViewModelBase
         public bool HasParsingIssue { get; init; }
 
         public string ReferenceStatusLabel { get; init; } = "객체 참조 정보 없음";
+    }
+
+    public sealed class SharedUserListItem
+    {
+        public string UserName { get; init; } = string.Empty;
+
+        public string DepartmentName { get; init; } = string.Empty;
+
+        public string RoleName { get; init; } = string.Empty;
+
+        public DateTime? SharedUntil { get; init; }
+
+        public string Status { get; init; } = string.Empty;
+
+        public bool CanRevoke { get; init; }
+
+        public string DisplayUserName => string.IsNullOrWhiteSpace(UserName) ? "사용자 미확인" : UserName;
+
+        public string DisplayMeta
+        {
+            get
+            {
+                string department = string.IsNullOrWhiteSpace(DepartmentName) ? "-" : DepartmentName;
+                string role = string.IsNullOrWhiteSpace(RoleName) ? "-" : RoleName;
+                string sharedUntil = SharedUntil.HasValue
+                    ? SharedUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    : "기한 없음";
+
+                return $"{department} · {role} · {sharedUntil}";
+            }
+        }
+
+        public string DisplayStatus => string.IsNullOrWhiteSpace(Status) ? "-" : Status;
     }
 }

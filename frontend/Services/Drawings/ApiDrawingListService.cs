@@ -21,17 +21,18 @@ public sealed class ApiDrawingListService : IDrawingListService
         _analysisApiService = analysisApiService ?? throw new ArgumentNullException(nameof(analysisApiService));
     }
 
-    public async Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(DrawingScope scope, CancellationToken cancellationToken)
     {
-        IReadOnlyList<DrawingSummaryDto> summaries = await _analysisApiService.GetDrawingsAsync(cancellationToken);
+        string backendScope = ToBackendScope(scope);
+        IReadOnlyList<DrawingSummaryDto> summaries = await _analysisApiService.GetDrawingsAsync(backendScope, cancellationToken);
 
         return summaries
-            .Select(Map)
+            .Select(value => Map(value, scope))
             .Where(item => !string.IsNullOrWhiteSpace(item.Id))
             .ToArray();
     }
 
-    private static DrawingListItem Map(DrawingSummaryDto value)
+    private static DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope)
     {
         string id = FirstNotEmpty(
             value.Id,
@@ -79,6 +80,30 @@ public sealed class ApiDrawingListService : IDrawingListService
             FindString(value.Extra, "inputFormat", "input_format"))
             ?? string.Empty;
 
+        string ownerName = FirstNotEmpty(
+            value.OwnerName,
+            value.OwnerNameSnake,
+            value.AuthorName,
+            value.AuthorNameSnake,
+            value.CreatedByName,
+            value.CreatedByNameSnake,
+            FindString(value.Extra, "ownerName", "owner_name", "authorName", "author_name", "createdByName", "created_by_name"))
+            ?? string.Empty;
+
+        string ownerId = FirstNotEmpty(
+            value.UserId,
+            value.UserIdSnake,
+            FindString(value.Extra, "userId", "user_id", "ownerId", "owner_id", "createdBy", "created_by"))
+            ?? string.Empty;
+
+        string departmentName = FirstNotEmpty(
+            value.DepartmentName,
+            value.DepartmentNameSnake,
+            FindString(value.Extra, "departmentName", "department_name", "department"))
+            ?? string.Empty;
+
+        DrawingScope scope = ParseScope(FindScopeValue(value)) ?? requestedScope;
+
         return new DrawingListItem
         {
             Id = id,
@@ -94,6 +119,10 @@ public sealed class ApiDrawingListService : IDrawingListService
                 title) ?? title,
             InputFormat = inputFormat,
             Status = FirstNotEmpty(value.Status, FindString(value.Extra, "status")) ?? string.Empty,
+            OwnerId = ownerId,
+            OwnerName = ownerName,
+            DepartmentName = departmentName,
+            Scope = scope,
             PipelineRoute = FirstNotEmpty(
                 value.PipelineRoute,
                 value.PipelineRouteSnake,
@@ -103,6 +132,36 @@ public sealed class ApiDrawingListService : IDrawingListService
                 ?? FindLong(value.Extra, "sizeBytes", "size_bytes")
                 ?? 0
         };
+    }
+
+    private static string ToBackendScope(DrawingScope scope)
+    {
+        return scope == DrawingScope.Department ? "visible" : "mine";
+    }
+
+    private static string? FindScopeValue(DrawingSummaryDto value)
+    {
+        return FirstNotEmpty(
+            value.Scope,
+            FindString(value.Extra, "scope", "drawingScope", "drawing_scope", "visibility"));
+    }
+
+    private static DrawingScope? ParseScope(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string normalized = value.Trim();
+        return normalized.Equals("department", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("dept", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("team", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("visible", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("shared", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("부서", StringComparison.OrdinalIgnoreCase)
+            ? DrawingScope.Department
+            : DrawingScope.Mine;
     }
 
     private static DateTime ParseDate(string? value, DateTime fallback)

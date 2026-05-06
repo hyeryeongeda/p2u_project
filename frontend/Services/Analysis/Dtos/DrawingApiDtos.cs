@@ -195,6 +195,12 @@ public sealed class DrawingSummaryDto
     [JsonPropertyName("drawing_id")]
     public string? DrawingIdSnake { get; init; }
 
+    [JsonPropertyName("userId")]
+    public string? UserId { get; init; }
+
+    [JsonPropertyName("user_id")]
+    public string? UserIdSnake { get; init; }
+
     [JsonPropertyName("fileName")]
     public string? FileName { get; init; }
 
@@ -233,6 +239,33 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("status")]
     public string? Status { get; init; }
+
+    [JsonPropertyName("ownerName")]
+    public string? OwnerName { get; init; }
+
+    [JsonPropertyName("owner_name")]
+    public string? OwnerNameSnake { get; init; }
+
+    [JsonPropertyName("authorName")]
+    public string? AuthorName { get; init; }
+
+    [JsonPropertyName("author_name")]
+    public string? AuthorNameSnake { get; init; }
+
+    [JsonPropertyName("createdByName")]
+    public string? CreatedByName { get; init; }
+
+    [JsonPropertyName("created_by_name")]
+    public string? CreatedByNameSnake { get; init; }
+
+    [JsonPropertyName("departmentName")]
+    public string? DepartmentName { get; init; }
+
+    [JsonPropertyName("department_name")]
+    public string? DepartmentNameSnake { get; init; }
+
+    [JsonPropertyName("scope")]
+    public string? Scope { get; init; }
 
     [JsonPropertyName("createdAt")]
     public string? CreatedAt { get; init; }
