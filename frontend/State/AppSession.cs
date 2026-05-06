@@ -24,6 +24,7 @@ public class AppSession : ObservableObject
     private bool _simulateNextSaveFailure;
     private bool _autoOpenResultWhenReady = true;
     private string? _currentUserIdentifier;
+    private string? _currentUserId;
     private string? _currentUserRole;
     private string? _currentUserName;
     private DrawingListItem? _currentDrawingItem;
@@ -157,6 +158,12 @@ public class AppSession : ObservableObject
                 OnPropertyChanged(nameof(IsAuthenticated));
             }
         }
+    }
+
+    public string? CurrentUserId
+    {
+        get => _currentUserId;
+        set => SetProperty(ref _currentUserId, value);
     }
 
     public string? CurrentUserRole

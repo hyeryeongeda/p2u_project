@@ -28,9 +28,14 @@ public static class UserRolePolicy
         return IsAdmin(role) || IsManager(role);
     }
 
+    public static bool CanViewAccessibleDrawings(string? role)
+    {
+        return IsAdmin(role) || IsManager(role) || IsEngineer(role);
+    }
+
     public static bool CanViewDepartmentDrawings(string? role)
     {
-        return IsAdmin(role) || IsManager(role);
+        return CanViewAccessibleDrawings(role);
     }
 
     private static bool EqualsRole(string? role, string expected)

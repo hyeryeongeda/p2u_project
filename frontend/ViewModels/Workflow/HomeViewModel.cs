@@ -78,7 +78,7 @@ public class HomeViewModel : ViewModelBase
 
         _selectDepartmentScopeCommand = new RelayCommand(
             () => SelectedDrawingScope = DrawingScope.Department,
-            () => CanViewDepartmentDrawings);
+            () => CanViewAccessibleDrawings);
         SelectDepartmentScopeCommand = _selectDepartmentScopeCommand;
 
         _openDrawingCommand = new RelayCommand<DrawingListItem>(
@@ -166,7 +166,9 @@ public class HomeViewModel : ViewModelBase
 
     public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(Session.CurrentUserRole);
 
-    public bool HasDrawingScopeSelector => CanViewDepartmentDrawings;
+    public bool CanViewAccessibleDrawings => UserRolePolicy.CanViewAccessibleDrawings(Session.CurrentUserRole);
+
+    public bool HasDrawingScopeSelector => CanViewAccessibleDrawings;
 
     public bool IsLoading
     {
@@ -432,7 +434,7 @@ public class HomeViewModel : ViewModelBase
 
     private void RefreshRoleState()
     {
-        if (!CanViewDepartmentDrawings && SelectedDrawingScope == DrawingScope.Department)
+        if (!CanViewAccessibleDrawings && SelectedDrawingScope == DrawingScope.Department)
         {
             SelectedDrawingScope = DrawingScope.Mine;
         }
@@ -442,6 +444,7 @@ public class HomeViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsEngineer));
         OnPropertyChanged(nameof(CanManageDrawingAccess));
         OnPropertyChanged(nameof(CanViewDepartmentDrawings));
+        OnPropertyChanged(nameof(CanViewAccessibleDrawings));
         OnPropertyChanged(nameof(HasDrawingScopeSelector));
         _selectDepartmentScopeCommand.RaiseCanExecuteChanged();
     }

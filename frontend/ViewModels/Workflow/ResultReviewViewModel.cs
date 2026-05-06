@@ -30,6 +30,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
     private readonly AsyncRelayCommand _saveCommand;
+    private readonly RelayCommand _createDrawingShareCommand;
     private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
@@ -66,6 +67,11 @@ public class ResultReviewViewModel : ViewModelBase
         ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
         ZoomOutCommand = new RelayCommand(() => DiagramRenderer?.ZoomOut());
         ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
+
+        _createDrawingShareCommand = new RelayCommand(
+            CreateDrawingShare,
+            () => CanCreateDrawingShare);
+        CreateDrawingShareCommand = _createDrawingShareCommand;
 
         _revokeShareCommand = new RelayCommand<SharedUserListItem>(
             RevokeShare,
@@ -332,7 +338,11 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSharedUsers => SharedUsers.Count > 0;
 
-    public bool CanRevokeDrawingShare => UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+    public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.CurrentDrawingItem);
+
+    public bool CanCreateDrawingShare => UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
+
+    public bool CanRevokeDrawingShare => UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
 
     public bool CanViewDrawingSharePanel => Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null;
 
@@ -345,6 +355,7 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand CreateDrawingShareCommand { get; }
     public ICommand RevokeShareCommand { get; }
 
     public override void OnNavigatedTo()
@@ -421,7 +432,8 @@ public class ResultReviewViewModel : ViewModelBase
             RaiseSaveStateChanged();
         }
 
-        if (e.PropertyName == nameof(AppSession.CurrentUserRole))
+        if (e.PropertyName is nameof(AppSession.CurrentUserRole)
+            or nameof(AppSession.CurrentUserId))
         {
             RaiseSharePanelStateChanged();
         }
@@ -678,6 +690,18 @@ public class ResultReviewViewModel : ViewModelBase
         RaiseSharePanelStateChanged();
     }
 
+    private void CreateDrawingShare()
+    {
+        if (!CanCreateDrawingShare)
+        {
+            Session.StatusMessage = "이 도면의 공유 요청을 만들 수 없습니다.";
+            return;
+        }
+
+        // TODO: 일반 도면 owner용 사용자 검색 API가 확정되면 공유받을 사용자 지정 UI와 POST /drawings/{drawing_id}/grants 연결.
+        Session.StatusMessage = "내 도면을 특정 사용자에게 공유하는 요청 화면은 API 계약 확정 후 연결됩니다.";
+    }
+
     private void RevokeShare(SharedUserListItem? item)
     {
         if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
@@ -694,9 +718,27 @@ public class ResultReviewViewModel : ViewModelBase
     private void RaiseSharePanelStateChanged()
     {
         OnPropertyChanged(nameof(HasSharedUsers));
+        OnPropertyChanged(nameof(IsCurrentDrawingOwner));
+        OnPropertyChanged(nameof(CanCreateDrawingShare));
         OnPropertyChanged(nameof(CanRevokeDrawingShare));
         OnPropertyChanged(nameof(CanViewDrawingSharePanel));
+        _createDrawingShareCommand.RaiseCanExecuteChanged();
         _revokeShareCommand.RaiseCanExecuteChanged();
+    }
+
+    private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
+    {
+        if (drawingItem is null
+            || string.IsNullOrWhiteSpace(drawingItem.OwnerId)
+            || string.IsNullOrWhiteSpace(Session.CurrentUserId))
+        {
+            return false;
+        }
+
+        return string.Equals(
+            drawingItem.OwnerId.Trim(),
+            Session.CurrentUserId.Trim(),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private static IReadOnlyList<SharedUserListItem> BuildSharedUserItems(DrawingListItem? drawingItem)
