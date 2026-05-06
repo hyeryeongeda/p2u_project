@@ -282,10 +282,9 @@ public sealed class MyPageViewModel : ViewModelBase
                 // INotifyPropertyChanged + Session 변경(헤더 사용자 메뉴 갱신 트리거)은 UI 스레드에서 수행한다.
                 DispatchToUi(() =>
                 {
-                    if (!string.IsNullOrWhiteSpace(data.Id))
-                    {
-                        Session.CurrentUserId = data.Id!.Trim();
-                    }
+                    Session.CurrentUserId = string.IsNullOrWhiteSpace(data.Id)
+                        ? null
+                        : data.Id!.Trim();
 
                     if (!string.IsNullOrWhiteSpace(data.Name))
                     {
