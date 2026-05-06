@@ -308,7 +308,7 @@
                                 </Button>
                             </StackPanel>
 
-                            <StackPanel Visibility="{Binding CanViewDepartmentDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel Visibility="{Binding CanViewDrawingAccessSection, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <Border Height="1"
                                         Margin="10,4"
                                         Background="{StaticResource CardBorderBrush}" />
@@ -320,7 +320,8 @@
                                            Text="도면 권한" />
 
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToDepartmentDrawingsCommand}">
+                                        Command="{Binding GoToDepartmentDrawingsCommand}"
+                                        Visibility="{Binding CanViewAccessibleDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Width="20"
                                                    Text="&#xE8A5;"
@@ -330,12 +331,13 @@
                                                    Foreground="{StaticResource SecondaryTextBrush}" />
                                         <TextBlock Margin="6,0,0,0"
                                                    VerticalAlignment="Center"
-                                                   Text="부서 도면" />
+                                                   Text="접근 가능한 도면" />
                                     </StackPanel>
                                 </Button>
 
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToShareManagementCommand}">
+                                        Command="{Binding GoToShareManagementCommand}"
+                                        Visibility="{Binding CanReviewDrawingShareApprovals, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Width="20"
                                                    Text="&#xE72D;"

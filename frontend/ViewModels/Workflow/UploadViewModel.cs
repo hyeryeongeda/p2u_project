@@ -201,7 +201,10 @@ public class UploadViewModel : ViewModelBase
 
         // 1) 대시보드에 즉시 "생성 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
         //    (백엔드 도면 목록 응답이 오기 전이라도 사용자에게 진행 중 항목이 보이게 한다.)
-        DrawingListItem pendingItem = CreatePendingDrawingItem(Session.SelectedDrawingFile!, Session.CurrentUserName);
+        DrawingListItem pendingItem = CreatePendingDrawingItem(
+            Session.SelectedDrawingFile!,
+            Session.CurrentUserName,
+            Session.CurrentUserId);
         Session.PendingDrawings.Insert(0, pendingItem);
         Session.CurrentDrawingItem = pendingItem;
 
@@ -219,7 +222,7 @@ public class UploadViewModel : ViewModelBase
     /// 업로드된 도면 파일로부터 대시보드 행에 사용할 DrawingListItem 을 생성한다.
     /// Status=PROCESSING, CreatedAt=Now 로 두어 최신순 정렬에서 최상단에 노출된다.
     /// </summary>
-    private static DrawingListItem CreatePendingDrawingItem(DrawingFile file, string? ownerName)
+    private static DrawingListItem CreatePendingDrawingItem(DrawingFile file, string? ownerName, string? ownerId)
     {
         string title = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
         if (string.IsNullOrWhiteSpace(title))
@@ -236,6 +239,7 @@ public class UploadViewModel : ViewModelBase
             SourceFile = file.FilePath,
             InputFormat = (file.Extension ?? string.Empty).TrimStart('.'),
             FileSizeBytes = file.FileSizeBytes,
+            OwnerId = ownerId ?? string.Empty,
             OwnerName = ownerName ?? string.Empty,
             Scope = DrawingScope.Mine,
             CreatedAt = now,

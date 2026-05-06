@@ -117,6 +117,12 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(_session.CurrentUserRole);
 
+    public bool CanViewAccessibleDrawings => UserRolePolicy.CanViewAccessibleDrawings(_session.CurrentUserRole);
+
+    public bool CanReviewDrawingShareApprovals => UserRolePolicy.CanManageDrawingAccess(_session.CurrentUserRole);
+
+    public bool CanViewDrawingAccessSection => CanViewAccessibleDrawings || CanReviewDrawingShareApprovals;
+
     public bool HasRoleBadge => IsAdmin || IsManager;
 
     public string RoleBadgeText => IsAdmin ? UserRolePolicy.Admin : IsManager ? UserRolePolicy.Manager : string.Empty;
@@ -197,6 +203,9 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsEngineer));
         OnPropertyChanged(nameof(CanManageDrawingAccess));
         OnPropertyChanged(nameof(CanViewDepartmentDrawings));
+        OnPropertyChanged(nameof(CanViewAccessibleDrawings));
+        OnPropertyChanged(nameof(CanReviewDrawingShareApprovals));
+        OnPropertyChanged(nameof(CanViewDrawingAccessSection));
         OnPropertyChanged(nameof(HasRoleBadge));
         OnPropertyChanged(nameof(RoleBadgeText));
     }
@@ -241,7 +250,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     private void GoToDepartmentDrawings()
     {
         IsOpen = false;
-        _session.StatusMessage = "부서 도면 목록은 대시보드의 부서 도면 탭에서 확인해 주세요.";
+        _session.StatusMessage = "접근 가능한 도면 목록은 대시보드의 접근 가능한 도면 탭에서 확인해 주세요.";
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
@@ -265,6 +274,7 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 토큰/세션 컨텍스트 정리 후 로그인 화면으로.
         _authTokenProvider.Clear();
         _session.CurrentUserIdentifier = null;
+        _session.CurrentUserId = null;
         _session.CurrentUserRole = null;
         _session.CurrentUserName = null;
         _session.ResetResults();
