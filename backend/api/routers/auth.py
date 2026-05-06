@@ -62,6 +62,8 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
         "role": user.role.value,
         "status": user.status.value,
         "department": department,
+        # admin 이 임시 비번을 발급한 상태이면 클라이언트가 강제 변경 화면으로 라우팅.
+        "must_change_password": user.must_change_password,
         "access_token": token,
         "token_type": "bearer",
     }

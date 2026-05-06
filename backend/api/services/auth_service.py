@@ -16,6 +16,7 @@ from utils.exceptions import (
     AccountRejected,
     InvalidCredentials,
     LoginIdAlreadyExists,
+    TempPasswordExpired,
 )
 from utils.security import hash_password, verify_password
 
@@ -94,6 +95,15 @@ async def login(db: AsyncSession, payload: LoginRequest) -> User:
         raise AccountRejected()
     if user.status == UserStatus.DELETED:
         raise AccountDeleted()
+
+    # admin 발급 임시 비번이 만료된 상태면 로그인 거부 → admin 재발급 필요.
+    # must_change_password 가 False 인 정상 비번은 expires_at 도 NULL 이라 무시됨.
+    if (
+        user.must_change_password
+        and user.temp_password_expires_at is not None
+        and datetime.now(timezone.utc) > user.temp_password_expires_at
+    ):
+        raise TempPasswordExpired()
 
     # ACTIVE만 통과
     return user

@@ -6,19 +6,33 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user import User, UserStatus
-from schemas.user import UserUpdateRequest
-from utils.security import hash_password
+from schemas.user import PasswordChangeRequest
+from utils.exceptions import InvalidCurrentPassword
+from utils.security import hash_password, invalidate_user_sessions, verify_password
 
 
-async def update_me(
-    db: AsyncSession, user: User, payload: UserUpdateRequest
+async def change_password(
+    db: AsyncSession, user: User, payload: PasswordChangeRequest
 ) -> User:
-    """명세: password만 수정 가능. 나머지 필드는 스키마 단에서 거절됨."""
-    if payload.password is not None:
-        user.hashed_password = hash_password(payload.password)
+    """본인 비밀번호 변경.
 
+    세션 탈취/CSRF 방어: 새 비밀번호로 교체하기 전에 current_password 가
+    현재 저장된 해시와 일치하는지 검증한다.
+    """
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise InvalidCurrentPassword()
+
+    user.hashed_password = hash_password(payload.new_password)
+    # admin 임시 비번을 사용자가 본인 비번으로 교체했으므로 강제 변경 플래그와
+    # 만료 시각을 함께 해제. 정상 비번 사용자는 두 컬럼 모두 default(False/NULL).
+    user.must_change_password = False
+    user.temp_password_expires_at = None
     await db.commit()
     await db.refresh(user)
+    # 비번이 바뀌었으므로 이 사용자의 기존 세션을 모두 무효화 — 도난된 토큰이
+    # 살아있을 가능성을 차단. 호출자(라우터)는 변경 직후 응답을 보내고, 사용자는
+    # 다음 요청부터 새 비번으로 재로그인해 새 토큰을 받아야 한다.
+    await invalidate_user_sessions(str(user.id))
     return user
 
 

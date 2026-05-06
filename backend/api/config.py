@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     # Redis / Session
     REDIS_URL: str = "redis://redis:6379/0"
     REDIS_PASSWORD: str = ""  # utils/security.py가 선택적으로 client kwargs에 주입
+    # Idle (sliding) TTL — 마지막 요청 시각에서 다시 카운트되며 활성 사용자는 무한 연장.
     SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
+    # Absolute (hard cap) TTL — 최초 로그인 시각으로부터의 절대 만료. sliding 과
+    # 무관하게 이 시점이 지나면 세션 폐기. 폐쇄망 사내툴 표준 라인(12h).
+    SESSION_ABSOLUTE_TTL_SECONDS: int = 60 * 60 * 12  # 12h
 
     # Celery / Messaging
     RABBITMQ_URL: str = "amqp://guest:guest@rabbitmq:5672//"
@@ -57,12 +61,35 @@ class Settings(BaseSettings):
     USE_DUMMY_INFERENCE: bool = True
     DUMMY_INFERENCE_SLEEP: float = 0.2  # step 당 sleep, 70 step → 약 14s
 
+    # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
+    # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
+    TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24
+
     # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
-    SEED_ADMIN_LOGIN_ID: str = "admin@test.com"
+    SEED_ADMIN_LOGIN_ID: str = "admin@ssafy.com"
     SEED_ADMIN_PASSWORD: str = "admin"
     SEED_ADMIN_NAME: str = "관리자"
     SEED_ADMIN_DEPARTMENT_NAME: str = "관리부"
     SEED_ADMIN_DEPARTMENT_CODE: str = "ADMIN"
+
+    # Seed engineer (DB 비어있으면 부팅 시 생성, 데모/QA 용)
+    SEED_USER_LOGIN_ID: str = "ssafy@ssafy.com"
+    SEED_USER_PASSWORD: str = "!ssafy123"
+    SEED_USER_NAME: str = "싸피"
+    SEED_USER_DEPARTMENT_NAME: str = "공정기술팀"
+    SEED_USER_DEPARTMENT_CODE: str = "ENG"
+
+    # Seed managers (팀장). 도면 공유 승인(grant) 플로우 데모용.
+    # 각 사용자는 role=MANAGER + 해당 부서의 DepartmentManager 행이 함께 생성된다.
+    SEED_MANAGER_PROC_LOGIN_ID: str = "manager-proc@ssafy.com"
+    SEED_MANAGER_PROC_PASSWORD: str = "!manager123"
+    SEED_MANAGER_PROC_NAME: str = "공정설계팀장"
+    SEED_MANAGER_PROC_DEPARTMENT_NAME: str = "공정설계팀"
+
+    SEED_MANAGER_ENG_LOGIN_ID: str = "manager-eng@ssafy.com"
+    SEED_MANAGER_ENG_PASSWORD: str = "!manager123"
+    SEED_MANAGER_ENG_NAME: str = "공정기술팀장"
+    SEED_MANAGER_ENG_DEPARTMENT_NAME: str = "공정기술팀"
 
 
 @lru_cache

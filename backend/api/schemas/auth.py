@@ -116,5 +116,6 @@ class LoginResponse(BaseModel):
     role: UserRole
     status: UserStatus
     department: DepartmentBriefResponse | None = None
+    must_change_password: bool = False
     access_token: str
     token_type: str = "bearer"

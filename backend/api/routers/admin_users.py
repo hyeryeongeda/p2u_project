@@ -8,6 +8,7 @@ from database import get_db
 from dependencies.permissions import require_admin
 from models.user import User, UserRole, UserStatus
 from schemas.user import (
+    AdminPasswordResetResponse,
     AdminUserDeleteRequest,
     AdminUserResponse,
     AdminUserUpdateRequest,
@@ -119,6 +120,26 @@ async def reject(
     reason = payload.reason if payload else None
     user = await admin_service.reject_user(db, user_id, admin, reason=reason)
     return ok(_to_admin_data(user), message="User rejected")
+
+
+@router.post(
+    "/users/{user_id}/password-reset",
+    summary="임시 비밀번호 발급 (admin) — 평문 비번을 응답으로 단 한 번 반환",
+)
+async def reset_password(
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    user, temp_password = await admin_service.reset_password(db, user_id, admin)
+    data = AdminPasswordResetResponse(
+        user_id=user.id,
+        login_id=user.login_id,
+        temp_password=temp_password,
+        must_change_password=user.must_change_password,
+        expires_at=user.temp_password_expires_at,
+    ).model_dump(mode="json")
+    return ok(data, message="Temporary password issued")
 
 
 @router.delete("/users", summary="사용자 삭제 (대상 role != admin)")
