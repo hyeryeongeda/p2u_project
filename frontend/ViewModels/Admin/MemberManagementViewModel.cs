@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -37,6 +38,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private DepartmentNodeViewModel? _selectedDepartmentNode;
     private RoleFilterOption _selectedRoleFilter;
     private StatusFilterOption _selectedStatusFilter;
+    private SearchFieldOption _selectedSearchField = null!;
     private string _globalSearchText = string.Empty;
     private string _newDepartmentName = string.Empty;
     private bool _isEditingDepartments;
@@ -96,6 +98,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
         };
         _selectedRoleFilter = RoleOptions[0];     // null = 필터 미적용
         _selectedStatusFilter = StatusOptions[0]; // ACTIVE 고정
+
+        // 검색 필드 옵션. "전체" 는 클라이언트 추가 필터링 없이 백엔드 q 결과를 그대로 노출하고,
+        // 그 외(이름/이메일/부서) 는 백엔드가 돌려준 결과를 해당 필드로 한 번 더 좁힌다.
+        SearchFieldOptions = new ObservableCollection<SearchFieldOption>
+        {
+            new(SearchField.All, "전체"),
+            new(SearchField.Name, "이름"),
+            new(SearchField.Email, "이메일"),
+            new(SearchField.Department, "부서"),
+        };
+        _selectedSearchField = SearchFieldOptions[0];
 
         ToggleEditDepartmentsCommand = new RelayCommand(ToggleEditDepartments, () => !IsBusy);
 
@@ -246,6 +259,26 @@ public sealed class MemberManagementViewModel : ViewModelBase
     }
 
     public bool HasGlobalSearchText => !string.IsNullOrWhiteSpace(_globalSearchText);
+
+    /// <summary>검색 박스 좌측 드롭다운 옵션(전체/이름/이메일/부서).</summary>
+    public ObservableCollection<SearchFieldOption> SearchFieldOptions { get; private set; } = null!;
+
+    /// <summary>
+    /// 현재 선택된 검색 필드. "전체" 외 값을 고르면 백엔드 결과를 클라이언트에서 해당 필드로 한 번 더 좁힌다.
+    /// </summary>
+    public SearchFieldOption SelectedSearchField
+    {
+        get => _selectedSearchField;
+        set
+        {
+            // ComboBox 가 선택을 비울 일은 없지만 방어적으로 null 가드.
+            SearchFieldOption normalized = value ?? SearchFieldOptions[0];
+            if (SetProperty(ref _selectedSearchField, normalized))
+            {
+                _ = ReloadMembersAsync();
+            }
+        }
+    }
 
     /// <summary>
     /// 좌측 '부서 편집' 모드 여부.
@@ -555,24 +588,88 @@ public sealed class MemberManagementViewModel : ViewModelBase
                 : SelectedDepartmentNode?.Id;
             string? role = _selectedRoleFilter?.Value;
             string? status = _selectedStatusFilter?.Value;
-            string? query = string.IsNullOrWhiteSpace(_globalSearchText) ? null : _globalSearchText.Trim();
+            string trimmedQuery = (_globalSearchText ?? string.Empty).Trim();
+            SearchField selectedField = _selectedSearchField?.Field ?? SearchField.All;
+
+            // 부서 필터 + 검색어가 있고 좌측에서 특정 부서를 고르지 않은 경우:
+            // 백엔드의 q 가 부서명을 검색 인덱스에 포함하지 않을 수 있으므로,
+            // 프런트가 이미 보유한 부서 목록에서 이름 부분일치 부서를 찾아
+            // department_id 로 정확히 좁혀 호출한다(새로 만든 부서도 즉시 검색 가능).
+            //   매칭 0건 → 즉시 빈 결과 / 1건 → department_id 사용 / 2+건 → q 없이 받아 클라이언트 필터링.
+            string? backendQuery = trimmedQuery.Length > 0 ? trimmedQuery : null;
+            bool resolveDeptByName = selectedField == SearchField.Department
+                && trimmedQuery.Length > 0
+                && deptId is null;
+
+            if (resolveDeptByName)
+            {
+                List<DepartmentNodeViewModel> matching = new();
+                foreach (DepartmentNodeViewModel n in DepartmentNodes)
+                {
+                    if (n.IsAllUsers || string.IsNullOrWhiteSpace(n.Id)) { continue; }
+                    if (!string.IsNullOrWhiteSpace(n.Name)
+                        && n.Name.Contains(trimmedQuery, StringComparison.InvariantCultureIgnoreCase))
+                    {
+                        matching.Add(n);
+                    }
+                }
+
+                if (matching.Count == 0)
+                {
+                    // 매칭 부서 없음 → API 호출 없이 빈 결과로 종료.
+                    if (ct.IsCancellationRequested) { return; }
+                    DispatchToUi(() =>
+                    {
+                        Members.Clear();
+                        OnPropertyChanged(nameof(IsMembersEmpty));
+                        OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
+                    });
+                    return;
+                }
+
+                if (matching.Count == 1)
+                {
+                    // 단일 매칭 → 정확히 그 부서로 한정. q 는 보내지 않음.
+                    deptId = matching[0].Id;
+                    backendQuery = null;
+                }
+                else
+                {
+                    // 다중 매칭 → q/department_id 둘 다 비우고 받아서 클라이언트 필터링.
+                    backendQuery = null;
+                }
+            }
 
             (IReadOnlyList<UserMeDataDto> items, int _) =
                 await _adminUserApiService.GetUsersAsync(
                     departmentId: deptId,
                     role: role,
                     status: status,
-                    query: query,
+                    query: backendQuery,
                     skip: 0,
                     limit: 100,  // /admin/users 계열은 백엔드 limit 최대값 100
                     timeoutCts.Token);
 
             if (ct.IsCancellationRequested) { return; }
 
+            // 클라이언트 추가 필터링:
+            //  · 전체 / 검색어 비어있음 → 추가 필터 없음.
+            //  · 이름·이메일 → 백엔드 q 결과를 해당 필드로 한 번 더 좁힘.
+            //  · 부서(단일 매칭) → 이미 department_id 로 정확히 좁혔으므로 추가 필터 불필요(skip).
+            //  · 부서(다중 매칭) → 받은 결과를 부서명 부분일치로 좁힘.
+            IEnumerable<UserMeDataDto> filtered = items;
+            bool needsClientFilter = trimmedQuery.Length > 0
+                && selectedField != SearchField.All
+                && !(selectedField == SearchField.Department && resolveDeptByName && deptId is not null);
+            if (needsClientFilter)
+            {
+                filtered = items.Where(u => MatchesSearchField(u, selectedField, trimmedQuery));
+            }
+
             DispatchToUi(() =>
             {
                 Members.Clear();
-                foreach (UserMeDataDto u in items)
+                foreach (UserMeDataDto u in filtered)
                 {
                     if (string.IsNullOrWhiteSpace(u.Id)) { continue; }
                     Members.Add(new MemberItemViewModel(u));
@@ -1305,6 +1402,28 @@ public sealed class MemberManagementViewModel : ViewModelBase
         if (app.Dispatcher.CheckAccess()) { action(); }
         else { app.Dispatcher.Invoke(action); }
     }
+
+    /// <summary>
+    /// 단일 사용자 응답이 선택된 검색 필드(이름/이메일/부서) 에서 부분일치하는지 판단한다.
+    /// "전체" 는 호출자 측에서 분기되므로 여기로 들어오지 않는다(방어적으로 true 반환).
+    /// 비교는 InvariantCultureIgnoreCase 부분일치(Contains).
+    /// </summary>
+    private static bool MatchesSearchField(UserMeDataDto user, SearchField field, string queryText)
+    {
+        string trimmed = queryText.Trim();
+        if (trimmed.Length == 0) { return true; }
+
+        string? haystack = field switch
+        {
+            SearchField.Name       => user.Name,
+            SearchField.Email      => user.LoginId,
+            SearchField.Department => user.Department?.Name,
+            _ => null
+        };
+
+        if (string.IsNullOrWhiteSpace(haystack)) { return false; }
+        return haystack.Contains(trimmed, StringComparison.InvariantCultureIgnoreCase);
+    }
 }
 
 // ====================================================================
@@ -1536,6 +1655,28 @@ public sealed class StatusFilterOption
 
     /// <summary>API 의 status 파라미터. null 이면 필터 적용 안 함.</summary>
     public string? Value { get; }
+    public string Label { get; }
+}
+
+/// <summary>검색 박스 좌측 드롭다운에서 고를 수 있는 검색 필드.</summary>
+public enum SearchField
+{
+    All,
+    Name,
+    Email,
+    Department
+}
+
+/// <summary>검색 필드 콤보 옵션(라벨/값 페어).</summary>
+public sealed class SearchFieldOption
+{
+    public SearchFieldOption(SearchField field, string label)
+    {
+        Field = field;
+        Label = label;
+    }
+
+    public SearchField Field { get; }
     public string Label { get; }
 }
 
