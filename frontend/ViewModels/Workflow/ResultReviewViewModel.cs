@@ -37,8 +37,6 @@ public class ResultReviewViewModel : ViewModelBase
     private string _drawingImageSaveStatusMessage = string.Empty;
     private string _drawingImageSaveErrorMessage = string.Empty;
     private double _zoomLevel = 1.0;
-    private ResultObjectListItem? _selectedRecognizedObject;
-    private ResultConnectionListItem? _selectedRecognizedConnection;
 
     public ResultReviewViewModel(
         AppSession session,
@@ -322,38 +320,6 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasRecognizedObjects => RecognizedObjects.Count > 0;
 
     public bool HasRecognizedConnections => RecognizedConnections.Count > 0;
-
-    public string RecognizedObjectCountLabel => $"{RecognizedObjects.Count.ToString(CultureInfo.InvariantCulture)}개 객체";
-
-    public string RecognizedConnectionCountLabel => $"{RecognizedConnections.Count.ToString(CultureInfo.InvariantCulture)}개 연결";
-
-    public ResultObjectListItem? SelectedRecognizedObject
-    {
-        get => _selectedRecognizedObject;
-        set
-        {
-            if (SetProperty(ref _selectedRecognizedObject, value))
-            {
-                OnPropertyChanged(nameof(HasSelectedRecognizedObject));
-            }
-        }
-    }
-
-    public bool HasSelectedRecognizedObject => SelectedRecognizedObject is not null;
-
-    public ResultConnectionListItem? SelectedRecognizedConnection
-    {
-        get => _selectedRecognizedConnection;
-        set
-        {
-            if (SetProperty(ref _selectedRecognizedConnection, value))
-            {
-                OnPropertyChanged(nameof(HasSelectedRecognizedConnection));
-            }
-        }
-    }
-
-    public bool HasSelectedRecognizedConnection => SelectedRecognizedConnection is not null;
 
     public ICommand GoToDashboardCommand { get; }
     public ICommand SaveCommand { get; }
@@ -649,9 +615,6 @@ public class ResultReviewViewModel : ViewModelBase
         RecognizedObjects.Clear();
         RecognizedConnections.Clear();
 
-        SelectedRecognizedObject = null;
-        SelectedRecognizedConnection = null;
-
         AnalysisResult? result = Session.AnalysisResult;
         if (result is null)
         {
@@ -675,9 +638,6 @@ public class ResultReviewViewModel : ViewModelBase
             RecognizedConnections.Add(item);
         }
 
-        SelectedRecognizedObject = RecognizedObjects.FirstOrDefault();
-        SelectedRecognizedConnection = RecognizedConnections.FirstOrDefault();
-
         RaiseResultCollectionStateChanged();
     }
 
@@ -685,8 +645,6 @@ public class ResultReviewViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasRecognizedObjects));
         OnPropertyChanged(nameof(HasRecognizedConnections));
-        OnPropertyChanged(nameof(RecognizedObjectCountLabel));
-        OnPropertyChanged(nameof(RecognizedConnectionCountLabel));
         RaiseResultStateChanged();
     }
 
