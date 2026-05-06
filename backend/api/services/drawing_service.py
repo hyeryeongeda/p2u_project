@@ -98,12 +98,30 @@ async def upload_drawing(
     file: UploadFile,
     drawing_no: str | None,
     pipeline_route: str | None,
+    engine: str | None = None,
 ) -> Drawing:
     # 1) 확장자 검증
     original = file.filename or ""
     ext = Path(original).suffix.lower()
     if ext not in _EXT_TO_FORMAT:
         raise UnsupportedFormat(ext or "(none)")
+
+    # 1.5) engine 검증 — 알려진 이름 + 입력 포맷 호환성 체크 (NULL 은 default 사용 → skip)
+    input_format = _EXT_TO_FORMAT[ext]
+    if engine is not None:
+        engine = engine.strip() or None
+    if engine is not None:
+        from ml.engines import REGISTRY
+        eng = REGISTRY.get(engine)
+        if eng is None:
+            raise UnsupportedFormat(
+                f"unknown engine: {engine!r} (available: {sorted(REGISTRY)})"
+            )
+        if not eng.supports(input_format):
+            raise UnsupportedFormat(
+                f"engine={engine!r} does not support input_format={input_format!r} "
+                f"(supported: {sorted(eng.supported_inputs)})"
+            )
 
     # 2) 파일 내용 읽고 크기 검증
     content = await file.read()
@@ -135,9 +153,10 @@ async def upload_drawing(
         user_id=user.id,
         drawing_no=drawing_no,
         source_file=str(file_path),
-        input_format=_EXT_TO_FORMAT[ext],
+        input_format=input_format,
         size_bytes=len(content),
         pipeline_route=pipeline_route,
+        engine=engine,
         status=DrawingStatus.UPLOADED,
     )
     db.add(drawing)

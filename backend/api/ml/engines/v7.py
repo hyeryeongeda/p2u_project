@@ -1,0 +1,284 @@
+"""V7 엔진 — exec_v1 (DXF vector pipeline) 래퍼.
+
+v7 은 DXF entity 를 직접 읽어 (vector layer) symbol/pipe/text 를 추출하므로 raster
+PDF 는 의미가 없다. 따라서 입력은 DXF 또는 DWG (→DXF) 만 허용.
+
+격리 정책:
+    exec_v1 의 의존성 (ezdxf, ultralytics, paddle, qwen-vl ...) 이 backend 의 의존성과
+    충돌 가능 + exec_v1 는 자체 sys.path 부트스트랩을 가지므로 in-process import 시
+    side-effect 가 큼 → **subprocess** 로 격리. exec_v1/run.py 를 그대로 호출하고
+    stdout 의 stage marker (`--- m01_render ---`, `--- m01_render done ...`) 를
+    파싱해 progress 갱신.
+
+산출물:
+    {out_dir}/{name}/07_graph/graph.json    — exec_v1 m07 산출 (원본 schema)
+    → 본 엔진이 in-memory 로 backend.json schema 변환 후 반환.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
+
+logger = logging.getLogger(__name__)
+
+
+# exec_v1 의 stage 진행률 분배 (5~95 구간). m04 (text_match) 은 VLM off 면 짧음 — 작게.
+# m02 detect / m05 pipe_filter / m06 pipe_assoc 가 무거운 편.
+STAGE_WEIGHTS: dict[str, int] = {
+    "m01_render":       6,
+    "m02_detect":      22,
+    "m03_classify":    10,
+    "m04_text_match":   8,
+    "m05_pipe_filter": 18,
+    "m06_pipe_assoc":  18,
+    "m07_export":       8,
+}
+
+# stdout marker — run.py 가 각 stage 시작 시 `--- m01_render ---`, 끝에 ` done (X.Xs)` 출력.
+_STAGE_START_RE = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
+
+
+# ---------- graph.json → backend.json 변환 (graph_to_backend.py 와 동일 로직 vendored) ----------
+
+CATEGORY_MAP = {
+    "VALVE":      "valve",
+    "FITTING":    "fitting",
+    "INSTRUMENT": "instrument",
+    "ALARM":      "instrument",   # backend 에 alarm type 없음
+    "EQUIPMENT":  "equipment",
+    "TANK":       "equipment",    # backend 에 tank type 없음
+    "OTHER":      "annotation",
+}
+DEFAULT_TYPE = "annotation"
+
+
+def _sym_idx(node_ref: str | None) -> int | None:
+    if node_ref is None:
+        return None
+    return int(node_ref.split("_", 1)[1])
+
+
+def _convert_graph(graph: dict, *, keep_dangling: bool = False) -> dict:
+    w, h = graph["image_size_px"]
+
+    nodes_out = []
+    for n in graph["nodes"]:
+        idx = _sym_idx(n["node_id"])
+        x1, y1, x2, y2 = n["bbox_px"]
+        category = (n.get("category") or "").upper()
+        nodes_out.append({
+            "id": f"S_{idx:04d}",
+            "type": CATEGORY_MAP.get(category, DEFAULT_TYPE),
+            "x": x1,
+            "y": y1,
+            "width": x2 - x1,
+            "height": y2 - y1,
+            "rotation": 0,
+            "label": n.get("tag", "") or "",
+        })
+
+    edges_out = []
+    next_idx = 0
+    for e in graph["edges"]:
+        f = _sym_idx(e.get("from_node"))
+        t = _sym_idx(e.get("to_node"))
+        if not keep_dangling and (f is None or t is None):
+            continue
+        polyline = e["polyline_px"]
+        segs = [
+            {"x1": p1[0], "y1": p1[1], "x2": p2[0], "y2": p2[1]}
+            for p1, p2 in zip(polyline, polyline[1:])
+        ]
+        edges_out.append({
+            "id": f"E_{next_idx:04d}",
+            "from": f"S_{f:04d}" if f is not None else None,
+            "to":   f"S_{t:04d}" if t is not None else None,
+            "pipe_segments": segs,
+            "direction": "undirected",
+        })
+        next_idx += 1
+
+    return {
+        "schema_version": "0.4",
+        "scene": {"width": w, "height": h},
+        "nodes": nodes_out,
+        "edges": edges_out,
+    }
+
+
+# ---------- 엔진 ----------
+
+class V7Engine:
+    name = "v7"
+    weights_filename = "symbol_detect_v7.pt"
+    supported_inputs = {"DXF", "DWG"}
+
+    def supports(self, input_format: str) -> bool:
+        return input_format.upper() in self.supported_inputs
+
+    def prepare_input(self, source: Path, input_format: str, work_dir: Path,
+                      progress_cb: ProgressCb = None) -> Path:
+        """DWG → DXF, DXF 는 그대로. v7 은 raster 입력 미지원."""
+        fmt = input_format.upper()
+        if not self.supports(fmt):
+            raise UnsupportedInputFormat(self.name, fmt, self.supported_inputs)
+
+        if fmt == "DXF":
+            return source
+
+        # DWG → DXF
+        from ml.converters import dwg_to_dxf
+        if progress_cb:
+            progress_cb(2, "convert_dwg")
+        return dwg_to_dxf.convert(source, work_dir)
+
+    def run(self, prepared_input: Path, out_dir: Path, *,
+            device: str | None = None,
+            progress_cb: ProgressCb = None,
+            progress_offset: int = 5,
+            progress_span: int = 90,
+            weights: Path | None = None,
+            **opts: Any) -> dict:
+        """DXF → backend.json dict.
+
+        exec_v1/run.py 를 subprocess 로 호출. SEMES_OUTPUT_DIR 환경변수로 산출물 위치 지정.
+        device="cuda:N" → SEMES_GPU_DEVICE=N 으로 매핑 ("cpu" 면 "" 로 GPU 비활성).
+        weights override 시 SEMES_DETECT_WEIGHTS 로 전달.
+        """
+        from config import settings
+
+        dxf = Path(prepared_input)
+        out_dir = Path(out_dir)
+        if not dxf.exists():
+            raise FileNotFoundError(f"DXF not found: {dxf}")
+
+        exec_v1_dir = Path(settings.EXEC_V1_DIR).resolve()
+        run_py = exec_v1_dir / "run.py"
+        if not run_py.exists():
+            raise RuntimeError(
+                f"exec_v1/run.py not found at {run_py}. "
+                "settings.EXEC_V1_DIR 를 exec_v1 폴더 경로로 설정 필요."
+            )
+
+        # exec_v1 의 격리된 venv 우선 사용 (Dockerfile.worker entrypoint 가 생성).
+        # venv 미존재 시 sys.executable fallback — dev 환경에서 worker 외부 실행할 때 동작.
+        # Linux/POSIX: .venv/bin/python, Windows: .venv/Scripts/python.exe 둘 다 시도.
+        python_bin: Path | None = None
+        for candidate in (
+            exec_v1_dir / ".venv" / "bin" / "python",
+            exec_v1_dir / ".venv" / "Scripts" / "python.exe",
+        ):
+            if candidate.exists():
+                python_bin = candidate
+                break
+        if python_bin is None:
+            logger.warning(
+                "[v7] exec_v1 venv not found at %s/.venv — falling back to sys.executable. "
+                "deps (transformers, ezdxf 등) 가 worker venv 에 없으면 ImportError.",
+                exec_v1_dir,
+            )
+            python_bin = Path(sys.executable)
+
+        # 환경변수 — exec_v1 의 CFG 가 읽음
+        env = os.environ.copy()
+        env["SEMES_OUTPUT_DIR"] = str(out_dir.resolve())
+        if weights is not None:
+            env["SEMES_DETECT_WEIGHTS"] = str(Path(weights).resolve())
+        if device is not None:
+            # "cuda:0" → "0", "cpu" → ""
+            if device.startswith("cuda:"):
+                env["SEMES_GPU_DEVICE"] = device.split(":", 1)[1]
+            elif device == "cpu":
+                env["SEMES_GPU_DEVICE"] = ""
+
+        run_name = "backend_run"  # out_dir 안에 고정 이름. 이전 산출물 덮어씀.
+        cmd = [
+            str(python_bin), str(run_py),
+            "--dxf", str(dxf),
+            "--name", run_name,
+        ]
+        # opts → CLI flag pass-through (필요 시 --enable-vlm 등). 공백 구분 dict 형태.
+        for k, v in (opts or {}).items():
+            if v is None or v is False:
+                continue
+            cli_key = "--" + k.replace("_", "-")
+            if v is True:
+                cmd.append(cli_key)
+            else:
+                cmd.extend([cli_key, str(v)])
+
+        logger.info("[v7] subprocess: %s", " ".join(cmd))
+
+        # 진행률 추적 — stage marker 파싱
+        elapsed = 0
+        total = sum(STAGE_WEIGHTS.values())
+        assert total <= progress_span, "STAGE_WEIGHTS 합이 progress_span 을 초과"
+        seen_stages: set[str] = set()
+
+        def _emit(stage: str) -> None:
+            nonlocal elapsed
+            if stage in seen_stages:
+                return
+            pct = progress_offset + int(elapsed * progress_span / total)
+            if progress_cb:
+                progress_cb(pct, stage)
+            logger.info("[%s] start (progress=%d%%)", stage, pct)
+            elapsed += STAGE_WEIGHTS.get(stage, 0)
+            seen_stages.add(stage)
+
+        proc = subprocess.Popen(
+            cmd, env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+
+        log_lines: list[str] = []
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            log_lines.append(line.rstrip())
+            m = _STAGE_START_RE.match(line.strip())
+            if m:
+                _emit(m.group(1))
+
+        rc = proc.wait()
+        if rc != 0:
+            tail = "\n".join(log_lines[-40:])
+            raise RuntimeError(f"exec_v1 run.py failed (rc={rc}):\n{tail}")
+
+        # graph.json 위치
+        graph_path = out_dir / run_name / "07_graph" / "graph.json"
+        if not graph_path.exists():
+            tail = "\n".join(log_lines[-40:])
+            raise RuntimeError(f"exec_v1 wrote no graph.json at {graph_path}:\n{tail}")
+
+        graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        backend = _convert_graph(graph, keep_dangling=False)
+
+        # 디버깅용 메타
+        n_nodes = len(graph.get("nodes", []))
+        n_edges_in = len(graph.get("edges", []))
+        n_edges_out = len(backend["edges"])
+        backend["_meta"] = {
+            "engine": self.name,
+            "model": Path(self.weights_filename).stem,   # "symbol_detect_v7"
+            "device": device,
+            "line_source": "dxf_vector",                  # exec_v1 은 항상 vector
+            "totals": {
+                "symbols": n_nodes,
+                "edges_input": n_edges_in,
+                "edges_output": n_edges_out,
+                "edges_dropped_dangling": n_edges_in - n_edges_out,
+            },
+            "graph_path": str(graph_path),               # 원본 graph.json (디버깅용 보존)
+        }
+        return backend
