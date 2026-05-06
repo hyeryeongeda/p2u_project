@@ -25,6 +25,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double FitViewportPaddingRatio = 0.02d;
     private const double FitViewportPaddingMin = 8d;
     private const double FitViewportPaddingMax = 32d;
+    private const double RenderSurfacePadding = 48d;
+    private const double ContentBoundsExtraPadding = 8d;
 
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
@@ -77,7 +79,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .Select(annotation => new DiagramAnnotationViewModel(annotation))
             .ToArray();
 
-        ContentBounds = ComputeContentBounds();
+        Rect sourceContentBounds = ComputeSourceContentBounds();
+        RenderWidth = Math.Max(1d, sourceContentBounds.Width + (RenderSurfacePadding * 2d));
+        RenderHeight = Math.Max(1d, sourceContentBounds.Height + (RenderSurfacePadding * 2d));
+        ContentTranslateX = -sourceContentBounds.X + RenderSurfacePadding;
+        ContentTranslateY = -sourceContentBounds.Y + RenderSurfacePadding;
+        ContentBounds = new Rect(0d, 0d, RenderWidth, RenderHeight);
     }
 
     /// <summary>
@@ -108,6 +115,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public double SceneWidth { get; }
 
     public double SceneHeight { get; }
+
+    public double RenderWidth { get; }
+
+    public double RenderHeight { get; }
+
+    public double ContentTranslateX { get; }
+
+    public double ContentTranslateY { get; }
 
     public Brush BackgroundBrush { get; }
 
@@ -322,7 +337,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
     }
 
-    private Rect ComputeContentBounds()
+    private Rect ComputeSourceContentBounds()
     {
         double minX = double.PositiveInfinity;
         double minY = double.PositiveInfinity;
@@ -344,34 +359,109 @@ public sealed class DiagramRendererViewModel : ObservableObject
             hasAnyContent = true;
         }
 
+        void IncludeRect(double x, double y, double width, double height, double padding = 0d)
+        {
+            double normalizedWidth = Math.Max(0d, width);
+            double normalizedHeight = Math.Max(0d, height);
+            double normalizedPadding = Math.Max(0d, padding);
+
+            Include(x - normalizedPadding, y - normalizedPadding);
+            Include(x + normalizedWidth + normalizedPadding, y + normalizedHeight + normalizedPadding);
+        }
+
+        void IncludeRotatedRect(double x, double y, double width, double height, double rotation, double padding)
+        {
+            if (Math.Abs(rotation % 360d) < 0.0001d)
+            {
+                IncludeRect(x, y, width, height, padding);
+                return;
+            }
+
+            double radians = rotation * Math.PI / 180d;
+            double cos = Math.Cos(radians);
+            double sin = Math.Sin(radians);
+            double centerX = x + (width / 2d);
+            double centerY = y + (height / 2d);
+
+            foreach ((double cornerX, double cornerY) in new[]
+            {
+                (x, y),
+                (x + width, y),
+                (x + width, y + height),
+                (x, y + height),
+            })
+            {
+                double dx = cornerX - centerX;
+                double dy = cornerY - centerY;
+                Include(
+                    centerX + (dx * cos) - (dy * sin),
+                    centerY + (dx * sin) + (dy * cos));
+            }
+
+            minX -= padding;
+            minY -= padding;
+            maxX += padding;
+            maxY += padding;
+        }
+
         foreach (DiagramNodeViewModel node in Nodes)
         {
+            if (node.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
             double width = Math.Max(0d, node.Width);
             double height = Math.Max(0d, node.Height);
-            Include(node.X, node.Y);
-            Include(node.X + width, node.Y + height);
+            double padding = Math.Max(node.StrokeThickness, node.BorderThickness) + ContentBoundsExtraPadding;
+            IncludeRotatedRect(node.X, node.Y, width, height, node.Rotation, padding);
         }
 
         foreach (DiagramPanelViewModel panel in Panels)
         {
+            if (panel.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
             double width = Math.Max(0d, panel.Width);
             double height = Math.Max(0d, panel.Height);
-            Include(panel.X, panel.Y);
-            Include(panel.X + width, panel.Y + height);
+            IncludeRect(panel.X, panel.Y, width, height, panel.BorderThickness + ContentBoundsExtraPadding);
         }
 
         foreach (DiagramEdgeViewModel edge in Edges)
         {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(0d, edge.StrokeThickness / 2d) + ContentBoundsExtraPadding;
+
             foreach (DiagramSegment segment in edge.Segments)
             {
-                Include(segment.X1, segment.Y1);
-                Include(segment.X2, segment.Y2);
+                Include(segment.X1 - padding, segment.Y1 - padding);
+                Include(segment.X1 + padding, segment.Y1 + padding);
+                Include(segment.X2 - padding, segment.Y2 - padding);
+                Include(segment.X2 + padding, segment.Y2 + padding);
             }
         }
 
         foreach (DiagramAnnotationViewModel annotation in Annotations)
         {
-            Include(annotation.X, annotation.Y);
+            if (annotation.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double width = annotation.Width > 0d
+                ? annotation.Width
+                : EstimateAnnotationWidth(annotation.Text, annotation.FontSize);
+            double height = annotation.Height > 0d
+                ? annotation.Height
+                : Math.Max(annotation.FontSize * 1.4d, 1d);
+
+            IncludeRect(annotation.X, annotation.Y, width, height, ContentBoundsExtraPadding);
         }
 
         // 콘텐츠가 비어 있으면 scene이 선언한 (0,0)-(SceneWidth, SceneHeight)로 폴백.
@@ -389,6 +479,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (height0 <= 0d) { height0 = 1d; }
 
         return new Rect(minX, minY, width0, height0);
+    }
+
+    private static double EstimateAnnotationWidth(string text, double fontSize)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Math.Max(fontSize, 1d);
+        }
+
+        return Math.Max(fontSize, text.Trim().Length * fontSize * 0.62d);
     }
 
     private void ZoomByStep(int direction)
