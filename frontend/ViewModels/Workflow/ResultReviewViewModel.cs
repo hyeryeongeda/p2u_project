@@ -417,11 +417,11 @@ public class ResultReviewViewModel : ViewModelBase
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
         && !IsLoadingSharedUsers
-        && (UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner);
+        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
-        && (UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner);
+        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
 
     public bool CanViewDrawingSharePanel => Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null;
 
