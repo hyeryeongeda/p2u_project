@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -13,6 +14,7 @@ using frontend.Models;
 using frontend.Models.Diagram;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
+using frontend.Services.Drawings;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
@@ -29,6 +31,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
+    private readonly IDrawingAccessGrantService _drawingAccessGrantService;
     private readonly AsyncRelayCommand _saveCommand;
     private readonly RelayCommand _createDrawingShareCommand;
     private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
@@ -38,17 +41,24 @@ public class ResultReviewViewModel : ViewModelBase
     private string _drawingTitleOverride = string.Empty;
     private string _drawingImageSaveStatusMessage = string.Empty;
     private string _drawingImageSaveErrorMessage = string.Empty;
+    private string _sharePanelStatusMessage = string.Empty;
+    private string _sharePanelErrorMessage = string.Empty;
+    private string _shareGranteeUserId = string.Empty;
+    private string _shareDurationDaysText = string.Empty;
+    private bool _isLoadingSharedUsers;
     private double _zoomLevel = 1.0;
 
     public ResultReviewViewModel(
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
-        IResultStorageService resultStorageService)
+        IResultStorageService resultStorageService,
+        IDrawingAccessGrantService drawingAccessGrantService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _resultStorageService = resultStorageService ?? throw new ArgumentNullException(nameof(resultStorageService));
+        _drawingAccessGrantService = drawingAccessGrantService ?? throw new ArgumentNullException(nameof(drawingAccessGrantService));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
@@ -69,13 +79,13 @@ public class ResultReviewViewModel : ViewModelBase
         ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
 
         _createDrawingShareCommand = new RelayCommand(
-            CreateDrawingShare,
+            () => _ = CreateDrawingShareAsync(),
             () => CanCreateDrawingShare);
         CreateDrawingShareCommand = _createDrawingShareCommand;
 
         _revokeShareCommand = new RelayCommand<SharedUserListItem>(
-            RevokeShare,
-            item => item is not null && item.CanRevoke && CanRevokeDrawingShare);
+            item => _ = RevokeShareAsync(item),
+            item => item is not null && item.CanRevoke && CanRevokeDrawingShare && !IsLoadingSharedUsers);
         RevokeShareCommand = _revokeShareCommand;
     }
 
@@ -338,11 +348,80 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSharedUsers => SharedUsers.Count > 0;
 
+    public string ShareGranteeUserId
+    {
+        get => _shareGranteeUserId;
+        set
+        {
+            if (SetProperty(ref _shareGranteeUserId, value ?? string.Empty))
+            {
+                _createDrawingShareCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string ShareDurationDaysText
+    {
+        get => _shareDurationDaysText;
+        set
+        {
+            if (SetProperty(ref _shareDurationDaysText, value ?? string.Empty))
+            {
+                _createDrawingShareCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsLoadingSharedUsers
+    {
+        get => _isLoadingSharedUsers;
+        private set
+        {
+            if (SetProperty(ref _isLoadingSharedUsers, value))
+            {
+                RaiseSharePanelStateChanged();
+            }
+        }
+    }
+
+    public string SharePanelStatusMessage
+    {
+        get => _sharePanelStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _sharePanelStatusMessage, value))
+            {
+                OnPropertyChanged(nameof(HasSharePanelStatusMessage));
+            }
+        }
+    }
+
+    public bool HasSharePanelStatusMessage => !string.IsNullOrWhiteSpace(SharePanelStatusMessage);
+
+    public string SharePanelErrorMessage
+    {
+        get => _sharePanelErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _sharePanelErrorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasSharePanelErrorMessage));
+            }
+        }
+    }
+
+    public bool HasSharePanelErrorMessage => !string.IsNullOrWhiteSpace(SharePanelErrorMessage);
+
     public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.CurrentDrawingItem);
 
-    public bool CanCreateDrawingShare => UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
+    public bool CanCreateDrawingShare =>
+        _drawingAccessGrantService.SupportsMutations
+        && !IsLoadingSharedUsers
+        && (UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner);
 
-    public bool CanRevokeDrawingShare => UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
+    public bool CanRevokeDrawingShare =>
+        _drawingAccessGrantService.SupportsMutations
+        && (UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner);
 
     public bool CanViewDrawingSharePanel => Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null;
 
@@ -370,14 +449,14 @@ public class ResultReviewViewModel : ViewModelBase
             Session.ErrorMessage = "분석 결과가 비어 있습니다.";
             RefreshDiagramRenderer();
             RefreshResultCollections();
-            RefreshSharedUsers();
+            _ = RefreshSharedUsersAsync();
             RaiseSaveStateChanged();
             return;
         }
 
         RefreshDiagramRenderer();
         RefreshResultCollections();
-        RefreshSharedUsers();
+        _ = RefreshSharedUsersAsync();
         Session.StatusMessage = "화면 상세 화면을 불러왔습니다.";
         Session.ErrorMessage = string.Empty;
 
@@ -393,7 +472,7 @@ public class ResultReviewViewModel : ViewModelBase
             ClearDrawingImageSaveFeedback();
             RaiseResultMetadataChanged();
             RefreshResultCollections();
-            RefreshSharedUsers();
+            _ = RefreshSharedUsersAsync();
             RefreshDiagramRenderer();
             OnPropertyChanged(nameof(HasDiagramRenderer));
             RaiseSaveStateChanged();
@@ -409,7 +488,7 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingStatusLabel));
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DiagramHeadline));
-            RefreshSharedUsers();
+            _ = RefreshSharedUsersAsync();
         }
 
         if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
@@ -678,19 +757,52 @@ public class ResultReviewViewModel : ViewModelBase
         RaiseResultCollectionStateChanged();
     }
 
-    private void RefreshSharedUsers()
+    private async Task RefreshSharedUsersAsync()
     {
         SharedUsers.Clear();
+        SharePanelStatusMessage = string.Empty;
+        SharePanelErrorMessage = string.Empty;
 
-        foreach (SharedUserListItem item in BuildSharedUserItems(Session.CurrentDrawingItem))
+        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.AnalysisResult?.DrawingId);
+        if (string.IsNullOrWhiteSpace(drawingId))
         {
-            SharedUsers.Add(item);
+            SharePanelStatusMessage = "공유 목록을 조회할 도면 ID가 없습니다.";
+            RaiseSharePanelStateChanged();
+            return;
         }
 
-        RaiseSharePanelStateChanged();
+        IsLoadingSharedUsers = true;
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            IReadOnlyList<DrawingAccessGrantItem> grants =
+                await _drawingAccessGrantService.GetDrawingGrantsAsync(drawingId, cts.Token);
+
+            foreach (SharedUserListItem item in grants.Select(MapSharedUserItem))
+            {
+                SharedUsers.Add(item);
+            }
+
+            SharePanelStatusMessage = SharedUsers.Count == 0
+                ? "아직 공유된 사용자가 없습니다."
+                : string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            SharePanelErrorMessage = "공유 목록 조회 시간이 초과되었습니다.";
+        }
+        catch (Exception ex)
+        {
+            SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+        }
+        finally
+        {
+            IsLoadingSharedUsers = false;
+            RaiseSharePanelStateChanged();
+        }
     }
 
-    private void CreateDrawingShare()
+    private async Task CreateDrawingShareAsync()
     {
         if (!CanCreateDrawingShare)
         {
@@ -698,11 +810,69 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        // TODO: 일반 도면 owner용 사용자 검색 API가 확정되면 공유받을 사용자 지정 UI와 POST /drawings/{drawing_id}/grants 연결.
-        Session.StatusMessage = "내 도면을 특정 사용자에게 공유하는 요청 화면은 API 계약 확정 후 연결됩니다.";
+        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.AnalysisResult?.DrawingId);
+        if (string.IsNullOrWhiteSpace(drawingId))
+        {
+            SharePanelErrorMessage = "공유 요청을 만들 도면 ID가 없습니다.";
+            return;
+        }
+
+        string granteeUserId = ShareGranteeUserId.Trim();
+        if (!Guid.TryParse(granteeUserId, out _))
+        {
+            SharePanelErrorMessage = "공유 대상 사용자 ID는 UUID 형식이어야 합니다.";
+            return;
+        }
+
+        int? durationDays = null;
+        if (!string.IsNullOrWhiteSpace(ShareDurationDaysText))
+        {
+            if (!int.TryParse(ShareDurationDaysText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                || parsed < 1
+                || parsed > 36500)
+            {
+                SharePanelErrorMessage = "공유 기간은 비워두거나 1~36500 사이의 일수로 입력해 주세요.";
+                return;
+            }
+
+            durationDays = parsed;
+        }
+
+        IsLoadingSharedUsers = true;
+        SharePanelErrorMessage = string.Empty;
+        SharePanelStatusMessage = "공유 요청을 생성하는 중입니다.";
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            await _drawingAccessGrantService.CreateGrantAsync(
+                drawingId,
+                granteeUserId,
+                durationDays,
+                cts.Token);
+
+            ShareGranteeUserId = string.Empty;
+            ShareDurationDaysText = string.Empty;
+            Session.StatusMessage = "공유 요청을 생성했습니다.";
+            await RefreshSharedUsersAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            SharePanelErrorMessage = "공유 요청 생성 시간이 초과되었습니다.";
+            Session.StatusMessage = "공유 요청 생성에 실패했습니다.";
+        }
+        catch (Exception ex)
+        {
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 생성하지 못했습니다.", ex);
+            Session.StatusMessage = "공유 요청 생성에 실패했습니다.";
+        }
+        finally
+        {
+            IsLoadingSharedUsers = false;
+            RaiseSharePanelStateChanged();
+        }
     }
 
-    private void RevokeShare(SharedUserListItem? item)
+    private async Task RevokeShareAsync(SharedUserListItem? item)
     {
         if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
         {
@@ -710,14 +880,48 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        SharedUsers.Remove(item);
-        Session.StatusMessage = $"{item.UserName} 공유 권한 회수 요청이 처리되었습니다.";
-        RaiseSharePanelStateChanged();
+        if (string.IsNullOrWhiteSpace(item.GrantId))
+        {
+            Session.StatusMessage = "공유 권한 식별자가 없어 회수할 수 없습니다.";
+            return;
+        }
+
+        IsLoadingSharedUsers = true;
+        SharePanelErrorMessage = string.Empty;
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            await _drawingAccessGrantService.RevokeGrantAsync(item.GrantId, cts.Token);
+            Session.StatusMessage = $"{item.DisplayUserName} 공유 권한을 회수했습니다.";
+            await RefreshSharedUsersAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            SharePanelErrorMessage = "공유 권한 회수 요청 시간이 초과되었습니다.";
+            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+        }
+        catch (Exception ex)
+        {
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 권한을 회수하지 못했습니다.", ex);
+            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+        }
+        finally
+        {
+            IsLoadingSharedUsers = false;
+            RaiseSharePanelStateChanged();
+        }
     }
 
     private void RaiseSharePanelStateChanged()
     {
         OnPropertyChanged(nameof(HasSharedUsers));
+        OnPropertyChanged(nameof(IsLoadingSharedUsers));
+        OnPropertyChanged(nameof(SharePanelStatusMessage));
+        OnPropertyChanged(nameof(HasSharePanelStatusMessage));
+        OnPropertyChanged(nameof(SharePanelErrorMessage));
+        OnPropertyChanged(nameof(HasSharePanelErrorMessage));
+        OnPropertyChanged(nameof(ShareGranteeUserId));
+        OnPropertyChanged(nameof(ShareDurationDaysText));
         OnPropertyChanged(nameof(IsCurrentDrawingOwner));
         OnPropertyChanged(nameof(CanCreateDrawingShare));
         OnPropertyChanged(nameof(CanRevokeDrawingShare));
@@ -741,39 +945,58 @@ public class ResultReviewViewModel : ViewModelBase
             StringComparison.OrdinalIgnoreCase);
     }
 
-    private static IReadOnlyList<SharedUserListItem> BuildSharedUserItems(DrawingListItem? drawingItem)
+    private static SharedUserListItem MapSharedUserItem(DrawingAccessGrantItem grant)
     {
-        if (drawingItem is null || drawingItem.Id.EndsWith("003", StringComparison.OrdinalIgnoreCase))
+        return new SharedUserListItem
         {
-            return Array.Empty<SharedUserListItem>();
+            GrantId = grant.Id,
+            UserName = grant.GranteeUserId,
+            DepartmentName = string.Empty,
+            AccessScope = grant.Scope,
+            SharedUntil = grant.ExpiresAt,
+            Status = ResolveGrantStatusLabel(grant.Status),
+            CanRevoke = grant.CanRevoke
+        };
+    }
+
+    private static string ResolveGrantStatusLabel(string? status)
+    {
+        return status?.Trim().ToUpperInvariant() switch
+        {
+            "APPROVED" => "공유 중",
+            "PENDING_LEAD" => "부서장 승인 대기",
+            "PENDING_CHIEF" => "상위 승인 대기",
+            "REJECTED" => "거절됨",
+            "REVOKED" => "회수됨",
+            _ => string.IsNullOrWhiteSpace(status) ? "-" : status.Trim()
+        };
+    }
+
+    private static string BuildSharePanelLoadErrorMessage(Exception exception)
+    {
+        if (exception is ApiException apiException && apiException.StatusCode == HttpStatusCode.Forbidden)
+        {
+            return "이 도면의 공유 목록은 도면 소유자 또는 관리자만 조회할 수 있습니다.";
         }
 
-        string department = string.IsNullOrWhiteSpace(drawingItem.DepartmentName)
-            ? "FE팀"
-            : drawingItem.DepartmentName;
+        return $"공유 목록을 불러오지 못했습니다. {exception.Message}";
+    }
 
-        // TODO: Replace mock share targets with the drawing-share API response.
-        return
-        [
-            new SharedUserListItem
+    private static string BuildSharePanelMutationErrorMessage(string prefix, Exception exception)
+    {
+        if (exception is ApiException apiException)
+        {
+            return apiException.StatusCode switch
             {
-                UserName = "정다은",
-                DepartmentName = department,
-                RoleName = "ENGINEER",
-                SharedUntil = DateTime.Today.AddDays(14),
-                Status = "공유 중",
-                CanRevoke = true
-            },
-            new SharedUserListItem
-            {
-                UserName = "오민재",
-                DepartmentName = "QA팀",
-                RoleName = "MANAGER",
-                SharedUntil = null,
-                Status = "상시 공유",
-                CanRevoke = true
-            }
-        ];
+                HttpStatusCode.Forbidden => $"{prefix} 도면 소유자 또는 관리자 권한이 필요합니다.",
+                HttpStatusCode.NotFound => $"{prefix} 도면 또는 공유 요청을 찾을 수 없습니다.",
+                (HttpStatusCode)409 => $"{prefix} 이미 활성화된 공유 요청이 있을 수 있습니다.",
+                (HttpStatusCode)422 => $"{prefix} 사용자 ID 또는 공유 기간을 확인해 주세요.",
+                _ => $"{prefix} 서버 응답을 확인해 주세요. ({(int)apiException.StatusCode})"
+            };
+        }
+
+        return $"{prefix} {exception.Message}";
     }
 
     private void RaiseResultCollectionStateChanged()
@@ -1385,11 +1608,13 @@ public class ResultReviewViewModel : ViewModelBase
 
     public sealed class SharedUserListItem
     {
+        public string GrantId { get; init; } = string.Empty;
+
         public string UserName { get; init; } = string.Empty;
 
         public string DepartmentName { get; init; } = string.Empty;
 
-        public string RoleName { get; init; } = string.Empty;
+        public string AccessScope { get; init; } = string.Empty;
 
         public DateTime? SharedUntil { get; init; }
 
@@ -1404,12 +1629,12 @@ public class ResultReviewViewModel : ViewModelBase
             get
             {
                 string department = string.IsNullOrWhiteSpace(DepartmentName) ? "-" : DepartmentName;
-                string role = string.IsNullOrWhiteSpace(RoleName) ? "-" : RoleName;
+                string scope = string.IsNullOrWhiteSpace(AccessScope) ? "-" : AccessScope;
                 string sharedUntil = SharedUntil.HasValue
                     ? SharedUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                     : "기한 없음";
 
-                return $"{department} · {role} · {sharedUntil}";
+                return $"{department} · {scope} · {sharedUntil}";
             }
         }
 

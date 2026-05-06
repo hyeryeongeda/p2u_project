@@ -459,10 +459,10 @@
                                 </Style>
                             </Button.Style>
                         </Button>
-                        <Button Content="접근 가능한 도면"
+                        <Button Content="부서/공유 도면"
                                 Command="{Binding SelectDepartmentScopeCommand}"
                                 IsEnabled="{Binding CanViewAccessibleDrawings}"
-                                ToolTip="내가 소유했거나 권한이 부여되어 접근할 수 있는 도면입니다.">
+                                ToolTip="백엔드 visible 범위: 내 소유, 부서장 가시 범위, 공유 권한이 부여된 도면입니다.">
                             <Button.Style>
                                 <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                     <Style.Triggers>
