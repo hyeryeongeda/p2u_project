@@ -74,6 +74,7 @@ class DrawingUploadResponse(BaseModel):
     source_file: str
     input_format: str
     pipeline_route: str | None
+    engine: str | None
     status: DrawingStatus
     created_at: datetime
 
@@ -81,6 +82,8 @@ class DrawingUploadResponse(BaseModel):
 # ---------- 분석 실행 요청/응답 ----------
 class RunAnalysisRequest(BaseModel):
     pipeline_route: str | None = Field(default=None, max_length=10)
+    # engine override — None 이면 drawing.engine 그대로 (없으면 default).
+    engine: str | None = Field(default=None, max_length=20)
 
     @field_validator("pipeline_route")
     @classmethod
@@ -92,6 +95,14 @@ class RunAnalysisRequest(BaseModel):
             raise ValueError("must be 1-10 characters")
         return v
 
+    @field_validator("engine")
+    @classmethod
+    def _engine_strip(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        return v or None
+
 
 class RunAnalysisResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -99,6 +110,7 @@ class RunAnalysisResponse(BaseModel):
     id: uuid.UUID
     drawing_no: str
     pipeline_route: str | None
+    engine: str | None
     status: DrawingStatus
     queued_at: datetime | None
 
@@ -115,6 +127,7 @@ class DrawingStatusResponse(BaseModel):
     drawing_no: str
     status: DrawingStatus
     pipeline_route: str | None
+    engine: str | None
     progress: int = 0
     parsed_at: datetime | None = None
     updated_at: datetime
@@ -127,6 +140,7 @@ class DrawingResultResponse(BaseModel):
     id: uuid.UUID
     drawing_no: str
     pipeline_route: str | None
+    engine: str | None
     status: DrawingStatus
     parsed_at: datetime | None
     result: AnalysisResult | None
@@ -142,6 +156,7 @@ class DrawingDetailResponse(BaseModel):
     source_file: str
     input_format: str
     pipeline_route: str | None
+    engine: str | None
     status: DrawingStatus
     parsed_at: datetime | None
     created_at: datetime
@@ -157,6 +172,33 @@ class DrawingListItem(BaseModel):
     user_id: uuid.UUID
     input_format: str
     pipeline_route: str | None
+    engine: str | None
     status: DrawingStatus
     parsed_at: datetime | None
     created_at: datetime
+
+
+# ---------- 결과 메타 응답 ----------
+class DrawingResultMetaResponse(BaseModel):
+    """결과 _meta 만 추출. nodes/edges 큰 도면에서 페이로드 절약 + 모델 비교 화면 용도.
+
+    `meta` 는 result["_meta"] 그대로 — 현재 키: engine/model/device/line_source/totals/warnings.
+    `_meta` 가 없는 옛 도면 (engine 리팩토링 이전) 은 meta=null.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    drawing_no: str
+    engine: str | None
+    status: DrawingStatus
+    parsed_at: datetime | None
+    meta: dict | None = None
+
+
+# ---------- 엔진 목록 응답 ----------
+class EngineInfo(BaseModel):
+    """ml.engines.list_engines() 결과의 한 항목."""
+    name: str                       # "v21"
+    weights: str                    # "v21_best.pt"
+    supported_inputs: list[str]     # ["DXF","DWG","JPEG","JPG","PDF","PNG","TIF","TIFF"]
+    default: bool                   # 이 엔진이 dispatcher 의 default 인지

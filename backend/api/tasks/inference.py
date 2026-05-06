@@ -1,13 +1,14 @@
 """분석 실행 Celery task (sync, worker 측).
 
 전체 흐름:
-    1) 입력 포맷 라우팅 (PDF/DXF/DWG/IMAGE) → 모두 PDF 로 통일
-    2) pp 의 7단계 추론 실행 (ml.inference.run_detection)
+    1) drawing.engine 으로 엔진 선택 (default "v21")
+    2) ml.inference.run_detection() dispatcher 가 engine.prepare_input → engine.run
+       (입력 포맷 변환은 각 엔진이 자체 책임)
     3) 결과 (backend.json) 를 drawings.result + 디스크 파일에 저장
 
 진행률 분배 (Redis 에 0~100 정수):
-    0~5    : task 진입 + 입력 포맷 변환
-    5~95   : run_detection 내부 (7 stage)
+    0~5    : task 진입 + 입력 포맷 변환 (engine.prepare_input 안)
+    5~95   : engine.run 내부 (stage 별)
     95~100 : DB 저장 + 파일 저장
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from celery_app import celery_app
 from config import settings
 from database import SessionLocal
 from models.drawing import Drawing, DrawingStatus
+from ml.engines import UnsupportedInputFormat
 from utils.exceptions import (
     DwgConversionFailed,
     DwgConverterUnavailable,
@@ -39,33 +41,8 @@ PROGRESS_DB_SAVED = 97
 PROGRESS_COMPLETED = 100
 
 
-def _resolve_pdf(drawing: Drawing, work_dir: Path,
-                 set_progress) -> Path:
-    """입력 포맷별로 PDF 경로를 돌려준다. 필요한 변환은 work_dir 안에서 수행."""
-    src = Path(drawing.source_file)
-    fmt = drawing.input_format
-
-    if fmt == "PDF":
-        return src
-
-    if fmt == "DWG":
-        from ml.converters import dwg_to_dxf, dxf_to_pdf
-        set_progress(2, "convert_dwg")
-        dxf_path = dwg_to_dxf.convert(src, work_dir)
-        set_progress(4, "convert_dxf")
-        return dxf_to_pdf.convert(dxf_path, work_dir)
-
-    if fmt == "DXF":
-        from ml.converters import dxf_to_pdf
-        set_progress(3, "convert_dxf")
-        return dxf_to_pdf.convert(src, work_dir)
-
-    if fmt in ("PNG", "JPG", "JPEG", "TIFF"):
-        from ml.converters import image_to_pdf
-        set_progress(3, "wrap_image")
-        return image_to_pdf.convert(src, work_dir)
-
-    raise ValueError(f"unsupported input_format: {fmt!r}")
+# 입력 포맷 → 엔진 입력 변환은 각 engine 의 prepare_input 에서 수행
+# (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, v7 처럼 DXF 가 필요한 엔진이 생기면서 분산).
 
 
 def _save_result_file(drawing_id: uuid.UUID, parsed_at: datetime, result: dict) -> Path:
@@ -115,15 +92,15 @@ def run_analysis(drawing_id: str) -> None:
                 set_progress_sync(drawing_uuid, pct)
                 logger.info("[%s] %d%% %s", drawing_id, pct, stage)
 
-            # 1) 입력 → PDF
-            pdf_path = _resolve_pdf(drawing, work_dir, _set)
-            set_progress_sync(drawing_uuid, PROGRESS_CONVERT_DONE)
-
-            # 2) 추론 (5~95% 구간을 run_detection 내부에서 갱신)
+            # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
+            #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.
             from ml.inference import run_detection
             result = run_detection(
-                pdf_path, out_dir,
-                progress_cb=lambda p, s: set_progress_sync(drawing_uuid, p),
+                drawing.source_file, out_dir,
+                engine=getattr(drawing, "engine", None),
+                input_format=drawing.input_format,
+                work_dir=work_dir,
+                progress_cb=_set,
                 progress_offset=PROGRESS_CONVERT_DONE,
                 progress_span=PROGRESS_INFERENCE_END - PROGRESS_CONVERT_DONE,
             )
@@ -142,6 +119,10 @@ def run_analysis(drawing_id: str) -> None:
             # 작업 디렉터리 정리 (성공 시에만 — 실패 시 디버깅 위해 남김)
             shutil.rmtree(work_dir, ignore_errors=True)
 
+        except UnsupportedInputFormat as e:
+            # 사용자 실수 — 엔진과 입력 포맷 조합이 안 맞음. FAILED 처리하되 분류 라벨링.
+            logger.warning("engine/input mismatch %s: %s", drawing_id, e)
+            _mark_failed(drawing, db, drawing_uuid, f"unsupported_input_format: {e}")
         except DwgConverterUnavailable:
             # 503 — 운영 인프라 문제. status FAILED + 다른 에러로 분류.
             logger.exception("dwg2dxf 미설치/실행불가: %s", drawing_id)

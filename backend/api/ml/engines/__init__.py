@@ -1,0 +1,64 @@
+"""모델 엔진 레지스트리.
+
+신규 엔진 추가:
+    1. engines/<name>.py — InferenceEngine 구현
+    2. REGISTRY 에 등록
+    3. (필요 시) config.py 의 settings 에 weight/path 추가
+"""
+from __future__ import annotations
+
+from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
+from .v7 import V7Engine
+from .v21 import V21Engine
+
+# 엔진 인스턴스 — worker 내에서 재사용.
+# 무거운 자원 (YOLO/PaddleOCR/Qwen) 은 각 엔진이 lazy 로 잡음.
+REGISTRY: dict[str, InferenceEngine] = {
+    V21Engine.name: V21Engine(),
+    V7Engine.name:  V7Engine(),
+}
+
+DEFAULT_ENGINE = V21Engine.name
+
+
+def get_engine(name: str | None) -> InferenceEngine:
+    """name=None 또는 알 수 없는 이름 → DEFAULT_ENGINE."""
+    if not name:
+        return REGISTRY[DEFAULT_ENGINE]
+    eng = REGISTRY.get(name)
+    if eng is None:
+        raise ValueError(
+            f"unknown engine: {name!r} (available: {sorted(REGISTRY)})"
+        )
+    return eng
+
+
+def list_engines() -> list[dict]:
+    """API 노출용 — 엔진 메타 + 호환 input_format 매트릭스.
+
+    예:
+        [{"name": "v21", "weights": "v21_best.pt",
+          "supported_inputs": ["DXF","DWG","JPEG","JPG","PDF","PNG","TIF","TIFF"]},
+         {"name": "v7", "weights": "symbol_detect_v7.pt",
+          "supported_inputs": ["DWG","DXF"]}]
+    """
+    return [
+        {
+            "name": e.name,
+            "weights": e.weights_filename,
+            "supported_inputs": sorted(e.supported_inputs),
+            "default": e.name == DEFAULT_ENGINE,
+        }
+        for e in REGISTRY.values()
+    ]
+
+
+__all__ = [
+    "InferenceEngine",
+    "ProgressCb",
+    "UnsupportedInputFormat",
+    "REGISTRY",
+    "DEFAULT_ENGINE",
+    "get_engine",
+    "list_engines",
+]

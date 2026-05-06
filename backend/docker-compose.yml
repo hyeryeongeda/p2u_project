@@ -53,7 +53,8 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile.worker
-    command: celery -A celery_app worker --loglevel=info
+    # ENTRYPOINT 가 EXEC_V1_DIR/.venv 셋업 후 이 command 를 exec.
+    command: ["celery", "-A", "celery_app", "worker", "--loglevel=info"]
     depends_on:
       db:
         condition: service_healthy
@@ -64,13 +65,26 @@ services:
     env_file: .env
     environment:
       <<: *app_env
-      # pp 가 사용할 weight (read-only mount). weight 교체는 backend/models/ 갱신 + worker restart.
+      # v21 (pp) 가 사용할 weight (read-only mount). weight 교체는 backend/models/ 갱신 + worker restart.
       PP_WEIGHTS: /opt/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
+      # v7 engine — exec_v1 (DXF vector pipeline). 미설정 시 v7 비활성.
+      EXEC_V1_DIR: /opt/exec_v1
+      # v7 weight 위치를 v21 과 같은 /opt/models 로 통일 — backend/models/ 한 폴더에 모든 pt 보관.
+      SEMES_MODELS_DIR: /opt/models
+      # GPU 빌드 시 override (CPU wheel 위에 덮어씀): https://download.pytorch.org/whl/cu121
+      # EXEC_V1_TORCH_INDEX: ""
     volumes:
       - ./api:/app                          # 코드 핫리로드
       - ./models:/opt/models:ro             # YOLO weight 마운트 (read-only)
+      # v7 engine — exec_v1 코드 (host monorepo) + venv 영속 volume.
+      # context: . (=backend/) 밖이라 build 에선 못 보지만 mount 로 런타임에 노출.
+      # prod 에선 별도 노드에 exec_v1 배치 후 같은 경로로 mount.
+      - ../AI/exec_v1:/opt/exec_v1
+      # .venv 는 named volume — entrypoint 가 첫 boot 에 생성, 이후엔 hash 비교로 skip.
+      # mount 위에 named volume 을 덮어씌워 host 에 .venv 가 새지 않게 함.
+      - exec_v1_venv:/opt/exec_v1/.venv
 
   db:
     image: postgres:16
@@ -116,3 +130,6 @@ volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
+  # v7 engine 의 exec_v1/.venv — boot 시 entrypoint 가 생성, requirements 변경 시 자동 재생성.
+  # 이 volume 은 컨테이너 재시작/rebuild 와 독립 → 매번 deps 재설치 회피.
+  exec_v1_venv:

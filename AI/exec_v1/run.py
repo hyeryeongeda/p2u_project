@@ -164,11 +164,19 @@ def main():
             conf=args.detect_conf, iou=args.detect_iou,
             tile=args.detect_tile, overlap=args.detect_overlap))
 
-    # m03 classify
+    # m03 classify — cls_v2 (essential) weight 가 없으면 skip.
+    # m06/m07 은 prev.get("classify") 로 None 안전 처리되어 있어 graph 자체는 정상 산출.
+    # 단, essential 필터/표시는 빠짐 (port-based assoc 도 비활성).
     if _need("m03", args):
-        prev["classify"] = _tick("m03_classify", lambda: m03_classify.run(
-            prev["render"], prev["detect"],
-            CFG.cls_weights, CFG.ess_weights, run_dir / "03_classify"))
+        if not CFG.ess_weights.exists():
+            print(f"--- m03_classify ---")
+            print(f"[m03] SKIPPED — ess_weights not found: {CFG.ess_weights}")
+            print(f"[m03] essential 필터/표시 비활성. graph 는 정상 산출.")
+            print(f"--- m03_classify done (0.0s) ---")
+        else:
+            prev["classify"] = _tick("m03_classify", lambda: m03_classify.run(
+                prev["render"], prev["detect"],
+                CFG.cls_weights, CFG.ess_weights, run_dir / "03_classify"))
 
     # m04 text_match (Qwen device 는 GPU 0 in current process — CUDA_VISIBLE_DEVICES 필터 후)
     if _need("m04", args):
