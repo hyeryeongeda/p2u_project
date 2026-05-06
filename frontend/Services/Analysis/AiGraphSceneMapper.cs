@@ -17,7 +17,7 @@ internal static class AiGraphSceneMapper
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        return new DiagramScene
+        DiagramScene scene = new()
         {
             Width = ResolveSceneDimension(dto.ImageSizePx, 0, DefaultSceneWidth),
             Height = ResolveSceneDimension(dto.ImageSizePx, 1, DefaultSceneHeight),
@@ -30,6 +30,8 @@ internal static class AiGraphSceneMapper
             Panels = Array.Empty<DiagramPanel>(),
             Annotations = Array.Empty<DiagramAnnotation>()
         };
+
+        return DiagramSceneNormalizer.Normalize(scene, FirstNotEmpty(dto.ImagePath, "ai-graph") ?? "ai-graph");
     }
 
     private static IReadOnlyList<DiagramNode> MapNodes(IReadOnlyList<AiGraphNodeDto>? nodes)
