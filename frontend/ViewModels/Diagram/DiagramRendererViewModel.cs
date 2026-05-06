@@ -46,6 +46,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private double _panStartViewportY;
     private double _panStartOffsetX;
     private double _panStartOffsetY;
+    private double _lastFitScale = 1d;
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
@@ -79,12 +80,13 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .Select(annotation => new DiagramAnnotationViewModel(annotation))
             .ToArray();
 
-        Rect sourceContentBounds = ComputeSourceContentBounds();
-        RenderWidth = Math.Max(1d, sourceContentBounds.Width + (RenderSurfacePadding * 2d));
-        RenderHeight = Math.Max(1d, sourceContentBounds.Height + (RenderSurfacePadding * 2d));
-        ContentTranslateX = -sourceContentBounds.X + RenderSurfacePadding;
-        ContentTranslateY = -sourceContentBounds.Y + RenderSurfacePadding;
-        ContentBounds = new Rect(0d, 0d, RenderWidth, RenderHeight);
+        RawContentBounds = ComputeSourceContentBounds();
+        RenderWidth = Math.Max(1d, RawContentBounds.Width + (RenderSurfacePadding * 2d));
+        RenderHeight = Math.Max(1d, RawContentBounds.Height + (RenderSurfacePadding * 2d));
+        ContentTranslateX = -RawContentBounds.X + RenderSurfacePadding;
+        ContentTranslateY = -RawContentBounds.Y + RenderSurfacePadding;
+        EffectiveContentBounds = new Rect(RenderSurfacePadding, RenderSurfacePadding, RawContentBounds.Width, RawContentBounds.Height);
+        ContentBounds = EffectiveContentBounds;
     }
 
     /// <summary>
@@ -92,6 +94,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     /// 콘텐츠가 없을 경우 scene의 선언된 크기로 폴백한다.
     /// </summary>
     private Rect ContentBounds { get; }
+
+    public Rect RawContentBounds { get; }
+
+    public Rect EffectiveContentBounds { get; }
 
     /// <summary>
     /// 실제 도면 콘텐츠의 가로/세로 비율 (Width / Height).
@@ -295,6 +301,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (bounds.Width <= 0d || bounds.Height <= 0d)
         {
             // 콘텐츠 정보가 없으면 기본 줌 1.0으로 두고 뷰포트 중앙에 위치시킨다.
+            _lastFitScale = 1d;
             SetCamera(1d, _viewportWidth / 2d, _viewportHeight / 2d);
             return;
         }
@@ -318,6 +325,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         double zoomByWidth = availableWidth / bounds.Width;
         double zoomByHeight = availableHeight / bounds.Height;
         double fitZoom = ClampZoom(Math.Min(zoomByWidth, zoomByHeight));
+        _lastFitScale = fitZoom;
 
         // 3) 콘텐츠 바운딩 박스 중심점(월드 좌표)을 뷰포트 정중앙으로 이동시키는 오프셋을 산출.
         //    viewportPos = worldPos * zoom + offset
@@ -382,6 +390,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
             double sin = Math.Sin(radians);
             double centerX = x + (width / 2d);
             double centerY = y + (height / 2d);
+            double localMinX = double.PositiveInfinity;
+            double localMinY = double.PositiveInfinity;
+            double localMaxX = double.NegativeInfinity;
+            double localMaxY = double.NegativeInfinity;
 
             foreach ((double cornerX, double cornerY) in new[]
             {
@@ -393,15 +405,41 @@ public sealed class DiagramRendererViewModel : ObservableObject
             {
                 double dx = cornerX - centerX;
                 double dy = cornerY - centerY;
-                Include(
-                    centerX + (dx * cos) - (dy * sin),
-                    centerY + (dx * sin) + (dy * cos));
+                double rotatedX = centerX + (dx * cos) - (dy * sin);
+                double rotatedY = centerY + (dx * sin) + (dy * cos);
+                if (double.IsNaN(rotatedX) || double.IsNaN(rotatedY) || double.IsInfinity(rotatedX) || double.IsInfinity(rotatedY))
+                {
+                    continue;
+                }
+
+                if (rotatedX < localMinX) { localMinX = rotatedX; }
+                if (rotatedY < localMinY) { localMinY = rotatedY; }
+                if (rotatedX > localMaxX) { localMaxX = rotatedX; }
+                if (rotatedY > localMaxY) { localMaxY = rotatedY; }
             }
 
-            minX -= padding;
-            minY -= padding;
-            maxX += padding;
-            maxY += padding;
+            if (localMinX <= localMaxX && localMinY <= localMaxY)
+            {
+                IncludeRect(localMinX, localMinY, localMaxX - localMinX, localMaxY - localMinY, padding);
+            }
+        }
+
+        void IncludeNodeLabel(DiagramNodeViewModel node)
+        {
+            if (string.IsNullOrWhiteSpace(node.Label))
+            {
+                return;
+            }
+
+            double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
+            double labelHeight = Math.Max(node.LabelFontSize * 1.4d, 1d);
+            double centerX = node.X + (node.Width / 2d);
+            IncludeRect(
+                centerX - (labelWidth / 2d),
+                node.Y + node.Height + 8d,
+                labelWidth,
+                labelHeight + 24d,
+                ContentBoundsExtraPadding);
         }
 
         foreach (DiagramNodeViewModel node in Nodes)
@@ -415,6 +453,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             double height = Math.Max(0d, node.Height);
             double padding = Math.Max(node.StrokeThickness, node.BorderThickness) + ContentBoundsExtraPadding;
             IncludeRotatedRect(node.X, node.Y, width, height, node.Rotation, padding);
+            IncludeNodeLabel(node);
         }
 
         foreach (DiagramPanelViewModel panel in Panels)
@@ -587,9 +626,15 @@ public sealed class DiagramRendererViewModel : ObservableObject
             viewportHeight,
             SceneWidth,
             SceneHeight,
+            RenderWidth,
+            RenderHeight,
+            RawContentBounds,
+            EffectiveContentBounds,
+            _lastFitScale,
             Nodes.Count,
             Edges.Count,
             Annotations.Count,
+            Panels.Count,
             Zoom,
             OffsetX,
             OffsetY);

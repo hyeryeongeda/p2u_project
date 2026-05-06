@@ -263,6 +263,12 @@ internal sealed class DiagramAnnotationDto
     [JsonPropertyName("y")]
     public double Y { get; init; }
 
+    [JsonPropertyName("width")]
+    public double Width { get; init; }
+
+    [JsonPropertyName("height")]
+    public double Height { get; init; }
+
     [JsonPropertyName("zIndex")]
     public int ZIndex { get; init; }
 

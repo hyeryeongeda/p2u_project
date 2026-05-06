@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using frontend.Models;
 using frontend.Models.Diagram;
 using frontend.Services.Analysis.Dtos;
@@ -66,9 +67,15 @@ internal static class RenderDiagnosticsLogger
         double viewportHeight,
         double sceneWidth,
         double sceneHeight,
+        double renderWidth,
+        double renderHeight,
+        Rect rawContentBounds,
+        Rect effectiveContentBounds,
+        double fitScale,
         int nodeCount,
         int edgeCount,
         int annotationCount,
+        int panelCount,
         double zoom,
         double offsetX,
         double offsetY)
@@ -77,8 +84,28 @@ internal static class RenderDiagnosticsLogger
             "renderer-viewport",
             $"{source}: viewport=({FormatNumber(viewportWidth)},{FormatNumber(viewportHeight)}), "
             + $"scene=({FormatNumber(sceneWidth)},{FormatNumber(sceneHeight)}), "
-            + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, "
+            + $"render=({FormatNumber(renderWidth)},{FormatNumber(renderHeight)}), "
+            + $"rawBounds={FormatRect(rawContentBounds)}, effectiveBounds={FormatRect(effectiveContentBounds)}, "
+            + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
+            + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, panels={panelCount}, "
             + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)})");
+    }
+
+    public static void LogSceneNormalization(
+        string source,
+        Rect rawBounds,
+        Rect effectiveBounds,
+        double scale,
+        int nodeCount,
+        int edgeCount,
+        int annotationCount,
+        int panelCount)
+    {
+        Log(
+            "scene-normalization",
+            $"{source}: rawBounds={FormatRect(rawBounds)}, effectiveBounds={FormatRect(effectiveBounds)}, "
+            + $"scale={scale.ToString("0.####", CultureInfo.InvariantCulture)}, "
+            + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, panels={panelCount}");
     }
 
     public static void LogSceneWarning(string source, string message)
@@ -187,12 +214,29 @@ internal static class RenderDiagnosticsLogger
         foreach (DiagramAnnotation annotation in scene.Annotations)
         {
             xs.Add(annotation.X);
+            xs.Add(annotation.X + annotation.Width);
             ys.Add(annotation.Y);
+            ys.Add(annotation.Y + annotation.Height);
+        }
+
+        foreach (DiagramPanel panel in scene.Panels)
+        {
+            xs.Add(panel.X);
+            xs.Add(panel.X + panel.Width);
+            ys.Add(panel.Y);
+            ys.Add(panel.Y + panel.Height);
         }
 
         return xs.Count == 0
             ? (double.NaN, double.NaN, double.NaN, double.NaN)
             : (xs.Min(), xs.Max(), ys.Min(), ys.Max());
+    }
+
+    private static string FormatRect(Rect rect)
+    {
+        return rect.IsEmpty
+            ? "empty"
+            : $"({FormatNumber(rect.X)},{FormatNumber(rect.Y)},{FormatNumber(rect.Width)},{FormatNumber(rect.Height)})";
     }
 
     private static string FormatNumber(double value)

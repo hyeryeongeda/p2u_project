@@ -44,6 +44,7 @@ internal static class DiagramSceneMapper
             Annotations = document.Texts.Select(text => MapAnnotation(text, originX, originY)).ToArray()
         };
 
+        scene = DiagramSceneNormalizer.Normalize(scene, FirstNotEmpty(document.Metadata.SourceFile, "analysis-document") ?? "analysis-document");
         RenderDiagnosticsLogger.LogDiagramScene(document.Metadata.SourceFile, scene);
         return scene;
     }
@@ -75,7 +76,7 @@ internal static class DiagramSceneMapper
         DiagramViewportDto viewport = dto.Scene ?? new DiagramViewportDto { Width = 1920, Height = 1080 };
         DiagramNode[] nodes = dto.Nodes?.Select(MapLegacyNode).ToArray() ?? Array.Empty<DiagramNode>();
 
-        return new DiagramScene
+        DiagramScene scene = new()
         {
             Width = viewport.Width > 0 ? viewport.Width : 1920,
             Height = viewport.Height > 0 ? viewport.Height : 1080,
@@ -85,6 +86,8 @@ internal static class DiagramSceneMapper
             Panels = dto.Panels?.Select(MapLegacyPanel).ToArray() ?? Array.Empty<DiagramPanel>(),
             Annotations = dto.Annotations?.Select(MapLegacyAnnotation).ToArray() ?? Array.Empty<DiagramAnnotation>()
         };
+
+        return DiagramSceneNormalizer.Normalize(scene, "legacy-diagram-scene");
     }
 
     private static DiagramNode MapNode(AnalysisSymbol symbol, double originX, double originY)
@@ -259,6 +262,8 @@ internal static class DiagramSceneMapper
             Text = dto.Text ?? string.Empty,
             X = dto.X,
             Y = dto.Y,
+            Width = dto.Width,
+            Height = dto.Height,
             ZIndex = ResolveZIndex(dto.ZIndex, dto.ZIndexSnake, 0),
             IsVisible = IsVisible(dto.Visibility),
             Style = MapTextStyle(dto.Style, defaultFontSize: 12d)
