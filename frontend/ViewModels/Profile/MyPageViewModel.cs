@@ -10,6 +10,7 @@ using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
 using frontend.State;
+using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
 using frontend.ViewModels.Workflow;
 
@@ -30,6 +31,7 @@ public sealed class MyPageViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly AuthApiService _authApiService;
+    private readonly IAuthTokenProvider _authTokenProvider;
 
     private string _userName = string.Empty;
     private string _userEmail = string.Empty;
@@ -44,6 +46,12 @@ public sealed class MyPageViewModel : ViewModelBase
     private bool _isSubmitting;
     private string _passwordErrorMessage = string.Empty;
 
+    // 현재 비밀번호 일치 여부 실시간 검증.
+    private bool _isCurrentPasswordVerified;
+    private bool _isVerifyingCurrentPassword;
+    private bool _isCurrentPasswordRejected;
+    private CancellationTokenSource? _verifyCts;
+
     // 변경 성공 토스트.
     private bool _isToastVisible;
     private string _toastMessage = string.Empty;
@@ -57,6 +65,7 @@ public sealed class MyPageViewModel : ViewModelBase
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
+        _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
@@ -176,10 +185,50 @@ public sealed class MyPageViewModel : ViewModelBase
             if (SetProperty(ref _currentPassword, value))
             {
                 ClearPasswordError();
+                // 입력이 바뀔 때마다 이전 검증 상태는 무효화하고, 디바운스 후 재검증 스케줄.
+                // 거부 상태도 함께 풀어 새 비밀번호 입력 칸의 잠금을 해제한다(재입력 = 재인증 시도).
+                IsCurrentPasswordVerified = false;
+                IsCurrentPasswordRejected = false;
+                ScheduleVerifyCurrentPassword();
                 RaiseSubmitCanExecute();
             }
         }
     }
+
+    /// <summary>현재 비밀번호가 서버 검증을 통과했는지(우측 체크표시 노출 여부).</summary>
+    public bool IsCurrentPasswordVerified
+    {
+        get => _isCurrentPasswordVerified;
+        private set => SetProperty(ref _isCurrentPasswordVerified, value);
+    }
+
+    /// <summary>현재 비밀번호 검증 호출이 진행 중인지(스피너 등 노출 여부).</summary>
+    public bool IsVerifyingCurrentPassword
+    {
+        get => _isVerifyingCurrentPassword;
+        private set => SetProperty(ref _isVerifyingCurrentPassword, value);
+    }
+
+    /// <summary>
+    /// 현재 비밀번호 검증이 명시적으로 실패(401) 한 상태인지.
+    /// True 인 동안 새 비밀번호 / 새 비밀번호 확인 입력 칸과 변경 버튼은 비활성화되며,
+    /// 사용자가 현재 비밀번호 칸을 다시 수정하면(=재인증 시도) 자동 해제된다.
+    /// </summary>
+    public bool IsCurrentPasswordRejected
+    {
+        get => _isCurrentPasswordRejected;
+        private set
+        {
+            if (SetProperty(ref _isCurrentPasswordRejected, value))
+            {
+                OnPropertyChanged(nameof(IsNewPasswordInputEnabled));
+                RaiseSubmitCanExecute();
+            }
+        }
+    }
+
+    /// <summary>새 비밀번호 / 확인 입력 칸의 활성화 여부. 검증 실패 상태에서만 비활성화된다.</summary>
+    public bool IsNewPasswordInputEnabled => !IsCurrentPasswordRejected;
 
     public string NewPassword
     {
@@ -325,21 +374,126 @@ public sealed class MyPageViewModel : ViewModelBase
 
     private void StartEditPassword()
     {
-        // 입력 필드/오류 메시지 초기화 후 편집 모드로.
+        // 입력 필드/오류 메시지/검증 상태 초기화 후 편집 모드로.
         ResetPasswordFields();
+        IsCurrentPasswordVerified = false;
+        IsCurrentPasswordRejected = false;
+        IsVerifyingCurrentPassword = false;
+        CancelPendingVerification();
         IsEditingPassword = true;
     }
 
     private void CancelEditPassword()
     {
         ResetPasswordFields();
+        IsCurrentPasswordVerified = false;
+        IsCurrentPasswordRejected = false;
+        IsVerifyingCurrentPassword = false;
+        CancelPendingVerification();
         IsEditingPassword = false;
+    }
+
+    /// <summary>
+    /// 현재 비밀번호 입력값에 대한 서버 검증을 디바운스하여 스케줄.
+    /// 매 키 입력마다 이전 예약을 취소하고 새 타이머를 건다 → 사용자가 타이핑을 멈춘 후에만 1 회 호출.
+    /// 검증은 /api/v1/auth/login 을 우회 사용하지만 응답 토큰은 폐기하므로 현재 세션은 보존된다.
+    /// </summary>
+    private void ScheduleVerifyCurrentPassword()
+    {
+        CancelPendingVerification();
+
+        string passwordSnapshot = _currentPassword;
+        string emailSnapshot = _userEmail;
+
+        // 비어있거나 이메일이 아직 안 채워진 경우는 호출하지 않는다.
+        if (string.IsNullOrEmpty(passwordSnapshot) || string.IsNullOrWhiteSpace(emailSnapshot))
+        {
+            IsVerifyingCurrentPassword = false;
+            return;
+        }
+
+        _verifyCts = new CancellationTokenSource();
+        CancellationToken token = _verifyCts.Token;
+        _ = VerifyCurrentPasswordAfterDebounceAsync(passwordSnapshot, emailSnapshot.Trim(), token);
+    }
+
+    private async Task VerifyCurrentPasswordAfterDebounceAsync(
+        string passwordSnapshot,
+        string email,
+        CancellationToken token)
+    {
+        try
+        {
+            // 디바운스 600ms — 사용자가 타이핑을 멈출 때까지 호출 미루기.
+            await Task.Delay(TimeSpan.FromMilliseconds(600), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // 디바운스 동안 사용자가 더 입력했으면 이 호출은 폐기.
+        if (!string.Equals(passwordSnapshot, _currentPassword, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        DispatchToUi(() => IsVerifyingCurrentPassword = true);
+        try
+        {
+            bool ok = await _authApiService.VerifyCurrentPasswordAsync(email, passwordSnapshot, token);
+
+            // 응답이 돌아오기 전에 사용자가 또 입력했으면 무시.
+            if (string.Equals(passwordSnapshot, _currentPassword, StringComparison.Ordinal))
+            {
+                DispatchToUi(() =>
+                {
+                    if (ok)
+                    {
+                        IsCurrentPasswordVerified = true;
+                        IsCurrentPasswordRejected = false;
+                    }
+                    else
+                    {
+                        // 검증 실패 → 새 비밀번호 입력을 잠그고 사용자에게 재인증을 유도.
+                        IsCurrentPasswordVerified = false;
+                        IsCurrentPasswordRejected = true;
+                        // 사용자가 이미 새 비밀번호를 입력했더라도 안전을 위해 비운다.
+                        NewPassword = string.Empty;
+                        ConfirmNewPassword = string.Empty;
+                        PasswordErrorMessage = "현재 비밀번호가 일치하지 않습니다. 다시 입력해 주세요.";
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 정상 — 새 입력으로 인해 취소됨.
+        }
+        catch (Exception)
+        {
+            // 네트워크/서버 오류 시에는 체크표시를 띄우지 않고 조용히 무시.
+            // 변경 버튼 클릭 시점에 정식 메시지로 안내됨.
+        }
+        finally
+        {
+            DispatchToUi(() => IsVerifyingCurrentPassword = false);
+        }
+    }
+
+    private void CancelPendingVerification()
+    {
+        _verifyCts?.Cancel();
+        _verifyCts?.Dispose();
+        _verifyCts = null;
     }
 
     private bool CanSubmitPassword()
     {
         if (IsSubmitting) { return false; }
         if (!IsEditingPassword) { return false; }
+        // 현재 비밀번호 검증이 명시적으로 실패한 상태에서는 변경 시도 자체를 막는다.
+        if (IsCurrentPasswordRejected) { return false; }
         if (string.IsNullOrEmpty(_currentPassword)) { return false; }
         if (string.IsNullOrEmpty(_newPassword)) { return false; }
         if (string.IsNullOrEmpty(_confirmNewPassword)) { return false; }
@@ -361,18 +515,31 @@ public sealed class MyPageViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            // 백엔드 PATCH /api/v1/users/me 는 새 비밀번호 한 필드만 받는다.
-            // 현재 비밀번호 일치 검증은 서버가 수행하지 않으며, 본 화면에서는 UX 차원의 입력 강제만 적용한다.
-            await _authApiService.ChangePasswordAsync(_newPassword, cts.Token);
+            // 백엔드 PATCH /api/v1/users/me/password 는 current_password 일치 여부를 검증하고
+            // 변경 성공 시 invalidate_user_sessions 로 기존 토큰을 모두 무효화한다.
+            // → 응답 직후 로컬 토큰을 폐기하고 로그인 화면으로 강제 이동.
+            await _authApiService.ChangePasswordAsync(_currentPassword, _newPassword, cts.Token);
 
-            // 성공 → 입력값을 메모리에서 즉시 제거하고 카드 접기.
-            // await 이후의 PasswordBox 동기화/Visibility 갱신은 UI 스레드에서 수행해야 한다.
+            // 성공 → 비밀번호 필드를 즉시 비우고, 사용자에게 잠깐 안내 토스트를 보여준 뒤 강제 로그아웃.
             DispatchToUi(() =>
             {
                 ResetPasswordFields();
                 IsEditingPassword = false;
-                ShowToast("비밀번호가 변경되었습니다.");
+                ShowToast("비밀번호가 변경되었습니다. 보안을 위해 다시 로그인해 주세요.");
             });
+
+            // 토스트가 잠깐 보이도록 짧은 지연(이전 로컬 토큰은 이미 서버에서 무효화된 상태이므로
+            // 이 사이에 추가 인증 요청이 발생해도 401 로 떨어지며, 발생 가능한 부수 호출은 없다).
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1200));
+            }
+            catch (TaskCanceledException)
+            {
+                // 무시. 이 지연은 사용자 인지 목적이므로 중단되어도 그대로 로그아웃 진행.
+            }
+
+            DispatchToUi(ForceLogoutToLogin);
         }
         catch (ApiException ex)
         {
@@ -394,6 +561,23 @@ public sealed class MyPageViewModel : ViewModelBase
         {
             DispatchToUi(() => IsSubmitting = false);
         }
+    }
+
+    /// <summary>
+    /// 비밀번호 변경 성공 직후 호출. 백엔드가 기존 토큰을 무효화했으므로
+    /// 로컬 토큰/세션 컨텍스트를 정리하고 로그인 화면으로 이동시킨다.
+    /// (UserMenuContext.Logout 와 동일한 정리 절차를 따른다.)
+    /// </summary>
+    private void ForceLogoutToLogin()
+    {
+        _authTokenProvider.Clear();
+        Session.CurrentUserIdentifier = null;
+        Session.CurrentUserRole = null;
+        Session.CurrentUserName = null;
+        Session.ResetResults();
+        Session.SelectedDrawingFile = null;
+
+        _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }
 
     private string? ValidatePasswords()
@@ -442,14 +626,15 @@ public sealed class MyPageViewModel : ViewModelBase
 
     private static string MapChangePasswordError(ApiException exception)
     {
+        // 백엔드 PATCH /api/v1/users/me/password 는 current_password 일치 여부를 검증한다.
+        // 401: 현재 비밀번호 불일치(가장 흔한 실패).
+        // 403: 권한 없음 / 토큰 무효 등.
         return exception.StatusCode switch
         {
-            // 백엔드는 본 비밀번호 변경 시 현재 비밀번호 검증을 수행하지 않는다.
-            // 401 은 액세스 토큰 만료/무효를 의미하므로 재로그인을 안내한다.
-            HttpStatusCode.Unauthorized => "세션이 만료되었습니다. 다시 로그인해 주세요.",
-            HttpStatusCode.Forbidden => "비밀번호를 변경할 권한이 없습니다.",
+            HttpStatusCode.Unauthorized => "현재 비밀번호가 일치하지 않습니다.",
+            HttpStatusCode.Forbidden => "비밀번호를 변경할 권한이 없습니다. 다시 로그인해 주세요.",
             HttpStatusCode.BadRequest => "요청 형식이 올바르지 않습니다. 입력값을 확인해 주세요.",
-            (HttpStatusCode)422 => "비밀번호 형식이 올바르지 않습니다. 정책을 확인해 주세요.",
+            (HttpStatusCode)422 => "새 비밀번호 형식이 올바르지 않습니다. 정책을 확인해 주세요.",
             HttpStatusCode.TooManyRequests => "너무 많은 시도가 감지되었습니다. 잠시 후 다시 시도해 주세요.",
             HttpStatusCode.ServiceUnavailable => "서버가 일시적으로 응답할 수 없습니다.",
             _ when (int)exception.StatusCode >= 500 => "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
@@ -515,6 +700,7 @@ public sealed class MyPageViewModel : ViewModelBase
 
     protected override void DisposeCore()
     {
+        CancelPendingVerification();
         UserMenu.Dispose();
     }
 }

@@ -53,27 +53,80 @@ public sealed class AuthApiService
     }
 
     /// <summary>
-    /// 본인 비밀번호 변경.
-    /// PATCH /api/v1/users/me  ("내 정보 수정 (password 만 가능)")
-    /// 본문: { password }
-    /// 응답: 평문 문자열(예: "OK"). 호출자는 응답 본문을 사용하지 않으므로 string 으로 받아 폐기한다.
+    /// 본인 비밀번호 일치 여부만 가볍게 검증한다(마이페이지 비밀번호 변경 카드의 실시간 체크 표시 용도).
+    /// 백엔드에 검증 전용 엔드포인트가 없어 /api/v1/auth/login 을 그대로 호출하되,
+    /// 응답으로 받는 access token 은 폐기하고 현재 활성 토큰을 보존한다.
+    /// 200 → true, 401 → false. 그 외 예외(네트워크/서버 오류)는 그대로 전파.
     /// </summary>
-    public Task<string> ChangePasswordAsync(
+    public async Task<bool> VerifyCurrentPasswordAsync(
+        string loginId,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(loginId))
+        {
+            throw new ArgumentException("login_id is required.", nameof(loginId));
+        }
+
+        if (string.IsNullOrEmpty(password))
+        {
+            throw new ArgumentException("password is required.", nameof(password));
+        }
+
+        LoginRequestDto request = new()
+        {
+            LoginId = loginId,
+            Password = password
+        };
+
+        try
+        {
+            // 응답 본문은 무시 — token provider 를 건드리지 않아 현재 세션을 그대로 유지한다.
+            await _apiClient.PostJsonAsync<LoginRequestDto, LoginResponseDto>(
+                "/api/v1/auth/login",
+                request,
+                cancellationToken);
+            return true;
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == System.Net.HttpStatusCode.Unauthorized
+            || ex.StatusCode == System.Net.HttpStatusCode.NotFound
+            || ex.StatusCode == System.Net.HttpStatusCode.Forbidden)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 본인 비밀번호 변경.
+    /// PATCH /api/v1/users/me/password ("내 비밀번호 변경 (현재 비밀번호 검증)")
+    /// 본문: { current_password, new_password }
+    /// 변경 성공 후 백엔드는 invalidate_user_sessions 로 기존 토큰을 무효화한다.
+    /// 호출자는 응답 직후 로컬 토큰을 폐기하고 로그인 화면으로 이동시켜야 한다.
+    /// </summary>
+    public Task<ChangePasswordResponseDto> ChangePasswordAsync(
+        string currentPassword,
         string newPassword,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrEmpty(currentPassword))
+        {
+            throw new ArgumentException("current_password is required.", nameof(currentPassword));
+        }
+
         if (string.IsNullOrEmpty(newPassword))
         {
-            throw new ArgumentException("password is required.", nameof(newPassword));
+            throw new ArgumentException("new_password is required.", nameof(newPassword));
         }
 
         ChangePasswordRequestDto request = new()
         {
-            Password = newPassword
+            CurrentPassword = currentPassword,
+            NewPassword = newPassword
         };
 
-        return _apiClient.PatchJsonAsync<ChangePasswordRequestDto, string>(
-            "/api/v1/users/me",
+        return _apiClient.PatchJsonAsync<ChangePasswordRequestDto, ChangePasswordResponseDto>(
+            "/api/v1/users/me/password",
             request,
             cancellationToken);
     }
