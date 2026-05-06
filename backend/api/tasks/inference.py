@@ -182,7 +182,7 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
              "width": 40, "height": 40, "rotation": 0, "label": "DUMMY"},
         ],
         "edges": [],
-        "metadata": {
+        "_meta": {
             "model": "dummy", "device": "cpu", "line_source": "none",
             "totals": {"symbols": 1, "texts": 0, "edges": 0}, "warnings": [],
         },
