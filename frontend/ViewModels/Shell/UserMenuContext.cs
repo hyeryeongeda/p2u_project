@@ -204,9 +204,9 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void EditProfile()
     {
-        // 마이페이지 화면은 추후 추가 예정. 지금은 메뉴 닫고 안내 메시지만 띄움.
+        // 마이페이지 화면 진입. 헤더의 사용자 메뉴는 닫는다.
         IsOpen = false;
-        _session.StatusMessage = "마이페이지는 추후 제공될 예정입니다.";
+        _navigationService.NavigateTo<frontend.ViewModels.Profile.MyPageViewModel>();
     }
 
     private void GoToApprovals()
