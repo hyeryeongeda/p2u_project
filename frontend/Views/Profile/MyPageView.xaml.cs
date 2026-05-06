@@ -82,7 +82,11 @@ public partial class MyPageView : UserControl
 
     private void CurrentPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MyPageViewModel viewModel && sender is PasswordBox passwordBox)
+        if (sender is not PasswordBox passwordBox) { return; }
+
+        UpdatePlaceholderVisibility(passwordBox);
+
+        if (DataContext is MyPageViewModel viewModel)
         {
             viewModel.CurrentPassword = passwordBox.Password;
         }
@@ -90,7 +94,11 @@ public partial class MyPageView : UserControl
 
     private void NewPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MyPageViewModel viewModel && sender is PasswordBox passwordBox)
+        if (sender is not PasswordBox passwordBox) { return; }
+
+        UpdatePlaceholderVisibility(passwordBox);
+
+        if (DataContext is MyPageViewModel viewModel)
         {
             viewModel.NewPassword = passwordBox.Password;
         }
@@ -98,9 +106,30 @@ public partial class MyPageView : UserControl
 
     private void ConfirmPasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MyPageViewModel viewModel && sender is PasswordBox passwordBox)
+        if (sender is not PasswordBox passwordBox) { return; }
+
+        UpdatePlaceholderVisibility(passwordBox);
+
+        if (DataContext is MyPageViewModel viewModel)
         {
             viewModel.ConfirmNewPassword = passwordBox.Password;
+        }
+    }
+
+    /// <summary>
+    /// PasswordBox 컨트롤 템플릿 안의 PlaceholderText 가시성을 입력값 유무에 따라 토글한다.
+    /// PasswordBox.Password 는 일반 CLR 속성이라 XAML 트리거로 바인딩할 수 없어 코드비하인드에서 처리한다.
+    /// 입력 시작 → Collapsed, 모두 지움 → Visible.
+    /// </summary>
+    private static void UpdatePlaceholderVisibility(PasswordBox passwordBox)
+    {
+        // 컨트롤 템플릿이 적용되기 전에는 FindName 이 null 을 돌려줄 수 있다(예: 초기 로드 직전).
+        // 그 경우는 placeholder 의 기본 상태(Visible) 가 의도와 같으므로 그대로 둔다.
+        if (passwordBox.Template?.FindName("PlaceholderText", passwordBox) is TextBlock placeholder)
+        {
+            placeholder.Visibility = string.IsNullOrEmpty(passwordBox.Password)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
     }
 }

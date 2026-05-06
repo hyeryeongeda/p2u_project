@@ -361,7 +361,9 @@ public sealed class MyPageViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            await _authApiService.ChangePasswordAsync(_currentPassword, _newPassword, cts.Token);
+            // 백엔드 PATCH /api/v1/users/me 는 새 비밀번호 한 필드만 받는다.
+            // 현재 비밀번호 일치 검증은 서버가 수행하지 않으며, 본 화면에서는 UX 차원의 입력 강제만 적용한다.
+            await _authApiService.ChangePasswordAsync(_newPassword, cts.Token);
 
             // 성공 → 입력값을 메모리에서 즉시 제거하고 카드 접기.
             // await 이후의 PasswordBox 동기화/Visibility 갱신은 UI 스레드에서 수행해야 한다.
@@ -442,7 +444,9 @@ public sealed class MyPageViewModel : ViewModelBase
     {
         return exception.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "현재 비밀번호가 일치하지 않습니다.",
+            // 백엔드는 본 비밀번호 변경 시 현재 비밀번호 검증을 수행하지 않는다.
+            // 401 은 액세스 토큰 만료/무효를 의미하므로 재로그인을 안내한다.
+            HttpStatusCode.Unauthorized => "세션이 만료되었습니다. 다시 로그인해 주세요.",
             HttpStatusCode.Forbidden => "비밀번호를 변경할 권한이 없습니다.",
             HttpStatusCode.BadRequest => "요청 형식이 올바르지 않습니다. 입력값을 확인해 주세요.",
             (HttpStatusCode)422 => "비밀번호 형식이 올바르지 않습니다. 정책을 확인해 주세요.",

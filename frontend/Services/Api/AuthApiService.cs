@@ -54,32 +54,26 @@ public sealed class AuthApiService
 
     /// <summary>
     /// 본인 비밀번호 변경.
-    /// PATCH /api/v1/users/me/password
-    /// 본문: { current_password, new_password }
+    /// PATCH /api/v1/users/me  ("내 정보 수정 (password 만 가능)")
+    /// 본문: { password }
+    /// 응답: 평문 문자열(예: "OK"). 호출자는 응답 본문을 사용하지 않으므로 string 으로 받아 폐기한다.
     /// </summary>
-    public Task<ChangePasswordResponseDto> ChangePasswordAsync(
-        string currentPassword,
+    public Task<string> ChangePasswordAsync(
         string newPassword,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(currentPassword))
-        {
-            throw new ArgumentException("current_password is required.", nameof(currentPassword));
-        }
-
         if (string.IsNullOrEmpty(newPassword))
         {
-            throw new ArgumentException("new_password is required.", nameof(newPassword));
+            throw new ArgumentException("password is required.", nameof(newPassword));
         }
 
         ChangePasswordRequestDto request = new()
         {
-            CurrentPassword = currentPassword,
-            NewPassword = newPassword
+            Password = newPassword
         };
 
-        return _apiClient.PatchJsonAsync<ChangePasswordRequestDto, ChangePasswordResponseDto>(
-            "/api/v1/users/me/password",
+        return _apiClient.PatchJsonAsync<ChangePasswordRequestDto, string>(
+            "/api/v1/users/me",
             request,
             cancellationToken);
     }

@@ -159,27 +159,12 @@ public sealed class SignUpResponseDto
 }
 
 /// <summary>
-/// PATCH /api/v1/users/me/password 요청 바디.
-/// 본인 비밀번호 변경. 백엔드 명세 기준 snake_case 필드.
+/// PATCH /api/v1/users/me 요청 바디.
+/// 백엔드 스웨거 명세상 "내 정보 수정 (password 만 가능)" — 현재 비밀번호 검증은 서버에서 수행하지 않으며
+/// 본문에는 새 비밀번호 한 필드만 받는다. 현재 비밀번호 입력 검증은 클라이언트 UX 차원에서만 수행한다.
 /// </summary>
 public sealed class ChangePasswordRequestDto
 {
-    [JsonPropertyName("current_password")]
-    public string CurrentPassword { get; init; } = string.Empty;
-
-    [JsonPropertyName("new_password")]
-    public string NewPassword { get; init; } = string.Empty;
-}
-
-/// <summary>
-/// PATCH /api/v1/users/me/password 응답 래퍼. 표준 { data, message } 형식.
-/// data 본문은 사용하지 않으므로 메시지만 노출한다.
-/// </summary>
-public sealed class ChangePasswordResponseDto
-{
-    [JsonPropertyName("data")]
-    public JsonElement? Data { get; init; }
-
-    [JsonPropertyName("message")]
-    public string? Message { get; init; }
+    [JsonPropertyName("password")]
+    public string Password { get; init; } = string.Empty;
 }
