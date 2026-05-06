@@ -83,6 +83,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         {
             new(null, "모든 권한"),
             new("ADMIN", "관리자"),
+            new("MANAGER", "매니저"),
             new("ENGINEER", "엔지니어"),
         };
         StatusOptions = new ObservableCollection<StatusFilterOption>
@@ -1502,6 +1503,7 @@ public sealed class MemberItemViewModel : ObservableObject
         return normalized switch
         {
             "ADMIN"    => "관리자",
+            "MANAGER"  => "매니저",
             "ENGINEER" => "엔지니어",
             ""         => "—",
             _           => raw ?? "—"

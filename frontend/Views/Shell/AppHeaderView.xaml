@@ -156,8 +156,8 @@
                                 Background="{StaticResource AccentSoftBrush}"
                                 CornerRadius="4"
                                 Padding="6,2"
-                                Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="ADMIN"
+                                Visibility="{Binding HasRoleBadge, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="{Binding RoleBadgeText}"
                                        FontSize="10"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource AccentFillDarkBrush}" />
@@ -205,8 +205,8 @@
                                             Background="{StaticResource AccentSoftBrush}"
                                             CornerRadius="4"
                                             Padding="6,2"
-                                            Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
-                                        <TextBlock Text="ADMIN"
+                                            Visibility="{Binding HasRoleBadge, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding RoleBadgeText}"
                                                    FontSize="10"
                                                    FontWeight="Bold"
                                                    Foreground="{StaticResource AccentFillDarkBrush}" />
@@ -304,6 +304,48 @@
                                         <TextBlock Margin="6,0,0,0"
                                                    VerticalAlignment="Center"
                                                    Text="구성원 관리" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding CanViewDepartmentDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Border Height="1"
+                                        Margin="10,4"
+                                        Background="{StaticResource CardBorderBrush}" />
+
+                                <TextBlock Margin="14,4,14,4"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="도면 권한" />
+
+                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding GoToDepartmentDrawingsCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Width="20"
+                                                   Text="&#xE8A5;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="부서 도면" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
+                                        Command="{Binding GoToShareManagementCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Width="20"
+                                                   Text="&#xE72D;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="13"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                                        <TextBlock Margin="6,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="공유 관리" />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>

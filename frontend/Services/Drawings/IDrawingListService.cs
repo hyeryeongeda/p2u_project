@@ -11,5 +11,5 @@ namespace frontend.Services.Drawings;
 /// </summary>
 public interface IDrawingListService
 {
-    Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(DrawingScope scope, CancellationToken cancellationToken);
 }

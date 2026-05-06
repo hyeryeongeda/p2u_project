@@ -103,11 +103,22 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return analysisResult;
     }
 
-    public async Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(CancellationToken cancellationToken)
     {
+        return GetDrawingsAsync(scope: null, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(
+        string? scope,
+        CancellationToken cancellationToken)
+    {
+        string path = string.IsNullOrWhiteSpace(scope)
+            ? DrawingsPath
+            : $"{DrawingsPath}?scope={Uri.EscapeDataString(scope.Trim())}";
+
         DrawingsListResponseDto response = await ExecuteAsync(
             DrawingApiOperation.List,
-            () => _apiClient.GetAsync<DrawingsListResponseDto>(DrawingsPath, cancellationToken));
+            () => _apiClient.GetAsync<DrawingsListResponseDto>(path, cancellationToken));
 
         return DrawingApiResultMapper.ToDrawingSummaries(response);
     }

@@ -44,6 +44,8 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 화면이 추가되면 본문에서 NavigationService.NavigateTo<...> 한 줄로 교체.
         GoToApprovalsCommand = new RelayCommand(GoToApprovals);
         GoToMembersCommand = new RelayCommand(GoToMembers);
+        GoToDepartmentDrawingsCommand = new RelayCommand(GoToDepartmentDrawings);
+        GoToShareManagementCommand = new RelayCommand(GoToShareManagement);
     }
 
     /// <summary>
@@ -105,15 +107,19 @@ public class UserMenuContext : ObservableObject, IDisposable
     }
 
     /// <summary>현재 사용자가 관리자인지 여부. role 이 "ADMIN" 일 때만 true.</summary>
-    public bool IsAdmin
-    {
-        get
-        {
-            string? role = _session.CurrentUserRole;
-            return !string.IsNullOrWhiteSpace(role)
-                   && string.Equals(role.Trim(), "ADMIN", StringComparison.OrdinalIgnoreCase);
-        }
-    }
+    public bool IsAdmin => UserRolePolicy.IsAdmin(_session.CurrentUserRole);
+
+    public bool IsManager => UserRolePolicy.IsManager(_session.CurrentUserRole);
+
+    public bool IsEngineer => UserRolePolicy.IsEngineer(_session.CurrentUserRole);
+
+    public bool CanManageDrawingAccess => UserRolePolicy.CanManageDrawingAccess(_session.CurrentUserRole);
+
+    public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(_session.CurrentUserRole);
+
+    public bool HasRoleBadge => IsAdmin || IsManager;
+
+    public string RoleBadgeText => IsAdmin ? UserRolePolicy.Admin : IsManager ? UserRolePolicy.Manager : string.Empty;
 
     /// <summary>회원가입 승인 대기 건수. 0 이면 카운트 배지를 숨길 수 있도록 HasPendingApprovals 도 같이 노출.</summary>
     public int PendingApprovalCount
@@ -173,6 +179,10 @@ public class UserMenuContext : ObservableObject, IDisposable
     /// <summary>관리자 메뉴: 구성원 관리 화면으로. (구성원/부서를 하나의 화면에서 통합 관리)</summary>
     public ICommand GoToMembersCommand { get; }
 
+    public ICommand GoToDepartmentDrawingsCommand { get; }
+
+    public ICommand GoToShareManagementCommand { get; }
+
     /// <summary>
     /// 페이지 ViewModel 가 화면 진입 시 호출하면 이름/이니셜 표시가 갱신된다(로그인 직후 비동기 채움 등에 대비).
     /// </summary>
@@ -183,6 +193,12 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UserName));
         OnPropertyChanged(nameof(UserEmail));
         OnPropertyChanged(nameof(IsAdmin));
+        OnPropertyChanged(nameof(IsManager));
+        OnPropertyChanged(nameof(IsEngineer));
+        OnPropertyChanged(nameof(CanManageDrawingAccess));
+        OnPropertyChanged(nameof(CanViewDepartmentDrawings));
+        OnPropertyChanged(nameof(HasRoleBadge));
+        OnPropertyChanged(nameof(RoleBadgeText));
     }
 
     public void Dispose()
@@ -220,6 +236,19 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 구성원/부서를 하나의 화면(탭 또는 섹션)에서 함께 관리한다.
         IsOpen = false;
         _navigationService.NavigateTo<frontend.ViewModels.Admin.MemberManagementViewModel>();
+    }
+
+    private void GoToDepartmentDrawings()
+    {
+        IsOpen = false;
+        _session.StatusMessage = "부서 도면 목록은 대시보드의 부서 도면 탭에서 확인해 주세요.";
+        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+    }
+
+    private void GoToShareManagement()
+    {
+        IsOpen = false;
+        _session.StatusMessage = "공유 관리 API 계약 확정 후 전용 화면으로 연결할 예정입니다.";
     }
 
     private void GoHome()

@@ -441,6 +441,42 @@
                                 Content="검색" />
                     </Grid>
 
+                    <StackPanel Margin="0,14,0,0"
+                                Orientation="Horizontal"
+                                Visibility="{Binding HasDrawingScopeSelector, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Content="내 도면"
+                                Command="{Binding SelectMineScopeCommand}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMineScope}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="부서 도면"
+                                Command="{Binding SelectDepartmentScopeCommand}"
+                                IsEnabled="{Binding CanViewDepartmentDrawings}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDepartmentScope}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+
                     <!-- 카운트 + 정렬 탭 -->
                     <Grid Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
@@ -588,6 +624,11 @@
                                                 <!-- 도면 명 (전 상태 공통) -->
                                                 <TextBlock Style="{StaticResource SectionTitleTextStyle}"
                                                            Text="{Binding Title}"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <TextBlock Margin="0,5,0,0"
+                                                           Style="{StaticResource InfoCaptionTextStyle}"
+                                                           Text="{Binding DisplayAuthorLabel}"
                                                            TextTrimming="CharacterEllipsis" />
 
                                                 <!-- 진행 중: 단계 텍스트 + 진행률 바 -->
