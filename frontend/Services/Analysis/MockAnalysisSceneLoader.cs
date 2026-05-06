@@ -13,7 +13,7 @@ namespace frontend.Services.Analysis;
 internal static class MockAnalysisSceneLoader
 {
     private const string MockSceneEnvironmentVariable = "PID_MOCK_SCENE";
-    private const string DefaultMockSceneFileName = "asset-fallback-scene.json";
+    private const string DefaultMockSceneFileName = "Dashboard/asset-fallback-scene.json";
 
     public static AnalysisResult Load(DrawingFile drawingFile, string? requestedSceneName = null)
     {
@@ -233,29 +233,82 @@ internal static class MockAnalysisSceneLoader
                 DefaultMockSceneFileName)
             ?? DefaultMockSceneFileName;
 
-        string[] sceneFiles = Directory.GetFiles(sceneDirectory, "*.json", SearchOption.TopDirectoryOnly);
+        string[] sceneFiles = Directory.GetFiles(sceneDirectory, "*.json", SearchOption.AllDirectories);
 
-        string? matchedFile = sceneFiles.FirstOrDefault(file => MatchesSceneSelection(file, selection));
+        string? matchedFile = ResolveMatchedSceneFile(sceneDirectory, sceneFiles, selection);
         if (matchedFile is not null)
         {
             return matchedFile;
         }
 
         string availableFiles = string.Join(", ", sceneFiles
-            .Select(Path.GetFileName)
+            .Select(file => ToSceneRelativePath(sceneDirectory, file))
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
 
         throw new FileNotFoundException(
             $"Mock scene '{selection}' was not found in '{sceneDirectory}'. Available files: {availableFiles}");
     }
 
-    private static bool MatchesSceneSelection(string path, string selection)
+    private static string? ResolveMatchedSceneFile(string sceneDirectory, IReadOnlyList<string> sceneFiles, string selection)
+    {
+        string normalizedSelection = NormalizeSceneSelection(selection);
+        string normalizedSelectionWithExtension = EnsureJsonExtension(normalizedSelection);
+
+        string? relativeMatch = sceneFiles.FirstOrDefault(file =>
+            string.Equals(
+                ToSceneRelativePath(sceneDirectory, file),
+                normalizedSelectionWithExtension,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (relativeMatch is not null)
+        {
+            return relativeMatch;
+        }
+
+        List<string> fileNameMatches = sceneFiles
+            .Where(file => MatchesSceneFileName(file, normalizedSelection))
+            .ToList();
+
+        if (fileNameMatches.Count <= 1)
+        {
+            return fileNameMatches.FirstOrDefault();
+        }
+
+        string matches = string.Join(", ", fileNameMatches
+            .Select(file => ToSceneRelativePath(sceneDirectory, file))
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+
+        throw new InvalidOperationException(
+            $"Mock scene '{selection}' matched multiple files. Use a relative path such as Dashboard/name or Fixtures/name. Matches: {matches}");
+    }
+
+    private static bool MatchesSceneFileName(string path, string selection)
     {
         string fileName = Path.GetFileName(path);
         string baseName = Path.GetFileNameWithoutExtension(path);
 
         return string.Equals(fileName, selection, StringComparison.OrdinalIgnoreCase)
             || string.Equals(baseName, selection, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ToSceneRelativePath(string sceneDirectory, string path)
+    {
+        return NormalizeSceneSelection(Path.GetRelativePath(sceneDirectory, path));
+    }
+
+    private static string NormalizeSceneSelection(string selection)
+    {
+        return selection
+            .Trim()
+            .Replace('\\', '/')
+            .TrimStart('/');
+    }
+
+    private static string EnsureJsonExtension(string selection)
+    {
+        return Path.HasExtension(selection)
+            ? selection
+            : $"{selection}.json";
     }
 
     private static string? FirstNotEmpty(params string?[] values)

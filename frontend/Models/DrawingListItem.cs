@@ -29,8 +29,9 @@ public class DrawingListItem : ObservableObject
 
     /// <summary>
     /// 분석 결과에 매핑되는 mock scene 파일명(확장자 제외).
-    /// 예: "asset-fallback-scene" → Assets/MockScenes/asset-fallback-scene.json
+    /// 예: "Dashboard/asset-fallback-scene" → Assets/MockScenes/Dashboard/asset-fallback-scene.json
     /// </summary>
+    // May include a MockScenes-relative folder such as Dashboard/asset-fallback-scene.
     public string SceneFileName { get; init; } = string.Empty;
 
     public string FileName { get; init; } = string.Empty;

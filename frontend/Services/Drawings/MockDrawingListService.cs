@@ -9,11 +9,12 @@ using frontend.Models;
 namespace frontend.Services.Drawings;
 
 /// <summary>
-/// Assets/MockScenes/ 의 4개 JSON 파일을 도면 목록으로 노출하는 mock 구현.
+/// Assets/MockScenes/Dashboard JSON 파일을 도면 목록으로 노출하는 mock 구현.
 /// 정렬 기능을 시연할 수 있도록 등록/수정 일자는 각 파일별로 다르게 부여한다.
 /// </summary>
 public sealed class MockDrawingListService : IDrawingListService
 {
+    // Only Dashboard entries in this seed are shown on Home. Fixtures remain manual PID_MOCK_SCENE inputs.
     /// <summary>
     /// 각 mock scene 파일에 대응하는 도면 메타데이터.
     /// 등록일/수정일은 정렬 기능 시연을 위해 의도적으로 분산된 값으로 지정.
@@ -24,7 +25,7 @@ public sealed class MockDrawingListService : IDrawingListService
         {
             Id = "DR-2026-001",
             Title = "Plant Distribution (High Density)",
-            SceneFileName = "plant-distribution-high-density-scene",
+            SceneFileName = "Dashboard/plant-distribution-high-density-scene",
             OwnerName = "김혜령",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
@@ -35,7 +36,7 @@ public sealed class MockDrawingListService : IDrawingListService
         {
             Id = "DR-2026-002",
             Title = "Branch Manifold (Mid)",
-            SceneFileName = "branch-manifold-mid-scene",
+            SceneFileName = "Dashboard/branch-manifold-mid-scene",
             OwnerName = "박민수",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Department,
@@ -46,7 +47,7 @@ public sealed class MockDrawingListService : IDrawingListService
         {
             Id = "DR-2026-003",
             Title = "Asset Fallback Scene",
-            SceneFileName = "asset-fallback-scene",
+            SceneFileName = "Dashboard/asset-fallback-scene",
             OwnerName = string.Empty,
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
@@ -57,7 +58,7 @@ public sealed class MockDrawingListService : IDrawingListService
         {
             Id = "DR-2026-004",
             Title = "Response Layout Showcase",
-            SceneFileName = "response-layout-showcase",
+            SceneFileName = "Dashboard/response-layout-showcase",
             OwnerName = "이서연",
             DepartmentName = "QA팀",
             Scope = DrawingScope.Department,
@@ -68,7 +69,7 @@ public sealed class MockDrawingListService : IDrawingListService
         {
             Id = "DR-2026-005",
             Title = "DXF3 Graph Total 2026-04-30",
-            SceneFileName = "dxf3_graph_total_2026_04_30",
+            SceneFileName = "Dashboard/dxf3_graph_total_2026_04_30",
             OwnerName = "최지훈",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
