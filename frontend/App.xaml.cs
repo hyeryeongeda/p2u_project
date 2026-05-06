@@ -55,12 +55,15 @@ public partial class App : Application
         IDrawingListService drawingListService = useRealApi && analysisApiService is not null
             ? new ApiDrawingListService(analysisApiService)
             : new MockDrawingListService();
+        IDrawingAccessGrantService drawingAccessGrantService = useRealApi
+            ? new ApiDrawingAccessGrantService(apiClient)
+            : new MockDrawingAccessGrantService();
         IDrawingResultService? drawingResultService = analysisApiService;
 
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService, authTokenProvider));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));

@@ -77,9 +77,24 @@ public class DrawingListItem : ObservableObject
     /// <summary>UI 표시용 수정 일자(yyyy-MM-dd).</summary>
     public string DisplayModifiedDate => ModifiedAt.ToString("yyyy-MM-dd");
 
-    public string DisplayAuthorName => string.IsNullOrWhiteSpace(OwnerName)
-        ? "작성자 미확인"
-        : OwnerName.Trim();
+    public string DisplayAuthorName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(OwnerName))
+            {
+                return OwnerName.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(OwnerId))
+            {
+                string ownerId = OwnerId.Trim();
+                return ownerId.Length <= 8 ? ownerId : $"{ownerId[..8]}...";
+            }
+
+            return "작성자 미확인";
+        }
+    }
 
     public string DisplayAuthorLabel
     {
