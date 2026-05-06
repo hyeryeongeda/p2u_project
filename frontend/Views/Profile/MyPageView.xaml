@@ -198,10 +198,6 @@
                                FontWeight="Bold"
                                Foreground="{StaticResource PrimaryTextBrush}"
                                Text="마이페이지" />
-                    <TextBlock Margin="0,6,0,0"
-                               FontSize="13"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="개인 정보를 관리합니다." />
 
                     <!-- =============== 1) 프로필 카드 (읽기 전용) =============== -->
                     <Border Margin="0,20,0,0"
