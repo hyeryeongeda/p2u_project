@@ -54,7 +54,9 @@ class Drawing(Base):
     )
 
     # 분석 결과 (status == COMPLETED 일 때만 채워짐)
-    # {"summary": {...}, "equipment": [...], "connections": [...]}
+    # 표준 구조: {"schema_version": str, "scene": {width,height},
+    #            "nodes": [...], "edges": [...], "_meta": {...}}
+    # 자세한 필드 정의는 schemas/drawing.py 의 AnalysisResult 참고.
     result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
