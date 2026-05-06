@@ -12,7 +12,9 @@
              xmlns:saveViews="clr-namespace:frontend.Views.SaveResult"
              xmlns:authViews="clr-namespace:frontend.Views.Auth"
              xmlns:adminViewModels="clr-namespace:frontend.ViewModels.Admin"
-             xmlns:adminViews="clr-namespace:frontend.Views.Admin">
+             xmlns:adminViews="clr-namespace:frontend.Views.Admin"
+             xmlns:profileViewModels="clr-namespace:frontend.ViewModels.Profile"
+             xmlns:profileViews="clr-namespace:frontend.Views.Profile">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -67,6 +69,10 @@
 
             <DataTemplate DataType="{x:Type adminViewModels:MemberManagementViewModel}">
                 <adminViews:MemberManagementView />
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type profileViewModels:MyPageViewModel}">
+                <profileViews:MyPageView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

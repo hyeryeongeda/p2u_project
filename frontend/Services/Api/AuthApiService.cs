@@ -53,6 +53,38 @@ public sealed class AuthApiService
     }
 
     /// <summary>
+    /// 본인 비밀번호 변경.
+    /// PATCH /api/v1/users/me/password
+    /// 본문: { current_password, new_password }
+    /// </summary>
+    public Task<ChangePasswordResponseDto> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(currentPassword))
+        {
+            throw new ArgumentException("current_password is required.", nameof(currentPassword));
+        }
+
+        if (string.IsNullOrEmpty(newPassword))
+        {
+            throw new ArgumentException("new_password is required.", nameof(newPassword));
+        }
+
+        ChangePasswordRequestDto request = new()
+        {
+            CurrentPassword = currentPassword,
+            NewPassword = newPassword
+        };
+
+        return _apiClient.PatchJsonAsync<ChangePasswordRequestDto, ChangePasswordResponseDto>(
+            "/api/v1/users/me/password",
+            request,
+            cancellationToken);
+    }
+
+    /// <summary>
     /// 회원가입 신청. PENDING 상태의 사용자를 생성한다.
     /// POST /api/v1/auth/signup
     /// 본문: { login_id, password, name, department_id, terms_agreed }

@@ -157,3 +157,29 @@ public sealed class SignUpResponseDto
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
+
+/// <summary>
+/// PATCH /api/v1/users/me/password 요청 바디.
+/// 본인 비밀번호 변경. 백엔드 명세 기준 snake_case 필드.
+/// </summary>
+public sealed class ChangePasswordRequestDto
+{
+    [JsonPropertyName("current_password")]
+    public string CurrentPassword { get; init; } = string.Empty;
+
+    [JsonPropertyName("new_password")]
+    public string NewPassword { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// PATCH /api/v1/users/me/password 응답 래퍼. 표준 { data, message } 형식.
+/// data 본문은 사용하지 않으므로 메시지만 노출한다.
+/// </summary>
+public sealed class ChangePasswordResponseDto
+{
+    [JsonPropertyName("data")]
+    public JsonElement? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
