@@ -30,6 +30,13 @@ class InvalidCredentials(APIException):
     default_message = "login_id or password is incorrect"
 
 
+class InvalidCurrentPassword(APIException):
+    """본인 비밀번호 변경 시 current_password 가 현재 비밀번호와 불일치."""
+    status_code = 401
+    error_code = "INVALID_CURRENT_PASSWORD"
+    default_message = "current_password does not match"
+
+
 # ---------- 403 ----------
 class AccountPending(APIException):
     status_code = 403

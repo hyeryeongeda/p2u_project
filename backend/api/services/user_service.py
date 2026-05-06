@@ -6,17 +6,23 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.user import User, UserStatus
-from schemas.user import UserUpdateRequest
-from utils.security import hash_password
+from schemas.user import PasswordChangeRequest
+from utils.exceptions import InvalidCurrentPassword
+from utils.security import hash_password, verify_password
 
 
-async def update_me(
-    db: AsyncSession, user: User, payload: UserUpdateRequest
+async def change_password(
+    db: AsyncSession, user: User, payload: PasswordChangeRequest
 ) -> User:
-    """명세: password만 수정 가능. 나머지 필드는 스키마 단에서 거절됨."""
-    if payload.password is not None:
-        user.hashed_password = hash_password(payload.password)
+    """본인 비밀번호 변경.
 
+    세션 탈취/CSRF 방어: 새 비밀번호로 교체하기 전에 current_password 가
+    현재 저장된 해시와 일치하는지 검증한다.
+    """
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise InvalidCurrentPassword()
+
+    user.hashed_password = hash_password(payload.new_password)
     await db.commit()
     await db.refresh(user)
     return user

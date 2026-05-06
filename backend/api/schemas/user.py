@@ -25,25 +25,29 @@ class MeResponse(BaseModel):
     updated_at: datetime
 
 
-# ---------- PATCH /users/me ----------
-class UserUpdateRequest(BaseModel):
-    """명세: password만 수정 가능. login_id/role/status 는 불가."""
+# ---------- PATCH /users/me/password ----------
+class PasswordChangeRequest(BaseModel):
+    """본인 비밀번호 변경.
+
+    보안: current_password 를 함께 받아 서버에서 verify 한 후에만
+    new_password 로 교체한다. 세션 탈취 시 비밀번호 조용히 갈아치우는
+    공격을 막기 위한 것.
+    """
     model_config = ConfigDict(extra="forbid")
 
-    # 비밀번호: argon2id 사용. 길이 상한은 DoS 방어용
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    current_password: str = Field(..., min_length=1, max_length=128)
+    # 새 비밀번호: argon2id 해싱. 길이 상한은 DoS 방어용.
+    new_password: str = Field(..., min_length=8, max_length=128)
 
-    @field_validator("password")
+    @field_validator("current_password", "new_password")
     @classmethod
-    def _not_blank(cls, v: str | None) -> str | None:
-        if v is None:
-            return v
+    def _not_blank(cls, v: str) -> str:
         if not v or not v.strip():
             raise ValueError("must not be empty")
         return v
 
 
-class UserUpdateResponse(BaseModel):
+class PasswordChangeResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
