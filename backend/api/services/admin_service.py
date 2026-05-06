@@ -229,6 +229,10 @@ async def delete_user(
     user.name = None
     user.department_id = None
     user.terms_agreed_at = None
+    # must_change_password / temp_password_expires_at 도 함께 정리 — 로그인은
+    # 어차피 막히지만 stale True 상태가 admin 콘솔/리포트에서 헷갈리지 않도록.
+    user.must_change_password = False
+    user.temp_password_expires_at = None
     user.status = UserStatus.DELETED
     user.deleted_at = datetime.now(timezone.utc)
     await db.commit()

@@ -42,6 +42,8 @@ async def delete_me(db: AsyncSession, user: User) -> None:
     명세 컬럼 처리:
       - login_id, hashed_password, name, department_id, terms_agreed_at
         → NULL (PII / 동의 이력 제거)
+      - must_change_password, temp_password_expires_at → 기본값으로 리셋
+        (어차피 로그인 불가지만 다른 PII 와 함께 정리해 stale 상태 방지)
       - role, id 유지
       - status → DELETED, deleted_at → 현재
       - drawings 는 user_id로 유지 (RESTRICT FK)
@@ -51,6 +53,8 @@ async def delete_me(db: AsyncSession, user: User) -> None:
     user.name = None
     user.department_id = None
     user.terms_agreed_at = None
+    user.must_change_password = False
+    user.temp_password_expires_at = None
     user.status = UserStatus.DELETED
     user.deleted_at = datetime.now(timezone.utc)
 
