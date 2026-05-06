@@ -318,19 +318,55 @@
                                 <StackPanel Margin="0,18,0,0">
                                     <TextBlock Style="{StaticResource MyPageFieldLabelStyle}"
                                                Text="현재 비밀번호" />
-                                    <PasswordBox x:Name="CurrentPasswordBox"
-                                                 Style="{StaticResource MyPagePasswordBoxStyle}"
-                                                 Tag="현재 비밀번호 입력"
-                                                 PasswordChanged="CurrentPasswordBox_PasswordChanged" />
+                                    <Grid>
+                                        <PasswordBox x:Name="CurrentPasswordBox"
+                                                     Style="{StaticResource MyPagePasswordBoxStyle}"
+                                                     Tag="현재 비밀번호 입력"
+                                                     Padding="14,0,40,0"
+                                                     PasswordChanged="CurrentPasswordBox_PasswordChanged" />
+
+                                        <!--
+                                            우측 상태 아이콘:
+                                              · 검증 통과(IsCurrentPasswordVerified=True) → 초록 체크
+                                              · 검증 진행 중(IsVerifyingCurrentPassword=True) → "..." 점 세 개
+                                            우선순위는 진행 중 > 통과. 동시에 둘이 켜질 일은 없도록 VM 에서 보장.
+                                        -->
+                                        <TextBlock HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,12,0"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource SuccessDarkBrush}"
+                                                   Text="&#xE73E;"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="{Binding IsCurrentPasswordVerified, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                        <TextBlock HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,14,0"
+                                                   FontSize="14"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   Text="…"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="{Binding IsVerifyingCurrentPassword, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </Grid>
                                 </StackPanel>
 
-                                <!-- 새 비밀번호 -->
+                                <!--
+                                    새 비밀번호 / 새 비밀번호 확인:
+                                    현재 비밀번호 검증이 실패(IsCurrentPasswordRejected=True) 한 동안에는
+                                    IsNewPasswordInputEnabled=False 로 잠겨 입력이 막히고, 사용자가 현재 비밀번호 칸을
+                                    다시 수정하면 자동으로 풀린다.
+                                -->
                                 <StackPanel Margin="0,14,0,0">
                                     <TextBlock Style="{StaticResource MyPageFieldLabelStyle}"
                                                Text="새 비밀번호" />
                                     <PasswordBox x:Name="NewPasswordBox"
                                                  Style="{StaticResource MyPagePasswordBoxStyle}"
                                                  Tag="8자 이상, 영문·숫자·특수문자 포함"
+                                                 IsEnabled="{Binding IsNewPasswordInputEnabled}"
                                                  PasswordChanged="NewPasswordBox_PasswordChanged" />
                                 </StackPanel>
 
@@ -341,6 +377,7 @@
                                     <PasswordBox x:Name="ConfirmPasswordBox"
                                                  Style="{StaticResource MyPagePasswordBoxStyle}"
                                                  Tag="새 비밀번호 재입력"
+                                                 IsEnabled="{Binding IsNewPasswordInputEnabled}"
                                                  PasswordChanged="ConfirmPasswordBox_PasswordChanged" />
                                 </StackPanel>
 

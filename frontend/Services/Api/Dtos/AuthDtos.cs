@@ -159,12 +159,29 @@ public sealed class SignUpResponseDto
 }
 
 /// <summary>
-/// PATCH /api/v1/users/me 요청 바디.
-/// 백엔드 스웨거 명세상 "내 정보 수정 (password 만 가능)" — 현재 비밀번호 검증은 서버에서 수행하지 않으며
-/// 본문에는 새 비밀번호 한 필드만 받는다. 현재 비밀번호 입력 검증은 클라이언트 UX 차원에서만 수행한다.
+/// PATCH /api/v1/users/me/password 요청 바디.
+/// 백엔드 스웨거 명세상 "내 비밀번호 변경 (현재 비밀번호 검증)" — 서버가 current_password 일치 여부를 검증한다.
+/// 변경 성공 후 백엔드는 기존 사용자 세션(토큰)을 모두 무효화하므로, 클라이언트는 응답 직후 토큰을 폐기하고
+/// 로그인 화면으로 이동시켜야 한다.
 /// </summary>
 public sealed class ChangePasswordRequestDto
 {
-    [JsonPropertyName("password")]
-    public string Password { get; init; } = string.Empty;
+    [JsonPropertyName("current_password")]
+    public string CurrentPassword { get; init; } = string.Empty;
+
+    [JsonPropertyName("new_password")]
+    public string NewPassword { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// PATCH /api/v1/users/me/password 응답 래퍼.
+/// 응답 본문(메시지/데이터)은 사용하지 않으나 표준 { data, message } 형식을 가정해 안전하게 파싱한다.
+/// </summary>
+public sealed class ChangePasswordResponseDto
+{
+    [JsonPropertyName("data")]
+    public JsonElement? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
 }
