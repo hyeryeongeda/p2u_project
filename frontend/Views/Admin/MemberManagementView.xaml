@@ -295,48 +295,72 @@
                                Text="구성원 관리" />
                 </StackPanel>
 
-                <!-- 전역 검색 박스 -->
-                <Grid Grid.Column="1" Width="380" VerticalAlignment="Center">
-                    <TextBox x:Name="GlobalSearchTextBox"
-                             Style="{StaticResource SearchBoxStyle}"
-                             Text="{Binding GlobalSearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
-                    <TextBlock Margin="14,0,0,0"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               FontFamily="Segoe MDL2 Assets"
-                               FontSize="14"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="&#xE721;"
-                               IsHitTestVisible="False" />
-                    <!--
-                        Placeholder 가시성:
-                        - ViewModel(GlobalSearchText) 바인딩에 Delay=250 이 걸려 있어 그 속성에 묶으면
-                          IME 조합/타이핑 중 placeholder 가 그대로 남아 글자와 겹쳐 보이는 문제가 있었음.
-                        - 따라서 placeholder 는 TextBox 자체의 Text/포커스 상태에 직접 묶어 즉시 반응시킨다.
-                          (포커스 인 → 숨김, 텍스트 1자 이상 → 숨김. 둘 다 해당 안 될 때만 노출.)
-                    -->
-                    <TextBlock Margin="46,0,0,0"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               FontSize="12"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="전체 사용자에서 이름·이메일·부서 검색..."
-                               IsHitTestVisible="False">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=GlobalSearchTextBox}" Value="False" />
-                                            <Condition Binding="{Binding Text, ElementName=GlobalSearchTextBox}" Value="" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                <!--
+                    전역 검색 영역: [필드 선택 드롭다운] + [검색 입력 박스].
+                    드롭다운에서 선택한 필드(전체/이름/이메일/부서) 가 SelectedSearchField 로,
+                    검색어가 GlobalSearchText 로 ViewModel 에 흘러간다. 두 값 모두 setter 에서
+                    ReloadMembersAsync 를 트리거하므로 UI 변경 즉시 결과가 갱신된다.
+                -->
+                <Grid Grid.Column="1" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="380" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 검색 필드 드롭다운 -->
+                    <ComboBox Grid.Column="0"
+                              Width="110"
+                              Height="36"
+                              Margin="0,0,8,0"
+                              VerticalContentAlignment="Center"
+                              FontSize="13"
+                              ItemsSource="{Binding SearchFieldOptions}"
+                              SelectedItem="{Binding SelectedSearchField}"
+                              DisplayMemberPath="Label" />
+
+                    <!-- 검색 입력 박스 -->
+                    <Grid Grid.Column="1">
+                        <TextBox x:Name="GlobalSearchTextBox"
+                                 Style="{StaticResource SearchBoxStyle}"
+                                 Text="{Binding GlobalSearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" />
+                        <TextBlock Margin="14,0,0,0"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="14"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="&#xE721;"
+                                   IsHitTestVisible="False" />
+                        <!--
+                            Placeholder 가시성:
+                            - ViewModel(GlobalSearchText) 바인딩에 Delay=250 이 걸려 있어 그 속성에 묶으면
+                              IME 조합/타이핑 중 placeholder 가 그대로 남아 글자와 겹쳐 보이는 문제가 있었음.
+                            - 따라서 placeholder 는 TextBox 자체의 Text/포커스 상태에 직접 묶어 즉시 반응시킨다.
+                              (포커스 인 → 숨김, 텍스트 1자 이상 → 숨김. 둘 다 해당 안 될 때만 노출.)
+                        -->
+                        <TextBlock Margin="46,0,0,0"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="전체 사용자에서 이름·이메일·부서 검색..."
+                                   IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=GlobalSearchTextBox}" Value="False" />
+                                                <Condition Binding="{Binding Text, ElementName=GlobalSearchTextBox}" Value="" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                 </Grid>
             </Grid>
 
