@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from config import settings
 from models.user import User, UserRole, UserStatus
 from services import department_service
 from utils.exceptions import (
@@ -16,6 +17,7 @@ from utils.exceptions import (
     InvalidStatusTransition,
     NotFound,
 )
+from utils.security import generate_temp_password, hash_password, invalidate_user_sessions
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: uuid.UUID) -> User:
@@ -158,6 +160,50 @@ async def update_user(
     await db.commit()
     await db.refresh(user)
     return user
+
+
+async def reset_password(
+    db: AsyncSession, target_id: uuid.UUID, admin: User
+) -> tuple[User, str]:
+    """admin 이 비밀번호를 잊은 사용자에게 임시 비밀번호를 발급한다.
+
+    반환: (target_user, temp_password_plaintext).
+    평문 비밀번호는 응답으로 단 한 번 반환되며, 그 이후로는 어디에도 저장
+    되지 않는다 (해시만 users.hashed_password 에 저장). admin 이 사내
+    채널로 사용자에게 전달.
+
+    제약:
+      - 자기 자신은 불가 (admin 본인은 /users/me/password 사용)
+      - DELETED 사용자는 불가
+      - status 가 ACTIVE 인 사용자만 가능 (PENDING/REJECTED 는 로그인 자체가
+        불가하므로 임시 비번 발급의 의미가 없음)
+    """
+    if target_id == admin.id:
+        raise AdminSelfActionForbidden()
+
+    user = await _get_user_or_404(db, target_id)
+
+    if user.status == UserStatus.DELETED:
+        raise InvalidStatusTransition("Cannot reset password for a DELETED user.")
+    if user.status != UserStatus.ACTIVE:
+        raise InvalidStatusTransition(
+            f"Cannot reset password for user with status '{user.status.value}'. "
+            "Only ACTIVE users can receive a temporary password."
+        )
+
+    temp_password = generate_temp_password()
+    user.hashed_password = hash_password(temp_password)
+    user.must_change_password = True
+    user.temp_password_expires_at = datetime.now(timezone.utc) + timedelta(
+        seconds=settings.TEMP_PASSWORD_TTL_SECONDS
+    )
+
+    await db.commit()
+    await db.refresh(user)
+    # 비번 해시가 바뀌었으니 이 사용자의 기존 세션을 모두 무효화. 분실/탈취된
+    # 사용자가 여전히 살아있는 토큰으로 API 를 호출하지 못하도록 강제 로그아웃.
+    await invalidate_user_sessions(str(user.id))
+    return user, temp_password
 
 
 async def delete_user(

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.user import User, UserStatus
 from schemas.user import PasswordChangeRequest
 from utils.exceptions import InvalidCurrentPassword
-from utils.security import hash_password, verify_password
+from utils.security import hash_password, invalidate_user_sessions, verify_password
 
 
 async def change_password(
@@ -23,8 +23,16 @@ async def change_password(
         raise InvalidCurrentPassword()
 
     user.hashed_password = hash_password(payload.new_password)
+    # admin 임시 비번을 사용자가 본인 비번으로 교체했으므로 강제 변경 플래그와
+    # 만료 시각을 함께 해제. 정상 비번 사용자는 두 컬럼 모두 default(False/NULL).
+    user.must_change_password = False
+    user.temp_password_expires_at = None
     await db.commit()
     await db.refresh(user)
+    # 비번이 바뀌었으므로 이 사용자의 기존 세션을 모두 무효화 — 도난된 토큰이
+    # 살아있을 가능성을 차단. 호출자(라우터)는 변경 직후 응답을 보내고, 사용자는
+    # 다음 요청부터 새 비번으로 재로그인해 새 토큰을 받아야 한다.
+    await invalidate_user_sessions(str(user.id))
     return user
 
 

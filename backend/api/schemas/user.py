@@ -20,6 +20,7 @@ class MeResponse(BaseModel):
     role: UserRole
     status: UserStatus
     department: DepartmentBriefResponse | None = None
+    must_change_password: bool = False
     terms_agreed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
@@ -67,6 +68,7 @@ class AdminUserResponse(BaseModel):
     role: UserRole
     status: UserStatus
     department: DepartmentBriefResponse | None = None
+    must_change_password: bool = False
     terms_agreed_at: datetime | None = None
     approved_by: uuid.UUID | None = None
     approved_at: datetime | None = None
@@ -76,6 +78,22 @@ class AdminUserResponse(BaseModel):
     deleted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
+
+
+# ---------- POST /admin/users/{id}/password-reset ----------
+class AdminPasswordResetResponse(BaseModel):
+    """admin 임시 비밀번호 발급 응답.
+
+    temp_password 평문은 이 응답에서 단 한 번만 노출되며 이후 어디에도 저장
+    되지 않는다. admin 이 사용자에게 사내 채널로 전달하고, 사용자는 이 비번
+    으로 expires_at 이전에 로그인 → /users/me/password 에서 즉시 변경한다.
+    만료 후 로그인 시도는 401 TEMP_PASSWORD_EXPIRED.
+    """
+    user_id: uuid.UUID
+    login_id: str | None
+    temp_password: str
+    must_change_password: bool
+    expires_at: datetime
 
 
 class RejectRequest(BaseModel):

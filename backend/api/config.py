@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     # Redis / Session
     REDIS_URL: str = "redis://redis:6379/0"
     REDIS_PASSWORD: str = ""  # utils/security.py가 선택적으로 client kwargs에 주입
+    # Idle (sliding) TTL — 마지막 요청 시각에서 다시 카운트되며 활성 사용자는 무한 연장.
     SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
+    # Absolute (hard cap) TTL — 최초 로그인 시각으로부터의 절대 만료. sliding 과
+    # 무관하게 이 시점이 지나면 세션 폐기. 폐쇄망 사내툴 표준 라인(12h).
+    SESSION_ABSOLUTE_TTL_SECONDS: int = 60 * 60 * 12  # 12h
 
     # Celery / Messaging
     RABBITMQ_URL: str = "amqp://guest:guest@rabbitmq:5672//"
@@ -56,6 +60,10 @@ class Settings(BaseSettings):
     # Dummy inference (진행률 시뮬레이션 — 진짜 ML 붙으면 False)
     USE_DUMMY_INFERENCE: bool = True
     DUMMY_INFERENCE_SLEEP: float = 0.2  # step 당 sleep, 70 step → 약 14s
+
+    # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
+    # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
+    TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24
 
     # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
     SEED_ADMIN_LOGIN_ID: str = "admin@ssafy.com"

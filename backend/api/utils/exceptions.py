@@ -37,6 +37,15 @@ class InvalidCurrentPassword(APIException):
     default_message = "current_password does not match"
 
 
+class TempPasswordExpired(APIException):
+    """admin 이 발급한 임시 비밀번호가 만료된 상태에서 로그인 시도."""
+    status_code = 401
+    error_code = "TEMP_PASSWORD_EXPIRED"
+    default_message = (
+        "Temporary password has expired. Ask an admin to issue a new one."
+    )
+
+
 # ---------- 403 ----------
 class AccountPending(APIException):
     status_code = 403

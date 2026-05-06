@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, String, Text, func
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,6 +44,19 @@ class User(Base):
     # 탈퇴 시 NULL 처리되는 식별/PII 정보
     login_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    # admin 임시 비번 발급 → True. 사용자가 /users/me/password 로 변경 성공 시 False.
+    # 클라이언트는 로그인 응답의 이 값을 보고 강제 변경 화면으로 라우팅한다.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false", default=False
+    )
+
+    # 임시 비번 만료 시각 (admin 발급 시 now+TTL). 만료된 상태로 로그인 시도하면
+    # 401 TEMP_PASSWORD_EXPIRED 로 거부 → admin 이 재발급해야 함. 사용자가 정식
+    # 비번으로 변경 성공 시 NULL 로 해제. 정상 비번 사용자는 항상 NULL.
+    temp_password_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # 성함 (PII): 가입 시 입력, 탈퇴 시 NULL 처리
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
