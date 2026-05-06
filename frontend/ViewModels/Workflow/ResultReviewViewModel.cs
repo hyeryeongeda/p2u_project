@@ -226,12 +226,6 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string DiagramUpdatedLabel => "업데이트 방금 전";
 
-    public string Summary => Session.AnalysisResult?.Summary ?? "분석 결과가 없습니다.";
-
-    public string GeneratedDrawingSummary => Session.AnalysisResult?.GeneratedDrawingSummary ?? string.Empty;
-
-    public bool HasGeneratedDrawingSummary => !string.IsNullOrWhiteSpace(GeneratedDrawingSummary);
-
     public bool IsSaving => Session.IsSaving;
 
     public bool HasAutoSavedResult => Session.AnalysisResult is not null
@@ -317,19 +311,9 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasDrawingImageSaveFeedback => HasDrawingImageSaveStatusMessage || HasDrawingImageSaveErrorMessage;
 
-    public string VisualizationHint => Session.AnalysisResult?.VisualizationHint ?? string.Empty;
-
-    public bool HasVisualizationHint => !string.IsNullOrWhiteSpace(VisualizationHint);
-
     public IReadOnlyList<ReviewIssue> ReviewIssues => Session.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
 
     public bool HasReviewIssues => ReviewIssues.Count > 0;
-
-    public string ReviewIssueCountLabel => ReviewIssues.Count > 0
-        ? $"{ReviewIssues.Count.ToString(CultureInfo.InvariantCulture)}개 검토 이슈"
-        : "검토 이슈 없음";
-
-    public string OverallConfidenceLabel => FormatConfidence(Session.AnalysisResult?.Confidence, "정보 없음");
 
     public ObservableCollection<ResultObjectListItem> RecognizedObjects { get; }
 
@@ -549,15 +533,8 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(DrawingStatusLabel));
         OnPropertyChanged(nameof(DisplayFileName));
         OnPropertyChanged(nameof(DiagramHeadline));
-        OnPropertyChanged(nameof(Summary));
-        OnPropertyChanged(nameof(GeneratedDrawingSummary));
-        OnPropertyChanged(nameof(HasGeneratedDrawingSummary));
-        OnPropertyChanged(nameof(VisualizationHint));
-        OnPropertyChanged(nameof(HasVisualizationHint));
         OnPropertyChanged(nameof(ReviewIssues));
         OnPropertyChanged(nameof(HasReviewIssues));
-        OnPropertyChanged(nameof(ReviewIssueCountLabel));
-        OnPropertyChanged(nameof(OverallConfidenceLabel));
         RaiseResultStateChanged();
     }
 

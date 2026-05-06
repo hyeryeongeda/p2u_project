@@ -75,8 +75,8 @@
               PreviewMouseMove="OnViewportPreviewMouseMove"
               PreviewMouseWheel="OnViewportPreviewMouseWheel"
               SizeChanged="OnViewportSizeChanged">
-            <Grid Width="{Binding SceneWidth}"
-                  Height="{Binding SceneHeight}"
+            <Grid Width="{Binding RenderWidth}"
+                  Height="{Binding RenderHeight}"
                   HorizontalAlignment="Left"
                   VerticalAlignment="Top"
                   RenderTransformOrigin="0,0">
@@ -87,96 +87,103 @@
                     </TransformGroup>
                 </Grid.RenderTransform>
 
-                <Canvas Width="{Binding SceneWidth}"
-                        Height="{Binding SceneHeight}"
+                <Canvas Width="{Binding RenderWidth}"
+                        Height="{Binding RenderHeight}"
                         Background="{Binding BackgroundBrush}"
                         SnapsToDevicePixels="True">
-                    <ItemsControl ItemsSource="{Binding Edges}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Canvas />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
-                                <Setter Property="Visibility" Value="{Binding Visibility}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <controls:PipePolylineControl Segments="{Binding Segments}"
-                                                              Stroke="{Binding StrokeBrush}"
-                                                              StrokeThickness="{Binding StrokeThickness}"
-                                                              StrokeStartLineCap="Square"
-                                                              StrokeEndLineCap="Square"
-                                                              StrokeLineJoin="Miter" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <Canvas>
+                        <Canvas.RenderTransform>
+                            <TranslateTransform X="{Binding ContentTranslateX}"
+                                                Y="{Binding ContentTranslateY}" />
+                        </Canvas.RenderTransform>
 
-                    <ItemsControl ItemsSource="{Binding Nodes}"
-                                  ItemTemplateSelector="{StaticResource SymbolTemplateSelector}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Canvas />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                                <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
-                                <Setter Property="Visibility" Value="{Binding Visibility}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                    </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Edges}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                                    <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <controls:PipePolylineControl Segments="{Binding Segments}"
+                                                                  Stroke="{Binding StrokeBrush}"
+                                                                  StrokeThickness="{Binding StrokeThickness}"
+                                                                  StrokeStartLineCap="Square"
+                                                                  StrokeEndLineCap="Square"
+                                                                  StrokeLineJoin="Miter" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                    <ItemsControl ItemsSource="{Binding Panels}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Canvas />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                                <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
-                                <Setter Property="Visibility" Value="{Binding Visibility}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <symbols:NumericPanelControl />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Nodes}"
+                                      ItemTemplateSelector="{StaticResource SymbolTemplateSelector}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                    <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                                    <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                        </ItemsControl>
 
-                    <ItemsControl ItemsSource="{Binding Annotations}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <Canvas />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                                <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
-                                <Setter Property="Visibility" Value="{Binding Visibility}" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Text}"
-                                           Foreground="{Binding Foreground}"
-                                           FontFamily="{Binding FontFamily}"
-                                           FontWeight="{Binding FontWeight}"
-                                           FontSize="{Binding FontSize}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Panels}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                    <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                                    <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <symbols:NumericPanelControl />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding Annotations}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                    <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                                    <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Text}"
+                                               Foreground="{Binding Foreground}"
+                                               FontFamily="{Binding FontFamily}"
+                                               FontWeight="{Binding FontWeight}"
+                                               FontSize="{Binding FontSize}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Canvas>
                 </Canvas>
             </Grid>
         </Grid>

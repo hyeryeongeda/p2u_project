@@ -51,6 +51,14 @@ public sealed class MockDrawingListService : IDrawingListService
             SceneFileName = "response-layout-showcase",
             CreatedAt = new DateTime(2026, 3, 28),
             ModifiedAt = new DateTime(2026, 4, 5)
+        },
+        new()
+        {
+            Id = "DR-2026-005",
+            Title = "DXF3 Graph Total 2026-04-30",
+            SceneFileName = "dxf3_graph_total_2026_04_30",
+            CreatedAt = new DateTime(2026, 4, 30),
+            ModifiedAt = new DateTime(2026, 4, 30)
         }
     };
 
