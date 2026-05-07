@@ -68,21 +68,37 @@ async def search_users(
         skip=skip,
         limit=limit,
     )
+
+    # 같은 본부 여부에 따라 이메일 평문/마스킹 결정.
+    # division_dept_ids: None 이면 admin caller (모두 평문), set 이면 caller 본부의
+    # 자손 부서 집합. 결과 사용자의 dept 가 이 set 안에 있으면 평문.
+    division_dept_ids = await user_service.get_caller_division_department_ids(
+        db, current_user
+    )
+
+    rendered = []
+    for u in items:
+        same_division = division_dept_ids is None or (
+            u.department_id is not None and u.department_id in division_dept_ids
+        )
+        login_id = u.login_id if same_division else user_service.mask_email(u.login_id)
+        rendered.append(
+            UserSearchItem(
+                id=u.id,
+                login_id=login_id,
+                login_id_masked=not same_division,
+                name=u.name,
+                department=(
+                    DepartmentBriefResponse.model_validate(u.department)
+                    if u.department is not None
+                    else None
+                ),
+            ).model_dump(mode="json")
+        )
+
     return ok(
         {
-            "items": [
-                UserSearchItem(
-                    id=u.id,
-                    login_id=u.login_id,
-                    name=u.name,
-                    department=(
-                        DepartmentBriefResponse.model_validate(u.department)
-                        if u.department is not None
-                        else None
-                    ),
-                ).model_dump(mode="json")
-                for u in items
-            ],
+            "items": rendered,
             "total": total,
             "skip": skip,
             "limit": limit,

@@ -104,14 +104,24 @@ class RejectRequest(BaseModel):
 class UserSearchItem(BaseModel):
     """도면 공유 자동완성용 최소 프로필.
 
-    AdminUserResponse 와 달리 status/role/승인 메타 등 관리자 정보는 제외하고
-    grantee 후보 식별에 필요한 필드만 노출한다. login_id(이메일)는 평문.
+    이메일(login_id) 노출 정책 — 하이브리드:
+      - caller 와 같은 본부(조직 트리 같은 root 의 자손) → 평문
+      - 그 외 → 마스킹 ("k********@ssafy.com")
+      - admin caller → 항상 평문
+    login_id_masked 는 마스킹 여부 플래그. 프론트는 이 값으로 UI(예: 회색 처리,
+    "외부 본부" 배지)를 차등 표시할 수 있다.
+
+    login_id/name 이 non-null 인 이유: 두 컬럼은 scrubbed soft delete 시
+    NULL 처리되지만(=status DELETED), 검색은 status==ACTIVE 만 통과시키므로
+    응답에서는 항상 값이 존재한다. 프론트는 None 처리 분기 불필요.
+    department 는 가입 후 admin 이 부서를 SET NULL 한 케이스가 있을 수 있어 nullable.
     """
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    login_id: str | None
-    name: str | None = None
+    login_id: str
+    login_id_masked: bool = False
+    name: str
     department: DepartmentBriefResponse | None = None
 
 

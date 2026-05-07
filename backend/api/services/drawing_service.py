@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from models.drawing import Drawing, DrawingStatus
-from models.user import User, UserRole
+from models.user import User
 from utils.exceptions import (
     AnalysisInProgressConflict,
     DrawingNoAlreadyExists,
@@ -35,13 +35,12 @@ _EXT_TO_FORMAT = {
 }
 
 
-def ensure_owner_or_admin(drawing: Drawing, user: User, action: str = "access") -> None:
-    """소유자/admin 만 통과. 분석 실행/삭제/회수 등 owner 전용 작업에 사용.
+def ensure_owner(drawing: Drawing, user: User, action: str = "access") -> None:
+    """소유자만 통과. 분석 실행/삭제 등 owner 전용 작업에 사용.
 
+    ADMIN 우회는 제거됨 (ADMIN 은 도면 영역 미관여 정책).
     NOTE: 단순 조회는 ensure_can_view 사용 (매니저/grant 도 통과).
     """
-    if user.role == UserRole.ADMIN:
-        return
     if drawing.user_id != user.id:
         msg_map = {
             "access": "You can only access your own drawings",
@@ -49,6 +48,11 @@ def ensure_owner_or_admin(drawing: Drawing, user: User, action: str = "access") 
             "delete": "You can only delete your own drawings",
         }
         raise ResourceForbidden(msg_map.get(action, msg_map["access"]))
+
+
+# 하위 호환 alias — 기존 호출자가 한 곳이라도 남아있으면 참조 깨짐 방지.
+# 신규 코드는 ensure_owner 사용 권장.
+ensure_owner_or_admin = ensure_owner
 
 
 async def ensure_can_view(
@@ -244,7 +248,7 @@ async def delete_drawing(
     db: AsyncSession, drawing_id: uuid.UUID, user: User
 ) -> None:
     drawing = await get_drawing_or_404(db, drawing_id)
-    ensure_owner_or_admin(drawing, user, action="delete")
+    ensure_owner(drawing, user, action="delete")
 
     if drawing.status == DrawingStatus.PROCESSING:
         raise AnalysisInProgressConflict()

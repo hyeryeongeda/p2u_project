@@ -139,6 +139,17 @@ class AdminTargetProtected(APIException):
     default_message = "Admin users cannot be deleted"
 
 
+class AdminSelfDeleteForbidden(APIException):
+    """admin 사용자는 본인 탈퇴(/users/me DELETE) 불가.
+
+    admin 계정이 사라지면 시스템 운영이 끊기므로, 탈퇴를 원할 경우
+    먼저 다른 admin 이 role 을 강등하거나 새 admin 을 추가한 뒤 진행.
+    """
+    status_code = 403
+    error_code = "ADMIN_SELF_DELETE_FORBIDDEN"
+    default_message = "Admin users cannot delete themselves"
+
+
 # ---------- 413 / 422 / 503 ----------
 class FileTooLarge(APIException):
     status_code = 413
