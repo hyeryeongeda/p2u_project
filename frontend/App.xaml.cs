@@ -30,7 +30,7 @@ public partial class App : Application
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
         string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
-            ?? "http://localhost:8000";
+            ?? "http://localhost:18000";
 
         // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
         string? initialAccessToken = Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN");

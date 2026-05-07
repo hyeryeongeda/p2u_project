@@ -22,9 +22,11 @@
         </DataTemplate>
 
         <DataTemplate x:Key="AssetImageNodeTemplate">
-            <Grid Width="{Binding Width}"
-                  Height="{Binding Height}"
+            <Grid Width="{Binding DisplayWidth}"
+                  Height="{Binding DisplayHeight}"
                   Visibility="{Binding Visibility}"
+                  Opacity="{Binding NodeOpacity}"
+                  ToolTip="{Binding NodeToolTip}"
                   RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <RotateTransform Angle="{Binding Rotation}" />
@@ -52,41 +54,56 @@
                 <TextBlock Margin="0,8,0,-24"
                            VerticalAlignment="Bottom"
                            HorizontalAlignment="Center"
-                           Text="{Binding Label}"
+                           MaxWidth="{Binding LabelMaxWidth}"
+                           Text="{Binding DisplayLabel}"
+                           Visibility="{Binding LabelVisibility}"
                            Foreground="{Binding LabelBrush}"
                            FontFamily="{Binding LabelFontFamily}"
                            FontWeight="{Binding LabelFontWeight}"
-                           FontSize="{Binding LabelFontSize}" />
+                           FontSize="{Binding DisplayLabelFontSize}"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="NoWrap"
+                           ToolTip="{Binding Label}" />
             </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="DefaultNodeTemplate">
-            <Border Width="{Binding Width}"
-                    Height="{Binding Height}"
+            <Border Width="{Binding DisplayWidth}"
+                    Height="{Binding DisplayHeight}"
                     Background="{Binding BodyBrush}"
                     BorderBrush="{Binding StrokeBrush}"
-                    BorderThickness="{Binding BorderThickness}"
+                    BorderThickness="{Binding DisplayBorderThickness}"
                     CornerRadius="8"
                     Padding="8"
-                    Visibility="{Binding Visibility}">
+                    Visibility="{Binding Visibility}"
+                    Opacity="{Binding NodeOpacity}"
+                    ToolTip="{Binding NodeToolTip}">
                 <Grid RenderTransformOrigin="0.5,0.5">
                     <Grid.RenderTransform>
                         <RotateTransform Angle="{Binding Rotation}" />
                     </Grid.RenderTransform>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Label}"
+                        <TextBlock Text="{Binding DisplayLabel}"
                                    Foreground="{Binding LabelBrush}"
                                    FontFamily="{Binding LabelFontFamily}"
                                    FontWeight="{Binding LabelFontWeight}"
-                                   FontSize="{Binding LabelFontSize}"
+                                   FontSize="{Binding DefaultLabelFontSize}"
+                                   MaxWidth="{Binding InnerLabelMaxWidth}"
+                                   Visibility="{Binding LabelVisibility}"
                                    TextAlignment="Center"
-                                   TextWrapping="Wrap" />
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   ToolTip="{Binding Label}" />
                         <TextBlock Margin="0,6,0,0"
                                    Text="{Binding NodeType}"
                                    Foreground="{Binding LabelBrush}"
                                    FontSize="11"
+                                   MaxWidth="{Binding InnerLabelMaxWidth}"
+                                   Visibility="{Binding MinorLabelVisibility}"
                                    Opacity="0.8"
-                                   TextAlignment="Center" />
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -110,9 +127,10 @@
               ClipToBounds="True"
               Loaded="OnViewportLoaded"
               LostMouseCapture="OnViewportLostMouseCapture"
-              PreviewMouseLeftButtonDown="OnViewportPreviewMouseLeftButtonDown"
-              PreviewMouseLeftButtonUp="OnViewportPreviewMouseLeftButtonUp"
+              MouseLeave="OnViewportMouseLeave"
+              PreviewMouseDown="OnViewportPreviewMouseDown"
               PreviewMouseMove="OnViewportPreviewMouseMove"
+              PreviewMouseUp="OnViewportPreviewMouseUp"
               PreviewMouseWheel="OnViewportPreviewMouseWheel"
               SizeChanged="OnViewportSizeChanged">
             <Grid Width="{Binding RenderWidth}"
@@ -137,7 +155,8 @@
                                                 Y="{Binding ContentTranslateY}" />
                         </Canvas.RenderTransform>
 
-                        <ItemsControl ItemsSource="{Binding Edges}">
+                        <ItemsControl ItemsSource="{Binding Edges}"
+                                      Panel.ZIndex="10">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <Canvas />
@@ -153,15 +172,17 @@
                                 <DataTemplate>
                                     <controls:PipePolylineControl Segments="{Binding Segments}"
                                                                   Stroke="{Binding StrokeBrush}"
-                                                                  StrokeThickness="{Binding StrokeThickness}"
+                                                                  StrokeThickness="{Binding DisplayStrokeThickness}"
                                                                   StrokeStartLineCap="Square"
                                                                   StrokeEndLineCap="Square"
-                                                                  StrokeLineJoin="Miter" />
+                                                                  StrokeLineJoin="Miter"
+                                                                  IsHitTestVisible="False" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
                         <ItemsControl ItemsSource="{Binding Nodes}"
+                                      Panel.ZIndex="20"
                                       ItemTemplateSelector="{StaticResource SymbolTemplateSelector}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -170,15 +191,16 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemContainerStyle>
                                 <Style TargetType="ContentPresenter">
-                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                    <Setter Property="Canvas.Left" Value="{Binding DisplayX}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding DisplayY}" />
                                     <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
                                     <Setter Property="Visibility" Value="{Binding Visibility}" />
                                 </Style>
                             </ItemsControl.ItemContainerStyle>
                         </ItemsControl>
 
-                        <ItemsControl ItemsSource="{Binding Panels}">
+                        <ItemsControl ItemsSource="{Binding Panels}"
+                                      Panel.ZIndex="40">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <Canvas />
@@ -199,7 +221,8 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <ItemsControl ItemsSource="{Binding Annotations}">
+                        <ItemsControl ItemsSource="{Binding Annotations}"
+                                      Panel.ZIndex="50">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <Canvas />
@@ -210,16 +233,20 @@
                                     <Setter Property="Canvas.Left" Value="{Binding X}" />
                                     <Setter Property="Canvas.Top" Value="{Binding Y}" />
                                     <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
-                                    <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                    <Setter Property="Visibility" Value="{Binding DisplayVisibility}" />
                                 </Style>
                             </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Text}"
+                                    <TextBlock Text="{Binding DisplayText}"
                                                Foreground="{Binding Foreground}"
                                                FontFamily="{Binding FontFamily}"
                                                FontWeight="{Binding FontWeight}"
-                                               FontSize="{Binding FontSize}" />
+                                               FontSize="{Binding DisplayFontSize}"
+                                               Opacity="{Binding DisplayOpacity}"
+                                               TextTrimming="CharacterEllipsis"
+                                               TextWrapping="NoWrap"
+                                               ToolTip="{Binding Text}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
