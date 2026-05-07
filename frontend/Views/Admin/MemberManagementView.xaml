@@ -619,12 +619,27 @@
                                         Content="부서 삭제" />
                             </Grid>
 
-                            <!-- (c) 추가 모드: TextBox + 추가/취소 -->
+                            <!--
+                                (c) 추가 모드: 이름(필수) + 코드(선택) + 추가/취소.
+                                    • 이름은 admin 이 반드시 입력해야 ConfirmAddDepartmentCommand 가 활성화된다.
+                                    • 코드는 백엔드에서 자동 생성되지 않는 의미 약어(예: PROC-DES)이므로
+                                      admin 이 직접 입력하며, 빈 값일 때는 null 로 전송된다.
+                            -->
                             <StackPanel Margin="0,0,0,0"
                                         Visibility="{Binding IsAddingDepartment, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SectionLabelStyle}"
+                                           Margin="0,0,0,4"
+                                           Text="이름" />
                                 <TextBox Style="{StaticResource InlineInputStyle}"
                                          Text="{Binding NewDepartmentName, UpdateSourceTrigger=PropertyChanged}" />
-                                <Grid Margin="0,8,0,0">
+
+                                <TextBlock Style="{StaticResource SectionLabelStyle}"
+                                           Margin="0,10,0,4"
+                                           Text="코드 (선택, 예: PROC-DES)" />
+                                <TextBox Style="{StaticResource InlineInputStyle}"
+                                         Text="{Binding NewDepartmentCode, UpdateSourceTrigger=PropertyChanged}" />
+
+                                <Grid Margin="0,10,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="8" />
