@@ -60,7 +60,12 @@ public sealed class DepartmentListResponseDto
 
 /// <summary>
 /// POST /api/v1/departments 요청 본문. 새 부서 추가(어드민 전용, S14P31S306-346).
-/// code 는 선택값이며 미지정 시 백엔드가 name 기반으로 자동 생성하거나 null 을 허용한다고 가정.
+/// <para>
+/// code 는 선택값이며 백엔드는 이를 자동 생성하지 않는다(설계상 nullable + partial unique
+/// index WHERE code IS NOT NULL). 시드 부서 코드(ADMIN, ENG-HQ, PROC-DES 등)는 사람이
+/// 도메인 지식으로 부여한 의미 약어이므로, 자동 생성 휴리스틱이나 임의 시퀀스로 대체할 수 없다.
+/// 따라서 admin UI 에서 코드를 입력받아 함께 전송하거나, 의미 있는 코드가 없을 때는 null 을 보낸다.
+/// </para>
 /// </summary>
 public sealed class CreateDepartmentRequestDto
 {

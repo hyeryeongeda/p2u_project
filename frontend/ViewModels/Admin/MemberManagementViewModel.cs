@@ -41,6 +41,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private SearchFieldOption _selectedSearchField = null!;
     private string _globalSearchText = string.Empty;
     private string _newDepartmentName = string.Empty;
+    private string _newDepartmentCode = string.Empty;
     private bool _isEditingDepartments;
     private bool _isAddingDepartment;
     private bool _isConfirmingDelete;
@@ -320,7 +321,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    /// <summary>부서 추가 인라인 입력의 텍스트.</summary>
+    /// <summary>부서 추가 인라인 입력의 이름 텍스트.</summary>
     public string NewDepartmentName
     {
         get => _newDepartmentName;
@@ -331,6 +332,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
                 RaiseCommandCanExecute();
             }
         }
+    }
+
+    /// <summary>
+    /// 부서 추가 인라인 입력의 코드 텍스트(선택값).
+    /// 백엔드는 code 를 자동 생성하지 않으므로(nullable + partial unique index 설계),
+    /// 의미 약어가 있을 때만 admin 이 직접 입력한다. 빈 값은 null 로 전송된다.
+    /// </summary>
+    public string NewDepartmentCode
+    {
+        get => _newDepartmentCode;
+        set => SetProperty(ref _newDepartmentCode, value ?? string.Empty);
     }
 
     /// <summary>부서 삭제 확인 오버레이 노출 여부.</summary>
@@ -740,6 +752,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private void StartAddDepartment()
     {
         NewDepartmentName = string.Empty;
+        NewDepartmentCode = string.Empty;
         IsAddingDepartment = true;
         ErrorMessage = string.Empty;
     }
@@ -748,6 +761,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     {
         IsAddingDepartment = false;
         NewDepartmentName = string.Empty;
+        NewDepartmentCode = string.Empty;
     }
 
     private bool CanConfirmAddDepartment()
@@ -762,12 +776,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
         string name = _newDepartmentName.Trim();
         if (string.IsNullOrWhiteSpace(name)) { return; }
 
+        // 코드는 선택값. 빈 문자열·공백만 입력된 경우 null 로 전송하여 백엔드의
+        // partial unique index(WHERE code IS NOT NULL) 와 일관되게 다룬다.
+        string trimmedCode = _newDepartmentCode.Trim();
+        string? codeToSend = string.IsNullOrWhiteSpace(trimmedCode) ? null : trimmedCode;
+
         IsSubmitting = true;
         ErrorMessage = string.Empty;
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, code: null, cts.Token);
+            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, codeToSend, cts.Token);
 
             DispatchToUi(() =>
             {
@@ -776,6 +795,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
                 SelectedDepartmentNode = node;
                 IsAddingDepartment = false;
                 NewDepartmentName = string.Empty;
+                NewDepartmentCode = string.Empty;
             });
         }
         catch (ApiException apiEx)
@@ -1449,12 +1469,21 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     private static string MapDepartmentMutationError(string action, ApiException exception)
     {
+        // 409 Conflict 의 의미는 액션마다 다르다.
+        //  • 부서 추가: 이미 사용 중인 이름 또는 코드 (BE 의 unique 제약 위반)
+        //  • 부서 삭제: 해당 부서에 소속된 사용자가 남아있음
+        if (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            return action == "부서 추가"
+                ? "이미 사용 중인 부서명 또는 코드입니다."
+                : "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.";
+        }
+
         return exception.StatusCode switch
         {
             System.Net.HttpStatusCode.Unauthorized => $"{action} 권한이 필요합니다. 다시 로그인해 주세요.",
             System.Net.HttpStatusCode.Forbidden    => $"{action} 권한이 없습니다.",
             System.Net.HttpStatusCode.NotFound     => "해당 부서를 찾을 수 없습니다(이미 삭제되었을 수 있습니다).",
-            System.Net.HttpStatusCode.Conflict     => "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.",
             (System.Net.HttpStatusCode)422         => "요청 형식이 올바르지 않습니다.",
             _                                       => $"{action}에 실패했습니다. 잠시 후 다시 시도해 주세요."
         };
