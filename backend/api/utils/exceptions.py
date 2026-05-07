@@ -304,13 +304,27 @@ class GrantDurationExceeded(APIException):
 
 
 class GrantExpiresTooSoon(APIException):
-    """expires_at 이 과거이거나 너무 임박해서 의미 없는 grant."""
+    """expires_at 이 과거이거나 너무 임박해서 의미 없는 grant.
+
+    cutoff 는 _resolve_expires_at 의 `now + 5분`. 메시지에 동일 값 노출.
+    """
     status_code = 422
     error_code = "GRANT_EXPIRES_TOO_SOON"
-    default_message = "expires_at must be sufficiently in the future"
+    default_message = (
+        "expires_at must be at least 5 minutes in the future"
+    )
 
 
 class GrantPermanentDisallowed(APIException):
+    """부서 정책이 영구 grant 를 비허용 (max 설정 + default 없음).
+
+    풀려면: 클라이언트가 expires_at 또는 duration_days 를 명시하거나,
+    부서 매니저가 default_grant_duration_days 정책을 설정.
+    """
     status_code = 422
     error_code = "GRANT_PERMANENT_DISALLOWED"
-    default_message = "Department policy requires expires_at to be set (permanent grants disallowed)"
+    default_message = (
+        "Permanent grants are disallowed by department policy. "
+        "Specify expires_at or duration_days, or ask a manager to set "
+        "default_grant_duration_days on the department policy."
+    )
