@@ -25,7 +25,7 @@ from utils.responses import register_exception_handlers
 from utils.security import hash_password
 
 
-# P&ID 워크플로 기준 부서 트리. (name, code, parent_name) — parent_name=None 은 root.
+# P&ID 워크플로 기준 부서 트리. (name, parent_name) — parent_name=None 은 root.
 # - 관리부      : admin 계정용 root.
 # - 엔지니어링본부 : 도면 작성/검토 본부 root.
 #   ├ 공정설계팀  : P&ID 도면 작성(공정 흐름).
@@ -33,14 +33,14 @@ from utils.security import hash_password
 #   ├ 계장설계팀  : P&ID 계장 심볼 작성.
 #   ├ 공정기술팀  : 운영/검토 엔지니어 (seed 일반 사용자 소속).
 #   └ 도면관리팀  : 인식 결과/도면 등록·이력 관리.
-_SEED_DEPARTMENT_TREE: list[tuple[str, str | None, str | None]] = [
-    ("관리부", "ADMIN", None),
-    ("엔지니어링본부", "ENG-HQ", None),
-    ("공정설계팀", "PROC-DES", "엔지니어링본부"),
-    ("배관설계팀", "PIP-DES", "엔지니어링본부"),
-    ("계장설계팀", "INST-DES", "엔지니어링본부"),
-    ("공정기술팀", "ENG", "엔지니어링본부"),
-    ("도면관리팀", "DOC-MGT", "엔지니어링본부"),
+_SEED_DEPARTMENT_TREE: list[tuple[str, str | None]] = [
+    ("관리부", None),
+    ("엔지니어링본부", None),
+    ("공정설계팀", "엔지니어링본부"),
+    ("배관설계팀", "엔지니어링본부"),
+    ("계장설계팀", "엔지니어링본부"),
+    ("공정기술팀", "엔지니어링본부"),
+    ("도면관리팀", "엔지니어링본부"),
 ]
 
 
@@ -52,7 +52,7 @@ async def _ensure_seed_departments(db) -> dict[str, Department]:
     parent 와 연결된다. 결과로 name → Department 매핑을 반환한다.
     """
     created: dict[str, Department] = {}
-    for name, code, parent_name in _SEED_DEPARTMENT_TREE:
+    for name, parent_name in _SEED_DEPARTMENT_TREE:
         dept = await db.scalar(select(Department).where(Department.name == name))
         if dept is None:
             parent_id = None
@@ -62,7 +62,7 @@ async def _ensure_seed_departments(db) -> dict[str, Department]:
                 )
                 if parent is not None:
                     parent_id = parent.id
-            dept = Department(name=name, code=code, parent_id=parent_id)
+            dept = Department(name=name, parent_id=parent_id)
             db.add(dept)
             await db.flush()  # dept.id 확보 (이후 자식 부서가 부모로 참조)
         created[name] = dept

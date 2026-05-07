@@ -69,7 +69,7 @@ async def department_tree(
     rows = await department_service.list_all_for_tree(db)
     by_id: dict[uuid.UUID, DepartmentTreeNode] = {
         d.id: DepartmentTreeNode(
-            id=d.id, name=d.name, code=d.code, parent_id=d.parent_id, children=[]
+            id=d.id, name=d.name, parent_id=d.parent_id, children=[]
         )
         for d in rows
     }
@@ -116,7 +116,7 @@ async def create_department(
     _: User = Depends(require_admin),
 ):
     dept = await department_service.create_department(
-        db, name=payload.name, code=payload.code, parent_id=payload.parent_id
+        db, name=payload.name, parent_id=payload.parent_id
     )
     return ok(
         _to_data(dept),
@@ -133,7 +133,7 @@ async def update_department(
     _: User = Depends(require_admin),
 ):
     dept = await department_service.update_department(
-        db, dept_id, name=payload.name, code=payload.code
+        db, dept_id, name=payload.name
     )
     return ok(_to_data(dept), message="Department updated")
 

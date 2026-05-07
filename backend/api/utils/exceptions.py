@@ -104,14 +104,6 @@ class DepartmentNameAlreadyExists(APIException):
         super().__init__(f"department name '{name}' already exists")
 
 
-class DepartmentCodeAlreadyExists(APIException):
-    status_code = 409
-    error_code = "DEPARTMENT_CODE_EXISTS"
-
-    def __init__(self, code: str) -> None:
-        super().__init__(f"department code '{code}' already exists")
-
-
 class DepartmentHasUsers(APIException):
     """부서를 참조하는 활성 사용자가 남아 있어 삭제 불가."""
     status_code = 409
