@@ -7,9 +7,11 @@
              mc:Ignorable="d"
              d:DesignHeight="96"
              d:DesignWidth="96">
-    <Grid Width="{Binding Width}"
-          Height="{Binding Height}"
+    <Grid Width="{Binding DisplayWidth}"
+          Height="{Binding DisplayHeight}"
           Visibility="{Binding Visibility}"
+          Opacity="{Binding NodeOpacity}"
+          ToolTip="{Binding NodeToolTip}"
           RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
             <RotateTransform Angle="{Binding Rotation}" />
@@ -44,11 +46,11 @@
             <Ellipse Margin="10"
                      Fill="{Binding BodyBrush}"
                      Stroke="{Binding StrokeBrush}"
-                     StrokeThickness="{Binding StrokeThickness}" />
+                     StrokeThickness="{Binding DisplayStrokeThickness}" />
 
             <Path Stretch="Fill"
                   Stroke="{Binding StrokeBrush}"
-                  StrokeThickness="{Binding StrokeThickness}"
+                  StrokeThickness="{Binding DisplayStrokeThickness}"
                   Data="M 0.1 0.5 L 0.28 0.5 M 0.72 0.5 L 0.9 0.5" />
         </Grid>
 
@@ -71,10 +73,15 @@
         <TextBlock Margin="0,8,0,-24"
                    VerticalAlignment="Bottom"
                    HorizontalAlignment="Center"
-                   Text="{Binding Label}"
+                   Text="{Binding DisplayLabel}"
+                   Visibility="{Binding LabelVisibility}"
+                   MaxWidth="{Binding LabelMaxWidth}"
                    Foreground="{Binding LabelBrush}"
                    FontFamily="{Binding LabelFontFamily}"
                    FontWeight="{Binding LabelFontWeight}"
-                   FontSize="{Binding LabelFontSize}" />
+                   FontSize="{Binding DisplayLabelFontSize}"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="NoWrap"
+                   ToolTip="{Binding Label}" />
     </Grid>
 </UserControl>

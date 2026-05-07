@@ -12,6 +12,12 @@ internal static class AiGraphSceneMapper
     private const double DefaultSceneHeight = 1080d;
     private const double MinimumNodeSize = 24d;
     private const double DefaultNodeSize = 72d;
+    private const string CommonSensorAssetKey = "Sensors/CommonSensor.png";
+    private const string FlowMeterAssetKey = "Sensors/FlowMeter.png";
+    private const string PressureAssetKey = "Sensors/Pressure.png";
+    private const string TemperatureAssetKey = "Sensors/Temperature.png";
+    private const string ExternalUnitAssetKey = "Units/ExternalUnit.png";
+    private const string DrainBoxAssetKey = "Panels/DrainBox.png";
 
     public static DiagramScene Map(AiGraphResultDto dto)
     {
@@ -52,7 +58,7 @@ internal static class AiGraphSceneMapper
             }
 
             string id = FirstNotEmpty(node.NodeId, node.Tag, $"node-{fallbackIndex}") ?? $"node-{fallbackIndex}";
-            string templateKey = NormalizeTemplateKey(FirstNotEmpty(node.Category, node.Type));
+            AiGraphNodeMapping mapping = ResolveNodeMapping(node);
             string label = FirstNotEmpty(node.Tag, node.NodeId, id) ?? id;
             double x = node.BboxPx[0];
             double y = node.BboxPx[1];
@@ -62,9 +68,9 @@ internal static class AiGraphSceneMapper
             mappedNodes.Add(new DiagramNode
             {
                 Id = id,
-                Type = templateKey,
-                TemplateKey = templateKey,
-                SymbolAssetKey = string.Empty,
+                Type = mapping.NodeType,
+                TemplateKey = mapping.TemplateKey,
+                SymbolAssetKey = mapping.SymbolAssetKey,
                 X = x,
                 Y = y,
                 Width = width,
@@ -75,11 +81,11 @@ internal static class AiGraphSceneMapper
                 Value = string.Empty,
                 Unit = string.Empty,
                 State = node.Essential == true ? "essential" : "normal",
-                StateColor = ResolveNodeStateColor(templateKey, node.Essential),
+                StateColor = ResolveNodeStateColor(mapping.TemplateKey, node.Essential),
                 AlarmState = string.Empty,
-                FillLevel = templateKey == "tank" ? 0.45d : 0d,
+                FillLevel = mapping.TemplateKey == "tank" ? 0.45d : 0d,
                 IsVisible = true,
-                Style = BuildNodeStyle(templateKey),
+                Style = BuildNodeStyle(mapping.TemplateKey),
                 LabelStyle = new DiagramTextStyle
                 {
                     Color = "#E8F6FF",
@@ -199,6 +205,208 @@ internal static class AiGraphSceneMapper
         };
     }
 
+    private static AiGraphNodeMapping ResolveNodeMapping(AiGraphNodeDto node)
+    {
+        string category = NormalizeLookupToken(node.Category);
+        string type = NormalizeLookupToken(node.Type);
+        string tag = NormalizeLookupToken(node.Tag);
+        string tagPrefix = ExtractAlphaPrefix(tag);
+        string typePrefix = ExtractAlphaPrefix(type);
+
+        if (IsTank(category, type, tagPrefix))
+        {
+            return new AiGraphNodeMapping("tank", string.Empty, "tank");
+        }
+
+        if (IsValve(category, type, tagPrefix, typePrefix))
+        {
+            return new AiGraphNodeMapping("valve", string.Empty, "valve");
+        }
+
+        if (IsPump(category, type, tag, tagPrefix))
+        {
+            return new AiGraphNodeMapping("pump", string.Empty, "pump");
+        }
+
+        if (IsInstrument(category, type, tagPrefix, typePrefix))
+        {
+            return new AiGraphNodeMapping("instrument", ResolveInstrumentAssetKey(tagPrefix, typePrefix), "instrument");
+        }
+
+        if (IsEquipment(category, type))
+        {
+            return new AiGraphNodeMapping("equipment", ExternalUnitAssetKey, "equipment");
+        }
+
+        if (IsAlarm(category, type))
+        {
+            return new AiGraphNodeMapping("alarm", CommonSensorAssetKey, "alarm");
+        }
+
+        if (IsDrainLike(tag))
+        {
+            return new AiGraphNodeMapping("drain", DrainBoxAssetKey, "equipment");
+        }
+
+        if (IsFitting(category, type))
+        {
+            return new AiGraphNodeMapping("fitting", string.Empty, "fitting");
+        }
+
+        return new AiGraphNodeMapping("unknown", string.Empty, "unknown");
+    }
+
+    private static bool IsTank(string category, string type, string tagPrefix)
+    {
+        return ContainsAny(category, "TANK", "TK")
+            || ContainsAny(type, "TANK")
+            || tagPrefix is "TK";
+    }
+
+    private static bool IsValve(string category, string type, string tagPrefix, string typePrefix)
+    {
+        return ContainsAny(category, "VALVE")
+            || ContainsAny(type, "VALVE")
+            || IsAny(tagPrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV")
+            || IsAny(typePrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV");
+    }
+
+    private static bool IsPump(string category, string type, string tag, string tagPrefix)
+    {
+        return ContainsAny(category, "PUMP")
+            || ContainsAny(type, "PUMP")
+            || tag is "P" or "PMP"
+            || tagPrefix is "PMP";
+    }
+
+    private static bool IsInstrument(string category, string type, string tagPrefix, string typePrefix)
+    {
+        return ContainsAny(category, "INSTRUMENT", "INSTR")
+            || ContainsAny(type, "INSTRUMENT", "INSTR")
+            || IsInstrumentPrefix(tagPrefix)
+            || IsInstrumentPrefix(typePrefix);
+    }
+
+    private static bool IsEquipment(string category, string type)
+    {
+        return ContainsAny(category, "EQUIPMENT", "EQUIP")
+            || ContainsAny(type, "EQUIPMENT", "EQUIP");
+    }
+
+    private static bool IsAlarm(string category, string type)
+    {
+        return ContainsAny(category, "ALARM")
+            || ContainsAny(type, "ALARM");
+    }
+
+    private static bool IsFitting(string category, string type)
+    {
+        return ContainsAny(category, "FITTING", "FITT")
+            || ContainsAny(type, "FITTING", "FITT");
+    }
+
+    private static bool IsInstrumentPrefix(string prefix)
+    {
+        return IsAny(
+            prefix,
+            "PT",
+            "TT",
+            "TI",
+            "FI",
+            "FT",
+            "LT",
+            "LIC",
+            "FIC",
+            "TIC",
+            "PI",
+            "TE",
+            "FS",
+            "LS",
+            "LA",
+            "LI",
+            "FE",
+            "FIT",
+            "LIT",
+            "PIT",
+            "AIT",
+            "AT",
+            "DP",
+            "DR",
+            "FA",
+            "LKS");
+    }
+
+    private static string ResolveInstrumentAssetKey(string tagPrefix, string typePrefix)
+    {
+        string prefix = !string.IsNullOrWhiteSpace(tagPrefix) ? tagPrefix : typePrefix;
+
+        if (IsAny(prefix, "PT", "PI", "PIT", "DP"))
+        {
+            return PressureAssetKey;
+        }
+
+        if (IsAny(prefix, "TT", "TI", "TIC", "TE"))
+        {
+            return TemperatureAssetKey;
+        }
+
+        if (IsAny(prefix, "FT", "FI", "FIC", "FE", "FIT", "FS", "FA"))
+        {
+            return FlowMeterAssetKey;
+        }
+
+        return CommonSensorAssetKey;
+    }
+
+    private static bool IsDrainLike(string value)
+    {
+        return ContainsAny(value, "DRAIN");
+    }
+
+    private static bool ContainsAny(string value, params string[] needles)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return needles.Any(needle => value.Contains(needle, StringComparison.Ordinal));
+    }
+
+    private static bool IsAny(string value, params string[] expected)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return expected.Contains(value, StringComparer.Ordinal);
+    }
+
+    private static string NormalizeLookupToken(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return new string(value
+            .Trim()
+            .Where(char.IsLetterOrDigit)
+            .Select(char.ToUpperInvariant)
+            .ToArray());
+    }
+
+    private static string ExtractAlphaPrefix(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return new string(value.TakeWhile(char.IsLetter).ToArray());
+    }
+
     private static string NormalizeTemplateKey(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -260,6 +468,9 @@ internal static class AiGraphSceneMapper
             "tank" => "#2DD681",
             "pump" => "#FF6B5F",
             "valve" => "#36D6FF",
+            "instrument" => "#60A5FA",
+            "equipment" => "#C4B5FD",
+            "alarm" => "#F9A8D4",
             _ => "#9CA3AF"
         };
     }
@@ -273,6 +484,8 @@ internal static class AiGraphSceneMapper
             "valve" => "#B9E7F8",
             "equipment" => "#C4B5FD",
             "instrument" => "#F9A8D4",
+            "alarm" => "#F9A8D4",
+            "fitting" => "#D8B4FE",
             _ => "#9ACBE1"
         };
     }
@@ -306,4 +519,6 @@ internal static class AiGraphSceneMapper
             ? value.Value.GetString()
             : value.Value.ToString();
     }
+
+    private sealed record AiGraphNodeMapping(string TemplateKey, string SymbolAssetKey, string NodeType);
 }
