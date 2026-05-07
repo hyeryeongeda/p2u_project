@@ -62,6 +62,8 @@ cd frontend
 dotnet run
 ```
 
+프론트엔드 mock/real API 전환, `PID_USE_REAL_API`, `PID_API_BASE_URL` 설정 방법은 [frontend/README.md](frontend/README.md)를 확인합니다.
+
 ---
 
 ## 빌드 방법
