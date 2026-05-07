@@ -2,16 +2,42 @@
 # build context 는 backend/ (docker-compose.yml 참조).
 # pp 는 빌드 시 COPY (자주 안 바뀜), weight 는 mount (자주 바뀜).
 #
-# 베이스 = bookworm (Debian stable) 로 명시. python:3.11-slim default 가 trixie(testing)
-# 으로 바뀌면서 libredwg-tools 가 누락됨. bookworm 에선 정상 제공.
+# 베이스 = bookworm (Debian stable) 로 명시.
+# (과거에 libredwg-tools 를 apt 로 받았지만 Debian/Ubuntu 가 main/universe 에서
+#  libredwg 를 yank — 2026 시점엔 .deb URL 이 모두 404. 소스 빌드로 전환.)
+
+# Stage 1: LibreDWG 소스 빌드 (dwg2dxf CLI).
+#   GitHub release tarball → autoconf 기반 ./configure && make.
+#   bindings/python/perl 비활성 (CLI 만 필요) → 빌드 시간 ~3분, 산출물 ~99MB libredwg.so.
+#   builder 단은 최종 이미지에서 제외되므로 build-essential 등 무거운 deps 가 worker 에 안 새 들어옴.
+FROM debian:bookworm-slim AS libredwg-builder
+ARG LIBREDWG_VERSION=0.13.4
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential curl ca-certificates pkg-config libpcre2-dev xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+# 다운로드만 분리 — GitHub CDN 이 가끔 RST/reset 을 주므로 retry 옵션 적극 사용.
+# -4 (IPv4) 강제는 BuildKit/Docker Desktop IPv6 환경에서 ECONNRESET 줄임.
+RUN set -e \
+ && cd /tmp \
+ && curl -fsSL -4 --retry 6 --retry-delay 5 --retry-all-errors \
+        -o "libredwg-${LIBREDWG_VERSION}.tar.xz" \
+        "https://github.com/LibreDWG/libredwg/releases/download/${LIBREDWG_VERSION}/libredwg-${LIBREDWG_VERSION}.tar.xz" \
+ && tar xf "libredwg-${LIBREDWG_VERSION}.tar.xz"
+
+RUN set -e \
+ && cd "/tmp/libredwg-${LIBREDWG_VERSION}" \
+ && ./configure --disable-bindings --disable-python --enable-release --prefix=/usr/local \
+ && make -j"$(nproc)" \
+ && make install-strip \
+ && /usr/local/bin/dwg2dxf --version | head -1
+
 FROM python:3.11-slim-bookworm
 
 # 1. 시스템 패키지
 #   - libgl1, libglib2.0-0, libgomp1: opencv / paddle 런타임
 #   - libfontconfig1, libfreetype6: matplotlib + PIL 텍스트 렌더
 #   - bc: pp 가 호출하는 일부 스크립트 호환
-#   - curl, ca-certificates: micromamba 다운로드용
-# NOTE: libredwg-tools 는 Debian/Ubuntu apt main 에 없음. micromamba 로 conda-forge 에서 설치.
+#   - curl, ca-certificates: 런타임 fetch / pip
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libgl1 libglib2.0-0 libgomp1 \
       libfontconfig1 libfreetype6 \
@@ -19,20 +45,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl ca-certificates bzip2 \
     && rm -rf /var/lib/apt/lists/*
 
-# 1b. LibreDWG (dwg2dxf) — Debian sid pool 의 .deb 직접 다운로드.
-#     bookworm/Ubuntu 24.04 의 main/universe 어디에도 패키지가 없어 (sid 에만 존재) 직접 받는다.
-#     SSAFY P&ID 4 도면 검증 완료 (AutoCAD 와 entity loss 0%, 블록/레이어 100% 일치).
-ARG LIBREDWG_VERSION=0.13.3+dfsg-1+b1
-RUN set -e \
- && cd /tmp \
- && curl -Lso libredwg0.deb \
-      "http://ftp.debian.org/debian/pool/main/libr/libredwg/libredwg0_${LIBREDWG_VERSION}_amd64.deb" \
- && curl -Lso libredwg-tools.deb \
-      "http://ftp.debian.org/debian/pool/main/libr/libredwg/libredwg-tools_${LIBREDWG_VERSION}_amd64.deb" \
- && apt-get update \
- && apt-get install -y --no-install-recommends ./libredwg0.deb ./libredwg-tools.deb \
- && rm -f libredwg0.deb libredwg-tools.deb \
- && rm -rf /var/lib/apt/lists/* \
+# 1b. LibreDWG (dwg2dxf) 바이너리 + .so 만 builder 에서 복사.
+#     glibc 기반 (debian:bookworm-slim → python:3.11-slim-bookworm) 이라 ABI 호환.
+#     ldconfig 로 /usr/local/lib 의 SONAME 캐시에 등록.
+COPY --from=libredwg-builder /usr/local/bin/dwg2dxf /usr/local/bin/dwg2dxf
+COPY --from=libredwg-builder /usr/local/lib/libredwg.so* /usr/local/lib/
+RUN ldconfig \
  && dwg2dxf --version | head -1 \
  && command -v dwg2dxf
 
