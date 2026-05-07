@@ -242,6 +242,25 @@ AI/
 - Python 3.10+ 또는 3.11 권장
 - WSL2 또는 Linux 기반 worker 실행 환경 권장
 
+### Quick Start (Windows, 통합 실행)
+
+repo root 에서 PowerShell 한 줄로 backend stack 과 WPF frontend 를 함께 기동/정리할 수 있습니다.
+
+| 명령 | 동작 |
+| :-- | :-- |
+| `.\start-all.ps1` | backend(docker) + frontend(dotnet) 같이 기동 |
+| `.\start-backend.ps1` | backend stack 만 기동 |
+| `.\stop-all.ps1` | 둘 다 정리 (frontend 자식 프로세스 포함) |
+| `.\stop-backend.ps1` | backend 만 정리 (볼륨 유지) |
+
+`backend/.env` 가 없으면 자동으로 `backend/.env.example` 을 복사합니다. backend health 가 응답하면 frontend 를 띄우고, 30초 안에 응답이 없으면 경고만 출력하고 frontend 는 그대로 진행합니다.
+
+처음 실행 시 PowerShell 보안 정책에 막히면 한 번만 실행:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
 ### Frontend 실행
 
 루트 디렉터리에서 실행합니다.
