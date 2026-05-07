@@ -138,6 +138,19 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
     }
 
+    public Task<string> GetRawAnalysisResultJsonAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        return ExecuteAsync(
+            DrawingApiOperation.Result,
+            () => _apiClient.GetAsync<string>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download",
+                cancellationToken));
+    }
+
     public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
         return ExecuteAsync(
