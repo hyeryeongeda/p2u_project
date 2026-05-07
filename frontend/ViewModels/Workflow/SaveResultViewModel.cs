@@ -1,0 +1,140 @@
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using frontend.Core;
+using frontend.Services.Navigation;
+using frontend.Services.Storage;
+using frontend.State;
+
+namespace frontend.ViewModels.Workflow;
+
+public class SaveResultViewModel : ViewModelBase
+{
+    private readonly INavigationService _navigationService;
+    private readonly IResultStorageService _resultStorageService;
+    private readonly AsyncRelayCommand _saveCommand;
+
+    public SaveResultViewModel(
+        AppSession session,
+        INavigationService navigationService,
+        IResultStorageService resultStorageService)
+        : base(session)
+    {
+        _navigationService = navigationService;
+        _resultStorageService = resultStorageService;
+
+        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
+        SaveCommand = _saveCommand;
+        GoHomeCommand = new RelayCommand(GoHome);
+        BackToReviewCommand = new RelayCommand(BackToReview);
+    }
+
+    public string AnalysisSummary => Session.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
+
+    public string StatusMessage => Session.StatusMessage;
+
+    public string ErrorMessage => Session.ErrorMessage;
+
+    public string ConfirmationMessage => Session.ConfirmationMessage;
+
+    public string SaveMessage => Session.SaveResult?.Message ?? "아직 서버 자동 저장 상태를 확인하지 않았습니다.";
+
+    public string SavedAt => Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
+
+    public string StorageReference => Session.SaveResult?.StorageReference ?? "-";
+
+    public bool SimulateNextSaveFailure
+    {
+        get => Session.SimulateNextSaveFailure;
+        set => Session.SimulateNextSaveFailure = value;
+    }
+
+    public bool HasSaveResult => Session.SaveResult is not null;
+
+    public ICommand SaveCommand { get; }
+
+    public ICommand GoHomeCommand { get; }
+
+    public ICommand BackToReviewCommand { get; }
+
+    public override void OnNavigatedTo()
+    {
+        Session.CurrentStep = WorkflowStep.SaveResult;
+
+        if (Session.AnalysisResult is null)
+        {
+            Session.StatusMessage = "확인할 결과가 없습니다. 검수 단계로 돌아가주세요.";
+            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+        }
+        else if (Session.SaveResult is null)
+        {
+            Session.StatusMessage = "검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.";
+            Session.ErrorMessage = string.Empty;
+        }
+    }
+
+    protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSession.AnalysisResult))
+        {
+            OnPropertyChanged(nameof(AnalysisSummary));
+            _saveCommand.RaiseCanExecuteChanged();
+        }
+
+        if (e.PropertyName is nameof(AppSession.StatusMessage))
+        {
+            OnPropertyChanged(nameof(StatusMessage));
+        }
+
+        if (e.PropertyName is nameof(AppSession.ErrorMessage))
+        {
+            OnPropertyChanged(nameof(ErrorMessage));
+        }
+
+        if (e.PropertyName is nameof(AppSession.ConfirmationMessage))
+        {
+            OnPropertyChanged(nameof(ConfirmationMessage));
+        }
+
+        if (e.PropertyName is nameof(AppSession.SaveResult))
+        {
+            OnPropertyChanged(nameof(SaveMessage));
+            OnPropertyChanged(nameof(SavedAt));
+            OnPropertyChanged(nameof(StorageReference));
+            OnPropertyChanged(nameof(HasSaveResult));
+        }
+
+        if (e.PropertyName is nameof(AppSession.SimulateNextSaveFailure))
+        {
+            OnPropertyChanged(nameof(SimulateNextSaveFailure));
+        }
+
+        if (e.PropertyName is nameof(AppSession.IsSaving))
+        {
+            _saveCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
+    }
+
+    private void GoHome()
+    {
+        Session.CurrentStep = WorkflowStep.Home;
+        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+    }
+
+    private void BackToReview()
+    {
+        if (_navigationService.CanGoBack)
+        {
+            _navigationService.GoBack();
+            return;
+        }
+
+        _navigationService.NavigateTo<ResultReviewViewModel>();
+    }
+}

@@ -1,0 +1,80 @@
+<UserControl x:Class="frontend.Controls.Diagram.Symbols.PumpSymbolControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:frontend.Controls.Diagram.Symbols"
+             mc:Ignorable="d"
+             d:DesignHeight="96"
+             d:DesignWidth="96">
+    <Grid Width="{Binding Width}"
+          Height="{Binding Height}"
+          Visibility="{Binding Visibility}"
+          RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <RotateTransform Angle="{Binding Rotation}" />
+        </Grid.RenderTransform>
+
+        <Image Source="{Binding AssetImageSource}"
+               Stretch="Fill">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+        </Image>
+
+        <Grid>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasAssetImage}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <Ellipse Margin="10"
+                     Fill="{Binding BodyBrush}"
+                     Stroke="{Binding StrokeBrush}"
+                     StrokeThickness="{Binding StrokeThickness}" />
+
+            <Path Stretch="Fill"
+                  Stroke="{Binding StrokeBrush}"
+                  StrokeThickness="{Binding StrokeThickness}"
+                  Data="M 0.1 0.5 L 0.28 0.5 M 0.72 0.5 L 0.9 0.5" />
+        </Grid>
+
+        <local:AlarmLampControl HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                LampBrush="{Binding AlarmBrush}"
+                                Caption="">
+            <local:AlarmLampControl.Style>
+                <Style TargetType="{x:Type local:AlarmLampControl}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAlarmVisible}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </local:AlarmLampControl.Style>
+        </local:AlarmLampControl>
+
+        <TextBlock Margin="0,8,0,-24"
+                   VerticalAlignment="Bottom"
+                   HorizontalAlignment="Center"
+                   Text="{Binding Label}"
+                   Foreground="{Binding LabelBrush}"
+                   FontFamily="{Binding LabelFontFamily}"
+                   FontWeight="{Binding LabelFontWeight}"
+                   FontSize="{Binding LabelFontSize}" />
+    </Grid>
+</UserControl>

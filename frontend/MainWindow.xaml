@@ -1,0 +1,29 @@
+<Window x:Class="frontend.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="{Binding WindowTitle}"
+        Width="{StaticResource Window.Size.StartWidth}"
+        Height="{StaticResource Window.Size.StartHeight}"
+        MinWidth="{StaticResource Window.Size.MinWidth}"
+        MinHeight="{StaticResource Window.Size.MinHeight}"
+        Icon="/Assets/Images/p2u_logo.ico"
+        Background="{StaticResource AppBackgroundBrush}"
+        FontFamily="Segoe UI"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+    </Window.Resources>
+
+    <!--
+        사이드바는 제거됨. 추후 사이드바 없는 메인 페이지 디자인으로 재구성 예정.
+        Auth 화면(로그인/회원가입)이 창 전체 폭 기준으로 중앙 정렬되도록 단일 컨텐츠 영역만 유지한다.
+    -->
+    <Grid Background="{StaticResource ContentSurfaceBrush}">
+        <ContentControl Content="{Binding CurrentViewModel}"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch" />
+    </Grid>
+</Window>

@@ -1,0 +1,322 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using frontend.Models;
+using frontend.Services.Analysis.Dtos;
+using frontend.Services.Api;
+
+namespace frontend.Services.Analysis;
+
+public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
+{
+    private const string DrawingsPath = "/api/v1/drawings";
+    private const int FailedProgress = 0;
+    private const int UploadingProgress = 0;
+    private const int RunRequestProgress = 15;
+    private const int PollingStartedProgress = 30;
+    private const int UnknownStatusProgress = 45;
+    private const int RunningAnalysisProgress = 60;
+    private const int LoadingResultProgress = 90;
+    private const int StatusCompletedProgress = 95;
+    private const int CompletedProgress = 100;
+    private const int MaxConsecutiveUnknownStatusAttempts = 5;
+
+    private readonly ApiClient _apiClient;
+    private readonly TimeSpan _pollingInterval;
+    private readonly int _maxPollingAttempts;
+
+    public AnalysisApiService(
+        ApiClient apiClient,
+        TimeSpan? pollingInterval = null,
+        int maxPollingAttempts = 300)
+    {
+        _apiClient = apiClient;
+        _pollingInterval = pollingInterval ?? TimeSpan.FromSeconds(2);
+        _maxPollingAttempts = maxPollingAttempts;
+    }
+
+    public async Task<AnalysisResult> AnalyzeAsync(
+        DrawingFile drawingFile,
+        Action<AnalysisProgressUpdate> progressCallback,
+        bool simulateFailure,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(drawingFile);
+        ArgumentNullException.ThrowIfNull(progressCallback);
+
+        if (!File.Exists(drawingFile.FilePath))
+        {
+            throw new FileNotFoundException("선택한 도면 파일을 찾을 수 없습니다.", drawingFile.FilePath);
+        }
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Uploading,
+            UploadingProgress,
+            "도면 파일을 업로드하는 중입니다...",
+            true));
+
+        DrawingUploadResponseDto uploadResponse = await ExecuteAsync(
+            DrawingApiOperation.Upload,
+            () => _apiClient.PostMultipartAsync<DrawingUploadResponseDto>(
+                $"{DrawingsPath}/upload",
+                drawingFile.FilePath,
+                cancellationToken));
+
+        string drawingId = DrawingApiResultMapper.GetDrawingId(uploadResponse);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.RequestingAnalysis,
+            RunRequestProgress,
+            "분석을 요청하는 중입니다...",
+            true));
+
+        await ExecuteAsync(
+            DrawingApiOperation.Run,
+            () => _apiClient.PostAsync<DrawingRunResponseDto>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run",
+                cancellationToken));
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Analyzing,
+            PollingStartedProgress,
+            "AI가 도면을 분석하는 중입니다...",
+            true));
+
+        await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.LoadingResult,
+            LoadingResultProgress,
+            "분석 결과를 불러오는 중입니다...",
+            true));
+
+        AnalysisResult analysisResult = await GetAnalysisResultAsync(drawingId, cancellationToken);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Completed,
+            CompletedProgress,
+            "분석이 완료되었습니다.",
+            false));
+
+        return analysisResult;
+    }
+
+    public Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(CancellationToken cancellationToken)
+    {
+        return GetDrawingsAsync(scope: null, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(
+        string? scope,
+        CancellationToken cancellationToken)
+    {
+        string path = string.IsNullOrWhiteSpace(scope)
+            ? DrawingsPath
+            : $"{DrawingsPath}?scope={Uri.EscapeDataString(scope.Trim())}";
+
+        DrawingsListResponseDto response = await ExecuteAsync(
+            DrawingApiOperation.List,
+            () => _apiClient.GetAsync<DrawingsListResponseDto>(path, cancellationToken));
+
+        return DrawingApiResultMapper.ToDrawingSummaries(response);
+    }
+
+    public async Task<AnalysisResult> GetAnalysisResultAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        string resultJson = await ExecuteAsync(
+            DrawingApiOperation.Result,
+            () => _apiClient.GetAsync<string>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result",
+                cancellationToken));
+
+        return DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
+    }
+
+    public Task<string> GetRawAnalysisResultJsonAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        return ExecuteAsync(
+            DrawingApiOperation.Result,
+            () => _apiClient.GetAsync<string>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download",
+                cancellationToken));
+    }
+
+    public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        return ExecuteAsync(
+            DrawingApiOperation.Detail,
+            () => _apiClient.GetAsync<DrawingSummaryDto>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}",
+                cancellationToken));
+    }
+
+    public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        return ExecuteAsync(
+            DrawingApiOperation.Delete,
+            () => _apiClient.DeleteAsync(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}",
+                cancellationToken));
+    }
+
+    private async Task PollUntilCompletedAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken)
+    {
+        int consecutiveUnknownStatusAttempts = 0;
+
+        for (int attempt = 1; attempt <= _maxPollingAttempts; attempt++)
+        {
+            DrawingStatusResponseDto statusResponse = await ExecuteAsync(
+                DrawingApiOperation.Status,
+                () => _apiClient.GetAsync<DrawingStatusResponseDto>(
+                    $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/status",
+                    cancellationToken));
+
+            string status = DrawingApiResultMapper.GetStatus(statusResponse);
+            AnalysisStatusState state = ParseStatus(status);
+            int? apiProgress = DrawingApiResultMapper.GetProgress(statusResponse);
+            AnalysisProgressStage stage = ResolveStage(state);
+            int progress = ResolveProgress(state, apiProgress);
+            bool isIndeterminate = !apiProgress.HasValue && state is not AnalysisStatusState.Completed;
+            consecutiveUnknownStatusAttempts = state == AnalysisStatusState.Unknown
+                ? consecutiveUnknownStatusAttempts + 1
+                : 0;
+
+            progressCallback(new AnalysisProgressUpdate(
+                stage,
+                progress,
+                ResolveStatusMessage(state, consecutiveUnknownStatusAttempts),
+                isIndeterminate));
+
+            if (consecutiveUnknownStatusAttempts >= MaxConsecutiveUnknownStatusAttempts)
+            {
+                string displayStatus = string.IsNullOrWhiteSpace(status) ? "empty" : status;
+                throw new InvalidOperationException(
+                    $"분석 상태를 확인할 수 없습니다. 서버 상태값 '{displayStatus}'이 반복해서 반환되었습니다. 잠시 후 다시 시도해 주세요.");
+            }
+
+            if (state == AnalysisStatusState.Completed)
+            {
+                return;
+            }
+
+            if (state == AnalysisStatusState.Failed)
+            {
+                string message = DrawingApiResultMapper.GetStatusMessage(statusResponse)
+                    ?? "분석 처리 중 오류가 발생했습니다.";
+                throw new InvalidOperationException(message);
+            }
+
+            await Task.Delay(_pollingInterval, cancellationToken);
+        }
+
+        throw new TimeoutException("분석 상태 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
+    private static async Task<T> ExecuteAsync<T>(DrawingApiOperation operation, Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (ApiException exception)
+        {
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(operation, exception), exception);
+        }
+    }
+
+    private static async Task ExecuteAsync(DrawingApiOperation operation, Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (ApiException exception)
+        {
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(operation, exception), exception);
+        }
+    }
+
+    private static AnalysisStatusState ParseStatus(string status)
+    {
+        return DrawingStatusMapper.Parse(status) switch
+        {
+            DrawingStatus.Uploaded => AnalysisStatusState.Pending,
+            DrawingStatus.Processing => AnalysisStatusState.Running,
+            DrawingStatus.Completed => AnalysisStatusState.Completed,
+            DrawingStatus.Failed => AnalysisStatusState.Failed,
+            _ => AnalysisStatusState.Unknown
+        };
+    }
+
+    private static AnalysisProgressStage ResolveStage(AnalysisStatusState state)
+    {
+        return state switch
+        {
+            AnalysisStatusState.Pending => AnalysisProgressStage.Preparing,
+            AnalysisStatusState.Running => AnalysisProgressStage.Analyzing,
+            AnalysisStatusState.Completed => AnalysisProgressStage.LoadingResult,
+            AnalysisStatusState.Failed => AnalysisProgressStage.Failed,
+            _ => AnalysisProgressStage.Unknown
+        };
+    }
+
+    private static int ResolveProgress(AnalysisStatusState state, int? apiProgress)
+    {
+        if (apiProgress.HasValue)
+        {
+            int maxProgress = state == AnalysisStatusState.Completed
+                ? StatusCompletedProgress
+                : LoadingResultProgress;
+
+            return Math.Clamp(apiProgress.Value, PollingStartedProgress, maxProgress);
+        }
+
+        return state switch
+        {
+            AnalysisStatusState.Pending => PollingStartedProgress,
+            AnalysisStatusState.Running => RunningAnalysisProgress,
+            AnalysisStatusState.Completed => StatusCompletedProgress,
+            AnalysisStatusState.Failed => FailedProgress,
+            _ => UnknownStatusProgress
+        };
+    }
+
+    private static string ResolveStatusMessage(AnalysisStatusState state, int unknownAttemptCount = 0)
+    {
+        if (state == AnalysisStatusState.Unknown && unknownAttemptCount > 0)
+        {
+            return $"서버의 분석 상태를 해석하는 중입니다. ({unknownAttemptCount}/{MaxConsecutiveUnknownStatusAttempts})";
+        }
+
+        return state switch
+        {
+            AnalysisStatusState.Pending => "AI가 도면을 분석할 준비를 하는 중입니다...",
+            AnalysisStatusState.Running => "AI가 도면을 분석하는 중입니다...",
+            AnalysisStatusState.Completed => "분석 결과를 정리하는 중입니다...",
+            AnalysisStatusState.Failed => "분석 처리 중 오류가 발생했습니다.",
+            _ => "분석 진행 상태를 확인하는 중입니다..."
+        };
+    }
+
+    private enum AnalysisStatusState
+    {
+        Unknown,
+        Pending,
+        Running,
+        Completed,
+        Failed
+    }
+}

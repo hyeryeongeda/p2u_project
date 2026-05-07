@@ -1,0 +1,31 @@
+# 머신/사용자별 설정 — .env.example 만 commit
+.env
+
+# 산출물 — 항상 재생성 가능
+runs/
+
+# 모델 가중치 — 별도 배포 (git 추적 X, README 참고)
+models/*.pt
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# 가상환경
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 임시
+*.tmp
+*.log

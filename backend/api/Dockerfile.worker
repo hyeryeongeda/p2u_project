@@ -1,0 +1,84 @@
+# Worker 컨테이너 — Celery worker + ML 풀스택 + DWG/DXF 변환.
+# build context 는 backend/ (docker-compose.yml 참조).
+# pp 는 빌드 시 COPY (자주 안 바뀜), weight 는 mount (자주 바뀜).
+#
+# 베이스 = bookworm (Debian stable) 로 명시. python:3.11-slim default 가 trixie(testing)
+# 으로 바뀌면서 libredwg-tools 가 누락됨. bookworm 에선 정상 제공.
+FROM python:3.11-slim-bookworm
+
+# 1. 시스템 패키지
+#   - libgl1, libglib2.0-0, libgomp1: opencv / paddle 런타임
+#   - libfontconfig1, libfreetype6: matplotlib + PIL 텍스트 렌더
+#   - bc: pp 가 호출하는 일부 스크립트 호환
+#   - curl, ca-certificates: micromamba 다운로드용
+# NOTE: libredwg-tools 는 Debian/Ubuntu apt main 에 없음. micromamba 로 conda-forge 에서 설치.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libglib2.0-0 libgomp1 \
+      libfontconfig1 libfreetype6 \
+      bc \
+      curl ca-certificates bzip2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1b. LibreDWG (dwg2dxf) — Debian sid pool 의 .deb 직접 다운로드.
+#     bookworm/Ubuntu 24.04 의 main/universe 어디에도 패키지가 없어 (sid 에만 존재) 직접 받는다.
+#     SSAFY P&ID 4 도면 검증 완료 (AutoCAD 와 entity loss 0%, 블록/레이어 100% 일치).
+ARG LIBREDWG_VERSION=0.13.3+dfsg-1+b1
+RUN set -e \
+ && cd /tmp \
+ && curl -Lso libredwg0.deb \
+      "http://ftp.debian.org/debian/pool/main/libr/libredwg/libredwg0_${LIBREDWG_VERSION}_amd64.deb" \
+ && curl -Lso libredwg-tools.deb \
+      "http://ftp.debian.org/debian/pool/main/libr/libredwg/libredwg-tools_${LIBREDWG_VERSION}_amd64.deb" \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends ./libredwg0.deb ./libredwg-tools.deb \
+ && rm -f libredwg0.deb libredwg-tools.deb \
+ && rm -rf /var/lib/apt/lists/* \
+ && dwg2dxf --version | head -1 \
+ && command -v dwg2dxf
+
+WORKDIR /app
+
+# 2. Python deps (캐시 활용 위해 코드 COPY 전에)
+#    설계 원칙: worker 는 GPU 없는 dev/WSL 환경에서도 동작해야 함 (느려도). 프로덕션만 H200.
+#    → CPU 베이스라인. torch 는 download.pytorch.org/whl/cpu 의 가벼운 CPU wheel(~150MB).
+#      PyPI default torch 는 CUDA 포함 ~900MB 라 dev 머신에 부담 + 한국에서 read timeout 잦음.
+#    GPU 프로덕션 빌드 시 PIP_TORCH_INDEX 를 cu121 로 override:
+#      docker compose build --build-arg PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu121 worker
+#    paddlepaddle 도 자체 mirror 에서 받음 — PyPI 보다 안정적.
+ARG PIP_TORCH_INDEX=https://download.pytorch.org/whl/cpu
+ARG PIP_PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cpu/
+COPY api/requirements-worker.txt api/requirements-web.txt ./
+RUN pip install --no-cache-dir --timeout=600 --retries=5 \
+      --extra-index-url "${PIP_TORCH_INDEX}" \
+      --extra-index-url "${PIP_PADDLE_INDEX}" \
+      -r requirements-worker.txt
+
+# 3. PaddleOCR 모델 캐시 워밍 — 첫 분석 시 ~100MB 다운로드 회피.
+#    한국어 + 영문 둘 다 미리 받아두면 컨테이너가 오프라인이어도 동작.
+#    실패해도 빌드 계속 (네트워크 차단 환경에서도 빌드 가능). 런타임에 다시 받음.
+RUN python -c "from paddleocr import PaddleOCR; \
+    PaddleOCR(use_angle_cls=True, lang='korean', show_log=False); \
+    PaddleOCR(use_angle_cls=True, lang='en', show_log=False)" \
+    || echo "WARN: PaddleOCR cache warming failed; will retry at runtime"
+
+# 4. 앱 코드 (api 전체) + pp (inference_kits/pid_extract)
+#    pp 는 COPY 안에 같이 들어옴 (api/inference_kits/ 경로).
+COPY api/ /app/
+
+# 5. pp 의 src 를 PYTHONPATH 에 노출 → `from pipeline_extract import ...` 가능
+ENV PYTHONPATH=/app:/app/inference_kits/pid_extract/src
+ENV MPLBACKEND=Agg
+
+# 6. uv (engine 별 venv 격리용) + entrypoint scripts.
+#    v7 engine 같은 별도 파이프라인이 자체 deps (transformers, qwen, ezdxf 등) 를 가질 때
+#    worker 의 단일 venv 에 합치면 ultralytics 버전 충돌 등 위험 → 각 엔진이 자기 venv 보유.
+#    uv 는 hard-link 기반이라 디스크 거의 안 늘어남.
+RUN pip install --no-cache-dir uv
+
+# entrypoint script — 컨테이너 boot 시 EXEC_V1_DIR/.venv 셋업 (idempotent, requirements 해시 검사).
+COPY api/scripts/setup_exec_v1_venv.sh /usr/local/bin/setup_exec_v1_venv.sh
+COPY api/scripts/worker_entrypoint.sh /usr/local/bin/worker_entrypoint.sh
+RUN chmod +x /usr/local/bin/setup_exec_v1_venv.sh /usr/local/bin/worker_entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/worker_entrypoint.sh"]
+CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]

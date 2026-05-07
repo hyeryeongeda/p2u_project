@@ -1,0 +1,39 @@
+# Build context = backend/ — repo root 의 frontend, AI, .git 등은 보내지 않음.
+# (docker-compose.yml 의 build.context 가 backend/ 라서 backend 밖 경로는 자동 제외되지만,
+#  backend 안에 있는 무거운/민감한 파일도 추가 제외.)
+
+# Python / Node 캐시
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/node_modules
+
+# Python 가상환경
+**/.venv
+**/venv
+
+# 환경/시크릿
+.env
+**/.env
+**/.env.local
+
+# git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+
+# 업로드/결과/모델 — 마운트로 주입할 것
+api/backups/
+models/                                 # weight 는 mount 로 (이미지에 굽지 않음)
+
+# pp 의 산출물 (코드만 빌드)
+api/inference_kits/pid_extract/weights/
+api/inference_kits/pid_extract/outputs/
+api/inference_kits/pid_extract/runs/
+api/inference_kits/pid_extract/examples/
+api/inference_kits/pid_extract/.venv/
+api/inference_kits/pid_extract/uv.lock

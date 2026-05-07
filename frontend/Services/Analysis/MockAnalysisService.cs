@@ -1,0 +1,61 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using frontend.Models;
+
+namespace frontend.Services.Analysis;
+
+public class MockAnalysisService : IAnalysisService
+{
+    private const int UploadingProgress = 0;
+    private const int RequestingAnalysisProgress = 10;
+    private const int AnalyzingProgress = 55;
+    private const int LoadingResultProgress = 90;
+    private const int CompletedProgress = 100;
+    private const int IntermediateStepDelayMilliseconds = 700;
+    private const int FinalStepDelayMilliseconds = 300;
+
+    public async Task<AnalysisResult> AnalyzeAsync(
+        DrawingFile drawingFile,
+        Action<AnalysisProgressUpdate> progressCallback,
+        bool simulateFailure,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(drawingFile);
+        ArgumentNullException.ThrowIfNull(progressCallback);
+
+        AnalysisProgressUpdate[] steps =
+        [
+            new(AnalysisProgressStage.Uploading, UploadingProgress, "도면 파일을 업로드하는 중입니다...", true),
+            new(AnalysisProgressStage.RequestingAnalysis, RequestingAnalysisProgress, "분석을 요청하는 중입니다...", true),
+            new(AnalysisProgressStage.Analyzing, AnalyzingProgress, "AI가 도면을 분석하는 중입니다...", true),
+            new(AnalysisProgressStage.LoadingResult, LoadingResultProgress, "분석 결과를 불러오는 중입니다...", true),
+            new(AnalysisProgressStage.Completed, CompletedProgress, "분석이 완료되었습니다.", false)
+        ];
+
+        foreach (AnalysisProgressUpdate step in steps)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            progressCallback(step);
+
+            int delayMilliseconds = step.Stage == AnalysisProgressStage.Completed
+                ? FinalStepDelayMilliseconds
+                : IntermediateStepDelayMilliseconds;
+
+            await Task.Delay(delayMilliseconds, cancellationToken);
+
+            if (simulateFailure && step.Stage == AnalysisProgressStage.Analyzing)
+            {
+                throw new InvalidOperationException("모의 분석 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+            }
+        }
+
+        return CreateMockResult(drawingFile);
+    }
+
+    public static AnalysisResult CreateMockResult(DrawingFile drawingFile, string? requestedSceneName = null)
+    {
+        ArgumentNullException.ThrowIfNull(drawingFile);
+        return MockAnalysisSceneLoader.Load(drawingFile, requestedSceneName);
+    }
+}

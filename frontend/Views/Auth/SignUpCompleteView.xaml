@@ -1,0 +1,182 @@
+<UserControl x:Class="frontend.Views.Auth.SignUpCompleteView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="900"
+             d:DesignWidth="1200"
+             Background="{StaticResource AuthPageBackgroundBrush}">
+
+    <!--
+        계정 생성 신청 완료 화면.
+        와이어프레임 구성: 체크 아이콘 → 타이틀 → 안내 메시지 → 승인 대기 배지 →
+        신청 정보 박스(점선 테두리) → 로그인 화면 이동 버튼 → 보조 링크 → 푸터 안내.
+        스타일/브러시 토큰은 SignUpView 와 동일한 Auth* 계열 자원을 재사용한다.
+    -->
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="32,20,32,12">
+            <Grid MinHeight="{Binding RelativeSource={RelativeSource AncestorType=ScrollViewer}, Path=ViewportHeight}">
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            MaxWidth="520">
+
+                    <!-- ===== 카드 ===== -->
+                    <Border Style="{StaticResource AuthCardStyle}"
+                            Padding="40,36,40,28">
+                        <StackPanel HorizontalAlignment="Center">
+
+                            <!-- 체크 아이콘 (원형 배경 + 체크) -->
+                            <Grid Width="72" Height="72" HorizontalAlignment="Center">
+                                <Ellipse Fill="{StaticResource AuthPageBackgroundBrush}"
+                                         Stroke="{StaticResource BrandPrimaryBrush}"
+                                         StrokeThickness="2" />
+                                <TextBlock Text="&#xE73E;"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="30"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource BrandPrimaryBrush}" />
+                            </Grid>
+
+                            <!-- 타이틀 -->
+                            <TextBlock Text="계정 생성 신청 완료"
+                                       Style="{StaticResource AuthSectionTitleTextStyle}"
+                                       FontSize="22"
+                                       Margin="0,18,0,0"
+                                       HorizontalAlignment="Center" />
+                            <Rectangle Width="48"
+                                       Height="2"
+                                       Margin="0,8,0,0"
+                                       HorizontalAlignment="Center"
+                                       Fill="{StaticResource BrandPrimaryBrush}" />
+
+                            <!-- 안내 메시지 -->
+                            <TextBlock Margin="0,18,0,0"
+                                       FontSize="13"
+                                       TextAlignment="Center"
+                                       Foreground="{StaticResource SoftTextBrush}">
+                                <Run Text="관리자 승인 후 계정이 활성화됩니다." />
+                                <LineBreak />
+                                <Run Text="승인이 완료되면 " />
+                                <Run Text="사내 이메일" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+                                <Run Text="로 안내가 발송됩니다." />
+                            </TextBlock>
+
+                            <!-- 승인 대기 배지 -->
+                            <Border Margin="0,20,0,0"
+                                    HorizontalAlignment="Center"
+                                    Background="{StaticResource AuthPageBackgroundBrush}"
+                                    BorderBrush="{StaticResource BrandPrimaryBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="16,6">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="8"
+                                             Height="8"
+                                             VerticalAlignment="Center"
+                                             Fill="{StaticResource BrandPrimaryBrush}" />
+                                    <TextBlock Margin="8,0,0,0"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{StaticResource BrandPrimaryBrush}"
+                                               Text="관리자 승인 대기 중" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 신청 정보 박스 (점선 테두리) -->
+                            <Border Margin="0,22,0,0"
+                                    Width="380"
+                                    HorizontalAlignment="Center"
+                                    BorderBrush="{StaticResource AuthDividerBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="20,16">
+                                <Border.Resources>
+                                    <Style TargetType="TextBlock" x:Key="InfoLabelStyle">
+                                        <Setter Property="FontSize" Value="12" />
+                                        <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
+                                        <Setter Property="VerticalAlignment" Value="Top" />
+                                    </Style>
+                                    <Style TargetType="TextBlock" x:Key="InfoValueStyle">
+                                        <Setter Property="FontSize" Value="13" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                                        <Setter Property="VerticalAlignment" Value="Top" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </Border.Resources>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="8" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0"
+                                               Text="성함"
+                                               Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2"
+                                               Text="{Binding Name}"
+                                               Style="{StaticResource InfoValueStyle}" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0"
+                                               Text="사내 이메일"
+                                               Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2"
+                                               Text="{Binding Email}"
+                                               Style="{StaticResource InfoValueStyle}" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0"
+                                               Text="부서"
+                                               Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Row="4" Grid.Column="2"
+                                               Text="{Binding DepartmentName}"
+                                               Style="{StaticResource InfoValueStyle}" />
+
+                                    <TextBlock Grid.Row="6" Grid.Column="0"
+                                               Text="신청 일시"
+                                               Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Row="6" Grid.Column="2"
+                                               Text="{Binding SubmittedAtDisplay}"
+                                               Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                            </Border>
+
+                            <!-- 로그인 화면으로 -->
+                            <Button Margin="0,22,0,0"
+                                    Width="380"
+                                    HorizontalAlignment="Center"
+                                    Style="{StaticResource AuthPrimaryButtonStyle}"
+                                    Command="{Binding GoToLoginCommand}">
+                                <TextBlock Text="로그인 화면으로"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Button>
+
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 푸터 안내 (카드 외부, 하단) -->
+                    <TextBlock Margin="0,18,0,0"
+                               FontSize="11"
+                               TextAlignment="Center"
+                               Foreground="{StaticResource SoftTextBrush}"
+                               Text="평균 승인 소요 시간 · 영업일 기준 1~2시간 내" />
+
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

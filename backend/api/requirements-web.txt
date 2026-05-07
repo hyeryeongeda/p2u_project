@@ -1,0 +1,29 @@
+# API/Flower 컨테이너용 의존성 (FastAPI + Celery client + DB).
+# 무거운 ML 라이브러리 (torch, paddlepaddle, ezdxf, ...) 는 worker 만 필요하므로
+# requirements-worker.txt 로 분리.
+
+# Web
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+email-validator>=2.0.0
+
+# Config & validation
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+
+# DB
+sqlalchemy>=2.0.25
+asyncpg>=0.29.0            # FastAPI 런타임 (async)
+psycopg[binary]>=3.1.18    # Alembic 마이그레이션 (sync)
+alembic>=1.13.0
+
+# Security
+argon2-cffi>=23.1.0
+
+# Redis (세션 + Celery result backend + 진행률)
+redis>=5.0.0
+
+# Celery (비동기 태스크 큐 — api 는 dispatch 만, worker 가 실행)
+celery>=5.3.0
+flower>=2.0.0              # Celery 모니터링 웹 UI

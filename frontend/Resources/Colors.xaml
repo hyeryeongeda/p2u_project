@@ -1,0 +1,86 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="WhiteColor">#FFFFFF</Color>
+
+    <Color x:Key="AppBackgroundColor">#F6F8FC</Color>
+    <Color x:Key="ShellBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="ShellPanelColor">#F5F7FB</Color>
+    <Color x:Key="ShellSubtitleColor">#7A879B</Color>
+    <Color x:Key="ShellLabelColor">#96A2B5</Color>
+    <Color x:Key="ShellStrongTextColor">#16233B</Color>
+    <Color x:Key="ShellBodyTextColor">#5B687C</Color>
+
+    <Color x:Key="PrimaryTextColor">#16233B</Color>
+    <Color x:Key="SecondaryTextColor">#40506A</Color>
+    <Color x:Key="BodyTextColor">#56657E</Color>
+    <Color x:Key="MutedTextColor">#8996AA</Color>
+    <Color x:Key="LabelTextColor">#97A4B6</Color>
+    <Color x:Key="SubtleTextColor">#6F7F96</Color>
+    <Color x:Key="SoftTextColor">#A2ADBD</Color>
+    <Color x:Key="CheckboxTextColor">#40506A</Color>
+
+    <Color x:Key="SuccessColor">#4E63EE</Color>
+    <Color x:Key="SuccessDarkColor">#374DDD</Color>
+    <Color x:Key="ErrorColor">#F07067</Color>
+
+    <Color x:Key="LightPanelColor">#F9FBFE</Color>
+    <Color x:Key="SurfaceColor">#FFFFFF</Color>
+    <Color x:Key="SoftSurfaceColor">#F5F7FB</Color>
+    <Color x:Key="AccentPanelColor">#EEF3FF</Color>
+    <Color x:Key="CardBorderColor">#E4EAF2</Color>
+
+    <Color x:Key="NavyActionColor">#2F3F58</Color>
+    <Color x:Key="MenuActionColor">#4E63EE</Color>
+    <Color x:Key="MenuActionHoverColor">#4055E2</Color>
+    <Color x:Key="MenuActionPressedColor">#3447CC</Color>
+    <Color x:Key="ShellSubtleActionColor">#EEF3FF</Color>
+    <Color x:Key="ShellSubtleActionHoverColor">#E4EBFF</Color>
+    <Color x:Key="ShellSubtleActionPressedColor">#D7E0FF</Color>
+    <Color x:Key="AccentActionColor">#EEF3FF</Color>
+    <Color x:Key="NeutralActionColor">#F5F7FB</Color>
+    <Color x:Key="SecondaryActionColor">#FFFFFF</Color>
+    <Color x:Key="SecondaryActionTextColor">#324155</Color>
+
+    <Color x:Key="SidebarBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="SidebarDividerColor">#E6EBF3</Color>
+    <Color x:Key="SidebarActiveColor">#EEF3FF</Color>
+    <Color x:Key="SidebarActiveTextColor">#4E63EE</Color>
+    <Color x:Key="SidebarInactiveTextColor">#40506A</Color>
+    <Color x:Key="SidebarDisabledTextColor">#AAB4C4</Color>
+    <Color x:Key="SidebarBadgeColor">#4E63EE</Color>
+
+    <Color x:Key="ContentSurfaceColor">#FFFFFF</Color>
+    <Color x:Key="ThumbnailSurfaceColor">#F8FAFD</Color>
+    <Color x:Key="DropZoneFillColor">#FBFCFF</Color>
+    <Color x:Key="DropZoneBorderColor">#BFD0FF</Color>
+    <Color x:Key="AccentFillColor">#4E63EE</Color>
+    <Color x:Key="AccentFillDarkColor">#4055E2</Color>
+    <Color x:Key="AccentFillSoftColor">#EEF3FF</Color>
+    <Color x:Key="AccentFillSoftBorderColor">#D8E3FF</Color>
+    <Color x:Key="ProgressTrackColor">#E5E9F1</Color>
+    <Color x:Key="ProgressFillColor">#4E63EE</Color>
+    <Color x:Key="PillBorderColor">#CAD3E2</Color>
+    <Color x:Key="HintColor">#F48A79</Color>
+    <Color x:Key="StatusCompleteColor">#4E63EE</Color>
+    <Color x:Key="StatusCompleteTextColor">#FFFFFF</Color>
+
+    <!-- Brand palette used by BrandPrimaryBrush and related resources. -->
+    <Color x:Key="BrandPrimaryColor">#4E63EE</Color>
+    <Color x:Key="BrandPrimaryDarkColor">#374DDD</Color>
+    <Color x:Key="BrandAccentColor">#6F80FF</Color>
+    <Color x:Key="BrandBadgeBackgroundColor">#EEF3FF</Color>
+
+    <!-- Auth page-specific colors for login and sign-up views. -->
+    <Color x:Key="AuthPageBackgroundColor">#F6F8FC</Color>
+    <Color x:Key="AuthCardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="AuthFieldBackgroundColor">#F5F7FB</Color>
+    <Color x:Key="AuthFieldBackgroundHoverColor">#EEF2F8</Color>
+    <Color x:Key="AuthFieldBorderColor">#D8DEE9</Color>
+    <Color x:Key="AuthPlaceholderColor">#A2ADBD</Color>
+    <Color x:Key="AuthFieldIconColor">#8996AA</Color>
+    <Color x:Key="AuthFieldTextColor">#16233B</Color>
+    <Color x:Key="AuthDividerColor">#E4EAF2</Color>
+    <Color x:Key="AuthSoftTextColor">#7A879B</Color>
+    <Color x:Key="AuthStatusDotColor">#4E63EE</Color>
+    <Color x:Key="AuthCheckboxBorderColor">#CAD3E2</Color>
+</ResourceDictionary>

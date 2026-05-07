@@ -1,0 +1,123 @@
+using System;
+using System.Windows;
+using frontend.Services.Api;
+using frontend.Services.Analysis;
+using frontend.Services.Dialog;
+using frontend.Services.Drawings;
+using frontend.Services.Navigation;
+using frontend.Services.Storage;
+using frontend.State;
+using frontend.ViewModels.Admin;
+using frontend.ViewModels.Auth;
+using frontend.ViewModels.Profile;
+using frontend.ViewModels.Shell;
+using frontend.ViewModels.Workflow;
+
+namespace frontend;
+
+public partial class App : Application
+{
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        AppSession appSession = new();
+        ViewModelFactory viewModelFactory = new();
+        IFileDialogService fileDialogService = new FileDialogService();
+        IUserPreferencesService userPreferencesService = new JsonFileUserPreferencesService();
+        INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
+
+        // ===== Auth / API 인프라 =====
+        // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
+        string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
+            ?? "http://localhost:8000";
+
+        // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
+        string? initialAccessToken = Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN");
+        AuthTokenProvider authTokenProvider = new(initialAccessToken);
+        ApiClient apiClient = new(apiBaseUrl, authTokenProvider);
+        AuthApiService authApiService = new(apiClient, authTokenProvider);
+        AdminUserApiService adminUserApiService = new(apiClient);
+        DepartmentApiService departmentApiService = new(apiClient);
+
+        // 사전 토큰이 주입돼 있으면 세션도 인증된 상태로 부팅(비인가 접근 가드가 Home 진입을 허용하도록).
+        // 식별자는 PID_API_USER_IDENTIFIER 로 보강 가능. 미지정 시 placeholder 사용.
+        if (!string.IsNullOrWhiteSpace(authTokenProvider.AccessToken))
+        {
+            appSession.CurrentUserIdentifier = Environment.GetEnvironmentVariable("PID_API_USER_IDENTIFIER")
+                ?? "env-token";
+        }
+
+        bool useRealApi = IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API"));
+        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient) : null;
+        IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi, analysisApiService);
+        IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
+        IDrawingListService drawingListService = useRealApi && analysisApiService is not null
+            ? new ApiDrawingListService(analysisApiService)
+            : new MockDrawingListService();
+        IDrawingAccessGrantService drawingAccessGrantService = useRealApi
+            ? new ApiDrawingAccessGrantService(apiClient)
+            : new MockDrawingAccessGrantService();
+        IDrawingResultService? drawingResultService = analysisApiService;
+
+        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
+        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
+        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService, authTokenProvider));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, drawingResultService));
+        viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
+        viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
+        viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
+        viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
+        viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
+        viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
+        viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
+
+        // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
+        navigationService.AllowUnauthenticated<LoginViewModel>();
+        navigationService.AllowUnauthenticated<SignUpViewModel>();
+        navigationService.AllowUnauthenticated<SignUpCompleteViewModel>();
+
+        MainViewModel mainViewModel = new(navigationService, appSession);
+
+        MainWindow mainWindow = new()
+        {
+            DataContext = mainViewModel
+        };
+
+        MainWindow = mainWindow;
+        mainWindow.Show();
+    }
+
+    private static IAnalysisService CreateAnalysisService(
+        ApiClient apiClient,
+        bool useRealApi,
+        AnalysisApiService? analysisApiService)
+    {
+        // 기본 실행은 목업(MockAnalysisService). 실제 분석 서버 연동은 PID_USE_REAL_API=true 일 때만 활성화.
+        if (!useRealApi)
+        {
+            return new MockAnalysisService();
+        }
+
+        return analysisApiService ?? new AnalysisApiService(apiClient);
+    }
+
+    private static IResultStorageService CreateResultStorageService(bool useRealApi)
+    {
+        if (!useRealApi)
+        {
+            return new MockResultStorageService();
+        }
+
+        // The backend persists analysis results during the analysis pipeline,
+        // but it does not expose a separate user-triggered save endpoint yet.
+        return new AutoSavedResultStorageService();
+    }
+
+    private static bool IsEnabled(string? value)
+    {
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase);
+    }
+}

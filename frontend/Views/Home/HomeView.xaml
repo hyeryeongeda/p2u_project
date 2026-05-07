@@ -1,0 +1,902 @@
+<UserControl x:Class="frontend.Views.Home.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:shell="clr-namespace:frontend.Views.Shell"
+             mc:Ignorable="d"
+             d:DesignHeight="900"
+             d:DesignWidth="1280"
+             Background="{StaticResource ContentSurfaceBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <!--
+            대시보드 전용 로컬 스타일.
+            상단 헤더(브랜드/사용자 메뉴) 관련 스타일은 공유 컴포넌트(AppHeaderView) 로 이전됨.
+        -->
+
+        <!-- 정렬 탭 버튼(선택 표시 포함) -->
+        <Style x:Key="SortTabButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 선택된 정렬 탭(파란 배경) -->
+        <Style x:Key="SortTabButtonSelectedStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- 도면 행 "상세" 버튼 -->
+        <Style x:Key="DetailButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            카드 내부 인라인 진행률 바.
+            트랙(연한 회색)과 채워진 영역(네이비). Foreground=ProgressBar.Value 영역의 색.
+            높이는 6px 로 카드에 어울리게 미니멀하게 유지.
+        -->
+        <Style x:Key="CardInlineProgressBarStyle" TargetType="{x:Type ProgressBar}">
+            <Setter Property="Background" Value="{StaticResource ProgressTrackBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="MinHeight" Value="6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ProgressBar}">
+                        <Border x:Name="TrackBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="3">
+                            <Grid x:Name="PART_Track"
+                                  ClipToBounds="True">
+                                <Border x:Name="PART_Indicator"
+                                        Background="{TemplateBinding Foreground}"
+                                        CornerRadius="3"
+                                        HorizontalAlignment="Left" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- "생성 중" 상태 배지 (클릭 가능 버튼) -->
+        <Style x:Key="ProcessingBadgeButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="999"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 새 도면 UI 생성 버튼(딥 네이비) -->
+        <Style x:Key="PrimaryDarkActionButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="18,10" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 토스트 - 보조 버튼(나중에) -->
+        <Style x:Key="ToastSecondaryButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 토스트 - 주요 버튼(UI 열기) -->
+        <Style x:Key="ToastPrimaryButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            검색 텍스트박스.
+            인증 화면의 AuthTextBoxStyle 과 동일하게 PART_ContentHost 의 Padding(=TextBox.Padding) 으로
+            텍스트 인셋을 적용해야 caret 의 시작점이 의도한 좌표에 정확히 그려진다.
+            (Margin 으로 인셋을 주면 한글 환경에서 caret 위치가 ScrollViewer 의 Margin 외부로 밀려보이는
+            현상이 발생함.)
+
+            placeholder 는 ControlTemplate 안에 같이 포함시키고, ScrollViewer 와 동일한 Padding 인셋을
+            공유하도록 Border 의 Padding 으로 통일 → caret/placeholder 둘 다 같은 좌표 기준을 쓴다.
+        -->
+        <Style x:Key="SearchTextBoxStyle" TargetType="{x:Type TextBox}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="36,10,80,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="IBeam" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TextBox}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <Grid>
+                                <!-- 실제 텍스트 영역: Padding 으로 caret 좌측 인셋 적용 -->
+                                <ScrollViewer x:Name="PART_ContentHost"
+                                              Padding="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center"
+                                              Background="Transparent"
+                                              Focusable="False"
+                                              HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="Hidden" />
+
+                                <!-- placeholder: 같은 Padding 을 inset 으로 공유 → caret 시작점과 일치 -->
+                                <TextBlock x:Name="PlaceholderText"
+                                           Margin="{TemplateBinding Padding}"
+                                           VerticalAlignment="Center"
+                                           IsHitTestVisible="False"
+                                           Visibility="Collapsed"
+                                           FontSize="{TemplateBinding FontSize}"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Text="도면 이름으로 검색..." />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="PlaceholderText" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 검색 버튼 -->
+        <Style x:Key="SearchButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="Padding" Value="20,10" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <!-- 상단 헤더 바: 좌측 타이틀, 우측 사용자 메뉴 -->
+            <RowDefinition Height="Auto" />
+            <!-- 본문 -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
+        <shell:AppHeaderView Grid.Row="0"
+                             DataContext="{Binding UserMenu}" />
+
+        <!-- =================== 본문 =================== -->
+        <Grid Grid.Row="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="32,24,32,32">
+                <StackPanel MaxWidth="1080"
+                            HorizontalAlignment="Stretch">
+
+                    <!-- 도면 목록 타이틀 + 새 도면 UI 생성 버튼 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   FontSize="24"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   Text="도면 목록"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Style="{StaticResource PrimaryDarkActionButtonStyle}"
+                                Command="{Binding NewDrawingCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="+"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"
+                                           Margin="0,-2,8,0" />
+                                <TextBlock Text="새 도면 UI 생성"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- 검색 바 -->
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <!--
+                                placeholder 는 SearchTextBoxStyle 의 ControlTemplate 안에 포함되어 있어
+                                텍스트 영역과 동일한 좌표 기준을 공유한다(클릭 후 커서 위치와 정확히 일치).
+                            -->
+                            <TextBox x:Name="SearchTextBox"
+                                     Style="{StaticResource SearchTextBoxStyle}"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <!-- 좌측 돋보기 아이콘(텍스트박스의 좌측 패딩 영역에 오버레이) -->
+                            <TextBlock Margin="14,0,0,0"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       IsHitTestVisible="False"
+                                       Text="&#xE721;" />
+
+                            <!-- Ctrl K 키 힌트(텍스트박스의 우측 패딩 영역에 오버레이) -->
+                            <Border HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,12,0"
+                                    Background="{StaticResource SoftSurfaceBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    IsHitTestVisible="False"
+                                    Padding="6,2">
+                                <TextBlock FontSize="11"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="Ctrl K" />
+                            </Border>
+                        </Grid>
+
+                        <Button Grid.Column="1"
+                                Style="{StaticResource SearchButtonStyle}"
+                                Command="{Binding SearchCommand}"
+                                Content="검색" />
+                    </Grid>
+
+                    <StackPanel Margin="0,14,0,0"
+                                Orientation="Horizontal"
+                                Visibility="{Binding HasDrawingScopeSelector, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Content="내 도면"
+                                Command="{Binding SelectMineScopeCommand}">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMineScope}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="부서/공유 도면"
+                                Command="{Binding SelectDepartmentScopeCommand}"
+                                IsEnabled="{Binding CanViewAccessibleDrawings}"
+                                ToolTip="백엔드 visible 범위: 내 소유, 부서장 가시 범위, 공유 권한이 부여된 도면입니다.">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDepartmentScope}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- 카운트 + 정렬 탭 -->
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   FontSize="13"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="{Binding ItemCountLabel}"
+                                   Margin="0,0,12,0" />
+
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button Content="최신순"
+                                    Command="{Binding SortLatestCommand}">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLatestSort}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <Button Content="수정순"
+                                    Command="{Binding SortModifiedCommand}">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsModifiedSort}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <Button Content="오래된순"
+                                    Command="{Binding SortOldestCommand}">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOldestSort}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 도면 리스트 -->
+                    <Border Margin="0,12,0,0"
+                            Padding="12,9"
+                            Background="{StaticResource SoftSurfaceBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Visibility="{Binding HasHomeStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock FontSize="12"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="{Binding HomeStatusMessage}" />
+                    </Border>
+
+                    <Border Margin="0,12,0,0"
+                            Padding="12,9"
+                            Background="{StaticResource WhiteBrush}"
+                            BorderBrush="{StaticResource ErrorBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Visibility="{Binding HasHomeErrorMessage, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock FontSize="12"
+                                   Foreground="{StaticResource ErrorBrush}"
+                                   Text="{Binding HomeErrorMessage}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <Border Margin="0,12,0,0"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="1"
+                            Background="{StaticResource WhiteBrush}"
+                            CornerRadius="8">
+                        <ItemsControl ItemsSource="{Binding DrawingsView}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!--
+                                        도면 행: 처리 중(IsProcessing=True)일 때 행 배경을 옅은 파란색으로 강조한다.
+                                        DataTrigger 가 동작하려면 Style.Setter 로 기본값을 정의해 두어야 한다.
+                                    -->
+                                    <Border BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="20,18">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- 썸네일 자리(현재는 빈 박스) -->
+                                            <Border Grid.Column="0"
+                                                    Width="92"
+                                                    Height="64"
+                                                    BorderBrush="{StaticResource SecondaryTextBrush}"
+                                                    BorderThickness="1.2"
+                                                    Background="{StaticResource WhiteBrush}" />
+
+                                            <!--
+                                                제목 + 상태별 메타 영역.
+                                                · 공통        : 제목(SectionTitleTextStyle)
+                                                · IsProcessing: 단계 텍스트 + 인라인 진행률 바 + %
+                                                · 그 외       : 등록일자 (idle/완료 모두 동일)
+                                                완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 노출된다.
+                                            -->
+                                            <StackPanel Grid.Column="1"
+                                                        Margin="20,0,16,0"
+                                                        VerticalAlignment="Center">
+                                                <!-- 도면 명 (전 상태 공통) -->
+                                                <TextBlock Style="{StaticResource SectionTitleTextStyle}"
+                                                           Text="{Binding Title}"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <TextBlock Margin="0,5,0,0"
+                                                           Style="{StaticResource InfoCaptionTextStyle}"
+                                                           Text="{Binding DisplayAuthorLabel}"
+                                                           TextTrimming="CharacterEllipsis" />
+
+                                                <!-- 진행 중: 단계 텍스트 + 진행률 바 -->
+                                                <Grid Margin="0,8,0,0"
+                                                      Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="6" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+
+                                                    <!-- 현재 단계 + 우측 % -->
+                                                    <Grid Grid.Row="0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource NavyActionBrush}"
+                                                                   Text="{Binding CurrentStepText}"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource NavyActionBrush}"
+                                                                   Text="{Binding ProgressDisplayText}"
+                                                                   Margin="12,0,0,0" />
+                                                    </Grid>
+
+                                                    <!-- 인라인 진행률 바 -->
+                                                    <ProgressBar Grid.Row="2"
+                                                                 Style="{StaticResource CardInlineProgressBarStyle}"
+                                                                 Minimum="0"
+                                                                 Maximum="100"
+                                                                 Value="{Binding Progress, Mode=OneWay}" />
+                                                </Grid>
+
+                                                <!-- 등록 일자 (진행 중일 때는 숨김; 그 외 idle/완료 모두 동일하게 노출) -->
+                                                <TextBlock Margin="0,6,0,0"
+                                                           Text="{Binding DisplayCreatedDate}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource InfoCaptionTextStyle}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <!--
+                                                액션 영역:
+                                                · IsProcessing=True → "● 생성 중" 배지(클릭 시 진행 상세 화면)
+                                                · 그 외             → 상세 버튼
+                                                완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 처리.
+                                            -->
+                                            <StackPanel Grid.Column="2"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <!-- 생성 중 배지(클릭 시 진행 상세 화면) -->
+                                                <Button Style="{StaticResource ProcessingBadgeButtonStyle}"
+                                                        Command="{Binding DataContext.OpenProcessingDetailCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="8"
+                                                                 Height="8"
+                                                                 Margin="0,0,8,0"
+                                                                 VerticalAlignment="Center"
+                                                                 Fill="{StaticResource WhiteBrush}" />
+                                                        <TextBlock Text="생성 중"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Margin="8,0,0,0"
+                                                                   Text="›"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+
+                                                <!-- 상세 버튼: IsProcessing=True 일 때 숨김. -->
+                                                <Button Command="{Binding DataContext.OpenDrawingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Style>
+                                                        <Style TargetType="{x:Type Button}" BasedOn="{StaticResource DetailButtonStyle}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="상세"
+                                                                   FontSize="{StaticResource Font.Body.M}" />
+                                                        <TextBlock Margin="6,0,0,0"
+                                                                   Text="›"
+                                                                   FontSize="{StaticResource Font.Body.M}"
+                                                                   Foreground="{StaticResource SecondaryTextBrush}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+
+                    <!-- 빈 상태 안내 -->
+                    <Border Margin="0,12,0,0"
+                            Padding="32"
+                            Background="{StaticResource WhiteBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDrawingListEmpty}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ItemCountLabel}" Value="0개 · 정렬">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock HorizontalAlignment="Center"
+                                   FontSize="13"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Text="조건에 맞는 도면이 없습니다." />
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <!--
+                =================== 완료 토스트(우측 하단 오버레이) ===================
+                ScrollViewer 와 같은 Grid 에 배치되어 본문 위에 떠 있는다.
+                IsToastVisible=True 일 때만 표시된다.
+            -->
+            <Border HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,24,24"
+                    MinWidth="360"
+                    MaxWidth="440"
+                    Background="{StaticResource WhiteBrush}"
+                    BorderBrush="{StaticResource NavyActionBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="10"
+                    Padding="18,16,18,14"
+                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18"
+                                      ShadowDepth="3"
+                                      Opacity="0.18"
+                                      Color="Black" />
+                </Border.Effect>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="14" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 상단: 체크 아이콘 + 텍스트 + 닫기 -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 체크 아이콘 (네이비 원 안 흰 체크) -->
+                        <Grid Grid.Column="0"
+                              Width="32"
+                              Height="32"
+                              Margin="0,0,12,0"
+                              VerticalAlignment="Top">
+                            <Ellipse Fill="{StaticResource NavyActionBrush}" />
+                            <TextBlock FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource WhiteBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Text="&#xE73E;" />
+                        </Grid>
+
+                        <StackPanel Grid.Column="1"
+                                    VerticalAlignment="Center">
+                            <TextBlock FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                       Text="{Binding ToastTitle}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Margin="0,4,0,0"
+                                       FontSize="12"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="{Binding ToastSubtitle}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- 닫기 버튼(X) -->
+                        <Button Grid.Column="2"
+                                Width="24"
+                                Height="24"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Top"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                Command="{Binding DismissToastCommand}"
+                                Foreground="{StaticResource SecondaryTextBrush}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="{x:Type Button}">
+                                    <Border x:Name="Bd"
+                                            Background="Transparent"
+                                            CornerRadius="4">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{TemplateBinding Foreground}"
+                                                   Text="&#xE711;" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd"
+                                                    Property="Background"
+                                                    Value="{StaticResource SoftSurfaceBrush}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- 하단: 액션 버튼 -->
+                    <StackPanel Grid.Row="2"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right">
+                        <Button Style="{StaticResource ToastSecondaryButtonStyle}"
+                                Command="{Binding DismissToastCommand}"
+                                Content="나중에" />
+                        <Button Style="{StaticResource ToastPrimaryButtonStyle}"
+                                Command="{Binding OpenUiFromToastCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="UI 열기"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Margin="6,0,0,0"
+                                           Text="→"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

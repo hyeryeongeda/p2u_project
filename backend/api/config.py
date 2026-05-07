@@ -1,0 +1,104 @@
+"""Application settings."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # App
+    APP_NAME: str = "P&ID Detection API"
+    APP_VERSION: str = "1.0.0"
+    DEBUG: bool = False
+
+    # Database (PostgreSQL 가정)
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pid_app"
+
+    # Redis / Session
+    REDIS_URL: str = "redis://redis:6379/0"
+    REDIS_PASSWORD: str = ""  # utils/security.py가 선택적으로 client kwargs에 주입
+    # Idle (sliding) TTL — 마지막 요청 시각에서 다시 카운트되며 활성 사용자는 무한 연장.
+    SESSION_TTL_SECONDS: int = 60 * 60 * 24  # 24h
+    # Absolute (hard cap) TTL — 최초 로그인 시각으로부터의 절대 만료. sliding 과
+    # 무관하게 이 시점이 지나면 세션 폐기. 폐쇄망 사내툴 표준 라인(12h).
+    SESSION_ABSOLUTE_TTL_SECONDS: int = 60 * 60 * 12  # 12h
+
+    # Celery / Messaging
+    RABBITMQ_URL: str = "amqp://guest:guest@rabbitmq:5672//"
+
+    # CORS
+    CORS_ORIGINS: list[str] = ["*"]
+
+    # File uploads
+    UPLOAD_DIR: Path = Path("./backups/drawings")
+    RESULT_DIR: Path = Path("./backups/results")
+    MAX_UPLOAD_SIZE_MB: int = 50
+    # DXF/DWG 도 허용. DWG 는 worker 가 LibreDWG 로 DXF 변환 후 처리.
+    ALLOWED_DRAWING_EXTS: set[str] = {
+        ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".dxf", ".dwg",
+    }
+
+    # ML — pp(=pid_extract) 가 사용할 weight. worker 컨테이너에 mount 됨.
+    PP_WEIGHTS: Path = Path("/opt/models/v21_best.pt")
+    ML_DEVICE: str = "cuda:0"                  # 런타임 자동 검출 PR 에서 override 예정
+    ML_CONFIDENCE_THRESHOLD: float = 0.25
+    ML_IOU_THRESHOLD: float = 0.45
+
+    # exec_v1 (v7 engine) 위치. v7 엔진이 subprocess 로 호출.
+    # docker-compose 에서 worker 컨테이너에 mount + env 로 override 가능.
+    EXEC_V1_DIR: Path = Path("/opt/exec_v1")
+
+    # DWG → DXF 변환 (LibreDWG / dwg2dxf)
+    # 컨테이너에 `apt install libredwg-tools` 로 설치. 미설치 시 .dwg 업로드는
+    # 가능하지만 분석 시 503 (DwgConverterUnavailable) 으로 실패.
+    # ODA 대비 변환 결과 동등함을 SSAFY P&ID 4 도면 비교로 확인 (entity loss 0%).
+    LIBREDWG_BIN: str = "dwg2dxf"
+    LIBREDWG_TIMEOUT_SECONDS: int = 60
+    LIBREDWG_OVERWRITE: bool = True
+    # 출력 DXF 버전. None 이면 input 버전 그대로 (가장 안전).
+    # 명시 시 "r12/r14/r2000/r2004/r2007/r2010/r2013" 중 하나. r2018 미지원.
+    LIBREDWG_OUTPUT_VERSION: str | None = None
+
+    # Dummy inference (진행률 시뮬레이션 — 진짜 ML 붙으면 False)
+    USE_DUMMY_INFERENCE: bool = True
+    DUMMY_INFERENCE_SLEEP: float = 0.2  # step 당 sleep, 70 step → 약 14s
+
+    # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
+    # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
+    TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24
+
+    # Seed admin (최초 admin 계정 - DB 비어있으면 부팅 시 생성)
+    SEED_ADMIN_LOGIN_ID: str = "admin@ssafy.com"
+    SEED_ADMIN_PASSWORD: str = "admin"
+    SEED_ADMIN_NAME: str = "관리자"
+    SEED_ADMIN_DEPARTMENT_NAME: str = "관리부"
+    SEED_ADMIN_DEPARTMENT_CODE: str = "ADMIN"
+
+    # Seed engineer (DB 비어있으면 부팅 시 생성, 데모/QA 용)
+    SEED_USER_LOGIN_ID: str = "ssafy@ssafy.com"
+    SEED_USER_PASSWORD: str = "!ssafy123"
+    SEED_USER_NAME: str = "싸피"
+    SEED_USER_DEPARTMENT_NAME: str = "공정기술팀"
+    SEED_USER_DEPARTMENT_CODE: str = "ENG"
+
+    # Seed managers (팀장). 도면 공유 승인(grant) 플로우 데모용.
+    # 각 사용자는 role=MANAGER + 해당 부서의 DepartmentManager 행이 함께 생성된다.
+    SEED_MANAGER_PROC_LOGIN_ID: str = "manager-proc@ssafy.com"
+    SEED_MANAGER_PROC_PASSWORD: str = "!manager123"
+    SEED_MANAGER_PROC_NAME: str = "공정설계팀장"
+    SEED_MANAGER_PROC_DEPARTMENT_NAME: str = "공정설계팀"
+
+    SEED_MANAGER_ENG_LOGIN_ID: str = "manager-eng@ssafy.com"
+    SEED_MANAGER_ENG_PASSWORD: str = "!manager123"
+    SEED_MANAGER_ENG_NAME: str = "공정기술팀장"
+    SEED_MANAGER_ENG_DEPARTMENT_NAME: str = "공정기술팀"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

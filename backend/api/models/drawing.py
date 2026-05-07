@@ -1,0 +1,81 @@
+"""Drawing ORM model.
+
+명세: drawings 테이블 하나가 업로드된 파일 + 분석 작업 + 분석 결과를 모두 담는다.
+따라서 DrawingResult 테이블은 없음.
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from enum import Enum as PyEnum
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, String, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from models.base import Base
+
+
+class DrawingStatus(str, PyEnum):
+    UPLOADED = "UPLOADED"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class Drawing(Base):
+    __tablename__ = "drawings"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),  # 탈퇴해도 도면 유지
+        nullable=False,
+        index=True,
+    )
+
+    # 도면 번호 (미입력 시 서비스 레이어에서 자동 생성). NULL 허용 X, unique
+    drawing_no: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    # 저장된 파일 경로
+    source_file: Mapped[str] = mapped_column(String(500), nullable=False)
+    input_format: Mapped[str] = mapped_column(String(10), nullable=False)  # PDF/PNG/JPG/TIFF/DWG
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    pipeline_route: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+    # 추론 엔진 식별자 (ml.engines.REGISTRY 의 키). NULL 이면 dispatcher 가 default ("v21") 사용.
+    engine: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    status: Mapped[DrawingStatus] = mapped_column(
+        Enum(DrawingStatus, name="drawing_status"),
+        default=DrawingStatus.UPLOADED,
+        nullable=False,
+        index=True,
+    )
+
+    # 분석 결과 (status == COMPLETED 일 때만 채워짐)
+    # 표준 구조: {"schema_version": str, "scene": {width,height},
+    #            "nodes": [...], "edges": [...], "_meta": {...}}
+    # 자세한 필드 정의는 schemas/drawing.py 의 AnalysisResult 참고.
+    result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    owner: Mapped["User"] = relationship(  # noqa: F821
+        back_populates="drawings", foreign_keys=[user_id]
+    )
+
+    __table_args__ = (
+        Index("ux_drawings_drawing_no", "drawing_no", unique=True),
+    )

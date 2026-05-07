@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_레이어_1" data-name=" 레이어 1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 32 15">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #293447;
+      }
+
+      .cls-1, .cls-2 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: #e869b2;
+      }
+    </style>
+  </defs>
+  <polygon class="cls-2" points="0 7.5 8.4 0 8.4 5 32 5 32 10 8.4 10 8.4 15 0 7.5"/>
+  <path class="cls-1" d="M8.1.7v4.5h23.6v4.5H8.1v4.7L.5,7.5,8.1.7M8.4,0L0,7.5l8.4,7.5v-5h23.6v-5.1H8.4V0h0Z"/>
+</svg>

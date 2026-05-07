@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>분류 QC</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", sans-serif; background: #1a1a1a; color: #ddd; }
+header { background: #222; padding: 10px 16px; display: flex; gap: 16px; align-items: center; border-bottom: 1px solid #444; }
+header select, header button { background: #333; color: #ddd; border: 1px solid #555; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+header button:hover { background: #444; }
+header .progress { font-size: 14px; color: #aaa; }
+header .stats { margin-left: auto; font-size: 13px; color: #aaa; }
+main { display: grid; grid-template-columns: 1fr 320px; gap: 16px; padding: 16px; height: calc(100vh - 50px); }
+.canvas-wrap { background: #fff; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+canvas { max-width: 100%; max-height: 100%; }
+.sidebar { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.pred-card { background: #2a2a2a; border-radius: 6px; padding: 12px; }
+.pred-card h3 { margin: 0 0 8px; font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
+.pred-class { font-size: 22px; font-weight: 600; }
+.pred-conf { font-size: 13px; color: #aaa; margin-top: 4px; }
+.top5 { margin-top: 8px; }
+.top5 .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+.top5 .row.top { color: #6cf; font-weight: 500; }
+.bar { height: 4px; background: #444; border-radius: 2px; overflow: hidden; margin-top: 2px; }
+.bar > div { height: 100%; background: #6cf; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.btn { padding: 10px 8px; border: 1px solid #555; background: #333; color: #ddd; border-radius: 4px; cursor: pointer; text-align: center; font-size: 13px; }
+.btn:hover { background: #444; }
+.btn.ok { background: #2a5e2a; border-color: #4a8e4a; }
+.btn.ok:hover { background: #3a7e3a; }
+.btn.skip { background: #555; }
+.btn.cls { font-size: 12px; }
+.help { font-size: 11px; color: #777; line-height: 1.5; padding: 8px; background: #222; border-radius: 4px; }
+.help kbd { background: #444; padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 11px; }
+.status { padding: 8px; border-radius: 4px; font-size: 12px; text-align: center; }
+.status.correct { background: #2a5e2a; }
+.status.wrong { background: #6e2a2a; }
+.status.unset { background: #444; color: #aaa; }
+</style>
+</head>
+<body>
+<header>
+  <select id="dxf-sel">
+    <option value="dxf1">dxf1</option>
+    <option value="dxf2" selected>dxf2</option>
+    <option value="dxf3">dxf3</option>
+  </select>
+  <button id="prev">◀ Prev</button>
+  <span class="progress" id="progress">- / -</span>
+  <button id="next">Next ▶</button>
+  <button id="export">💾 Save QC JSON</button>
+  <span class="stats" id="stats"></span>
+</header>
+<main>
+  <div class="canvas-wrap"><canvas id="canvas"></canvas></div>
+  <div class="sidebar">
+    <div class="status" id="status">미평가</div>
+    <div class="pred-card">
+      <h3>예측</h3>
+      <div class="pred-class" id="pred-class">-</div>
+      <div class="pred-conf" id="pred-conf">-</div>
+      <div class="top5" id="top5"></div>
+    </div>
+    <div class="pred-card">
+      <h3>판정</h3>
+      <div class="btns">
+        <button class="btn ok" data-act="correct">✓ 맞음 (Enter)</button>
+        <button class="btn skip" data-act="skip">⏭ 스킵 (S)</button>
+      </div>
+    </div>
+    <div class="pred-card">
+      <h3>틀림 — 정답 클래스 선택</h3>
+      <div class="btns" id="cls-btns"></div>
+    </div>
+    <div class="help">
+      <b>키보드</b><br>
+      <kbd>←</kbd> <kbd>→</kbd> 이동 · <kbd>Enter</kbd> 맞음 · <kbd>S</kbd> 스킵<br>
+      <kbd>1</kbd>~<kbd>7</kbd> 정답 클래스 (VALVE/INSTRUMENT/FITTING/EQUIPMENT/ALARM/TANK/OTHER)<br>
+      <kbd>Backspace</kbd> 평가 취소
+    </div>
+  </div>
+</main>
+<script>
+const CLASSES = ["VALVE", "INSTRUMENT", "FITTING", "EQUIPMENT", "ALARM", "TANK", "OTHER"];
+const STATE_KEY = "qc_classify_v1";
+
+let data = null;       // classified.json
+let img = null;        // full PNG
+let idx = 0;
+let qc = {};           // {box_id: "correct" | "skip" | <class_name>}
+
+const $ = (id) => document.getElementById(id);
+const dxfSel = $("dxf-sel");
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+
+async function loadDxf(prefix) {
+  data = await fetch(`${prefix}_classified.json`).then(r => r.json());
+  img = new Image();
+  img.src = `${prefix}_full.png`;
+  await new Promise((res) => { img.onload = res; });
+  // 서버 디스크 파일에서 복원 (있으면 우선), 없으면 localStorage
+  let serverQc = {};
+  try {
+    serverQc = await fetch(`/api/qc/${prefix}`).then(r => r.ok ? r.json() : {});
+  } catch (e) { /* 서버 없으면 무시 */ }
+  const all = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+  const localQc = all[prefix] || {};
+  // 서버 상태 우선, 부족한 건 local 로 보충
+  qc = { ...localQc, ...serverQc };
+  idx = 0;
+  render();
+}
+
+function saveState() {
+  const all = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+  all[dxfSel.value] = qc;
+  localStorage.setItem(STATE_KEY, JSON.stringify(all));
+}
+
+async function pushToServer(boxId, decision) {
+  try {
+    const res = await fetch("/api/judge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dxf: dxfSel.value, box_id: String(boxId), decision }),
+    });
+    const j = await res.json();
+    if (j.ok) flashSaved(`디스크 저장: ${j.saved_to} (${j.n_judged}건)`);
+  } catch (e) {
+    // 서버 없으면 localStorage 만 동작
+  }
+}
+
+function flashSaved(msg) {
+  let bar = document.getElementById("save-bar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "save-bar";
+    bar.style.cssText = "position:fixed;bottom:20px;right:20px;background:#2a5e2a;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;font-family:monospace;opacity:0;transition:opacity .25s;z-index:1000;";
+    document.body.appendChild(bar);
+  }
+  bar.textContent = "✓ " + msg;
+  bar.style.opacity = "1";
+  clearTimeout(bar._t);
+  bar._t = setTimeout(() => bar.style.opacity = "0", 1500);
+}
+
+function render() {
+  const rec = data.records[idx];
+  const [x1, y1, x2, y2] = rec.bbox_px;
+  const pad = Math.max((x2 - x1), (y2 - y1)) * 0.4 + 30;
+  const cx1 = Math.max(0, x1 - pad), cy1 = Math.max(0, y1 - pad);
+  const cx2 = Math.min(img.width, x2 + pad), cy2 = Math.min(img.height, y2 + pad);
+  const cw = cx2 - cx1, ch = cy2 - cy1;
+
+  // fit canvas to wrapper (max ~900×700, keep aspect)
+  const maxW = 900, maxH = 700;
+  const scale = Math.min(maxW / cw, maxH / ch, 1);
+  canvas.width = cw * scale;
+  canvas.height = ch * scale;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, cx1, cy1, cw, ch, 0, 0, canvas.width, canvas.height);
+
+  // draw bbox in red
+  ctx.strokeStyle = "rgb(220,30,30)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect((x1 - cx1) * scale, (y1 - cy1) * scale, (x2 - x1) * scale, (y2 - y1) * scale);
+
+  $("pred-class").textContent = rec.class_name;
+  $("pred-conf").textContent = `confidence ${(rec.confidence * 100).toFixed(1)}%`;
+
+  const top5 = $("top5");
+  top5.innerHTML = "";
+  rec.top5.forEach((t, i) => {
+    const row = document.createElement("div");
+    row.className = "row" + (i === 0 ? " top" : "");
+    row.innerHTML = `<span>${t.class_name}</span><span>${(t.confidence * 100).toFixed(1)}%</span>
+      <div class="bar" style="grid-column:1/-1;"><div style="width:${t.confidence * 100}%"></div></div>`;
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "1fr auto";
+    row.style.rowGap = "2px";
+    top5.appendChild(row);
+  });
+
+  $("progress").textContent = `${idx + 1} / ${data.records.length}`;
+
+  // status
+  const status = $("status");
+  const v = qc[rec.box_id];
+  if (v === undefined) { status.className = "status unset"; status.textContent = "미평가"; }
+  else if (v === "correct") { status.className = "status correct"; status.textContent = `✓ 맞음 (예측 ${rec.class_name})`; }
+  else if (v === "skip") { status.className = "status unset"; status.textContent = "스킵"; }
+  else { status.className = "status wrong"; status.textContent = `✗ 틀림 → 정답: ${v} (예측 ${rec.class_name})`; }
+
+  updateStats();
+}
+
+function updateStats() {
+  let nC = 0, nW = 0, nS = 0;
+  for (const v of Object.values(qc)) {
+    if (v === "correct") nC++;
+    else if (v === "skip") nS++;
+    else nW++;
+  }
+  const total = data.records.length;
+  $("stats").textContent = `평가: ${Object.keys(qc).length}/${total}  ✓${nC}  ✗${nW}  skip${nS}`;
+}
+
+function setQc(val) {
+  const rec = data.records[idx];
+  qc[rec.box_id] = val;
+  saveState();
+  pushToServer(rec.box_id, val);
+  render();
+}
+
+function clearQc() {
+  const rec = data.records[idx];
+  delete qc[rec.box_id];
+  saveState();
+  pushToServer(rec.box_id, null);
+  render();
+}
+
+function move(d) {
+  idx = (idx + d + data.records.length) % data.records.length;
+  render();
+}
+
+// build class buttons
+const clsBtns = $("cls-btns");
+CLASSES.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.className = "btn cls";
+  b.textContent = `${i + 1}. ${c}`;
+  b.onclick = () => setQc(c);
+  clsBtns.appendChild(b);
+});
+
+document.querySelectorAll("[data-act]").forEach(b => {
+  b.onclick = () => setQc(b.dataset.act);
+});
+
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+dxfSel.onchange = () => loadDxf(dxfSel.value);
+
+$("export").onclick = () => {
+  const all = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
+  const blob = new Blob([JSON.stringify({
+    dxf: dxfSel.value,
+    n_records: data.records.length,
+    qc: qc,
+    exported_at: new Date().toISOString(),
+  }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `qc_classify_${dxfSel.value}.json`;
+  a.click();
+};
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowLeft") move(-1);
+  else if (e.key === "ArrowRight") move(1);
+  else if (e.key === "Enter") setQc("correct");
+  else if (e.key === "s" || e.key === "S") setQc("skip");
+  else if (e.key === "Backspace") clearQc();
+  else if (e.key >= "1" && e.key <= "7") {
+    const c = CLASSES[parseInt(e.key) - 1];
+    if (c) setQc(c);
+  }
+});
+
+loadDxf(dxfSel.value);
+</script>
+</body>
+</html>

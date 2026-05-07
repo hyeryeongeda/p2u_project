@@ -1,0 +1,94 @@
+<UserControl x:Class="frontend.Views.SaveResult.SaveResultView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="450"
+             d:DesignWidth="800">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="24" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="24" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="24" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="자동 저장 상태 확인"
+                       Style="{StaticResource PageTitleTextStyle}" />
+            <TextBlock Text="{Binding AnalysisSummary}"
+                       Style="{StaticResource PageDescriptionTextStyle}" />
+        </StackPanel>
+
+        <Border Grid.Row="2"
+                Padding="22"
+                Style="{StaticResource LightPanelCardStyle}">
+            <StackPanel>
+                <CheckBox Content="다음 저장을 실패로 시뮬레이션"
+                          IsChecked="{Binding SimulateNextSaveFailure}"
+                          Foreground="{StaticResource CheckboxTextBrush}" />
+                <TextBlock Margin="0,16,0,0"
+                           Text="{Binding StatusMessage}"
+                           FontSize="15"
+                           Foreground="{StaticResource BodyTextBrush}"
+                           TextWrapping="Wrap" />
+                <TextBlock Margin="0,10,0,0"
+                           Text="{Binding ConfirmationMessage}"
+                           Style="{StaticResource SuccessTextStyle}" />
+                <TextBlock Margin="0,10,0,0"
+                           Text="{Binding ErrorMessage}"
+                           Style="{StaticResource ErrorTextStyle}" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="4"
+                Padding="22"
+                Style="{StaticResource SurfaceCardStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="24" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="자동 저장 상태"
+                               Style="{StaticResource SectionTitleTextStyle}" />
+                    <TextBlock Margin="0,14,0,0"
+                               Text="{Binding SaveMessage}"
+                               Style="{StaticResource BodyTextStyle}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="서버 저장 메타데이터"
+                               Style="{StaticResource SectionTitleTextStyle}" />
+                    <TextBlock Margin="0,14,0,0"
+                               Text="{Binding SavedAt, StringFormat=확인 시각: {0}}"
+                               Style="{StaticResource BodyTextStyle}" />
+                    <TextBlock Margin="0,10,0,0"
+                               Text="{Binding StorageReference, StringFormat=서버 참조값: {0}}"
+                               Style="{StaticResource BodyTextStyle}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <WrapPanel Grid.Row="6">
+            <Button Width="120"
+                    Command="{Binding SaveCommand}"
+                    Content="자동 저장 확인"
+                    Style="{StaticResource PrimaryActionButtonStyle}" />
+            <Button Width="130"
+                    Command="{Binding GoHomeCommand}"
+                    Content="홈으로 이동"
+                    Style="{StaticResource MenuActionButtonStyle}" />
+            <Button Width="130"
+                    Command="{Binding BackToReviewCommand}"
+                    Content="다시 검토"
+                    Style="{StaticResource SecondaryActionButtonStyle}" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

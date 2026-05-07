@@ -1,0 +1,2831 @@
+﻿{
+    "schemaVersion":  "0.4",
+    "metadata":  {
+                     "sourceFile":  "plant-distribution-high-density-scene.dxf",
+                     "parseDate":  "2026-04-23T10:22:00+09:00",
+                     "coordinateSystem":  "cad_unit_mm",
+                     "drawingExtents":  {
+                                            "x":  0,
+                                            "y":  0,
+                                            "width":  3180,
+                                            "height":  1840
+                                        },
+                     "totals":  {
+                                    "symbols":  25,
+                                    "pipes":  24,
+                                    "texts":  10,
+                                    "connections":  24,
+                                    "orphanPipes":  0
+                                }
+                 },
+    "symbols":  [
+                    {
+                        "id":  "tank-feed-a",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  120,
+                                     "ymin":  330,
+                                     "xmax":  290,
+                                     "ymax":  610,
+                                     "width":  170,
+                                     "height":  280
+                                 },
+                        "center":  {
+                                       "x":  205,
+                                       "y":  470
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-610",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-610",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "610",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      205,
+                                                      610
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      205,
+                                                      330
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-feed-a",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  390,
+                                     "ymin":  454,
+                                     "xmax":  482,
+                                     "ymax":  546,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  436,
+                                       "y":  500
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-610",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-610",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "610",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      436,
+                                                      546
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      436,
+                                                      454
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-feed-a",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  560,
+                                     "ymin":  420,
+                                     "xmax":  680,
+                                     "ymax":  540,
+                                     "width":  120,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  620,
+                                       "y":  480
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-610",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-610",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "610",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      620,
+                                                      540
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      620,
+                                                      420
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "tank-feed-b",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  140,
+                                     "ymin":  930,
+                                     "xmax":  290,
+                                     "ymax":  1170,
+                                     "width":  150,
+                                     "height":  240
+                                 },
+                        "center":  {
+                                       "x":  215,
+                                       "y":  1050
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-611",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-611",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "611",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      215,
+                                                      1170
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      215,
+                                                      930
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-feed-b",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  400,
+                                     "ymin":  1034,
+                                     "xmax":  492,
+                                     "ymax":  1126,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  446,
+                                       "y":  1080
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-611",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-611",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "611",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      446,
+                                                      1126
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      446,
+                                                      1034
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-feed-b",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  580,
+                                     "ymin":  1000,
+                                     "xmax":  700,
+                                     "ymax":  1120,
+                                     "width":  120,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  640,
+                                       "y":  1060
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-611",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-611",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "611",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      640,
+                                                      1120
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      640,
+                                                      1000
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "valve-manifold-inlet",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  880,
+                                     "ymin":  720,
+                                     "xmax":  972,
+                                     "ymax":  812,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  926,
+                                       "y":  766
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-620",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-620",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "620",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      926,
+                                                      812
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      926,
+                                                      720
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "valve-branch-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1160,
+                                     "ymin":  420,
+                                     "xmax":  1232,
+                                     "ymax":  492,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  1196,
+                                       "y":  456
+                                   },
+                        "class_image":  "CV",
+                        "class_text":  "CV",
+                        "class_final":  "CV",
+                        "class_evidence":  {
+                                               "text_match":  "CV-631",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "CV-631",
+                        "tag_parsed":  {
+                                           "prefix":  "CV",
+                                           "num":  "631",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "warning",
+                        "rotation":  90,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1196,
+                                                      492
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1196,
+                                                      420
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "valve-branch-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1200,
+                                     "ymin":  760,
+                                     "xmax":  1272,
+                                     "ymax":  832,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  1236,
+                                       "y":  796
+                                   },
+                        "class_image":  "CV",
+                        "class_text":  "CV",
+                        "class_final":  "CV",
+                        "class_evidence":  {
+                                               "text_match":  "CV-632",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "CV-632",
+                        "tag_parsed":  {
+                                           "prefix":  "CV",
+                                           "num":  "632",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  90,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1236,
+                                                      832
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1236,
+                                                      760
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "valve-branch-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1160,
+                                     "ymin":  1120,
+                                     "xmax":  1232,
+                                     "ymax":  1192,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  1196,
+                                       "y":  1156
+                                   },
+                        "class_image":  "CV",
+                        "class_text":  "CV",
+                        "class_final":  "CV",
+                        "class_evidence":  {
+                                               "text_match":  "CV-633",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "CV-633",
+                        "tag_parsed":  {
+                                           "prefix":  "CV",
+                                           "num":  "633",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "alarm",
+                        "rotation":  90,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1196,
+                                                      1192
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1196,
+                                                      1120
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "tank-reactor-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1530,
+                                     "ymin":  110,
+                                     "xmax":  1710,
+                                     "ymax":  430,
+                                     "width":  180,
+                                     "height":  320
+                                 },
+                        "center":  {
+                                       "x":  1620,
+                                       "y":  270
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-631",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-631",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "631",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1620,
+                                                      430
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1620,
+                                                      110
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "pump-recirc-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1790,
+                                     "ymin":  200,
+                                     "xmax":  1910,
+                                     "ymax":  320,
+                                     "width":  120,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  1850,
+                                       "y":  260
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-632",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-632",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "632",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1850,
+                                                      320
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1850,
+                                                      200
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "valve-polish-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2020,
+                                     "ymin":  256,
+                                     "xmax":  2112,
+                                     "ymax":  348,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  2066,
+                                       "y":  302
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-632",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-632",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "632",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2066,
+                                                      348
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2066,
+                                                      256
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "tank-product-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2440,
+                                     "ymin":  120,
+                                     "xmax":  2600,
+                                     "ymax":  380,
+                                     "width":  160,
+                                     "height":  260
+                                 },
+                        "center":  {
+                                       "x":  2520,
+                                       "y":  250
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-635",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-635",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "635",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2520,
+                                                      380
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2520,
+                                                      120
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-export-top",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2720,
+                                     "ymin":  220,
+                                     "xmax":  2812,
+                                     "ymax":  312,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  2766,
+                                       "y":  266
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-636",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-636",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "636",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2766,
+                                                      312
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2766,
+                                                      220
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "tank-buffer-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1640,
+                                     "ymin":  620,
+                                     "xmax":  1790,
+                                     "ymax":  860,
+                                     "width":  150,
+                                     "height":  240
+                                 },
+                        "center":  {
+                                       "x":  1715,
+                                       "y":  740
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-641",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-641",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "641",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1715,
+                                                      860
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1715,
+                                                      620
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-dose-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1890,
+                                     "ymin":  726,
+                                     "xmax":  1962,
+                                     "ymax":  798,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  1926,
+                                       "y":  762
+                                   },
+                        "class_image":  "CV",
+                        "class_text":  "CV",
+                        "class_final":  "CV",
+                        "class_evidence":  {
+                                               "text_match":  "CV-642",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "CV-642",
+                        "tag_parsed":  {
+                                           "prefix":  "CV",
+                                           "num":  "642",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1926,
+                                                      798
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1926,
+                                                      726
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-polish-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2070,
+                                     "ymin":  690,
+                                     "xmax":  2190,
+                                     "ymax":  810,
+                                     "width":  120,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  2130,
+                                       "y":  750
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-642",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-642",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "642",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2130,
+                                                      810
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2130,
+                                                      690
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "tank-product-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2460,
+                                     "ymin":  650,
+                                     "xmax":  2610,
+                                     "ymax":  880,
+                                     "width":  150,
+                                     "height":  230
+                                 },
+                        "center":  {
+                                       "x":  2535,
+                                       "y":  765
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-645",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-645",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "645",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2535,
+                                                      880
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2535,
+                                                      650
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-export-mid",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2730,
+                                     "ymin":  740,
+                                     "xmax":  2822,
+                                     "ymax":  832,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  2776,
+                                       "y":  786
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-646",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-646",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "646",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "closed",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2776,
+                                                      832
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2776,
+                                                      740
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "tank-hold-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1540,
+                                     "ymin":  1160,
+                                     "xmax":  1710,
+                                     "ymax":  1440,
+                                     "width":  170,
+                                     "height":  280
+                                 },
+                        "center":  {
+                                       "x":  1625,
+                                       "y":  1300
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-651",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-651",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "651",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1625,
+                                                      1440
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1625,
+                                                      1160
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-transfer-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  1860,
+                                     "ymin":  1290,
+                                     "xmax":  1932,
+                                     "ymax":  1362,
+                                     "width":  72,
+                                     "height":  72
+                                 },
+                        "center":  {
+                                       "x":  1896,
+                                       "y":  1326
+                                   },
+                        "class_image":  "CV",
+                        "class_text":  "CV",
+                        "class_final":  "CV",
+                        "class_evidence":  {
+                                               "text_match":  "CV-652",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "CV-652",
+                        "tag_parsed":  {
+                                           "prefix":  "CV",
+                                           "num":  "652",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "warning",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      1896,
+                                                      1362
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      1896,
+                                                      1290
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    },
+                    {
+                        "id":  "pump-discharge-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2050,
+                                     "ymin":  1250,
+                                     "xmax":  2146,
+                                     "ymax":  1370,
+                                     "width":  96,
+                                     "height":  120
+                                 },
+                        "center":  {
+                                       "x":  2098,
+                                       "y":  1310
+                                   },
+                        "class_image":  "PUMP",
+                        "class_text":  "P",
+                        "class_final":  "P",
+                        "class_evidence":  {
+                                               "text_match":  "P-652",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "P-652",
+                        "tag_parsed":  {
+                                           "prefix":  "P",
+                                           "num":  "652",
+                                           "suffix":  null
+                                       },
+                        "category":  "pump",
+                        "state":  "warning",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2098,
+                                                      1370
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2098,
+                                                      1250
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "pump"
+                    },
+                    {
+                        "id":  "tank-drain-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2460,
+                                     "ymin":  1290,
+                                     "xmax":  2600,
+                                     "ymax":  1500,
+                                     "width":  140,
+                                     "height":  210
+                                 },
+                        "center":  {
+                                       "x":  2530,
+                                       "y":  1395
+                                   },
+                        "class_image":  "TANK",
+                        "class_text":  "TK",
+                        "class_final":  "TK",
+                        "class_evidence":  {
+                                               "text_match":  "TK-655",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "TK-655",
+                        "tag_parsed":  {
+                                           "prefix":  "TK",
+                                           "num":  "655",
+                                           "suffix":  null
+                                       },
+                        "category":  "tank",
+                        "state":  "normal",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2530,
+                                                      1500
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2530,
+                                                      1290
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "tank"
+                    },
+                    {
+                        "id":  "valve-export-low",
+                        "layer":  1,
+                        "bbox":  {
+                                     "xmin":  2720,
+                                     "ymin":  1350,
+                                     "xmax":  2812,
+                                     "ymax":  1442,
+                                     "width":  92,
+                                     "height":  92
+                                 },
+                        "center":  {
+                                       "x":  2766,
+                                       "y":  1396
+                                   },
+                        "class_image":  "XV",
+                        "class_text":  "XV",
+                        "class_final":  "XV",
+                        "class_evidence":  {
+                                               "text_match":  "XV-656",
+                                               "prefix_match":  false,
+                                               "rule":  "MOCK_NODE_TO_SCHEMA",
+                                               "detect_conf":  0.95,
+                                               "class_conf":  0.9,
+                                               "match_conf":  0.91
+                                           },
+                        "tag":  "XV-656",
+                        "tag_parsed":  {
+                                           "prefix":  "XV",
+                                           "num":  "656",
+                                           "suffix":  null
+                                       },
+                        "category":  "valve",
+                        "state":  "alarm",
+                        "rotation":  0,
+                        "ports":  [
+                                      {
+                                          "id":  "p1",
+                                          "side":  "top",
+                                          "pos":  [
+                                                      2766,
+                                                      1442
+                                                  ]
+                                      },
+                                      {
+                                          "id":  "p2",
+                                          "side":  "bottom",
+                                          "pos":  [
+                                                      2766,
+                                                      1350
+                                                  ]
+                                      }
+                                  ],
+                        "conf":  {
+                                     "detect":  0.95,
+                                     "class":  0.9,
+                                     "match":  0.91
+                                 },
+                        "source":  "mock_scene_adapter",
+                        "class_hint":  "valve"
+                    }
+                ],
+    "edges":  [
+                  {
+                      "id":  "line-feed-a-1",
+                      "from_node":  "tank-feed-a",
+                      "to_node":  "valve-feed-a",
+                      "a":  "tank-feed-a",
+                      "b":  "valve-feed-a",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           290,
+                                           470
+                                       ],
+                                       [
+                                           360,
+                                           470
+                                       ],
+                                       [
+                                           360,
+                                           500
+                                       ],
+                                       [
+                                           390,
+                                           500
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-feed-a-2",
+                      "from_node":  "valve-feed-a",
+                      "to_node":  "pump-feed-a",
+                      "a":  "valve-feed-a",
+                      "b":  "pump-feed-a",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           482,
+                                           500
+                                       ],
+                                       [
+                                           530,
+                                           500
+                                       ],
+                                       [
+                                           530,
+                                           480
+                                       ],
+                                       [
+                                           560,
+                                           480
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-feed-a-3",
+                      "from_node":  "pump-feed-a",
+                      "to_node":  "valve-manifold-inlet",
+                      "a":  "pump-feed-a",
+                      "b":  "valve-manifold-inlet",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           680,
+                                           480
+                                       ],
+                                       [
+                                           760,
+                                           480
+                                       ],
+                                       [
+                                           760,
+                                           766
+                                       ],
+                                       [
+                                           880,
+                                           766
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-feed-b-1",
+                      "from_node":  "tank-feed-b",
+                      "to_node":  "valve-feed-b",
+                      "a":  "tank-feed-b",
+                      "b":  "valve-feed-b",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           290,
+                                           1050
+                                       ],
+                                       [
+                                           360,
+                                           1050
+                                       ],
+                                       [
+                                           360,
+                                           1080
+                                       ],
+                                       [
+                                           400,
+                                           1080
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-feed-b-2",
+                      "from_node":  "valve-feed-b",
+                      "to_node":  "pump-feed-b",
+                      "a":  "valve-feed-b",
+                      "b":  "pump-feed-b",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           492,
+                                           1080
+                                       ],
+                                       [
+                                           550,
+                                           1080
+                                       ],
+                                       [
+                                           550,
+                                           1060
+                                       ],
+                                       [
+                                           580,
+                                           1060
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-feed-b-3",
+                      "from_node":  "pump-feed-b",
+                      "to_node":  "valve-manifold-inlet",
+                      "a":  "pump-feed-b",
+                      "b":  "valve-manifold-inlet",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           700,
+                                           1060
+                                       ],
+                                       [
+                                           790,
+                                           1060
+                                       ],
+                                       [
+                                           790,
+                                           766
+                                       ],
+                                       [
+                                           880,
+                                           766
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-header-top",
+                      "from_node":  "valve-manifold-inlet",
+                      "to_node":  "valve-branch-top",
+                      "a":  "valve-manifold-inlet",
+                      "b":  "valve-branch-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           972,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           456
+                                       ],
+                                       [
+                                           1160,
+                                           456
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-header-mid",
+                      "from_node":  "valve-manifold-inlet",
+                      "to_node":  "valve-branch-mid",
+                      "a":  "valve-manifold-inlet",
+                      "b":  "valve-branch-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           972,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           796
+                                       ],
+                                       [
+                                           1200,
+                                           796
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-header-low",
+                      "from_node":  "valve-manifold-inlet",
+                      "to_node":  "valve-branch-low",
+                      "a":  "valve-manifold-inlet",
+                      "b":  "valve-branch-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           972,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           766
+                                       ],
+                                       [
+                                           1080,
+                                           1156
+                                       ],
+                                       [
+                                           1160,
+                                           1156
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-top-1",
+                      "from_node":  "valve-branch-top",
+                      "to_node":  "tank-reactor-top",
+                      "a":  "valve-branch-top",
+                      "b":  "tank-reactor-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1232,
+                                           456
+                                       ],
+                                       [
+                                           1360,
+                                           456
+                                       ],
+                                       [
+                                           1360,
+                                           270
+                                       ],
+                                       [
+                                           1530,
+                                           270
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-top-2",
+                      "from_node":  "tank-reactor-top",
+                      "to_node":  "pump-recirc-top",
+                      "a":  "tank-reactor-top",
+                      "b":  "pump-recirc-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1710,
+                                           270
+                                       ],
+                                       [
+                                           1790,
+                                           270
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  1,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-top-3",
+                      "from_node":  "pump-recirc-top",
+                      "to_node":  "valve-polish-top",
+                      "a":  "pump-recirc-top",
+                      "b":  "valve-polish-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1910,
+                                           260
+                                       ],
+                                       [
+                                           1970,
+                                           260
+                                       ],
+                                       [
+                                           1970,
+                                           302
+                                       ],
+                                       [
+                                           2020,
+                                           302
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-top-4",
+                      "from_node":  "valve-polish-top",
+                      "to_node":  "tank-product-top",
+                      "a":  "valve-polish-top",
+                      "b":  "tank-product-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2112,
+                                           302
+                                       ],
+                                       [
+                                           2260,
+                                           302
+                                       ],
+                                       [
+                                           2260,
+                                           250
+                                       ],
+                                       [
+                                           2440,
+                                           250
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-top-5",
+                      "from_node":  "tank-product-top",
+                      "to_node":  "valve-export-top",
+                      "a":  "tank-product-top",
+                      "b":  "valve-export-top",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2600,
+                                           250
+                                       ],
+                                       [
+                                           2660,
+                                           250
+                                       ],
+                                       [
+                                           2660,
+                                           266
+                                       ],
+                                       [
+                                           2720,
+                                           266
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-mid-1",
+                      "from_node":  "valve-branch-mid",
+                      "to_node":  "tank-buffer-mid",
+                      "a":  "valve-branch-mid",
+                      "b":  "tank-buffer-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1272,
+                                           796
+                                       ],
+                                       [
+                                           1450,
+                                           796
+                                       ],
+                                       [
+                                           1450,
+                                           740
+                                       ],
+                                       [
+                                           1640,
+                                           740
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-mid-2",
+                      "from_node":  "tank-buffer-mid",
+                      "to_node":  "valve-dose-mid",
+                      "a":  "tank-buffer-mid",
+                      "b":  "valve-dose-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1790,
+                                           740
+                                       ],
+                                       [
+                                           1840,
+                                           740
+                                       ],
+                                       [
+                                           1840,
+                                           762
+                                       ],
+                                       [
+                                           1890,
+                                           762
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-mid-3",
+                      "from_node":  "valve-dose-mid",
+                      "to_node":  "pump-polish-mid",
+                      "a":  "valve-dose-mid",
+                      "b":  "pump-polish-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1962,
+                                           762
+                                       ],
+                                       [
+                                           2020,
+                                           762
+                                       ],
+                                       [
+                                           2020,
+                                           750
+                                       ],
+                                       [
+                                           2070,
+                                           750
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-mid-4",
+                      "from_node":  "pump-polish-mid",
+                      "to_node":  "tank-product-mid",
+                      "a":  "pump-polish-mid",
+                      "b":  "tank-product-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2190,
+                                           750
+                                       ],
+                                       [
+                                           2320,
+                                           750
+                                       ],
+                                       [
+                                           2320,
+                                           765
+                                       ],
+                                       [
+                                           2460,
+                                           765
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-mid-5",
+                      "from_node":  "tank-product-mid",
+                      "to_node":  "valve-export-mid",
+                      "a":  "tank-product-mid",
+                      "b":  "valve-export-mid",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2610,
+                                           765
+                                       ],
+                                       [
+                                           2670,
+                                           765
+                                       ],
+                                       [
+                                           2670,
+                                           786
+                                       ],
+                                       [
+                                           2730,
+                                           786
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-low-1",
+                      "from_node":  "valve-branch-low",
+                      "to_node":  "tank-hold-low",
+                      "a":  "valve-branch-low",
+                      "b":  "tank-hold-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1232,
+                                           1156
+                                       ],
+                                       [
+                                           1370,
+                                           1156
+                                       ],
+                                       [
+                                           1370,
+                                           1300
+                                       ],
+                                       [
+                                           1540,
+                                           1300
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-low-2",
+                      "from_node":  "tank-hold-low",
+                      "to_node":  "valve-transfer-low",
+                      "a":  "tank-hold-low",
+                      "b":  "valve-transfer-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1710,
+                                           1300
+                                       ],
+                                       [
+                                           1790,
+                                           1300
+                                       ],
+                                       [
+                                           1790,
+                                           1326
+                                       ],
+                                       [
+                                           1860,
+                                           1326
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-low-3",
+                      "from_node":  "valve-transfer-low",
+                      "to_node":  "pump-discharge-low",
+                      "a":  "valve-transfer-low",
+                      "b":  "pump-discharge-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           1932,
+                                           1326
+                                       ],
+                                       [
+                                           2000,
+                                           1326
+                                       ],
+                                       [
+                                           2000,
+                                           1310
+                                       ],
+                                       [
+                                           2050,
+                                           1310
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-low-4",
+                      "from_node":  "pump-discharge-low",
+                      "to_node":  "tank-drain-low",
+                      "a":  "pump-discharge-low",
+                      "b":  "tank-drain-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2146,
+                                           1310
+                                       ],
+                                       [
+                                           2290,
+                                           1310
+                                       ],
+                                       [
+                                           2290,
+                                           1395
+                                       ],
+                                       [
+                                           2460,
+                                           1395
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  },
+                  {
+                      "id":  "line-low-5",
+                      "from_node":  "tank-drain-low",
+                      "to_node":  "valve-export-low",
+                      "a":  "tank-drain-low",
+                      "b":  "valve-export-low",
+                      "direction":  "forward",
+                      "line_kind":  "process",
+                      "fluid":  "water",
+                      "polyline":  [
+                                       [
+                                           2600,
+                                           1395
+                                       ],
+                                       [
+                                           2660,
+                                           1395
+                                       ],
+                                       [
+                                           2660,
+                                           1396
+                                       ],
+                                       [
+                                           2720,
+                                           1396
+                                       ]
+                                   ],
+                      "via_component":  null,
+                      "via_pipe_count":  3,
+                      "conf":  {
+                                   "geometry":  1
+                               }
+                  }
+              ],
+    "texts":  [
+                  {
+                      "id":  "ann-title",
+                      "content":  "HIGH-DENSITY NETWORK TEST: MERGED HEADER + THREE PROCESS BRANCHES",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  90,
+                                   "ymin":  60,
+                                   "xmax":  976.6,
+                                   "ymax":  89.7,
+                                   "width":  886.6,
+                                   "height":  29.700000000000003
+                               },
+                      "center":  {
+                                     "x":  533.3,
+                                     "y":  74.85
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-source-a",
+                      "content":  "Source A",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  120,
+                                   "ymin":  290,
+                                   "xmax":  199.36,
+                                   "ymax":  311.6,
+                                   "width":  79.36,
+                                   "height":  21.6
+                               },
+                      "center":  {
+                                     "x":  159.68,
+                                     "y":  300.8
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-source-b",
+                      "content":  "Source B",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  140,
+                                   "ymin":  890,
+                                   "xmax":  219.36,
+                                   "ymax":  911.6,
+                                   "width":  79.36,
+                                   "height":  21.6
+                               },
+                      "center":  {
+                                     "x":  179.68,
+                                     "y":  900.8
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-header",
+                      "content":  "Merged header feeding three branches",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  850,
+                                   "ymin":  680,
+                                   "xmax":  1184.8,
+                                   "ymax":  700.25,
+                                   "width":  334.8,
+                                   "height":  20.25
+                               },
+                      "center":  {
+                                     "x":  1017.4,
+                                     "y":  690.125
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-top-branch",
+                      "content":  "Top branch: reactor and polish return",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  1160,
+                                   "ymin":  380,
+                                   "xmax":  1504.1,
+                                   "ymax":  400.25,
+                                   "width":  344.1,
+                                   "height":  20.25
+                               },
+                      "center":  {
+                                     "x":  1332.05,
+                                     "y":  390.125
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-mid-branch",
+                      "content":  "Mid branch: dosing and polishing skid",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  1200,
+                                   "ymin":  720,
+                                   "xmax":  1544.1,
+                                   "ymax":  740.25,
+                                   "width":  344.1,
+                                   "height":  20.25
+                               },
+                      "center":  {
+                                     "x":  1372.05,
+                                     "y":  730.125
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-low-branch",
+                      "content":  "Low branch: hold / drain transfer",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  1160,
+                                   "ymin":  1080,
+                                   "xmax":  1466.9,
+                                   "ymax":  1100.25,
+                                   "width":  306.9,
+                                   "height":  20.25
+                               },
+                      "center":  {
+                                     "x":  1313.45,
+                                     "y":  1090.125
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-far-top-right",
+                      "content":  "Far-right export valve to test pan reach",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  2880,
+                                   "ymin":  120,
+                                   "xmax":  3227.2,
+                                   "ymax":  138.9,
+                                   "width":  347.2,
+                                   "height":  18.900000000000002
+                               },
+                      "center":  {
+                                     "x":  3053.6,
+                                     "y":  129.45
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-far-bottom-right",
+                      "content":  "Bottom export zone and footer note",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  2860,
+                                   "ymin":  1710,
+                                   "xmax":  3155.12,
+                                   "ymax":  1728.9,
+                                   "width":  295.12,
+                                   "height":  18.900000000000002
+                               },
+                      "center":  {
+                                     "x":  3007.56,
+                                     "y":  1719.45
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  },
+                  {
+                      "id":  "ann-far-bottom-left",
+                      "content":  "Remote lower margin note for fit/drag review",
+                      "confidence":  1,
+                      "bbox":  {
+                                   "xmin":  120,
+                                   "ymin":  1670,
+                                   "xmax":  501.92,
+                                   "ymax":  1688.9,
+                                   "width":  381.92,
+                                   "height":  18.900000000000002
+                               },
+                      "center":  {
+                                     "x":  310.96000000000004,
+                                     "y":  1679.45
+                                 },
+                      "tag_type":  null,
+                      "source":  "mock_annotation",
+                      "mapped_to":  null,
+                      "attrib_tag":  null,
+                      "layer":  "annotation"
+                  }
+              ],
+    "connections":  [
+                        {
+                            "id":  "C_0001",
+                            "from_node":  "tank-feed-a",
+                            "to_node":  "valve-feed-a",
+                            "via":  "line-feed-a-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0002",
+                            "from_node":  "valve-feed-a",
+                            "to_node":  "pump-feed-a",
+                            "via":  "line-feed-a-2",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0003",
+                            "from_node":  "pump-feed-a",
+                            "to_node":  "valve-manifold-inlet",
+                            "via":  "line-feed-a-3",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0004",
+                            "from_node":  "tank-feed-b",
+                            "to_node":  "valve-feed-b",
+                            "via":  "line-feed-b-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0005",
+                            "from_node":  "valve-feed-b",
+                            "to_node":  "pump-feed-b",
+                            "via":  "line-feed-b-2",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0006",
+                            "from_node":  "pump-feed-b",
+                            "to_node":  "valve-manifold-inlet",
+                            "via":  "line-feed-b-3",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0007",
+                            "from_node":  "valve-manifold-inlet",
+                            "to_node":  "valve-branch-top",
+                            "via":  "line-header-top",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0008",
+                            "from_node":  "valve-manifold-inlet",
+                            "to_node":  "valve-branch-mid",
+                            "via":  "line-header-mid",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0009",
+                            "from_node":  "valve-manifold-inlet",
+                            "to_node":  "valve-branch-low",
+                            "via":  "line-header-low",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0010",
+                            "from_node":  "valve-branch-top",
+                            "to_node":  "tank-reactor-top",
+                            "via":  "line-top-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0011",
+                            "from_node":  "tank-reactor-top",
+                            "to_node":  "pump-recirc-top",
+                            "via":  "line-top-2",
+                            "via_component":  null,
+                            "via_pipe_count":  1,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0012",
+                            "from_node":  "pump-recirc-top",
+                            "to_node":  "valve-polish-top",
+                            "via":  "line-top-3",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0013",
+                            "from_node":  "valve-polish-top",
+                            "to_node":  "tank-product-top",
+                            "via":  "line-top-4",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0014",
+                            "from_node":  "tank-product-top",
+                            "to_node":  "valve-export-top",
+                            "via":  "line-top-5",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0015",
+                            "from_node":  "valve-branch-mid",
+                            "to_node":  "tank-buffer-mid",
+                            "via":  "line-mid-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0016",
+                            "from_node":  "tank-buffer-mid",
+                            "to_node":  "valve-dose-mid",
+                            "via":  "line-mid-2",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0017",
+                            "from_node":  "valve-dose-mid",
+                            "to_node":  "pump-polish-mid",
+                            "via":  "line-mid-3",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0018",
+                            "from_node":  "pump-polish-mid",
+                            "to_node":  "tank-product-mid",
+                            "via":  "line-mid-4",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0019",
+                            "from_node":  "tank-product-mid",
+                            "to_node":  "valve-export-mid",
+                            "via":  "line-mid-5",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0020",
+                            "from_node":  "valve-branch-low",
+                            "to_node":  "tank-hold-low",
+                            "via":  "line-low-1",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0021",
+                            "from_node":  "tank-hold-low",
+                            "to_node":  "valve-transfer-low",
+                            "via":  "line-low-2",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0022",
+                            "from_node":  "valve-transfer-low",
+                            "to_node":  "pump-discharge-low",
+                            "via":  "line-low-3",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0023",
+                            "from_node":  "pump-discharge-low",
+                            "to_node":  "tank-drain-low",
+                            "via":  "line-low-4",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        },
+                        {
+                            "id":  "C_0024",
+                            "from_node":  "tank-drain-low",
+                            "to_node":  "valve-export-low",
+                            "via":  "line-low-5",
+                            "via_component":  null,
+                            "via_pipe_count":  3,
+                            "conf":  {
+                                         "geometry":  1
+                                     }
+                        }
+                    ],
+    "warnings":  [
+                     {
+                         "code":  "WARN_0001",
+                         "severity":  "low",
+                         "message":  "",
+                         "source":  "mock_review_issue",
+                         "targetId":  null
+                     }
+                 ]
+}
