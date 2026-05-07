@@ -195,11 +195,21 @@ async def preview_team_grant_targets(
     db: AsyncSession,
     requester: User,
     drawing_id: uuid.UUID,
-) -> list[User]:
-    """TEAM 모드 일괄 부여 미리보기.
+    *,
+    explicit_expires_at: datetime | None = None,
+    duration_days: int | None = None,
+) -> tuple[list[User], DrawingShareMode]:
+    """TEAM 모드 일괄 부여 미리보기. 응답: (대상 사용자 목록, 부서 share_mode).
 
-    공유 요청 전에 owner 가 "이 도면을 팀 공유하면 누가 받을지" 확인용.
-    실제 request_grant TEAM 분기와 동일한 필터를 적용.
+    공유 요청 전에 owner 가 "이 도면을 팀 공유하면 누가 받을지 + 만료 정책이
+    유효한지" 사전 확인용. 실제 request_grant TEAM 분기와 동일한 필터 적용.
+
+    동작:
+      - share_mode != TEAM → 빈 list + 부서 share_mode 반환 (UI 분기용 정보)
+      - explicit_expires_at / duration_days 가 주어지면 _resolve_expires_at 으로
+        정책 위반 사전 검증 (GrantDurationExceeded / GrantExpiresTooSoon /
+        GrantPermanentDisallowed 422 raise)
+      - 둘 다 None 이면 정책 default 로 동작 (실제 request 와 동일)
 
     호출 권한: drawing owner (request_grant 와 동일).
     """
@@ -211,13 +221,27 @@ async def preview_team_grant_targets(
 
     owner = await _get_user_or_404(db, drawing.user_id)
     if owner.department_id is None:
-        return []
+        # 부서 없는 owner — share_mode default(INDIVIDUAL) 로 간주
+        return [], DrawingShareMode.INDIVIDUAL
 
     policy = await department_policy_service.get_policy_or_default(
         db, owner.department_id
     )
+
+    # share_mode 가드: TEAM 이 아니면 미리보기 의미 없음 — 빈 목록 + 모드 반환
+    if policy.share_mode != DrawingShareMode.TEAM:
+        return [], policy.share_mode
+
     now = datetime.now(timezone.utc)
-    return await _list_team_grant_targets(
+    # 만료 정책 사전 검증 — 위반 시 422 raise (실제 request 시와 동일)
+    _resolve_expires_at(
+        explicit_expires_at=explicit_expires_at,
+        duration_days=duration_days,
+        policy=policy,
+        now=now,
+    )
+
+    targets = await _list_team_grant_targets(
         db,
         drawing_id=drawing.id,
         owner_dept_id=owner.department_id,
@@ -225,6 +249,7 @@ async def preview_team_grant_targets(
         policy=policy,
         now=now,
     )
+    return targets, policy.share_mode
 
 
 # ---------- 요청 ----------

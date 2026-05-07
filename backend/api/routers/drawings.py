@@ -1,6 +1,6 @@
 """Drawing endpoints (async)."""
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import (
@@ -8,6 +8,7 @@ from fastapi import (
     Depends,
     File,
     Form,
+    HTTPException,
     Query,
     UploadFile,
     status,
@@ -321,19 +322,42 @@ async def list_drawing_grants(
 )
 async def preview_team_grant(
     drawing_id: uuid.UUID,
+    expires_at: datetime | None = Query(
+        default=None,
+        description="명시적 만료 시각. 정책 위반 시 422.",
+    ),
+    duration_days: int | None = Query(
+        default=None, ge=1, le=36500,
+        description="만료까지 일수. expires_at 과 동시 지정 불가.",
+    ),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """TEAM 모드로 공유 시 grant 가 생성될 사용자 목록 미리보기.
+    """TEAM 모드 일괄 부여 미리보기.
 
-    실제 share_mode 와 무관하게 호출 가능하지만, share_mode 가 INDIVIDUAL 인
-    부서에서는 의미 없는 정보를 반환할 수 있다 (그 부서 멤버 목록 = preview).
-    프론트는 share_mode 확인 후 TEAM 일 때만 호출 권장.
+    응답:
+      - items: grant 가 생성될 사용자 목록 (UserSearchItem)
+      - total: 위 목록 길이
+      - share_mode: owner 부서의 공유 모드 ("INDIVIDUAL" | "TEAM")
+        TEAM 이 아니면 items 는 빈 배열. 프론트는 이 값으로 UI 분기 가능.
 
-    이메일은 같은 부서끼리이므로 항상 평문 (마스킹 없음).
+    expires_at / duration_days 를 주면 정책 위반 사전 검증 (실제 request 시와
+    동일 로직). 둘 다 미지정이면 부서 정책 default 가 적용됨.
+
+    이메일은 같은 부서끼리라 항상 평문.
     """
-    targets = await access_grant_service.preview_team_grant_targets(
-        db, current_user, drawing_id
+    if expires_at is not None and duration_days is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="Specify either expires_at or duration_days, not both",
+        )
+
+    targets, share_mode = await access_grant_service.preview_team_grant_targets(
+        db,
+        current_user,
+        drawing_id,
+        explicit_expires_at=expires_at,
+        duration_days=duration_days,
     )
     items = [
         UserSearchItem(
@@ -349,4 +373,10 @@ async def preview_team_grant(
         ).model_dump(mode="json")
         for u in targets
     ]
-    return ok({"items": items, "total": len(items)})
+    return ok(
+        {
+            "items": items,
+            "total": len(items),
+            "share_mode": share_mode.value,
+        }
+    )
