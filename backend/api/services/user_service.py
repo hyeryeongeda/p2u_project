@@ -1,10 +1,15 @@
-"""User (본인) 업무 로직: 비밀번호 변경, 탈퇴 (async)."""
+"""User (본인) 업무 로직: 비밀번호 변경, 탈퇴, 공유 대상 검색 (async)."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+from models.drawing import Drawing
+from models.drawing_access_grant import ACTIVE_GRANT_STATUSES, DrawingAccessGrant
 from models.user import User, UserStatus
 from schemas.user import PasswordChangeRequest
 from utils.exceptions import InvalidCurrentPassword
@@ -59,3 +64,55 @@ async def delete_me(db: AsyncSession, user: User) -> None:
     user.deleted_at = datetime.now(timezone.utc)
 
     await db.commit()
+
+
+async def search_users_for_share(
+    db: AsyncSession,
+    current_user: User,
+    *,
+    q: str,
+    department_id: uuid.UUID | None = None,
+    drawing_id: uuid.UUID | None = None,
+    skip: int = 0,
+    limit: int = 20,
+) -> tuple[list[User], int]:
+    """도면 공유 자동완성용 사용자 검색.
+
+    - q 는 name / login_id 부분 일치 (ilike, OR). 라우터에서 min_length=2 강제.
+    - status==ACTIVE 인 사용자만 (DELETED/PENDING/REJECTED 제외). 자기 자신 제외.
+    - drawing_id 가 주어지면: 해당 도면 owner + 이미 ACTIVE grant 보유자 제외.
+      (request_grant 가 422 로 떨궈낼 후보를 검색 단계에서 미리 거름 — UX 보조.)
+    """
+    like = f"%{q.strip()}%"
+    base = (
+        select(User)
+        .where(User.status == UserStatus.ACTIVE)
+        .where(User.id != current_user.id)
+        .where(or_(User.name.ilike(like), User.login_id.ilike(like)))
+    )
+    if department_id is not None:
+        base = base.where(User.department_id == department_id)
+
+    if drawing_id is not None:
+        owner_id = await db.scalar(
+            select(Drawing.user_id).where(Drawing.id == drawing_id)
+        )
+        if owner_id is not None:
+            base = base.where(User.id != owner_id)
+        base = base.where(
+            ~User.id.in_(
+                select(DrawingAccessGrant.grantee_user_id).where(
+                    DrawingAccessGrant.drawing_id == drawing_id,
+                    DrawingAccessGrant.status.in_(ACTIVE_GRANT_STATUSES),
+                )
+            )
+        )
+
+    total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
+    result = await db.scalars(
+        base.options(selectinload(User.department))
+        .order_by(User.name.asc(), User.login_id.asc())
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(result), total
