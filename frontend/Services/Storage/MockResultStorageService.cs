@@ -21,7 +21,7 @@ public class MockResultStorageService : IResultStorageService
             return new SaveResult
             {
                 IsSuccess = false,
-                Message = "MockResultStorageService에서 실패 시뮬레이션이 활성화되어 저장을 완료하지 못했습니다."
+                Message = "서버 자동 저장 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
             };
         }
 
@@ -35,7 +35,7 @@ public class MockResultStorageService : IResultStorageService
         return new SaveResult
         {
             IsSuccess = true,
-            Message = $"{targetName} 결과를 mock 저장소에 저장했습니다.",
+            Message = $"{targetName} 결과는 로컬 목업 저장소에 자동 저장된 것으로 표시됩니다.",
             SavedAt = DateTimeOffset.Now,
             StorageReference = reference
         };

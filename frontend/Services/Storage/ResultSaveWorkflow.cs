@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using frontend.Models;
@@ -24,7 +25,7 @@ public static class ResultSaveWorkflow
         bool simulateFailure = session.SimulateNextSaveFailure;
         session.SimulateNextSaveFailure = false;
         session.IsSaving = true;
-        session.StatusMessage = "저장 상태를 확인하고 있습니다.";
+        session.StatusMessage = "서버 자동 저장 상태를 확인하고 있습니다.";
         session.ErrorMessage = string.Empty;
         session.ConfirmationMessage = string.Empty;
 
@@ -40,20 +41,21 @@ public static class ResultSaveWorkflow
             if (saveResult.IsSuccess)
             {
                 session.HasUnsavedChanges = false;
-                session.StatusMessage = "저장 상태 확인이 완료되었습니다.";
+                session.StatusMessage = "서버 자동 저장 상태 확인이 완료되었습니다.";
                 session.ConfirmationMessage = saveResult.Message;
                 session.ErrorMessage = string.Empty;
                 return;
             }
 
-            session.StatusMessage = "저장 상태를 확인하지 못했습니다.";
+            session.StatusMessage = "서버 자동 저장 상태를 확인하지 못했습니다.";
             session.ErrorMessage = saveResult.Message;
         }
         catch (Exception ex)
         {
+            Debug.WriteLine($"[ResultSaveWorkflow] Auto-save status check failed: {ex}");
             session.SaveResult = null;
-            session.StatusMessage = "저장 상태를 확인하지 못했습니다.";
-            session.ErrorMessage = ex.Message;
+            session.StatusMessage = "서버 자동 저장 상태를 확인하지 못했습니다.";
+            session.ErrorMessage = "잠시 후 다시 시도하거나 결과 목록에서 도면을 다시 열어 주세요.";
         }
         finally
         {
@@ -66,8 +68,8 @@ public static class ResultSaveWorkflow
         if (session.AnalysisResult is null)
         {
             session.SaveResult = null;
-            session.StatusMessage = "저장할 분석 결과가 없습니다.";
-            session.ErrorMessage = "분석 결과가 준비되면 서버 자동 저장 상태를 확인할 수 있습니다.";
+            session.StatusMessage = "확인할 분석 결과가 없습니다.";
+            session.ErrorMessage = "다시 업로드 후 분석을 진행해 주세요.";
             session.ConfirmationMessage = string.Empty;
             return false;
         }
@@ -76,7 +78,7 @@ public static class ResultSaveWorkflow
         {
             session.SaveResult = null;
             session.StatusMessage = "서버 자동 저장 상태를 확인할 수 없습니다.";
-            session.ErrorMessage = "drawingId가 없어 결과 목록 참조를 확인할 수 없습니다.";
+            session.ErrorMessage = "결과 목록 참조가 없어 자동 저장 여부를 확인할 수 없습니다. 결과 목록에서 다시 진입해 주세요.";
             session.ConfirmationMessage = string.Empty;
             return false;
         }
