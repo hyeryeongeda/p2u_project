@@ -31,8 +31,14 @@
             </Image.Style>
         </Image>
 
+        <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                BorderThickness="{Binding DisplayStrokeThickness}"
+                Background="Transparent"
+                Visibility="{Binding HighlightVisibility}"
+                IsHitTestVisible="False" />
+
         <Path Stretch="Fill"
-              Stroke="{Binding StrokeBrush}"
+              Stroke="{Binding DisplayStrokeBrush}"
               Fill="{Binding BodyBrush}"
               StrokeThickness="{Binding DisplayStrokeThickness}"
               Data="M 0 0 L 0.5 0.5 L 0 1 Z M 1 0 L 0.5 0.5 L 1 1 Z">

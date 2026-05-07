@@ -35,6 +35,12 @@
                 <Image Source="{Binding AssetImageSource}"
                        Stretch="Fill" />
 
+                <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                        BorderThickness="{Binding DisplayStrokeThickness}"
+                        Background="Transparent"
+                        Visibility="{Binding HighlightVisibility}"
+                        IsHitTestVisible="False" />
+
                 <symbols:AlarmLampControl HorizontalAlignment="Right"
                                           VerticalAlignment="Top"
                                           LampBrush="{Binding AlarmBrush}"
@@ -71,7 +77,7 @@
             <Border Width="{Binding DisplayWidth}"
                     Height="{Binding DisplayHeight}"
                     Background="{Binding BodyBrush}"
-                    BorderBrush="{Binding StrokeBrush}"
+                    BorderBrush="{Binding DisplayStrokeBrush}"
                     BorderThickness="{Binding DisplayBorderThickness}"
                     CornerRadius="8"
                     Padding="8"
@@ -164,19 +170,25 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemContainerStyle>
                                 <Style TargetType="ContentPresenter">
-                                    <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                                    <Setter Property="Panel.ZIndex" Value="{Binding DisplayZIndex}" />
                                     <Setter Property="Visibility" Value="{Binding Visibility}" />
                                 </Style>
                             </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <controls:PipePolylineControl Segments="{Binding Segments}"
-                                                                  Stroke="{Binding StrokeBrush}"
+                                                                  Stroke="{Binding DisplayStrokeBrush}"
                                                                   StrokeThickness="{Binding DisplayStrokeThickness}"
+                                                                  Opacity="{Binding DisplayOpacity}"
                                                                   StrokeStartLineCap="Square"
                                                                   StrokeEndLineCap="Square"
                                                                   StrokeLineJoin="Miter"
-                                                                  IsHitTestVisible="False" />
+                                                                  Cursor="Hand"
+                                                                  HitStrokeThickness="14"
+                                                                  IsHitTestVisible="True"
+                                                                  MouseEnter="OnEdgeMouseEnter"
+                                                                  MouseLeave="OnEdgeMouseLeave"
+                                                                  PreviewMouseLeftButtonDown="OnEdgePreviewMouseLeftButtonDown" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -195,6 +207,7 @@
                                     <Setter Property="Canvas.Top" Value="{Binding DisplayY}" />
                                     <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
                                     <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                    <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnNodePreviewMouseLeftButtonDown" />
                                 </Style>
                             </ItemsControl.ItemContainerStyle>
                         </ItemsControl>

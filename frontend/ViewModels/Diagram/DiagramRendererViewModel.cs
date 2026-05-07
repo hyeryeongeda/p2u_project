@@ -49,6 +49,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private double _panStartOffsetX;
     private double _panStartOffsetY;
     private double _lastFitScale = 1d;
+    private readonly IReadOnlyDictionary<string, DiagramEdgeViewModel> _edgesById;
+    private readonly IReadOnlyDictionary<string, DiagramNodeViewModel> _nodesById;
+    private string _hoveredEdgeId = string.Empty;
+    private string _selectedEdgeId = string.Empty;
+    private string _selectedNodeId = string.Empty;
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
@@ -81,6 +86,15 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .OrderBy(annotation => annotation.ZIndex)
             .Select(annotation => new DiagramAnnotationViewModel(annotation))
             .ToArray();
+
+        _edgesById = Edges
+            .Where(edge => !string.IsNullOrWhiteSpace(edge.Id))
+            .GroupBy(edge => edge.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        _nodesById = Nodes
+            .Where(node => !string.IsNullOrWhiteSpace(node.Id))
+            .GroupBy(node => node.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         ApplyAdaptiveRenderingState();
 
@@ -193,6 +207,42 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public double SymbolDisplayScale => Nodes.Count == 0
         ? 1d
         : Nodes.Average(node => node.SymbolDisplayScale);
+
+    public string HoveredEdgeId
+    {
+        get => _hoveredEdgeId;
+        private set
+        {
+            if (SetProperty(ref _hoveredEdgeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string SelectedEdgeId
+    {
+        get => _selectedEdgeId;
+        private set
+        {
+            if (SetProperty(ref _selectedEdgeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string SelectedNodeId
+    {
+        get => _selectedNodeId;
+        private set
+        {
+            if (SetProperty(ref _selectedNodeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
 
     public double OffsetX
     {
@@ -315,6 +365,57 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public void EndPan()
     {
         _isPanning = false;
+    }
+
+    public void SetHoveredEdge(string? edgeId)
+    {
+        string normalizedEdgeId = NormalizeSelectionId(edgeId);
+        if (!string.IsNullOrWhiteSpace(normalizedEdgeId) && !_edgesById.ContainsKey(normalizedEdgeId))
+        {
+            normalizedEdgeId = string.Empty;
+        }
+
+        if (HoveredEdgeId == normalizedEdgeId)
+        {
+            return;
+        }
+
+        HoveredEdgeId = normalizedEdgeId;
+        RefreshInteractionState();
+    }
+
+    public void SelectEdge(string? edgeId)
+    {
+        string normalizedEdgeId = NormalizeSelectionId(edgeId);
+        if (!string.IsNullOrWhiteSpace(normalizedEdgeId) && !_edgesById.ContainsKey(normalizedEdgeId))
+        {
+            normalizedEdgeId = string.Empty;
+        }
+
+        SelectedNodeId = string.Empty;
+        SelectedEdgeId = normalizedEdgeId;
+        RefreshInteractionState();
+    }
+
+    public void SelectNode(string? nodeId)
+    {
+        string normalizedNodeId = NormalizeSelectionId(nodeId);
+        if (!string.IsNullOrWhiteSpace(normalizedNodeId) && !_nodesById.ContainsKey(normalizedNodeId))
+        {
+            normalizedNodeId = string.Empty;
+        }
+
+        SelectedEdgeId = string.Empty;
+        SelectedNodeId = normalizedNodeId;
+        RefreshInteractionState();
+    }
+
+    public void ClearSelection()
+    {
+        HoveredEdgeId = string.Empty;
+        SelectedEdgeId = string.Empty;
+        SelectedNodeId = string.Empty;
+        RefreshInteractionState();
     }
 
     public void SetManualCamera(double zoom, double offsetX, double offsetY)
@@ -652,6 +753,46 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return Math.Clamp(value, min, max);
     }
 
+    private void RefreshInteractionState()
+    {
+        DiagramEdgeViewModel? selectedEdge = null;
+        if (!string.IsNullOrWhiteSpace(SelectedEdgeId))
+        {
+            _edgesById.TryGetValue(SelectedEdgeId, out selectedEdge);
+        }
+        string selectedFrom = selectedEdge?.From ?? string.Empty;
+        string selectedTo = selectedEdge?.To ?? string.Empty;
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            edge.SetInteractionState(
+                string.Equals(edge.Id, HoveredEdgeId, StringComparison.Ordinal),
+                string.Equals(edge.Id, SelectedEdgeId, StringComparison.Ordinal));
+            edge.ApplyAdaptiveRendering(Zoom);
+        }
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            bool isSelected = string.Equals(node.Id, SelectedNodeId, StringComparison.Ordinal);
+            bool isConnected = !string.IsNullOrWhiteSpace(SelectedEdgeId)
+                && (string.Equals(node.Id, selectedFrom, StringComparison.Ordinal)
+                    || string.Equals(node.Id, selectedTo, StringComparison.Ordinal));
+
+            node.SetInteractionState(isSelected, isConnected);
+            node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
+        }
+
+        OnPropertyChanged(nameof(ShouldShowNodeLabel));
+        OnPropertyChanged(nameof(ShouldShowMinorLabel));
+        OnPropertyChanged(nameof(SymbolDisplayScale));
+        OnPropertyChanged(nameof(DiagnosticsSummary));
+    }
+
+    private static string NormalizeSelectionId(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+    }
+
     private void ApplyAdaptiveRenderingState()
     {
         DiagramLabelDetailLevel labelDetailLevel = LabelDetailLevel;
@@ -801,9 +942,13 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private double _defaultLabelFontSize;
     private double _nodeOpacity = 1d;
     private double _symbolDisplayScale = 1d;
+    private Brush _displayStrokeBrush = Brushes.Transparent;
+    private Visibility _highlightVisibility = Visibility.Collapsed;
     private Visibility _labelVisibility = Visibility.Visible;
     private Visibility _minorLabelVisibility = Visibility.Visible;
     private bool _isLabelMinimized;
+    private bool _isSelected;
+    private bool _isConnectedHighlight;
 
     public DiagramNodeViewModel(DiagramNode node)
     {
@@ -959,6 +1104,18 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _displayBorderThickness, value);
     }
 
+    public Brush DisplayStrokeBrush
+    {
+        get => _displayStrokeBrush;
+        private set => SetProperty(ref _displayStrokeBrush, value);
+    }
+
+    public Visibility HighlightVisibility
+    {
+        get => _highlightVisibility;
+        private set => SetProperty(ref _highlightVisibility, value);
+    }
+
     public double DisplayLabelFontSize
     {
         get => _displayLabelFontSize;
@@ -1013,6 +1170,18 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _isLabelMinimized, value);
     }
 
+    public bool IsSelected
+    {
+        get => _isSelected;
+        private set => SetProperty(ref _isSelected, value);
+    }
+
+    public bool IsConnectedHighlight
+    {
+        get => _isConnectedHighlight;
+        private set => SetProperty(ref _isConnectedHighlight, value);
+    }
+
     public string TemplateKind { get; }
 
     public bool UsesDefaultNodeTemplate { get; }
@@ -1025,9 +1194,16 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     public string NodeToolTip { get; }
 
+    internal void SetInteractionState(bool isSelected, bool isConnectedHighlight)
+    {
+        IsSelected = isSelected;
+        IsConnectedHighlight = isConnectedHighlight;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
+        bool isEmphasized = IsSelected || IsConnectedHighlight;
         (double minScreenShortSide, double maxScreenLongSide) = ResolveSymbolDisplayBounds();
         double displayScale = ComputeSymbolDisplayScale(Width, Height, safeZoom, minScreenShortSide, maxScreenLongSide);
         double displayWidth = Math.Max(1d, Width * displayScale);
@@ -1038,16 +1214,18 @@ public sealed class DiagramNodeViewModel : ObservableObject
         DisplayX = X + ((Width - displayWidth) / 2d);
         DisplayY = Y + ((Height - displayHeight) / 2d);
         DisplayFillHeight = Math.Max(0d, displayHeight * Source.FillLevel);
-        DisplayStrokeThickness = ResolveDisplayStrokeThickness(StrokeThickness, safeZoom);
-        DisplayBorderThickness = ResolveDisplayStrokeThickness(BorderThickness, safeZoom);
+        DisplayStrokeThickness = ResolveDisplayStrokeThickness(StrokeThickness, safeZoom, isEmphasized);
+        DisplayBorderThickness = ResolveDisplayStrokeThickness(BorderThickness, safeZoom, isEmphasized);
+        DisplayStrokeBrush = ResolveDisplayStrokeBrush(isEmphasized);
+        HighlightVisibility = isEmphasized ? Visibility.Visible : Visibility.Collapsed;
         SymbolDisplayScale = displayScale;
 
-        string displayLabel = BuildDisplayLabel(Label, displayWidth, labelDetailLevel, IsMajorSymbol, IsTextLikeNode);
+        string displayLabel = BuildDisplayLabel(Label, displayWidth, labelDetailLevel, IsMajorSymbol, IsTextLikeNode, isEmphasized);
         DisplayLabel = displayLabel;
         IsLabelMinimized = IsMinimizedLabel(Label, displayLabel, labelDetailLevel);
-        LabelVisibility = ResolveLabelVisibility(displayLabel, labelDetailLevel);
+        LabelVisibility = ResolveLabelVisibility(displayLabel, labelDetailLevel, isEmphasized);
         MinorLabelVisibility = ResolveMinorLabelVisibility(labelDetailLevel);
-        NodeOpacity = ResolveNodeOpacity(labelDetailLevel);
+        NodeOpacity = ResolveNodeOpacity(labelDetailLevel, isEmphasized);
         DisplayLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, false);
         DefaultLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, true);
         LabelMaxWidth = Math.Max(10d, displayWidth + 18d);
@@ -1059,7 +1237,8 @@ public sealed class DiagramNodeViewModel : ObservableObject
         double width,
         DiagramLabelDetailLevel labelDetailLevel,
         bool isMajorSymbol,
-        bool isTextLikeNode)
+        bool isTextLikeNode,
+        bool isEmphasized)
     {
         if (string.IsNullOrWhiteSpace(label))
         {
@@ -1070,7 +1249,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
         if (labelDetailLevel == DiagramLabelDetailLevel.Overview)
         {
-            return isMajorSymbol ? BuildShortTag(trimmed) : string.Empty;
+            return isMajorSymbol || isEmphasized ? BuildShortTag(trimmed) : string.Empty;
         }
 
         int maxLength = labelDetailLevel == DiagramLabelDetailLevel.Detail
@@ -1085,7 +1264,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength] + "...";
     }
 
-    private Visibility ResolveLabelVisibility(string displayLabel, DiagramLabelDetailLevel labelDetailLevel)
+    private Visibility ResolveLabelVisibility(string displayLabel, DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
     {
         if (string.IsNullOrWhiteSpace(displayLabel))
         {
@@ -1097,7 +1276,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
             return Visibility.Collapsed;
         }
 
-        if (labelDetailLevel == DiagramLabelDetailLevel.Overview && !IsMajorSymbol)
+        if (labelDetailLevel == DiagramLabelDetailLevel.Overview && !IsMajorSymbol && !isEmphasized)
         {
             return Visibility.Collapsed;
         }
@@ -1115,11 +1294,16 @@ public sealed class DiagramNodeViewModel : ObservableObject
             : Visibility.Collapsed;
     }
 
-    private double ResolveNodeOpacity(DiagramLabelDetailLevel labelDetailLevel)
+    private double ResolveNodeOpacity(DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
     {
         if (Visibility != Visibility.Visible)
         {
             return 0d;
+        }
+
+        if (isEmphasized)
+        {
+            return 1d;
         }
 
         if (labelDetailLevel != DiagramLabelDetailLevel.Overview)
@@ -1172,13 +1356,28 @@ public sealed class DiagramNodeViewModel : ObservableObject
         return Math.Clamp(displayScale, 0.05d, 60d);
     }
 
-    private static double ResolveDisplayStrokeThickness(double sourceThickness, double zoom)
+    private Brush ResolveDisplayStrokeBrush(bool isEmphasized)
+    {
+        if (IsSelected)
+        {
+            return Brushes.White;
+        }
+
+        return isEmphasized ? Brushes.Gold : StrokeBrush;
+    }
+
+    private static double ResolveDisplayStrokeThickness(double sourceThickness, double zoom, bool isEmphasized)
     {
         double baseThickness = sourceThickness > 0d ? sourceThickness : 1d;
+        if (isEmphasized)
+        {
+            baseThickness += 1.3d;
+        }
+
         double screenThickness = Math.Clamp(
             baseThickness * zoom,
             MinimumScreenStrokeThickness,
-            MaximumScreenStrokeThickness);
+            isEmphasized ? MaximumScreenStrokeThickness + 1.4d : MaximumScreenStrokeThickness);
 
         return screenThickness / zoom;
     }
@@ -1344,8 +1543,14 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     private const double AdaptiveZoomFloor = 0.0001d;
     private const double MinimumScreenStrokeThickness = 0.85d;
     private const double MaximumScreenStrokeThickness = 2.6d;
+    private const double MaximumHighlightedScreenStrokeThickness = 5.6d;
 
     private double _displayStrokeThickness;
+    private double _displayOpacity = 1d;
+    private Brush _displayStrokeBrush = Brushes.Transparent;
+    private int _displayZIndex;
+    private bool _isHovered;
+    private bool _isSelected;
 
     public DiagramEdgeViewModel(DiagramEdge edge)
     {
@@ -1357,6 +1562,7 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         StrokeThickness = Source.StrokeWidth > 0 ? Source.StrokeWidth : 2d;
         StrokeBrush = DiagramVisualHelper.ToBrush(Source.Color, "#36D6FF");
         ZIndex = Source.ZIndex;
+        DisplayZIndex = Source.ZIndex;
         Visibility = Source.IsVisible ? Visibility.Visible : Visibility.Collapsed;
         ApplyAdaptiveRendering(1d);
     }
@@ -1381,19 +1587,69 @@ public sealed class DiagramEdgeViewModel : ObservableObject
 
     public Brush StrokeBrush { get; }
 
+    public Brush DisplayStrokeBrush
+    {
+        get => _displayStrokeBrush;
+        private set => SetProperty(ref _displayStrokeBrush, value);
+    }
+
+    public double DisplayOpacity
+    {
+        get => _displayOpacity;
+        private set => SetProperty(ref _displayOpacity, value);
+    }
+
     public int ZIndex { get; }
 
+    public int DisplayZIndex
+    {
+        get => _displayZIndex;
+        private set => SetProperty(ref _displayZIndex, value);
+    }
+
     public Visibility Visibility { get; }
+
+    public bool IsHovered
+    {
+        get => _isHovered;
+        private set => SetProperty(ref _isHovered, value);
+    }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        private set => SetProperty(ref _isSelected, value);
+    }
+
+    internal void SetInteractionState(bool isHovered, bool isSelected)
+    {
+        IsHovered = isHovered;
+        IsSelected = isSelected;
+    }
 
     internal void ApplyAdaptiveRendering(double zoom)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
+        double emphasisThickness = IsSelected ? StrokeThickness + 2d : IsHovered ? StrokeThickness + 1.2d : StrokeThickness;
         double screenThickness = Math.Clamp(
-            StrokeThickness * safeZoom,
+            emphasisThickness * safeZoom,
             MinimumScreenStrokeThickness,
-            MaximumScreenStrokeThickness);
+            IsSelected || IsHovered ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
 
         DisplayStrokeThickness = screenThickness / safeZoom;
+        DisplayStrokeBrush = ResolveDisplayStrokeBrush();
+        DisplayOpacity = IsSelected ? 1d : IsHovered ? 0.92d : 0.72d;
+        DisplayZIndex = IsSelected ? ZIndex + 100 : IsHovered ? ZIndex + 80 : ZIndex;
+    }
+
+    private Brush ResolveDisplayStrokeBrush()
+    {
+        if (IsSelected)
+        {
+            return Brushes.Gold;
+        }
+
+        return IsHovered ? Brushes.White : StrokeBrush;
     }
 }
 
