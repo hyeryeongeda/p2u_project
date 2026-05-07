@@ -69,6 +69,9 @@ services:
       PP_WEIGHTS: /opt/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
+      # Dockerfile.worker 의 ENV 가 이미지에 누락된 케이스 보강.
+      # /app/inference_kits/pid_extract/src 는 pp 의 pipeline_extract 모듈 노출용.
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src
       # v7 engine — exec_v1 (DXF vector pipeline). 미설정 시 v7 비활성.
       EXEC_V1_DIR: /opt/exec_v1
       # v7 weight 위치를 v21 과 같은 /opt/models 로 통일 — backend/models/ 한 폴더에 모든 pt 보관.
