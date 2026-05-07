@@ -339,12 +339,24 @@ async def preview_team_grant(
       - items: grant 가 생성될 사용자 목록 (UserSearchItem)
       - total: 위 목록 길이
       - share_mode: owner 부서의 공유 모드 ("INDIVIDUAL" | "TEAM")
-        TEAM 이 아니면 items 는 빈 배열. 프론트는 이 값으로 UI 분기 가능.
+        TEAM 이 아니면 items 는 빈 배열 (정책상 일괄 부여 대상 아님).
+        프론트는 이 값으로 UI 분기.
 
-    expires_at / duration_days 를 주면 정책 위반 사전 검증 (실제 request 시와
-    동일 로직). 둘 다 미지정이면 부서 정책 default 가 적용됨.
+    expires_at 결정 cascade (실제 공유 시와 완전 동일):
+      1) explicit_expires_at 주어짐         → 그 시각
+      2) duration_days 주어짐               → now + duration_days
+      3) 둘 다 없음 + 부서 정책에
+         default_grant_duration_days 설정   → now + default 값
+      4) 위 모두 없음                       → 영구 (None)
 
-    이메일은 같은 부서끼리라 항상 평문.
+    정책 검증 (위반 시 422):
+      - candidate <= now + 5분             → GRANT_EXPIRES_TOO_SOON
+      - candidate > now + max_grant_duration_days
+                                            → GRANT_DURATION_EXCEEDED
+      - candidate is None + 정책이 max 만 설정
+                                            → GRANT_PERMANENT_DISALLOWED
+
+    이메일은 같은 부서끼리라 항상 평문 (마스킹 없음).
     """
     if expires_at is not None and duration_days is not None:
         raise HTTPException(
