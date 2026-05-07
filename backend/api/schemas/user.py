@@ -100,6 +100,21 @@ class RejectRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
+# ---------- GET /users/search ----------
+class UserSearchItem(BaseModel):
+    """도면 공유 자동완성용 최소 프로필.
+
+    AdminUserResponse 와 달리 status/role/승인 메타 등 관리자 정보는 제외하고
+    grantee 후보 식별에 필요한 필드만 노출한다. login_id(이메일)는 평문.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    login_id: str | None
+    name: str | None = None
+    department: DepartmentBriefResponse | None = None
+
+
 # ---------- DELETE /admin/users ----------
 class AdminUserDeleteRequest(BaseModel):
     """admin 이 특정 사용자를 삭제. 대상 user_id 를 body 로 전달."""
