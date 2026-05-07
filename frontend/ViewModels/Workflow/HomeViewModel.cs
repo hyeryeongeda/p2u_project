@@ -603,7 +603,7 @@ public class HomeViewModel : ViewModelBase
                 _processingItem.Progress = 0;
                 _processingItem.CurrentStepText = string.Empty;
             }
-            listItem.Status = DrawingStatus.Processing;
+            listItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
             // 진행률/단계 텍스트를 카드 내부에 노출하기 위해 세션 상태를 복사.
             listItem.Progress = Session.AnalysisProgress;
             listItem.CurrentStepText = ResolveStageLabel(Session.AnalysisStage);
@@ -620,7 +620,7 @@ public class HomeViewModel : ViewModelBase
             && Session.AnalysisResult is not null)
         {
             DrawingListItem completed = _processingItem;
-            completed.Status = DrawingStatus.Completed;
+            completed.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
             completed.Progress = 100;
             completed.CurrentStepText = string.Empty;
 
@@ -635,7 +635,7 @@ public class HomeViewModel : ViewModelBase
             && _processingItem is not null
             && Session.AnalysisStage == AnalysisProgressStage.Failed)
         {
-            _processingItem.Status = DrawingStatus.Failed;
+            _processingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
             _processingItem.CurrentStepText = "처리 실패";
             _processingItem = null;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
@@ -735,7 +735,7 @@ public class HomeViewModel : ViewModelBase
     private static bool CanRequestResult(DrawingListItem item)
     {
         return string.IsNullOrWhiteSpace(item.Status)
-            || string.Equals(item.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase);
+            || DrawingStatusMapper.IsCompleted(item.Status);
     }
 
     private static string BuildOpenErrorMessage(Exception exception)
