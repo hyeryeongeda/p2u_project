@@ -31,6 +31,12 @@
             </Image.Style>
         </Image>
 
+        <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                BorderThickness="{Binding DisplayStrokeThickness}"
+                Background="Transparent"
+                Visibility="{Binding HighlightVisibility}"
+                IsHitTestVisible="False" />
+
         <Grid>
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -45,11 +51,11 @@
 
             <Ellipse Margin="10"
                      Fill="{Binding BodyBrush}"
-                     Stroke="{Binding StrokeBrush}"
+                     Stroke="{Binding DisplayStrokeBrush}"
                      StrokeThickness="{Binding DisplayStrokeThickness}" />
 
             <Path Stretch="Fill"
-                  Stroke="{Binding StrokeBrush}"
+                  Stroke="{Binding DisplayStrokeBrush}"
                   StrokeThickness="{Binding DisplayStrokeThickness}"
                   Data="M 0.1 0.5 L 0.28 0.5 M 0.72 0.5 L 0.9 0.5" />
         </Grid>

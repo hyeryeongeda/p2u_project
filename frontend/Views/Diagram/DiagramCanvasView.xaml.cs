@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using frontend.Controls.Diagram;
 using frontend.ViewModels.Diagram;
 
 namespace frontend.Views.Diagram;
@@ -53,15 +54,63 @@ public partial class DiagramCanvasView : UserControl
             return;
         }
 
-        if (!TryResolvePanButton(e, out MouseButton panButton)
-            || IsInteractiveElement(e.OriginalSource as DependencyObject))
+        DependencyObject? source = e.OriginalSource as DependencyObject;
+
+        if (TryResolvePanButton(e, out MouseButton panButton)
+            && !IsInteractiveElement(source))
         {
+            Point cursor = e.GetPosition(ViewportRoot);
+            BeginPan(renderer, cursor, panButton);
+            e.Handled = true;
             return;
         }
 
-        Point cursor = e.GetPosition(ViewportRoot);
-        BeginPan(renderer, cursor, panButton);
-        e.Handled = true;
+        if (e.ChangedButton == MouseButton.Left
+            && !IsInteractiveElement(source)
+            && !IsSelectableDiagramElement(source))
+        {
+            renderer.ClearSelection();
+            e.Handled = true;
+        }
+    }
+
+    private void OnEdgeMouseEnter(object sender, MouseEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramEdgeViewModel edge })
+        {
+            renderer.SetHoveredEdge(edge.Id);
+        }
+    }
+
+    private void OnEdgeMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramEdgeViewModel edge }
+            && string.Equals(renderer.HoveredEdgeId, edge.Id, StringComparison.Ordinal))
+        {
+            renderer.SetHoveredEdge(null);
+        }
+    }
+
+    private void OnEdgePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramEdgeViewModel edge })
+        {
+            renderer.SelectEdge(edge.Id);
+            e.Handled = true;
+        }
+    }
+
+    private void OnNodePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramNodeViewModel node })
+        {
+            renderer.SelectNode(node.Id);
+            e.Handled = true;
+        }
     }
 
     private void OnViewportPreviewMouseMove(object sender, MouseEventArgs e)
@@ -227,6 +276,33 @@ public partial class DiagramCanvasView : UserControl
         while (current is not null)
         {
             if (current is ButtonBase or TextBoxBase or RangeBase or Selector)
+            {
+                return true;
+            }
+
+            current = current switch
+            {
+                Visual visual => VisualTreeHelper.GetParent(visual),
+                Visual3D visual3D => VisualTreeHelper.GetParent(visual3D),
+                FrameworkContentElement contentElement => contentElement.Parent,
+                _ => null,
+            };
+        }
+
+        return false;
+    }
+
+    private static bool IsSelectableDiagramElement(DependencyObject? source)
+    {
+        DependencyObject? current = source;
+        while (current is not null)
+        {
+            if (current is PipePolylineControl)
+            {
+                return true;
+            }
+
+            if (current is FrameworkElement { DataContext: DiagramEdgeViewModel or DiagramNodeViewModel })
             {
                 return true;
             }

@@ -13,6 +13,7 @@ internal static class DiagramSymbolAssetResolver
     private const string DiagramSymbolRoot = "Assets/DiagramSymbols/";
     private const string Tank1Prefix = "Tank1";
     private const string Tank2Prefix = "Tank2";
+    private const string FallbackSymbolPath = "Sensors/CommonSensor.png";
 
     private static readonly IReadOnlyDictionary<string, string> s_exactAssetAliases =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -156,6 +157,12 @@ internal static class DiagramSymbolAssetResolver
         if (kind.Contains("pump", StringComparison.Ordinal))
         {
             return $"Pumps/Pump_{ResolveOrientation(node)}_{ResolvePumpColor(node)}.png";
+        }
+
+        if (kind.Contains("unknown", StringComparison.Ordinal)
+            || kind.Contains("symbol", StringComparison.Ordinal))
+        {
+            return FallbackSymbolPath;
         }
 
         return null;

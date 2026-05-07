@@ -31,6 +31,12 @@
             </Image.Style>
         </Image>
 
+        <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                BorderThickness="{Binding DisplayStrokeThickness}"
+                Background="Transparent"
+                Visibility="{Binding HighlightVisibility}"
+                IsHitTestVisible="False" />
+
         <Grid>
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -44,7 +50,7 @@
             </Grid.Style>
 
             <Border Background="{Binding BodyBrush}"
-                    BorderBrush="{Binding StrokeBrush}"
+                    BorderBrush="{Binding DisplayStrokeBrush}"
                     BorderThickness="{Binding DisplayStrokeThickness}"
                     CornerRadius="10" />
 

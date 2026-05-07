@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using frontend.Models.Diagram;
 using frontend.Services.Analysis.Dtos;
 
@@ -12,6 +13,7 @@ internal static class AiGraphSceneMapper
     private const double DefaultSceneHeight = 1080d;
     private const double MinimumNodeSize = 24d;
     private const double DefaultNodeSize = 72d;
+    private const double MaximumNodeSize = 420d;
     private const string CommonSensorAssetKey = "Sensors/CommonSensor.png";
     private const string FlowMeterAssetKey = "Sensors/FlowMeter.png";
     private const string PressureAssetKey = "Sensors/Pressure.png";
@@ -23,6 +25,7 @@ internal static class AiGraphSceneMapper
     {
         ArgumentNullException.ThrowIfNull(dto);
 
+        DiagramNode[] nodes = MapNodes(dto.Nodes).ToArray();
         DiagramScene scene = new()
         {
             Width = ResolveSceneDimension(dto.ImageSizePx, 0, DefaultSceneWidth),
@@ -31,8 +34,8 @@ internal static class AiGraphSceneMapper
             {
                 Background = "#10263B"
             },
-            Nodes = MapNodes(dto.Nodes),
-            Edges = MapEdges(dto.Edges),
+            Nodes = nodes,
+            Edges = MapEdges(dto.Edges, nodes),
             Panels = Array.Empty<DiagramPanel>(),
             Annotations = Array.Empty<DiagramAnnotation>()
         };
@@ -52,18 +55,14 @@ internal static class AiGraphSceneMapper
 
         foreach (AiGraphNodeDto node in nodes)
         {
-            if (node.BboxPx is not { Count: >= 4 })
+            if (!TryResolveNodeBounds(node, out AiGraphNodeBounds bounds))
             {
                 continue;
             }
 
             string id = FirstNotEmpty(node.NodeId, node.Tag, $"node-{fallbackIndex}") ?? $"node-{fallbackIndex}";
             AiGraphNodeMapping mapping = ResolveNodeMapping(node);
-            string label = FirstNotEmpty(node.Tag, node.NodeId, id) ?? id;
-            double x = node.BboxPx[0];
-            double y = node.BboxPx[1];
-            double width = ResolveNodeSize(node.BboxPx[2] - node.BboxPx[0]);
-            double height = ResolveNodeSize(node.BboxPx[3] - node.BboxPx[1]);
+            string label = FirstNotEmpty(node.Tag, TryGetExtraString(node, "name", "label", "class_final", "class_text"), node.NodeId, id) ?? id;
 
             mappedNodes.Add(new DiagramNode
             {
@@ -71,10 +70,10 @@ internal static class AiGraphSceneMapper
                 Type = mapping.NodeType,
                 TemplateKey = mapping.TemplateKey,
                 SymbolAssetKey = mapping.SymbolAssetKey,
-                X = x,
-                Y = y,
-                Width = width,
-                Height = height,
+                X = bounds.X,
+                Y = bounds.Y,
+                Width = bounds.Width,
+                Height = bounds.Height,
                 Rotation = 0d,
                 ZIndex = 20,
                 Label = label,
@@ -100,7 +99,9 @@ internal static class AiGraphSceneMapper
         return mappedNodes;
     }
 
-    private static IReadOnlyList<DiagramEdge> MapEdges(IReadOnlyList<AiGraphEdgeDto>? edges)
+    private static IReadOnlyList<DiagramEdge> MapEdges(
+        IReadOnlyList<AiGraphEdgeDto>? edges,
+        IReadOnlyCollection<DiagramNode> nodes)
     {
         if (edges is null || edges.Count == 0)
         {
@@ -108,6 +109,10 @@ internal static class AiGraphSceneMapper
         }
 
         List<DiagramEdge> mappedEdges = [];
+        Dictionary<string, DiagramNode> nodesById = nodes
+            .Where(node => !string.IsNullOrWhiteSpace(node.Id))
+            .GroupBy(node => node.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         int fallbackIndex = 0;
 
         foreach (AiGraphEdgeDto edge in edges)
@@ -118,13 +123,24 @@ internal static class AiGraphSceneMapper
                     ToDisplayValue(edge.PipeGroupId),
                     $"edge-{fallbackIndex}")
                 ?? $"edge-{fallbackIndex}";
+            IReadOnlyList<DiagramSegment> segments = BuildSegments(edge.PolylinePx);
+            if (segments.Count == 0)
+            {
+                segments = BuildEndpointFallbackSegments(edge, nodesById);
+            }
+
+            if (segments.Count == 0)
+            {
+                fallbackIndex++;
+                continue;
+            }
 
             mappedEdges.Add(new DiagramEdge
             {
                 Id = id,
                 From = edge.FromNode ?? string.Empty,
                 To = edge.ToNode ?? string.Empty,
-                Segments = BuildSegments(edge.PolylinePx),
+                Segments = segments,
                 StrokeWidth = 3d,
                 Color = ResolveEdgeColor(edge),
                 ZIndex = 5,
@@ -157,16 +173,46 @@ internal static class AiGraphSceneMapper
                 continue;
             }
 
-            segments.Add(new DiagramSegment
+            DiagramSegment segment = new()
             {
                 X1 = start[0],
                 Y1 = start[1],
                 X2 = end[0],
                 Y2 = end[1]
-            });
+            };
+
+            if (IsValidSegment(segment))
+            {
+                segments.Add(segment);
+            }
         }
 
         return segments;
+    }
+
+    private static IReadOnlyList<DiagramSegment> BuildEndpointFallbackSegments(
+        AiGraphEdgeDto edge,
+        IReadOnlyDictionary<string, DiagramNode> nodesById)
+    {
+        if (string.IsNullOrWhiteSpace(edge.FromNode)
+            || string.IsNullOrWhiteSpace(edge.ToNode)
+            || !nodesById.TryGetValue(edge.FromNode, out DiagramNode? fromNode)
+            || !nodesById.TryGetValue(edge.ToNode, out DiagramNode? toNode))
+        {
+            return Array.Empty<DiagramSegment>();
+        }
+
+        DiagramSegment segment = new()
+        {
+            X1 = fromNode.X + (fromNode.Width / 2d),
+            Y1 = fromNode.Y + (fromNode.Height / 2d),
+            X2 = toNode.X + (toNode.Width / 2d),
+            Y2 = toNode.Y + (toNode.Height / 2d)
+        };
+
+        return IsValidSegment(segment)
+            ? new[] { segment }
+            : Array.Empty<DiagramSegment>();
     }
 
     private static double ResolveSceneDimension(IReadOnlyList<double>? imageSizePx, int index, double fallback)
@@ -181,12 +227,239 @@ internal static class AiGraphSceneMapper
 
     private static double ResolveNodeSize(double value)
     {
-        if (value > 0d)
+        if (IsFinite(value) && value > 0d)
         {
-            return Math.Max(value, MinimumNodeSize);
+            return Math.Clamp(value, MinimumNodeSize, MaximumNodeSize);
         }
 
         return DefaultNodeSize;
+    }
+
+    private static bool TryResolveNodeBounds(AiGraphNodeDto node, out AiGraphNodeBounds bounds)
+    {
+        if (TryReadBoundingBox(node, out AiGraphRawBounds rawBounds))
+        {
+            bounds = NormalizeBounds(rawBounds);
+            return true;
+        }
+
+        if (TryReadPoint(node, out (double X, double Y) center))
+        {
+            (double width, double height) = ReadSize(node);
+            bounds = new AiGraphNodeBounds(
+                center.X - (width / 2d),
+                center.Y - (height / 2d),
+                width,
+                height);
+            return IsFinite(bounds.X) && IsFinite(bounds.Y);
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    private static AiGraphNodeBounds NormalizeBounds(AiGraphRawBounds rawBounds)
+    {
+        double left = Math.Min(rawBounds.X1, rawBounds.X2);
+        double top = Math.Min(rawBounds.Y1, rawBounds.Y2);
+        double right = Math.Max(rawBounds.X1, rawBounds.X2);
+        double bottom = Math.Max(rawBounds.Y1, rawBounds.Y2);
+        double centerX = (left + right) / 2d;
+        double centerY = (top + bottom) / 2d;
+        double width = ResolveNodeSize(right - left);
+        double height = ResolveNodeSize(bottom - top);
+
+        return new AiGraphNodeBounds(
+            centerX - (width / 2d),
+            centerY - (height / 2d),
+            width,
+            height);
+    }
+
+    private static bool TryReadBoundingBox(AiGraphNodeDto node, out AiGraphRawBounds bounds)
+    {
+        if (TryReadBoundingBox(node.BboxPx, out bounds))
+        {
+            return true;
+        }
+
+        if (node.Extra is null)
+        {
+            return false;
+        }
+
+        foreach (string key in new[] { "bbox_px", "bbox", "boundingBox", "bounding_box" })
+        {
+            if (TryGetExtraProperty(node.Extra, key, out JsonElement value)
+                && TryReadBoundingBox(value, out bounds))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryReadBoundingBox(IReadOnlyList<double>? values, out AiGraphRawBounds bounds)
+    {
+        if (values is { Count: >= 4 }
+            && IsFinite(values[0])
+            && IsFinite(values[1])
+            && IsFinite(values[2])
+            && IsFinite(values[3]))
+        {
+            bounds = new AiGraphRawBounds(values[0], values[1], values[2], values[3]);
+            return true;
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    private static bool TryReadBoundingBox(JsonElement value, out AiGraphRawBounds bounds)
+    {
+        if (value.ValueKind == JsonValueKind.Array)
+        {
+            double[] values = value.EnumerateArray()
+                .Select(ReadNullableDouble)
+                .Where(number => number is not null)
+                .Select(number => number!.Value)
+                .Take(4)
+                .ToArray();
+
+            if (values.Length >= 4)
+            {
+                bounds = new AiGraphRawBounds(values[0], values[1], values[2], values[3]);
+                return true;
+            }
+        }
+
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (TryReadObjectDouble(value, out double xMin, "xmin", "x_min", "left", "x1")
+                && TryReadObjectDouble(value, out double yMin, "ymin", "y_min", "top", "y1")
+                && TryReadObjectDouble(value, out double xMax, "xmax", "x_max", "right", "x2")
+                && TryReadObjectDouble(value, out double yMax, "ymax", "y_max", "bottom", "y2"))
+            {
+                bounds = new AiGraphRawBounds(xMin, yMin, xMax, yMax);
+                return true;
+            }
+
+            if (TryReadObjectDouble(value, out double x, "x", "left")
+                && TryReadObjectDouble(value, out double y, "y", "top")
+                && TryReadObjectDouble(value, out double width, "width", "w")
+                && TryReadObjectDouble(value, out double height, "height", "h"))
+            {
+                bounds = new AiGraphRawBounds(x, y, x + width, y + height);
+                return true;
+            }
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    private static bool TryReadPoint(AiGraphNodeDto node, out (double X, double Y) point)
+    {
+        point = default;
+        if (node.Extra is null)
+        {
+            return false;
+        }
+
+        foreach (string key in new[] { "position", "center", "pos" })
+        {
+            if (!TryGetExtraProperty(node.Extra, key, out JsonElement value))
+            {
+                continue;
+            }
+
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                double[] values = value.EnumerateArray()
+                    .Select(ReadNullableDouble)
+                    .Where(number => number is not null)
+                    .Select(number => number!.Value)
+                    .Take(2)
+                    .ToArray();
+
+                if (values.Length >= 2)
+                {
+                    point = (values[0], values[1]);
+                    return true;
+                }
+            }
+
+            if (value.ValueKind == JsonValueKind.Object
+                && TryReadObjectDouble(value, out double x, "x", "cx", "center_x")
+                && TryReadObjectDouble(value, out double y, "y", "cy", "center_y"))
+            {
+                point = (x, y);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static (double Width, double Height) ReadSize(AiGraphNodeDto node)
+    {
+        double width = DefaultNodeSize;
+        double height = DefaultNodeSize;
+
+        if (node.Extra is null)
+        {
+            return (width, height);
+        }
+
+        foreach (string key in new[] { "size", "dimensions" })
+        {
+            if (!TryGetExtraProperty(node.Extra, key, out JsonElement value))
+            {
+                continue;
+            }
+
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                double[] values = value.EnumerateArray()
+                    .Select(ReadNullableDouble)
+                    .Where(number => number is not null)
+                    .Select(number => number!.Value)
+                    .Take(2)
+                    .ToArray();
+
+                if (values.Length >= 2)
+                {
+                    return (ResolveNodeSize(values[0]), ResolveNodeSize(values[1]));
+                }
+            }
+
+            if (value.ValueKind == JsonValueKind.Object)
+            {
+                bool hasWidth = TryReadObjectDouble(value, out double objectWidth, "width", "w");
+                bool hasHeight = TryReadObjectDouble(value, out double objectHeight, "height", "h");
+                if (hasWidth || hasHeight)
+                {
+                    return (
+                        ResolveNodeSize(hasWidth ? objectWidth : objectHeight),
+                        ResolveNodeSize(hasHeight ? objectHeight : objectWidth));
+                }
+            }
+        }
+
+        if (TryGetExtraProperty(node.Extra, "width", out JsonElement widthValue)
+            && TryReadDouble(widthValue, out double extraWidth))
+        {
+            width = ResolveNodeSize(extraWidth);
+        }
+
+        if (TryGetExtraProperty(node.Extra, "height", out JsonElement heightValue)
+            && TryReadDouble(heightValue, out double extraHeight))
+        {
+            height = ResolveNodeSize(extraHeight);
+        }
+
+        return (width, height);
     }
 
     private static DiagramStyle BuildNodeStyle(string templateKey)
@@ -210,35 +483,37 @@ internal static class AiGraphSceneMapper
         string category = NormalizeLookupToken(node.Category);
         string type = NormalizeLookupToken(node.Type);
         string tag = NormalizeLookupToken(node.Tag);
+        string name = NormalizeLookupToken(TryGetExtraString(node, "name", "label", "class_final", "class_text"));
         string tagPrefix = ExtractAlphaPrefix(tag);
         string typePrefix = ExtractAlphaPrefix(type);
+        string namePrefix = ExtractAlphaPrefix(name);
 
-        if (IsTank(category, type, tagPrefix))
+        if (IsTank(category, type, name, tagPrefix, namePrefix))
         {
             return new AiGraphNodeMapping("tank", string.Empty, "tank");
         }
 
-        if (IsValve(category, type, tagPrefix, typePrefix))
+        if (IsValve(category, type, name, tagPrefix, typePrefix, namePrefix))
         {
             return new AiGraphNodeMapping("valve", string.Empty, "valve");
         }
 
-        if (IsPump(category, type, tag, tagPrefix))
+        if (IsPump(category, type, name, tag, tagPrefix, namePrefix))
         {
             return new AiGraphNodeMapping("pump", string.Empty, "pump");
         }
 
-        if (IsInstrument(category, type, tagPrefix, typePrefix))
+        if (IsInstrument(category, type, name, tagPrefix, typePrefix, namePrefix))
         {
-            return new AiGraphNodeMapping("instrument", ResolveInstrumentAssetKey(tagPrefix, typePrefix), "instrument");
+            return new AiGraphNodeMapping("instrument", ResolveInstrumentAssetKey(tagPrefix, typePrefix, namePrefix), "instrument");
         }
 
-        if (IsEquipment(category, type))
+        if (IsEquipment(category, type, name))
         {
             return new AiGraphNodeMapping("equipment", ExternalUnitAssetKey, "equipment");
         }
 
-        if (IsAlarm(category, type))
+        if (IsAlarm(category, type, name))
         {
             return new AiGraphNodeMapping("alarm", CommonSensorAssetKey, "alarm");
         }
@@ -248,7 +523,7 @@ internal static class AiGraphSceneMapper
             return new AiGraphNodeMapping("drain", DrainBoxAssetKey, "equipment");
         }
 
-        if (IsFitting(category, type))
+        if (IsFitting(category, type, name))
         {
             return new AiGraphNodeMapping("fitting", string.Empty, "fitting");
         }
@@ -256,53 +531,64 @@ internal static class AiGraphSceneMapper
         return new AiGraphNodeMapping("unknown", string.Empty, "unknown");
     }
 
-    private static bool IsTank(string category, string type, string tagPrefix)
+    private static bool IsTank(string category, string type, string name, string tagPrefix, string namePrefix)
     {
         return ContainsAny(category, "TANK", "TK")
             || ContainsAny(type, "TANK")
-            || tagPrefix is "TK";
+            || ContainsAny(name, "TANK")
+            || tagPrefix is "TK"
+            || namePrefix is "TK";
     }
 
-    private static bool IsValve(string category, string type, string tagPrefix, string typePrefix)
+    private static bool IsValve(string category, string type, string name, string tagPrefix, string typePrefix, string namePrefix)
     {
         return ContainsAny(category, "VALVE")
             || ContainsAny(type, "VALVE")
+            || ContainsAny(name, "VALVE")
             || IsAny(tagPrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV")
-            || IsAny(typePrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV");
+            || IsAny(typePrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV")
+            || IsAny(namePrefix, "ACV", "FCV", "TOV", "BV", "XV", "AV", "MV", "CV", "FV", "LV", "SV", "HV");
     }
 
-    private static bool IsPump(string category, string type, string tag, string tagPrefix)
+    private static bool IsPump(string category, string type, string name, string tag, string tagPrefix, string namePrefix)
     {
         return ContainsAny(category, "PUMP")
             || ContainsAny(type, "PUMP")
+            || ContainsAny(name, "PUMP")
             || tag is "P" or "PMP"
-            || tagPrefix is "PMP";
+            || tagPrefix is "PMP"
+            || namePrefix is "PMP";
     }
 
-    private static bool IsInstrument(string category, string type, string tagPrefix, string typePrefix)
+    private static bool IsInstrument(string category, string type, string name, string tagPrefix, string typePrefix, string namePrefix)
     {
         return ContainsAny(category, "INSTRUMENT", "INSTR")
             || ContainsAny(type, "INSTRUMENT", "INSTR")
+            || ContainsAny(name, "INSTRUMENT", "INSTR")
             || IsInstrumentPrefix(tagPrefix)
-            || IsInstrumentPrefix(typePrefix);
+            || IsInstrumentPrefix(typePrefix)
+            || IsInstrumentPrefix(namePrefix);
     }
 
-    private static bool IsEquipment(string category, string type)
+    private static bool IsEquipment(string category, string type, string name)
     {
         return ContainsAny(category, "EQUIPMENT", "EQUIP")
-            || ContainsAny(type, "EQUIPMENT", "EQUIP");
+            || ContainsAny(type, "EQUIPMENT", "EQUIP")
+            || ContainsAny(name, "EQUIPMENT", "EQUIP");
     }
 
-    private static bool IsAlarm(string category, string type)
+    private static bool IsAlarm(string category, string type, string name)
     {
         return ContainsAny(category, "ALARM")
-            || ContainsAny(type, "ALARM");
+            || ContainsAny(type, "ALARM")
+            || ContainsAny(name, "ALARM");
     }
 
-    private static bool IsFitting(string category, string type)
+    private static bool IsFitting(string category, string type, string name)
     {
         return ContainsAny(category, "FITTING", "FITT")
-            || ContainsAny(type, "FITTING", "FITT");
+            || ContainsAny(type, "FITTING", "FITT")
+            || ContainsAny(name, "FITTING", "FITT");
     }
 
     private static bool IsInstrumentPrefix(string prefix)
@@ -336,9 +622,9 @@ internal static class AiGraphSceneMapper
             "LKS");
     }
 
-    private static string ResolveInstrumentAssetKey(string tagPrefix, string typePrefix)
+    private static string ResolveInstrumentAssetKey(string tagPrefix, string typePrefix, string namePrefix)
     {
-        string prefix = !string.IsNullOrWhiteSpace(tagPrefix) ? tagPrefix : typePrefix;
+        string prefix = FirstNotEmpty(tagPrefix, typePrefix, namePrefix) ?? string.Empty;
 
         if (IsAny(prefix, "PT", "PI", "PIT", "DP"))
         {
@@ -381,6 +667,132 @@ internal static class AiGraphSceneMapper
         }
 
         return expected.Contains(value, StringComparer.Ordinal);
+    }
+
+    private static string? TryGetExtraString(AiGraphNodeDto node, params string[] keys)
+    {
+        if (node.Extra is null)
+        {
+            return null;
+        }
+
+        foreach (string key in keys)
+        {
+            if (TryGetExtraProperty(node.Extra, key, out JsonElement value))
+            {
+                string? text = value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : value.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False
+                        ? value.ToString()
+                        : null;
+
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    return text;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryGetExtraProperty(
+        IReadOnlyDictionary<string, JsonElement> extra,
+        string key,
+        out JsonElement value)
+    {
+        if (extra.TryGetValue(key, out value))
+        {
+            return true;
+        }
+
+        foreach (KeyValuePair<string, JsonElement> item in extra)
+        {
+            if (string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                value = item.Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
+    private static bool TryReadObjectDouble(JsonElement value, out double number, params string[] keys)
+    {
+        foreach (string key in keys)
+        {
+            if (TryGetProperty(value, key, out JsonElement property)
+                && TryReadDouble(property, out number))
+            {
+                return true;
+            }
+        }
+
+        number = default;
+        return false;
+    }
+
+    private static bool TryGetProperty(JsonElement value, string key, out JsonElement property)
+    {
+        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out property))
+        {
+            return true;
+        }
+
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty candidate in value.EnumerateObject())
+            {
+                if (string.Equals(candidate.Name, key, StringComparison.OrdinalIgnoreCase))
+                {
+                    property = candidate.Value;
+                    return true;
+                }
+            }
+        }
+
+        property = default;
+        return false;
+    }
+
+    private static double? ReadNullableDouble(JsonElement value)
+    {
+        return TryReadDouble(value, out double number) ? number : null;
+    }
+
+    private static bool TryReadDouble(JsonElement value, out double number)
+    {
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out number) && IsFinite(number))
+        {
+            return true;
+        }
+
+        if (value.ValueKind == JsonValueKind.String
+            && double.TryParse(value.GetString(), out number)
+            && IsFinite(number))
+        {
+            return true;
+        }
+
+        number = default;
+        return false;
+    }
+
+    private static bool IsValidSegment(DiagramSegment segment)
+    {
+        return IsFinite(segment.X1)
+            && IsFinite(segment.Y1)
+            && IsFinite(segment.X2)
+            && IsFinite(segment.Y2)
+            && (Math.Abs(segment.X1 - segment.X2) > double.Epsilon
+                || Math.Abs(segment.Y1 - segment.Y2) > double.Epsilon);
+    }
+
+    private static bool IsFinite(double value)
+    {
+        return !double.IsNaN(value) && !double.IsInfinity(value);
     }
 
     private static string NormalizeLookupToken(string? value)
@@ -519,6 +931,10 @@ internal static class AiGraphSceneMapper
             ? value.Value.GetString()
             : value.Value.ToString();
     }
+
+    private readonly record struct AiGraphRawBounds(double X1, double Y1, double X2, double Y2);
+
+    private readonly record struct AiGraphNodeBounds(double X, double Y, double Width, double Height);
 
     private sealed record AiGraphNodeMapping(string TemplateKey, string SymbolAssetKey, string NodeType);
 }
