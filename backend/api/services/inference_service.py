@@ -20,7 +20,7 @@ from models.user import User
 from schemas.drawing import RunAnalysisRequest
 from services.drawing_service import (
     ensure_can_view,
-    ensure_owner_or_admin,
+    ensure_owner,
     get_drawing_or_404,
 )
 from utils.progress import get_progress
@@ -40,7 +40,7 @@ async def enqueue_analysis(
     payload: RunAnalysisRequest,
 ) -> Drawing:
     drawing = await get_drawing_or_404(db, drawing_id)
-    ensure_owner_or_admin(drawing, user, action="run")
+    ensure_owner(drawing, user, action="run")
 
     if drawing.status == DrawingStatus.PROCESSING:
         raise AlreadyProcessing()

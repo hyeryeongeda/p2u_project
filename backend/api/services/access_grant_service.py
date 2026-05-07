@@ -3,6 +3,11 @@
 요청 생성 → 자동승인/매니저 라우팅 → 승인/거절/회수 → 목록 조회.
 
 상태 전이는 모두 이 모듈을 통해서만 일어나야 한다 (변조 방어).
+
+권한 모델:
+- 도면 영역에서 ADMIN 우회 분기는 모두 제거됨 (ADMIN 은 도면/grant 미관여).
+- 매니저 부재(부서 체인에 매니저 0명) 시 자동 승인으로 stuck 회피.
+- share_mode 가 TEAM 이면 owner 부서 ACTIVE 멤버 전원에게 일괄 grant 생성.
 """
 from __future__ import annotations
 
@@ -13,7 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from models.department_policy import DepartmentPolicy
+from models.department_policy import DepartmentPolicy, DrawingShareMode
 from models.drawing import Drawing
 from models.drawing_access_grant import (
     ACTIVE_GRANT_STATUSES,
@@ -21,7 +26,7 @@ from models.drawing_access_grant import (
     DrawingGrantScope,
     DrawingGrantStatus,
 )
-from models.user import User, UserRole, UserStatus
+from models.user import User, UserStatus
 from services import (
     department_policy_service,
     drawing_service,
@@ -144,59 +149,28 @@ async def _has_active_grant(
 
 
 # ---------- 요청 ----------
-async def request_grant(
+async def _build_single_grant(
     db: AsyncSession,
-    requester: User,
-    drawing_id: uuid.UUID,
     *,
-    grantee_user_id: uuid.UUID,
-    explicit_expires_at: datetime | None,
-    duration_days: int | None,
+    requester: User,
+    drawing: Drawing,
+    owner: User,
+    owner_dept_id: uuid.UUID | None,
+    grantee: User,
+    policy: DepartmentPolicy,
+    expires_at: datetime | None,
+    now: datetime,
 ) -> DrawingAccessGrant:
-    drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
+    """1명에 대한 grant 생성 + commit. INDIVIDUAL/TEAM 양쪽에서 공통 사용.
 
-    # 요청 권한: owner 또는 admin
-    if requester.role != UserRole.ADMIN and drawing.user_id != requester.id:
-        raise ResourceForbidden("Only the drawing owner can request grants")
-
-    if grantee_user_id == drawing.user_id:
-        raise SelfGrantForbidden()
-
-    grantee = await _get_user_or_404(db, grantee_user_id)
-    if grantee.status != UserStatus.ACTIVE:
-        raise ResourceForbidden("Grantee is not an ACTIVE user")
-
-    if await _has_active_grant(db, drawing.id, grantee.id):
-        raise ActiveGrantExists()
-
-    # owner 부서 기준 정책 적용
-    owner = await _get_user_or_404(db, drawing.user_id)
-    owner_dept_id = owner.department_id
+    호출자는 다음을 보장해야 한다:
+      - grantee != owner (SelfGrantForbidden 사전 체크)
+      - grantee.status == ACTIVE
+      - 이미 active grant 가 없음 (_has_active_grant 사전 체크)
+      - 거절 후 재요청 cooldown 정책 통과
+    """
     grantee_dept_id = grantee.department_id
 
-    policy: DepartmentPolicy
-    if owner_dept_id is not None:
-        policy = await department_policy_service.get_policy_or_default(
-            db, owner_dept_id
-        )
-    else:
-        # owner 부서가 없는 엣지 케이스(탈퇴 직전 등) — transient default
-        policy = department_policy_service.make_default()
-
-    now = datetime.now(timezone.utc)
-
-    # 거절 후 재요청 정책
-    await _check_re_request_policy(db, drawing.id, grantee.id, policy, now)
-
-    # expires_at 결정
-    expires_at = _resolve_expires_at(
-        explicit_expires_at=explicit_expires_at,
-        duration_days=duration_days,
-        policy=policy,
-        now=now,
-    )
-
-    # scope 결정 + 자동 승인 판정
     is_intra = (
         owner_dept_id is not None
         and grantee_dept_id is not None
@@ -215,16 +189,27 @@ async def request_grant(
 
     if is_intra:
         scope = DrawingGrantScope.INTRA_TEAM
-        # 4번: owner 본인이 자기 부서 매니저면 자동 승인
+        # owner 본인이 자기 부서(또는 그 조상)의 매니저면 자동 승인
         owner_is_lead = await permission_service.is_manager_of_chain(
             db, owner.id, owner_dept_id
         ) if owner_dept_id else False
+        # 매니저 부재 시 자동 승인 — owner 부서 체인에 매니저가 한 명도 없으면
+        # 승인 라우팅 대상이 없으므로 stuck 회피용 자동 승인.
+        intra_managers: set[uuid.UUID] = set()
+        if owner_dept_id is not None:
+            intra_managers = await permission_service.get_managers_of_department_chain(
+                db, owner_dept_id
+            )
+        no_intra_manager = not intra_managers
+
         if (
             policy.auto_approve_intra_team
             or owner_is_lead
-            or requester.role == UserRole.ADMIN
+            or no_intra_manager
         ):
             auto_approve = True
+            if no_intra_manager:
+                scope = DrawingGrantScope.OWNER_SELF
         initial_status = (
             DrawingGrantStatus.APPROVED if auto_approve
             else DrawingGrantStatus.PENDING_LEAD
@@ -232,14 +217,12 @@ async def request_grant(
     else:
         # CROSS_TEAM
         scope = DrawingGrantScope.CROSS_TEAM
-        # 5번: LCA 매니저가 없으면 owner 본인 책임으로 자동 승인
         lca_managers: set[uuid.UUID] = set()
         if lca_dept_id is not None:
             lca_managers = await permission_service.get_managers_of_department_chain(
                 db, lca_dept_id
             )
         no_eligible_approver = lca_dept_id is None or not lca_managers
-
         owner_is_chief = (
             owner.id in lca_managers if lca_dept_id is not None else False
         )
@@ -248,10 +231,10 @@ async def request_grant(
             policy.auto_approve_cross_team
             or no_eligible_approver
             or owner_is_chief
-            or requester.role == UserRole.ADMIN
         ):
             auto_approve = True
-            scope = DrawingGrantScope.OWNER_SELF if no_eligible_approver else scope
+            if no_eligible_approver:
+                scope = DrawingGrantScope.OWNER_SELF
         initial_status = (
             DrawingGrantStatus.APPROVED if auto_approve
             else DrawingGrantStatus.PENDING_CHIEF
@@ -276,12 +259,128 @@ async def request_grant(
         await db.commit()
     except Exception:
         await db.rollback()
-        # 동시 요청으로 active grant 가 들어왔을 가능성
         if await _has_active_grant(db, drawing.id, grantee.id):
             raise ActiveGrantExists()
         raise
     await db.refresh(grant)
     return grant
+
+
+async def request_grant(
+    db: AsyncSession,
+    requester: User,
+    drawing_id: uuid.UUID,
+    *,
+    grantee_user_id: uuid.UUID | None,
+    explicit_expires_at: datetime | None,
+    duration_days: int | None,
+) -> list[DrawingAccessGrant]:
+    """공유 요청. owner 부서 정책의 share_mode 에 따라 분기.
+
+    INDIVIDUAL : grantee_user_id 필수. 1건의 grant 반환 (list[1]).
+    TEAM       : grantee_user_id 무시. owner 부서 ACTIVE 멤버 (owner 본인,
+                 이미 active grant 보유자 제외) 전원에 대해 grant 생성.
+                 결과 list[N]. 대상이 0명이면 빈 list.
+    """
+    drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
+
+    # owner 만 공유 요청 가능. ADMIN 우회 제거.
+    if drawing.user_id != requester.id:
+        raise ResourceForbidden("Only the drawing owner can request grants")
+
+    owner = await _get_user_or_404(db, drawing.user_id)
+    owner_dept_id = owner.department_id
+
+    policy: DepartmentPolicy
+    if owner_dept_id is not None:
+        policy = await department_policy_service.get_policy_or_default(
+            db, owner_dept_id
+        )
+    else:
+        # owner 부서가 없는 엣지 케이스 — transient default (INDIVIDUAL).
+        policy = department_policy_service.make_default()
+
+    now = datetime.now(timezone.utc)
+    expires_at = _resolve_expires_at(
+        explicit_expires_at=explicit_expires_at,
+        duration_days=duration_days,
+        policy=policy,
+        now=now,
+    )
+
+    if policy.share_mode == DrawingShareMode.TEAM:
+        # TEAM 모드: owner 부서 ACTIVE 멤버 일괄 부여
+        if owner_dept_id is None:
+            # owner 부서가 없으면 일괄 부여 대상 자체가 없음
+            return []
+        # 동일 부서 내(intra) 이므로 expires_at, 자동승인 판정 모두 _build_single_grant
+        # 안에서 동일 로직으로 처리됨.
+        member_ids = await db.scalars(
+            select(User.id).where(
+                User.status == UserStatus.ACTIVE,
+                User.department_id == owner_dept_id,
+                User.id != owner.id,
+            )
+        )
+        targets: list[User] = []
+        for uid in member_ids:
+            user = await db.get(User, uid)
+            if user is None:
+                continue
+            if await _has_active_grant(db, drawing.id, user.id):
+                continue
+            # 거절 후 재요청 정책 — TEAM 모드에서는 cooldown 걸리는 사용자만 스킵
+            try:
+                await _check_re_request_policy(db, drawing.id, user.id, policy, now)
+            except (ReRequestDisabled, ReRequestCooldown):
+                continue
+            targets.append(user)
+
+        grants: list[DrawingAccessGrant] = []
+        for grantee in targets:
+            grant = await _build_single_grant(
+                db,
+                requester=requester,
+                drawing=drawing,
+                owner=owner,
+                owner_dept_id=owner_dept_id,
+                grantee=grantee,
+                policy=policy,
+                expires_at=expires_at,
+                now=now,
+            )
+            grants.append(grant)
+        return grants
+
+    # INDIVIDUAL 모드 — 기존 동작
+    if grantee_user_id is None:
+        raise ResourceForbidden(
+            "grantee_user_id is required when share_mode is INDIVIDUAL"
+        )
+    if grantee_user_id == drawing.user_id:
+        raise SelfGrantForbidden()
+
+    grantee = await _get_user_or_404(db, grantee_user_id)
+    if grantee.status != UserStatus.ACTIVE:
+        raise ResourceForbidden("Grantee is not an ACTIVE user")
+
+    if await _has_active_grant(db, drawing.id, grantee.id):
+        raise ActiveGrantExists()
+
+    await _check_re_request_policy(db, drawing.id, grantee.id, policy, now)
+
+    grant = await _build_single_grant(
+        db,
+        requester=requester,
+        drawing=drawing,
+        owner=owner,
+        owner_dept_id=owner_dept_id,
+        grantee=grantee,
+        policy=policy,
+        expires_at=expires_at,
+        now=now,
+    )
+    return [grant]
 
 
 # ---------- 승인/거절/회수 ----------
@@ -337,7 +436,8 @@ async def revoke_grant(
         raise GrantNotApproved()
 
     drawing = await drawing_service.get_drawing_or_404(db, grant.drawing_id)
-    if actor.role != UserRole.ADMIN and drawing.user_id != actor.id:
+    # owner 만 회수 가능. ADMIN 우회 제거.
+    if drawing.user_id != actor.id:
         raise ResourceForbidden("Only the drawing owner can revoke a grant")
 
     grant.status = DrawingGrantStatus.REVOKED
@@ -354,41 +454,34 @@ async def list_incoming(
 ) -> tuple[list[DrawingAccessGrant], int]:
     """내가 승인할 수 있는 PENDING grant 목록.
 
-    - admin: 모든 PENDING_*
     - manager: 내 매니저 부서(+ 자손) 기준 PENDING_LEAD,
       그리고 lca_department_id 가 내 매니저 체인에 있는 PENDING_CHIEF
-    - 그 외: 빈 목록
+    - 그 외(ADMIN/ENGINEER 포함): 빈 목록.
+      ADMIN 은 도면/grant 영역 미관여 정책상 제외.
     """
-    if user.role == UserRole.ADMIN:
-        cond = DrawingAccessGrant.status.in_(
-            (DrawingGrantStatus.PENDING_LEAD, DrawingGrantStatus.PENDING_CHIEF)
-        )
-    else:
-        managed = await permission_service.get_user_managed_department_ids(
-            db, user.id
-        )
-        if not managed:
-            return [], 0
-        # 매니저로서 보이는 부서들 (자손 포함) — PENDING_LEAD 매칭용
-        visible_dept_ids = await permission_service.get_user_visible_department_ids(
-            db, user.id
-        )
-        # PENDING_LEAD: drawing owner 의 부서가 visible_dept_ids 안에 있어야 함
-        owners_in_visible = (
-            select(User.id).where(User.department_id.in_(visible_dept_ids))
-        )
-        lead_cond = and_(
-            DrawingAccessGrant.status == DrawingGrantStatus.PENDING_LEAD,
-            DrawingAccessGrant.drawing_id.in_(
-                select(Drawing.id).where(Drawing.user_id.in_(owners_in_visible))
-            ),
-        )
-        # PENDING_CHIEF: lca 가 내 visible 안에 있는 것 (내가 그 LCA 의 ancestor 매니저인 경우 포함됨)
-        chief_cond = and_(
-            DrawingAccessGrant.status == DrawingGrantStatus.PENDING_CHIEF,
-            DrawingAccessGrant.lca_department_id.in_(visible_dept_ids),
-        )
-        cond = or_(lead_cond, chief_cond)
+    managed = await permission_service.get_user_managed_department_ids(
+        db, user.id
+    )
+    if not managed:
+        return [], 0
+    # 매니저로서 보이는 부서들 (자손 포함) — PENDING_LEAD 매칭용
+    visible_dept_ids = await permission_service.get_user_visible_department_ids(
+        db, user.id
+    )
+    owners_in_visible = (
+        select(User.id).where(User.department_id.in_(visible_dept_ids))
+    )
+    lead_cond = and_(
+        DrawingAccessGrant.status == DrawingGrantStatus.PENDING_LEAD,
+        DrawingAccessGrant.drawing_id.in_(
+            select(Drawing.id).where(Drawing.user_id.in_(owners_in_visible))
+        ),
+    )
+    chief_cond = and_(
+        DrawingAccessGrant.status == DrawingGrantStatus.PENDING_CHIEF,
+        DrawingAccessGrant.lca_department_id.in_(visible_dept_ids),
+    )
+    cond = or_(lead_cond, chief_cond)
 
     base = select(DrawingAccessGrant).where(cond)
     total = (
@@ -435,9 +528,9 @@ async def list_for_drawing(
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[DrawingAccessGrant], int]:
-    """특정 도면의 grant 목록 (owner 또는 admin)."""
+    """특정 도면의 grant 목록 (owner 만). ADMIN 우회 제거."""
     drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
-    if actor.role != UserRole.ADMIN and drawing.user_id != actor.id:
+    if drawing.user_id != actor.id:
         raise ResourceForbidden("Only the drawing owner can view its grants")
 
     base = select(DrawingAccessGrant).where(

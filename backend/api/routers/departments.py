@@ -261,6 +261,7 @@ async def update_policy(
         db,
         dept_id,
         current_user,
+        share_mode=payload.share_mode,
         auto_approve_intra_team=payload.auto_approve_intra_team,
         auto_approve_cross_team=payload.auto_approve_cross_team,
         allow_re_request_after_reject=payload.allow_re_request_after_reject,

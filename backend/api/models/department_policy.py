@@ -1,6 +1,7 @@
 """DepartmentPolicy: 부서별 권한 운용 정책.
 
 각 부서가 도면 공유 요청을 어떻게 처리할지 결정하는 설정.
+- 공유 단위 (개인 / 팀)
 - 자동 승인 여부 (같은 부서 / 다른 부서)
 - 거절 후 재요청 허용 여부 + 쿨다운
 - grant 만료 기간 cap / 기본값
@@ -11,11 +12,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import Enum as PyEnum
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Enum,
     ForeignKey,
     Integer,
     func,
@@ -26,6 +29,18 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import Base
 
 
+class DrawingShareMode(str, PyEnum):
+    """도면 공유 단위.
+
+    - INDIVIDUAL : owner 가 grantee_user_id 를 지정해 1:1 공유 (기본).
+    - TEAM       : owner 부서의 ACTIVE 멤버 전원에게 일괄 공유. 요청 페이로드의
+                   grantee_user_id 는 무시되며, owner 본인과 이미 active grant
+                   를 보유한 사용자는 자동 제외.
+    """
+    INDIVIDUAL = "INDIVIDUAL"
+    TEAM = "TEAM"
+
+
 class DepartmentPolicy(Base):
     __tablename__ = "department_policies"
 
@@ -33,6 +48,14 @@ class DepartmentPolicy(Base):
         PG_UUID(as_uuid=True),
         ForeignKey("departments.id", ondelete="CASCADE"),
         primary_key=True,
+    )
+
+    # 도면 공유 단위. 부서장이 정책으로 결정.
+    share_mode: Mapped[DrawingShareMode] = mapped_column(
+        Enum(DrawingShareMode, name="drawing_share_mode"),
+        nullable=False,
+        server_default=DrawingShareMode.INDIVIDUAL.value,
+        default=DrawingShareMode.INDIVIDUAL,
     )
 
     # 같은 부서 내 공유 시 매니저 승인 없이 자동 승인할지

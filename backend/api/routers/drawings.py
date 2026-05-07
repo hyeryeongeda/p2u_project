@@ -243,7 +243,7 @@ async def delete_drawing(
 # ---------- 도면 권한 부여(grant) ----------
 @router.post(
     "/{drawing_id}/grants",
-    summary="도면 공유 요청 (owner/admin)",
+    summary="도면 공유 요청 (owner)",
     status_code=status.HTTP_201_CREATED,
 )
 async def request_grant(
@@ -252,7 +252,14 @@ async def request_grant(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    grant = await access_grant_service.request_grant(
+    """공유 요청. owner 부서 정책의 share_mode 에 따라 분기.
+
+    응답: 항상 grants 배열.
+      - INDIVIDUAL : 1건 (grantee_user_id 가 받음)
+      - TEAM       : N건 (owner 부서 ACTIVE 멤버 전원, 본인/이미 active grant 보유자 제외)
+        대상이 0명이면 빈 배열.
+    """
+    grants = await access_grant_service.request_grant(
         db,
         current_user,
         drawing_id,
@@ -260,13 +267,27 @@ async def request_grant(
         explicit_expires_at=payload.expires_at,
         duration_days=payload.duration_days,
     )
-    data = GrantResponse.model_validate(grant).model_dump(mode="json")
-    msg = (
-        "Grant auto-approved"
-        if grant.status.value == "APPROVED"
-        else "Grant request created"
+    items = [GrantResponse.model_validate(g).model_dump(mode="json") for g in grants]
+    auto_approved_count = sum(1 for g in grants if g.status.value == "APPROVED")
+    if not grants:
+        msg = "No eligible grantees found"
+    elif auto_approved_count == len(grants):
+        msg = (
+            f"{len(grants)} grant(s) auto-approved"
+            if len(grants) > 1
+            else "Grant auto-approved"
+        )
+    else:
+        msg = (
+            f"{len(grants)} grant request(s) created"
+            if len(grants) > 1
+            else "Grant request created"
+        )
+    return ok(
+        {"items": items, "total": len(items)},
+        message=msg,
+        status_code=status.HTTP_201_CREATED,
     )
-    return ok(data, message=msg, status_code=status.HTTP_201_CREATED)
 
 
 @router.get("/{drawing_id}/grants", summary="도면별 grant 목록 (owner/admin)")

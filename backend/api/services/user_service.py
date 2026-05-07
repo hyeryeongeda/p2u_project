@@ -8,11 +8,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from models.drawing import Drawing
 from models.drawing_access_grant import ACTIVE_GRANT_STATUSES, DrawingAccessGrant
-from models.user import User, UserStatus
+from models.user import User, UserRole, UserStatus
 from schemas.user import PasswordChangeRequest
-from utils.exceptions import InvalidCurrentPassword
+from utils.exceptions import (
+    AdminSelfDeleteForbidden,
+    InvalidCurrentPassword,
+    ResourceForbidden,
+)
 from utils.security import hash_password, invalidate_user_sessions, verify_password
 
 
@@ -44,6 +47,9 @@ async def change_password(
 async def delete_me(db: AsyncSession, user: User) -> None:
     """Scrubbed soft delete.
 
+    ADMIN 사용자는 본인 탈퇴 불가 — 시스템 운영 끊김 방지. 강등 후 시도하거나
+    다른 admin 이 새 admin 을 추가한 뒤 진행할 것.
+
     명세 컬럼 처리:
       - login_id, hashed_password, name, department_id, terms_agreed_at
         → NULL (PII / 동의 이력 제거)
@@ -53,6 +59,9 @@ async def delete_me(db: AsyncSession, user: User) -> None:
       - status → DELETED, deleted_at → 현재
       - drawings 는 user_id로 유지 (RESTRICT FK)
     """
+    if user.role == UserRole.ADMIN:
+        raise AdminSelfDeleteForbidden()
+
     user.login_id = None
     user.hashed_password = None
     user.name = None
@@ -80,9 +89,17 @@ async def search_users_for_share(
 
     - q 는 name / login_id 부분 일치 (ilike, OR). 라우터에서 min_length=2 강제.
     - status==ACTIVE 인 사용자만 (DELETED/PENDING/REJECTED 제외). 자기 자신 제외.
-    - drawing_id 가 주어지면: 해당 도면 owner + 이미 ACTIVE grant 보유자 제외.
-      (request_grant 가 422 로 떨궈낼 후보를 검색 단계에서 미리 거름 — UX 보조.)
+    - drawing_id 가 주어지면:
+        * drawing_service.get_drawing_or_404 로 존재 검증 (없으면 404).
+        * 호출자가 owner 또는 admin 이어야 함 (request_grant 와 동일 권한 모델).
+        * 해당 도면 owner 와 status ∈ ACTIVE_GRANT_STATUSES (PENDING_*/APPROVED) 인
+          grantee 를 결과에서 제외. REVOKED/REJECTED 는 active 로 보지 않으므로
+          재요청 후보로 다시 노출됨 (재요청 가능 여부는 request_grant 의 cooldown 정책이 검증).
     """
+    # 순환 import 방지 — drawing_service 가 user 와 무관한 다른 경로로 user_service 를
+    # 사용할 가능성을 차단하기 위해 함수 내부에서 lazy import.
+    from services import drawing_service
+
     like = f"%{q.strip()}%"
     base = (
         select(User)
@@ -94,11 +111,17 @@ async def search_users_for_share(
         base = base.where(User.department_id == department_id)
 
     if drawing_id is not None:
-        owner_id = await db.scalar(
-            select(Drawing.user_id).where(Drawing.id == drawing_id)
-        )
-        if owner_id is not None:
-            base = base.where(User.id != owner_id)
+        drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
+        if (
+            current_user.role != UserRole.ADMIN
+            and drawing.user_id != current_user.id
+        ):
+            raise ResourceForbidden(
+                "Only the drawing owner or admin can scope search by drawing"
+            )
+        # owner 제외 (status==ACTIVE 필터에 의해 DELETED owner 는 이미 제외되지만,
+        # ACTIVE owner 본인이 검색 결과에 자기 자신을 grantee 후보로 보는 걸 막는다).
+        base = base.where(User.id != drawing.user_id)
         base = base.where(
             ~User.id.in_(
                 select(DrawingAccessGrant.grantee_user_id).where(
@@ -116,3 +139,43 @@ async def search_users_for_share(
         .limit(limit)
     )
     return list(result), total
+
+
+def mask_email(email: str) -> str:
+    """타 본부 사용자 이메일 마스킹.
+
+    'kim.minsu@ssafy.com' -> 'k********@ssafy.com'
+
+    local 의 첫 1자만 노출, 나머지는 '*' 로 대체. domain 은 유지(사내 도메인은
+    이미 공개 정보). 비정상 입력(@ 없음/local 빔)은 안전하게 '***' 반환.
+    """
+    if not email or "@" not in email:
+        return "***"
+    local, _, domain = email.partition("@")
+    if not local:
+        return f"***@{domain}"
+    return f"{local[0]}{'*' * max(1, len(local) - 1)}@{domain}"
+
+
+async def get_caller_division_department_ids(
+    db: AsyncSession, caller: User
+) -> set[uuid.UUID] | None:
+    """caller 의 본부(=조직 트리 root) 자손 부서 ID 집합. 검색 결과 마스킹 판정용.
+
+    반환값 의미:
+      - None  : admin → 마스킹 안 함 (모든 결과 평문)
+      - set   : 본부 자손 부서 집합. 결과 사용자의 department_id 가 이 set 에
+                있으면 평문, 아니면 마스킹.
+      - 빈 set: caller 가 부서 없음 → 모든 결과 마스킹
+    """
+    # 순환 import 회피 (permission_service 가 user 관련 헬퍼를 부를 수 있음)
+    from services import permission_service
+
+    if caller.role == UserRole.ADMIN:
+        return None
+    if caller.department_id is None:
+        return set()
+
+    chain = await permission_service.get_ancestor_chain(db, caller.department_id)
+    root = chain[-1] if chain else caller.department_id
+    return await permission_service.get_descendant_department_ids(db, root)
