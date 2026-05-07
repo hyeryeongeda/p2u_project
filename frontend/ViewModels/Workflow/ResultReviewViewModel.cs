@@ -564,12 +564,12 @@ public class ResultReviewViewModel : ViewModelBase
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
         && !IsLoadingSharedUsers
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole)
         && CanManageCurrentDrawingShare;
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole)
         && CanManageCurrentDrawingShare;
 
     public bool CanViewDrawingSharePanel =>

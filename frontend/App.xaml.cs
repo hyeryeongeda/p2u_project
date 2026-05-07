@@ -70,6 +70,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
         viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
+        viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
         viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).

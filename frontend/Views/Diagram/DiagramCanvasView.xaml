@@ -21,6 +21,45 @@
             <symbols:PumpSymbolControl />
         </DataTemplate>
 
+        <DataTemplate x:Key="AssetImageNodeTemplate">
+            <Grid Width="{Binding Width}"
+                  Height="{Binding Height}"
+                  Visibility="{Binding Visibility}"
+                  RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <RotateTransform Angle="{Binding Rotation}" />
+                </Grid.RenderTransform>
+
+                <Image Source="{Binding AssetImageSource}"
+                       Stretch="Fill" />
+
+                <symbols:AlarmLampControl HorizontalAlignment="Right"
+                                          VerticalAlignment="Top"
+                                          LampBrush="{Binding AlarmBrush}"
+                                          Caption="">
+                    <symbols:AlarmLampControl.Style>
+                        <Style TargetType="{x:Type symbols:AlarmLampControl}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsAlarmVisible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </symbols:AlarmLampControl.Style>
+                </symbols:AlarmLampControl>
+
+                <TextBlock Margin="0,8,0,-24"
+                           VerticalAlignment="Bottom"
+                           HorizontalAlignment="Center"
+                           Text="{Binding Label}"
+                           Foreground="{Binding LabelBrush}"
+                           FontFamily="{Binding LabelFontFamily}"
+                           FontWeight="{Binding LabelFontWeight}"
+                           FontSize="{Binding LabelFontSize}" />
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="DefaultNodeTemplate">
             <Border Width="{Binding Width}"
                     Height="{Binding Height}"
@@ -57,6 +96,7 @@
                                          TankTemplate="{StaticResource TankTemplate}"
                                          ValveTemplate="{StaticResource ValveTemplate}"
                                          PumpTemplate="{StaticResource PumpTemplate}"
+                                         AssetImageTemplate="{StaticResource AssetImageNodeTemplate}"
                                          DefaultTemplate="{StaticResource DefaultNodeTemplate}" />
     </UserControl.Resources>
 

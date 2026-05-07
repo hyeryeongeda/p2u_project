@@ -13,6 +13,8 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
 
     public DataTemplate? PumpTemplate { get; set; }
 
+    public DataTemplate? AssetImageTemplate { get; set; }
+
     public DataTemplate? DefaultTemplate { get; set; }
 
     public override DataTemplate? SelectTemplate(object item, DependencyObject container)
@@ -37,6 +39,11 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
         if (key.Contains("pump", StringComparison.Ordinal))
         {
             return PumpTemplate ?? DefaultTemplate;
+        }
+
+        if (node.HasAssetImage)
+        {
+            return AssetImageTemplate ?? DefaultTemplate;
         }
 
         return DefaultTemplate;

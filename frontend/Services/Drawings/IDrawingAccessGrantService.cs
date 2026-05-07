@@ -13,10 +13,25 @@ public interface IDrawingAccessGrantService
         string drawingId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<DrawingAccessGrantItem>> GetIncomingGrantRequestsAsync(
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
+        CancellationToken cancellationToken);
+
     Task<DrawingAccessGrantItem> CreateGrantAsync(
         string drawingId,
         string granteeUserId,
         int? durationDays,
+        CancellationToken cancellationToken);
+
+    Task<DrawingAccessGrantItem> ApproveGrantAsync(
+        string grantId,
+        CancellationToken cancellationToken);
+
+    Task<DrawingAccessGrantItem> RejectGrantAsync(
+        string grantId,
+        string? reason,
         CancellationToken cancellationToken);
 
     Task RevokeGrantAsync(string grantId, CancellationToken cancellationToken);
