@@ -10,13 +10,31 @@ public sealed class DrawingAccessGrantItem
 
     public string GranteeUserId { get; init; } = string.Empty;
 
+    public string RequestedBy { get; init; } = string.Empty;
+
+    public string ApproverUserId { get; init; } = string.Empty;
+
     public string Status { get; init; } = string.Empty;
 
     public string Scope { get; init; } = string.Empty;
 
+    public string LcaDepartmentId { get; init; } = string.Empty;
+
     public DateTime? ExpiresAt { get; init; }
+
+    public DateTime? ApprovedAt { get; init; }
+
+    public DateTime? RejectedAt { get; init; }
+
+    public DateTime? RevokedAt { get; init; }
+
+    public string RejectionReason { get; init; } = string.Empty;
 
     public DateTime CreatedAt { get; init; }
 
     public bool CanRevoke => string.Equals(Status, "APPROVED", StringComparison.OrdinalIgnoreCase);
+
+    public bool CanApproveOrReject =>
+        string.Equals(Status, "PENDING_LEAD", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Status, "PENDING_CHIEF", StringComparison.OrdinalIgnoreCase);
 }

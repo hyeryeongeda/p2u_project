@@ -71,6 +71,10 @@
                 <adminViews:MemberManagementView />
             </DataTemplate>
 
+            <DataTemplate DataType="{x:Type adminViewModels:DrawingShareApprovalViewModel}">
+                <adminViews:DrawingShareApprovalView />
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type profileViewModels:MyPageViewModel}">
                 <profileViews:MyPageView />
             </DataTemplate>

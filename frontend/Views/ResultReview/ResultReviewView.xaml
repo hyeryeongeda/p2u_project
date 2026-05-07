@@ -554,7 +554,7 @@
                                          TextWrapping="NoWrap"
                                          VerticalScrollBarVisibility="Auto"
                                          HorizontalScrollBarVisibility="Auto"
-                                         Text="{Binding RawResultJson}">
+                                         Text="{Binding RawResultJson, Mode=OneWay}">
                                     <TextBox.Style>
                                         <Style TargetType="{x:Type TextBox}">
                                             <Setter Property="Visibility" Value="Collapsed" />
