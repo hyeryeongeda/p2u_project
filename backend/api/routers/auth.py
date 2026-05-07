@@ -53,7 +53,6 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
         department = {
             "id": str(user.department.id),
             "name": user.department.name,
-            "code": user.department.code,
         }
     data = {
         "user_id": str(user.id),

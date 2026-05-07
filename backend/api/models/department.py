@@ -29,9 +29,6 @@ class Department(Base):
     # 부서명 (예: "공정기술팀"). 표시 + 식별용.
     name: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # 부서 코드 (예: "ENG-001"). 사번 prefix 등 사내 코드 매핑용. Optional.
-    code: Mapped[str | None] = mapped_column(String(50), nullable=True)
-
     # 단일 부모 트리. 루트 부서는 NULL.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -80,8 +77,6 @@ class Department(Base):
 
     __table_args__ = (
         Index("ux_departments_name", "name", unique=True),
-        Index("ux_departments_code_not_null", "code", unique=True,
-              postgresql_where="code IS NOT NULL"),
         CheckConstraint(
             "parent_id IS NULL OR parent_id <> id",
             name="ck_departments_parent_not_self",

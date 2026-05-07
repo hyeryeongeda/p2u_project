@@ -19,7 +19,6 @@ class DepartmentResponse(BaseModel):
 
     id: uuid.UUID
     name: str
-    code: str | None = None
     parent_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
@@ -31,7 +30,6 @@ class DepartmentBriefResponse(BaseModel):
 
     id: uuid.UUID
     name: str
-    code: str | None = None
 
 
 class DepartmentTreeNode(BaseModel):
@@ -40,7 +38,6 @@ class DepartmentTreeNode(BaseModel):
 
     id: uuid.UUID
     name: str
-    code: str | None = None
     parent_id: uuid.UUID | None = None
     children: list["DepartmentTreeNode"] = Field(default_factory=list)
 
@@ -63,7 +60,6 @@ class DepartmentCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(..., min_length=1, max_length=100)
-    code: str | None = Field(default=None, max_length=50)
     parent_id: uuid.UUID | None = None
 
     @field_validator("name")
@@ -71,20 +67,11 @@ class DepartmentCreateRequest(BaseModel):
     def _name_not_blank(cls, v: str) -> str:
         return _non_blank(v)
 
-    @field_validator("code")
-    @classmethod
-    def _code_strip(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        v = v.strip()
-        return v or None
-
 
 class DepartmentUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    code: str | None = Field(default=None, max_length=50)
 
     @field_validator("name")
     @classmethod
