@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -161,7 +162,11 @@ async def _build_single_grant(
     expires_at: datetime | None,
     now: datetime,
 ) -> DrawingAccessGrant:
-    """1명에 대한 grant 생성 + commit. INDIVIDUAL/TEAM 양쪽에서 공통 사용.
+    """1명에 대한 grant 객체를 만들어 add + flush. **commit 은 호출자가**.
+
+    팀 모드 일괄 부여에서 N명 중 일부 실패 시 전체 rollback 으로 정합성을
+    보장하기 위해 트랜잭션 경계는 호출자에게 위임한다.
+    flush 단계에서 partial unique index 충돌은 IntegrityError 로 propagate.
 
     호출자는 다음을 보장해야 한다:
       - grantee != owner (SelfGrantForbidden 사전 체크)
@@ -255,14 +260,8 @@ async def _build_single_grant(
         approved_at=now if auto_approve else None,
     )
     db.add(grant)
-    try:
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        if await _has_active_grant(db, drawing.id, grantee.id):
-            raise ActiveGrantExists()
-        raise
-    await db.refresh(grant)
+    # ID 확보용 flush. partial unique index 충돌은 IntegrityError 로 호출자에 전파.
+    await db.flush()
     return grant
 
 
@@ -313,8 +312,6 @@ async def request_grant(
         if owner_dept_id is None:
             # owner 부서가 없으면 일괄 부여 대상 자체가 없음
             return []
-        # 동일 부서 내(intra) 이므로 expires_at, 자동승인 판정 모두 _build_single_grant
-        # 안에서 동일 로직으로 처리됨.
         member_ids = await db.scalars(
             select(User.id).where(
                 User.status == UserStatus.ACTIVE,
@@ -336,23 +333,43 @@ async def request_grant(
                 continue
             targets.append(user)
 
+        if not targets:
+            return []
+
+        # 단일 트랜잭션: 멤버 N명 모두 add+flush 한 뒤 한 번 commit.
+        # 도중에 IntegrityError(동시 grant race) 또는 다른 예외 발생 시
+        # 전체 rollback — 일부만 생성되는 부분 실패 방지.
         grants: list[DrawingAccessGrant] = []
-        for grantee in targets:
-            grant = await _build_single_grant(
-                db,
-                requester=requester,
-                drawing=drawing,
-                owner=owner,
-                owner_dept_id=owner_dept_id,
-                grantee=grantee,
-                policy=policy,
-                expires_at=expires_at,
-                now=now,
-            )
-            grants.append(grant)
+        try:
+            for grantee in targets:
+                grant = await _build_single_grant(
+                    db,
+                    requester=requester,
+                    drawing=drawing,
+                    owner=owner,
+                    owner_dept_id=owner_dept_id,
+                    grantee=grantee,
+                    policy=policy,
+                    expires_at=expires_at,
+                    now=now,
+                )
+                grants.append(grant)
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            # 사전 _has_active_grant 체크와 commit 사이에 동시 요청이 들어와
+            # partial unique index 가 거부한 경우. 팀 부여는 원자성 우선이므로
+            # 전체 abort.
+            raise ActiveGrantExists()
+        except Exception:
+            await db.rollback()
+            raise
+
+        for g in grants:
+            await db.refresh(g)
         return grants
 
-    # INDIVIDUAL 모드 — 기존 동작
+    # INDIVIDUAL 모드
     if grantee_user_id is None:
         raise ResourceForbidden(
             "grantee_user_id is required when share_mode is INDIVIDUAL"
@@ -369,17 +386,30 @@ async def request_grant(
 
     await _check_re_request_policy(db, drawing.id, grantee.id, policy, now)
 
-    grant = await _build_single_grant(
-        db,
-        requester=requester,
-        drawing=drawing,
-        owner=owner,
-        owner_dept_id=owner_dept_id,
-        grantee=grantee,
-        policy=policy,
-        expires_at=expires_at,
-        now=now,
-    )
+    try:
+        grant = await _build_single_grant(
+            db,
+            requester=requester,
+            drawing=drawing,
+            owner=owner,
+            owner_dept_id=owner_dept_id,
+            grantee=grantee,
+            policy=policy,
+            expires_at=expires_at,
+            now=now,
+        )
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        # 사전 체크 후 commit 까지의 race — 동시 요청으로 active grant 가 들어옴.
+        if await _has_active_grant(db, drawing.id, grantee.id):
+            raise ActiveGrantExists()
+        raise
+    except Exception:
+        await db.rollback()
+        raise
+
+    await db.refresh(grant)
     return [grant]
 
 
