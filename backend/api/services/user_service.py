@@ -157,6 +157,38 @@ def mask_email(email: str) -> str:
     return f"{local[0]}{'*' * max(1, len(local) - 1)}@{domain}"
 
 
+async def list_department_members(
+    db: AsyncSession,
+    *,
+    department_id: uuid.UUID,
+    exclude_user_id: uuid.UUID | None = None,
+    skip: int = 0,
+    limit: int = 50,
+) -> tuple[list[User], int]:
+    """부서의 ACTIVE 멤버 목록.
+
+    호출자 권한 검증은 라우터 레벨에서 수행 (인증된 사용자면 누구나).
+    이메일 마스킹은 라우터에서 caller 의 본부와 비교해 결정.
+
+    exclude_user_id: 보통 caller 자기 자신 제외용. 필요 없으면 None.
+    """
+    base = (
+        select(User)
+        .where(User.status == UserStatus.ACTIVE)
+        .where(User.department_id == department_id)
+    )
+    if exclude_user_id is not None:
+        base = base.where(User.id != exclude_user_id)
+    total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
+    result = await db.scalars(
+        base.options(selectinload(User.department))
+        .order_by(User.name.asc(), User.login_id.asc())
+        .offset(skip)
+        .limit(limit)
+    )
+    return list(result), total
+
+
 async def get_caller_division_department_ids(
     db: AsyncSession, caller: User
 ) -> set[uuid.UUID] | None:
