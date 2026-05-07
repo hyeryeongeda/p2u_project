@@ -57,13 +57,14 @@ public class DrawingListItem : ObservableObject
         get => _status;
         set
         {
-            if (SetProperty(ref _status, value ?? string.Empty))
+            if (SetProperty(ref _status, DrawingStatusMapper.NormalizeStatusValue(value)))
             {
                 OnPropertyChanged(nameof(IsProcessing));
                 OnPropertyChanged(nameof(IsReady));
                 OnPropertyChanged(nameof(IsFailed));
                 OnPropertyChanged(nameof(IsIdle));
                 OnPropertyChanged(nameof(IsCompleted));
+                OnPropertyChanged(nameof(IsUploaded));
             }
         }
     }
@@ -110,20 +111,22 @@ public class DrawingListItem : ObservableObject
     }
 
     /// <summary>분석/UI 생성 처리가 진행 중인 상태.</summary>
-    public bool IsProcessing => string.Equals(_status, DrawingStatus.Processing, StringComparison.OrdinalIgnoreCase);
+    public bool IsProcessing => DrawingStatusMapper.IsProcessing(_status);
 
     /// <summary>처리가 완료되어 결과를 열 수 있는 상태(빈 문자열도 ready 로 간주).</summary>
     public bool IsReady => string.IsNullOrWhiteSpace(_status)
-        || string.Equals(_status, DrawingStatus.Completed, StringComparison.OrdinalIgnoreCase);
+        || DrawingStatusMapper.IsCompleted(_status);
 
     /// <summary>처리에 실패한 상태.</summary>
-    public bool IsFailed => string.Equals(_status, DrawingStatus.Failed, StringComparison.OrdinalIgnoreCase);
+    public bool IsFailed => DrawingStatusMapper.IsFailed(_status);
 
     /// <summary>아직 어떤 상태도 부여되지 않은(빈 문자열) 상태.</summary>
     public bool IsIdle => string.IsNullOrWhiteSpace(_status);
 
     /// <summary>처리가 명시적으로 완료된 상태(Idle 은 제외). 카드의 "✓ 완료" 뱃지 표시 조건.</summary>
-    public bool IsCompleted => string.Equals(_status, DrawingStatus.Completed, StringComparison.OrdinalIgnoreCase);
+    public bool IsCompleted => DrawingStatusMapper.IsCompleted(_status);
+
+    public bool IsUploaded => DrawingStatusMapper.IsUploaded(_status);
 
     /// <summary>
     /// 진행 중일 때 카드 내부에 표시되는 진행률(0~100).
@@ -171,15 +174,4 @@ public class DrawingListItem : ObservableObject
     }
 
     public bool HasCompletedAtText => !string.IsNullOrWhiteSpace(_completedAtText);
-}
-
-/// <summary>
-/// DrawingListItem.Status 에 사용되는 표준 문자열 상수.
-/// 백엔드 응답과 호환되도록 대문자 SCREAMING_SNAKE 표기를 사용한다.
-/// </summary>
-public static class DrawingStatus
-{
-    public const string Processing = "PROCESSING";
-    public const string Completed = "COMPLETED";
-    public const string Failed = "FAILED";
 }
