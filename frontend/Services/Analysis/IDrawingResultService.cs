@@ -9,4 +9,8 @@ public interface IDrawingResultService
     Task<AnalysisResult> GetAnalysisResultAsync(
         string drawingId,
         CancellationToken cancellationToken = default);
+
+    Task<string> GetRawAnalysisResultJsonAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default);
 }

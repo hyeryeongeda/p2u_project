@@ -53,6 +53,24 @@ async def enqueue_analysis(
     if payload.pipeline_route is not None:
         drawing.pipeline_route = payload.pipeline_route
 
+    # engine override — 검증 후 적용. None 이면 drawing.engine 그대로.
+    if payload.engine is not None:
+        from ml.engines import REGISTRY
+        eng = REGISTRY.get(payload.engine)
+        if eng is None:
+            from utils.exceptions import UnsupportedFormat
+            raise UnsupportedFormat(
+                f"unknown engine: {payload.engine!r} (available: {sorted(REGISTRY)})"
+            )
+        if not eng.supports(drawing.input_format):
+            from utils.exceptions import UnsupportedFormat
+            raise UnsupportedFormat(
+                f"engine={payload.engine!r} does not support "
+                f"input_format={drawing.input_format!r} "
+                f"(supported: {sorted(eng.supported_inputs)})"
+            )
+        drawing.engine = payload.engine
+
     drawing.status = DrawingStatus.PROCESSING
     drawing.queued_at = datetime.now(timezone.utc)
     drawing.parsed_at = None

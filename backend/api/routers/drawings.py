@@ -22,9 +22,11 @@ from models.user import User
 from schemas.drawing import (
     DrawingDetailResponse,
     DrawingListItem,
+    DrawingResultMetaResponse,
     DrawingResultResponse,
     DrawingStatusResponse,
     DrawingUploadResponse,
+    EngineInfo,
     RunAnalysisRequest,
     RunAnalysisResponse,
 )
@@ -36,17 +38,31 @@ from utils.responses import no_content, ok
 router = APIRouter()
 
 
+# ---------- 엔진 메타 (호환성 매트릭스) ----------
+@router.get("/engines", summary="추론 엔진 목록 / input_format 호환 매트릭스")
+async def list_inference_engines():
+    """프론트가 업로드 화면에서 input_format 별로 선택 가능한 engine 을 노출하기 위함.
+
+    `default=true` 인 엔진이 사용자가 선택 안 했을 때의 fallback.
+    """
+    from ml.engines import list_engines
+    items = [EngineInfo(**e).model_dump(mode="json") for e in list_engines()]
+    return ok({"items": items, "total": len(items)})
+
+
 # ---------- 업로드 ----------
 @router.post("/upload", summary="도면 업로드")
 async def upload(
     file: UploadFile = File(...),
     drawing_no: str | None = Form(default=None, max_length=50),
     pipeline_route: str | None = Form(default=None, max_length=10),
+    engine: str | None = Form(default=None, max_length=20,
+                              description="추론 엔진 id (e.g. v21/v7). 미지정 시 dispatcher default."),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     drawing = await drawing_service.upload_drawing(
-        db, current_user, file, drawing_no, pipeline_route
+        db, current_user, file, drawing_no, pipeline_route, engine,
     )
     data = DrawingUploadResponse.model_validate(drawing).model_dump(mode="json")
     return ok(data, message="File uploaded", status_code=status.HTTP_201_CREATED)
@@ -93,6 +109,31 @@ async def analysis_result(
     drawing = await inference_service.get_result(db, drawing_id, current_user)
     data = DrawingResultResponse.model_validate(drawing).model_dump(mode="json")
     return ok(data)
+
+
+# ---------- 결과 메타만 ----------
+@router.get("/{drawing_id}/result/meta", summary="분석 결과 메타만 조회 (페이로드 절약)")
+async def analysis_result_meta(
+    drawing_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """nodes/edges 본문 제외, `result._meta` 만 반환.
+
+    여러 도면의 모델/엔진/통계만 빠르게 비교하거나, 큰 도면 (수만 nodes/edges) 에서
+    상세 진입 전 메타만 미리 본 뒤 detail call 결정할 때 사용.
+    """
+    drawing = await inference_service.get_result(db, drawing_id, current_user)
+    meta = (drawing.result or {}).get("_meta") if drawing.result else None
+    payload = DrawingResultMetaResponse(
+        id=drawing.id,
+        drawing_no=drawing.drawing_no,
+        engine=drawing.engine,
+        status=drawing.status,
+        parsed_at=drawing.parsed_at,
+        meta=meta,
+    ).model_dump(mode="json")
+    return ok(payload)
 
 
 # ---------- 결과 JSON 파일 다운로드 ----------

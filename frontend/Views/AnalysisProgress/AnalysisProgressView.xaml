@@ -290,18 +290,40 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="12" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="14" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0"
                                    Style="{StaticResource ErrorTextStyle}"
                                    Text="{Binding ErrorMessage}"
                                    TextWrapping="Wrap" />
-                        <Button Grid.Row="2"
-                                HorizontalAlignment="Left"
-                                Command="{Binding RetryCommand}"
-                                Content="다시 시도"
-                                Style="{StaticResource AccentActionButtonStyle}" />
+                        <TextBlock Grid.Row="2"
+                                   FontSize="{StaticResource Font.Body.M}"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="{Binding FailureRecoveryMessage}"
+                                   TextWrapping="Wrap" />
+                        <WrapPanel Grid.Row="4"
+                                   HorizontalAlignment="Left">
+                            <Button Margin="0,0,8,0"
+                                    Command="{Binding RetryCommand}"
+                                    Content="다시 시도">
+                                <Button.Style>
+                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AccentActionButtonStyle}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CanRetryAnalysis}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding NewDrawingCommand}"
+                                    Content="다시 업로드"
+                                    Style="{StaticResource DashboardActionButtonStyle}" />
+                        </WrapPanel>
                     </Grid>
                 </Border>
 

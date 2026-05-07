@@ -125,6 +125,19 @@ public partial class ResultReviewView : UserControl
             return;
         }
 
+        MessageBoxResult confirmation = MessageBox.Show(
+            Window.GetWindow(this),
+            "결과를 확인한 뒤 진행해 주세요.\n도면 이미지 저장은 서버 저장이 아니라 PNG 파일 다운로드입니다.",
+            "결과 검토 확인",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Information);
+
+        if (confirmation != MessageBoxResult.OK)
+        {
+            viewModel.NotifyDrawingImageSaveCanceled();
+            return;
+        }
+
         SaveFileDialog dialog = new()
         {
             Title = "도면 이미지 저장",

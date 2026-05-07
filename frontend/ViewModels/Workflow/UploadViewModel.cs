@@ -245,7 +245,7 @@ public class UploadViewModel : ViewModelBase
             CreatedAt = now,
             ModifiedAt = now,
             SceneFileName = string.Empty,
-            Status = DrawingStatus.Processing
+            Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing)
         };
         // 카드 내부 표시용 초기값(이후 HomeViewModel 이 세션 진행률에 맞춰 갱신).
         item.Progress = 0;
