@@ -8,14 +8,14 @@
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
-from .v7 import V7Engine
+from .pid import PIDEngine
 from .v21 import V21Engine
 
 # 엔진 인스턴스 — worker 내에서 재사용.
-# 무거운 자원 (YOLO/PaddleOCR/Qwen) 은 각 엔진이 lazy 로 잡음.
+# 무거운 자원 (YOLO/PaddleOCR) 은 각 엔진이 lazy 로 잡음.
 REGISTRY: dict[str, InferenceEngine] = {
     V21Engine.name: V21Engine(),
-    V7Engine.name:  V7Engine(),
+    PIDEngine.name: PIDEngine(),
 }
 
 DEFAULT_ENGINE = V21Engine.name
@@ -39,7 +39,7 @@ def list_engines() -> list[dict]:
     예:
         [{"name": "v21", "weights": "v21_best.pt",
           "supported_inputs": ["DXF","DWG","JPEG","JPG","PDF","PNG","TIF","TIFF"]},
-         {"name": "v7", "weights": "symbol_detect_v7.pt",
+         {"name": "pid", "weights": "symbol_detect_v7.pt",
           "supported_inputs": ["DWG","DXF"]}]
     """
     return [

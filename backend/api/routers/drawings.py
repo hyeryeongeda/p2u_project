@@ -57,7 +57,7 @@ async def upload(
     drawing_no: str | None = Form(default=None, max_length=50),
     pipeline_route: str | None = Form(default=None, max_length=10),
     engine: str | None = Form(default=None, max_length=20,
-                              description="추론 엔진 id (e.g. v21/v7). 미지정 시 dispatcher default."),
+                              description="추론 엔진 id (e.g. v21/pid). 미지정 시 dispatcher default."),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
