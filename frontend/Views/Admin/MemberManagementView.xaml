@@ -1084,7 +1084,12 @@
                                                                   Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                     </Grid>
 
-                                                    <!-- 권한 셀: 읽기 텍스트 / 편집 콤보 토글 -->
+                                                    <!--
+                                                        권한 셀: 읽기 텍스트 / 편집 콤보 토글.
+                                                         • 관리자(ADMIN) 권한은 정책상 불변 → CanEditRole=false 이므로
+                                                           편집 모드여도 콤보가 노출되지 않고 RoleLabel("관리자")만 표시.
+                                                         • 매니저/엔지니어 행만 콤보가 활성화되어 두 권한 간 스왑만 허용.
+                                                    -->
                                                     <Grid Grid.Column="3" Margin="0,0,8,0">
                                                         <TextBlock VerticalAlignment="Center"
                                                                    FontSize="12"
@@ -1094,22 +1099,40 @@
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Visibility" Value="Visible" />
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                                        <!-- 편집 모드 + 권한 변경 가능(=관리자 아님) 일 때만 텍스트를 숨기고 콤보로 전환 -->
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding IsEditing}" Value="True" />
+                                                                                <Condition Binding="{Binding CanEditRole}" Value="True" />
+                                                                            </MultiDataTrigger.Conditions>
                                                                             <Setter Property="Visibility" Value="Collapsed" />
-                                                                        </DataTrigger>
+                                                                        </MultiDataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <ComboBox Style="{StaticResource FilterComboBoxStyle}"
-                                                                  VerticalAlignment="Center"
+                                                        <ComboBox VerticalAlignment="Center"
                                                                   Padding="10,6"
                                                                   FontSize="12"
                                                                   ItemsSource="{Binding DataContext.RoleEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                   SelectedValuePath="Value"
                                                                   DisplayMemberPath="Label"
-                                                                  SelectedValue="{Binding EditingRoleRaw, Mode=TwoWay}"
-                                                                  Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                                  SelectedValue="{Binding EditingRoleRaw, Mode=TwoWay}">
+                                                            <ComboBox.Style>
+                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource FilterComboBoxStyle}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding IsEditing}" Value="True" />
+                                                                                <Condition Binding="{Binding CanEditRole}" Value="True" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </MultiDataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ComboBox.Style>
+                                                        </ComboBox>
                                                     </Grid>
 
                                                     <!-- 액션: 편집/제거 ↔ 저장/취소 -->
@@ -1133,12 +1156,18 @@
                                                                     Command="{Binding DataContext.StartEditMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}"
                                                                     Content="편집" />
+                                                            <!--
+                                                                '제거' 버튼은 관리자(ADMIN) 행에서는 숨긴다.
+                                                                운영 정책상 이 화면에서 관리자는 제거할 수 없으며,
+                                                                CanRemove 가 false 인 경우(=ADMIN) Visibility 가 Collapsed.
+                                                            -->
                                                             <Button Margin="10,0,0,0"
                                                                     Style="{StaticResource InlineLinkButtonStyle}"
                                                                     Foreground="{StaticResource AccentFillDarkBrush}"
                                                                     Command="{Binding DataContext.StartRemoveMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                     CommandParameter="{Binding}"
-                                                                    Content="제거" />
+                                                                    Content="제거"
+                                                                    Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibilityConverter}}" />
                                                         </StackPanel>
 
                                                         <!-- 편집 모드: 저장 / 취소 -->

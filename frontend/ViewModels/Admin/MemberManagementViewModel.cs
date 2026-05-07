@@ -129,10 +129,15 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 멤버 인라인 편집 / 제거 확인 플로우.
         DepartmentEditOptions = new ObservableCollection<DepartmentNodeViewModel>();
+        // 권한 콤보 옵션:
+        //  • DB user_role enum 은 ADMIN / MANAGER / ENGINEER 세 가지지만,
+        //  • 운영 정책상 ADMIN 권한은 불변이며 이 화면에서 부여/회수하지 않는다.
+        //  • 따라서 콤보에는 매니저/엔지니어만 노출하여 두 권한 사이의 스왑만 허용한다.
+        //    (관리자 행에서는 CanEditRole=false 로 콤보 자체가 보이지 않도록 처리.)
         RoleEditOptions = new ObservableCollection<RoleEditOption>
         {
-            new("ADMIN", "관리자"),
             new("ENGINEER", "엔지니어"),
+            new("MANAGER",  "매니저"),
         };
 
         InviteUserCommand = new RelayCommand(InviteUser);
@@ -1175,6 +1180,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private void StartRemoveMember(MemberItemViewModel? member)
     {
         if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
+
+        // 운영 정책: ADMIN 사용자는 이 화면에서 제거할 수 없다.
+        // UI 측에서는 CanRemove=false 로 '제거' 버튼이 보이지 않지만,
+        // 다른 경로(키보드 단축키/단위 테스트 등)로 호출될 가능성에 대비한 방어 코드.
+        if (!member.CanRemove)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] REMOVE 차단: 관리자 사용자(user_id={member.Id}) 는 이 화면에서 제거 불가.");
+            return;
+        }
+
         ErrorMessage = string.Empty;
         _removingMember = member;
         OnPropertyChanged(nameof(IsConfirmingRemoveMember));
@@ -1569,7 +1585,16 @@ public sealed class MemberItemViewModel : ObservableObject
     public string RoleRaw
     {
         get => _roleRaw;
-        private set => SetProperty(ref _roleRaw, value ?? string.Empty);
+        private set
+        {
+            // RoleRaw 가 바뀌면 권한 편집 가능 여부(CanEditRole)와 제거 가능 여부(CanRemove)도
+            // 함께 갱신해야 한다(둘 다 ADMIN 여부에 의존하므로).
+            if (SetProperty(ref _roleRaw, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(CanEditRole));
+                OnPropertyChanged(nameof(CanRemove));
+            }
+        }
     }
 
     public string RoleLabel
@@ -1577,6 +1602,23 @@ public sealed class MemberItemViewModel : ObservableObject
         get => _roleLabel;
         private set => SetProperty(ref _roleLabel, value ?? string.Empty);
     }
+
+    /// <summary>
+    /// 권한 콤보(편집 모드)에 노출할지 여부.
+    /// 운영 정책: ADMIN 권한은 불변이며 이 화면에서 변경 불가.
+    /// 매니저 ↔ 엔지니어 사이의 스왑만 허용하므로 ADMIN 행에서는 false 를 반환하여
+    /// XAML 측에서 권한 콤보 대신 읽기 텍스트(RoleLabel)만 보이도록 한다.
+    /// </summary>
+    public bool CanEditRole =>
+        !string.Equals(_roleRaw, "ADMIN", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 액션 컬럼의 '제거' 버튼 노출 여부.
+    /// 운영 정책: 관리자(ADMIN) 사용자는 이 화면에서 제거할 수 없다.
+    /// (ADMIN 행에서는 false 를 반환하여 '제거' 버튼이 숨겨지도록 함.)
+    /// </summary>
+    public bool CanRemove =>
+        !string.Equals(_roleRaw, "ADMIN", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>편집 모드(드롭다운 표시) 여부.</summary>
     public bool IsEditing
