@@ -75,6 +75,19 @@ async def list_outgoing(
     )
 
 
+@router.get("/{grant_id}", summary="grant 단건 조회")
+async def get_grant(
+    grant_id: uuid.UUID,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """grant 상세. 관여 당사자(요청자/수신자/도면 owner) 또는 PENDING 승인 자격자만."""
+    grant = await access_grant_service.get_grant_for_actor(
+        db, current_user, grant_id
+    )
+    return ok(_to_response(grant))
+
+
 @router.patch("/{grant_id}/approve", summary="grant 승인")
 async def approve(
     grant_id: uuid.UUID,

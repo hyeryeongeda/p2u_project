@@ -12,6 +12,11 @@ from schemas.department import DepartmentBriefResponse
 
 # ---------- GET /users/me ----------
 class MeResponse(BaseModel):
+    """본인 정보. managed_departments 는 매니저로 등록된 부서 목록 (없으면 빈 배열).
+
+    프론트가 매니저 대시보드/홈에서 "내가 부서장인 부서" 표시할 때 활용.
+    role==MANAGER 라도 직접 등록되지 않았으면 빈 배열일 수 있음 (관리 부서 없음).
+    """
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -20,6 +25,7 @@ class MeResponse(BaseModel):
     role: UserRole
     status: UserStatus
     department: DepartmentBriefResponse | None = None
+    managed_departments: list[DepartmentBriefResponse] = Field(default_factory=list)
     must_change_password: bool = False
     terms_agreed_at: datetime | None = None
     created_at: datetime
@@ -123,12 +129,6 @@ class UserSearchItem(BaseModel):
     login_id_masked: bool = False
     name: str
     department: DepartmentBriefResponse | None = None
-
-
-# ---------- DELETE /admin/users ----------
-class AdminUserDeleteRequest(BaseModel):
-    """admin 이 특정 사용자를 삭제. 대상 user_id 를 body 로 전달."""
-    user_id: uuid.UUID
 
 
 # ---------- PATCH /admin/users/{id} ----------

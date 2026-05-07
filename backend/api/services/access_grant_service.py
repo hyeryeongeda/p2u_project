@@ -149,6 +149,84 @@ async def _has_active_grant(
     return (await db.scalar(stmt)) is not None
 
 
+async def _list_team_grant_targets(
+    db: AsyncSession,
+    *,
+    drawing_id: uuid.UUID,
+    owner_dept_id: uuid.UUID,
+    owner_id: uuid.UUID,
+    policy: DepartmentPolicy,
+    now: datetime,
+) -> list[User]:
+    """TEAM 모드 grant 대상 사용자 선별.
+
+    필터:
+      - status == ACTIVE
+      - 같은 부서 (owner_dept_id)
+      - owner 본인 제외
+      - 이미 active grant 보유자 제외
+      - 거절 후 재요청 cooldown / disabled 정책에 걸리는 사용자 제외
+
+    request_grant TEAM 분기와 preview 엔드포인트에서 공유.
+    """
+    member_ids = await db.scalars(
+        select(User.id).where(
+            User.status == UserStatus.ACTIVE,
+            User.department_id == owner_dept_id,
+            User.id != owner_id,
+        )
+    )
+    targets: list[User] = []
+    for uid in member_ids:
+        user = await db.get(User, uid)
+        if user is None:
+            continue
+        if await _has_active_grant(db, drawing_id, user.id):
+            continue
+        try:
+            await _check_re_request_policy(db, drawing_id, user.id, policy, now)
+        except (ReRequestDisabled, ReRequestCooldown):
+            continue
+        targets.append(user)
+    return targets
+
+
+async def preview_team_grant_targets(
+    db: AsyncSession,
+    requester: User,
+    drawing_id: uuid.UUID,
+) -> list[User]:
+    """TEAM 모드 일괄 부여 미리보기.
+
+    공유 요청 전에 owner 가 "이 도면을 팀 공유하면 누가 받을지" 확인용.
+    실제 request_grant TEAM 분기와 동일한 필터를 적용.
+
+    호출 권한: drawing owner (request_grant 와 동일).
+    """
+    drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
+    if drawing.user_id != requester.id:
+        raise ResourceForbidden(
+            "Only the drawing owner can preview team grant"
+        )
+
+    owner = await _get_user_or_404(db, drawing.user_id)
+    if owner.department_id is None:
+        return []
+
+    policy = await department_policy_service.get_policy_or_default(
+        db, owner.department_id
+    )
+    now = datetime.now(timezone.utc)
+    return await _list_team_grant_targets(
+        db,
+        drawing_id=drawing.id,
+        owner_dept_id=owner.department_id,
+        owner_id=owner.id,
+        policy=policy,
+        now=now,
+    )
+
+
 # ---------- 요청 ----------
 async def _build_single_grant(
     db: AsyncSession,
@@ -310,29 +388,15 @@ async def request_grant(
     if policy.share_mode == DrawingShareMode.TEAM:
         # TEAM 모드: owner 부서 ACTIVE 멤버 일괄 부여
         if owner_dept_id is None:
-            # owner 부서가 없으면 일괄 부여 대상 자체가 없음
             return []
-        member_ids = await db.scalars(
-            select(User.id).where(
-                User.status == UserStatus.ACTIVE,
-                User.department_id == owner_dept_id,
-                User.id != owner.id,
-            )
+        targets = await _list_team_grant_targets(
+            db,
+            drawing_id=drawing.id,
+            owner_dept_id=owner_dept_id,
+            owner_id=owner.id,
+            policy=policy,
+            now=now,
         )
-        targets: list[User] = []
-        for uid in member_ids:
-            user = await db.get(User, uid)
-            if user is None:
-                continue
-            if await _has_active_grant(db, drawing.id, user.id):
-                continue
-            # 거절 후 재요청 정책 — TEAM 모드에서는 cooldown 걸리는 사용자만 스킵
-            try:
-                await _check_re_request_policy(db, drawing.id, user.id, policy, now)
-            except (ReRequestDisabled, ReRequestCooldown):
-                continue
-            targets.append(user)
-
         if not targets:
             return []
 
@@ -411,6 +475,33 @@ async def request_grant(
 
     await db.refresh(grant)
     return [grant]
+
+
+# ---------- 단건 조회 ----------
+async def get_grant_for_actor(
+    db: AsyncSession,
+    actor: User,
+    grant_id: uuid.UUID,
+) -> DrawingAccessGrant:
+    """grant 단건 조회. 다음 중 하나면 통과:
+
+      - actor 가 요청자(requested_by)
+      - actor 가 수신자(grantee_user_id)
+      - actor 가 도면 owner
+      - 매니저 승인 자격자 (PENDING_LEAD/PENDING_CHIEF 한정)
+
+    그 외에는 ResourceForbidden. ADMIN 우회 없음 (도면/grant 영역 미관여 정책).
+    """
+    grant = await _get_grant_or_404(db, grant_id)
+    drawing = await drawing_service.get_drawing_or_404(db, grant.drawing_id)
+
+    if actor.id in (grant.requested_by, grant.grantee_user_id, drawing.user_id):
+        return grant
+
+    if await permission_service.can_approve_grant(db, actor, grant):
+        return grant
+
+    raise ResourceForbidden("Not authorized to view this grant")
 
 
 # ---------- 승인/거절/회수 ----------

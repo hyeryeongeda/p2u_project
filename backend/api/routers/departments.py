@@ -27,11 +27,13 @@ from schemas.policy import (
     DepartmentPolicyResponse,
     DepartmentPolicyUpdateRequest,
 )
+from schemas.user import UserSearchItem
 from services import (
     department_manager_service,
     department_policy_service,
     department_service,
     permission_service,
+    user_service,
 )
 from utils.responses import no_content, ok
 
@@ -212,6 +214,61 @@ async def remove_manager(
     await department_service.ensure_exists(db, dept_id)
     await department_manager_service.remove_manager(db, dept_id, user_id)
     return no_content()
+
+
+# ---------- 부서 멤버 ----------
+@router.get("/{dept_id}/members", summary="부서 멤버 목록")
+async def list_department_members(
+    dept_id: uuid.UUID,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """부서 ACTIVE 멤버 목록.
+
+    이메일 노출 정책은 /users/search 와 동일 (하이브리드):
+      - caller 와 같은 본부면 평문, 외부 본부면 마스킹.
+      - admin 은 항상 평문.
+    """
+    await department_service.ensure_exists(db, dept_id)
+    items, total = await user_service.list_department_members(
+        db,
+        department_id=dept_id,
+        exclude_user_id=current_user.id,
+        skip=skip,
+        limit=limit,
+    )
+
+    division_dept_ids = await user_service.get_caller_division_department_ids(
+        db, current_user
+    )
+
+    rendered = []
+    for u in items:
+        same_division = division_dept_ids is None or (
+            u.department_id is not None and u.department_id in division_dept_ids
+        )
+        login_id = (
+            u.login_id if same_division else user_service.mask_email(u.login_id)
+        )
+        rendered.append(
+            UserSearchItem(
+                id=u.id,
+                login_id=login_id,
+                login_id_masked=not same_division,
+                name=u.name,
+                department=None,  # 부서별 조회라 dept 필드 중복 — 생략
+            ).model_dump(mode="json")
+        )
+    return ok(
+        {
+            "items": rendered,
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+    )
 
 
 # ---------- 부서 권한 정책 ----------

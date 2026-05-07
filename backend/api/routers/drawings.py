@@ -31,6 +31,8 @@ from schemas.drawing import (
     RunAnalysisResponse,
 )
 from schemas.grant import GrantCreateRequest, GrantListItem, GrantResponse
+from schemas.department import DepartmentBriefResponse
+from schemas.user import UserSearchItem
 from services import access_grant_service, drawing_service, inference_service
 from utils.exceptions import NotFound
 from utils.responses import no_content, ok
@@ -311,3 +313,40 @@ async def list_drawing_grants(
             "limit": limit,
         }
     )
+
+
+@router.get(
+    "/{drawing_id}/grants/preview",
+    summary="TEAM 공유 미리보기 (owner)",
+)
+async def preview_team_grant(
+    drawing_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """TEAM 모드로 공유 시 grant 가 생성될 사용자 목록 미리보기.
+
+    실제 share_mode 와 무관하게 호출 가능하지만, share_mode 가 INDIVIDUAL 인
+    부서에서는 의미 없는 정보를 반환할 수 있다 (그 부서 멤버 목록 = preview).
+    프론트는 share_mode 확인 후 TEAM 일 때만 호출 권장.
+
+    이메일은 같은 부서끼리이므로 항상 평문 (마스킹 없음).
+    """
+    targets = await access_grant_service.preview_team_grant_targets(
+        db, current_user, drawing_id
+    )
+    items = [
+        UserSearchItem(
+            id=u.id,
+            login_id=u.login_id,
+            login_id_masked=False,
+            name=u.name,
+            department=(
+                DepartmentBriefResponse.model_validate(u.department)
+                if u.department is not None
+                else None
+            ),
+        ).model_dump(mode="json")
+        for u in targets
+    ]
+    return ok({"items": items, "total": len(items)})

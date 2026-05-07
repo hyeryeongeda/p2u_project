@@ -2,10 +2,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies.auth import get_current_active_user, get_current_user
+from models.department import Department
 from models.user import User
 from schemas.department import DepartmentBriefResponse
 from schemas.user import (
@@ -14,16 +16,35 @@ from schemas.user import (
     PasswordChangeResponse,
     UserSearchItem,
 )
-from services import user_service
+from services import permission_service, user_service
 from utils.responses import no_content, ok
 
 router = APIRouter()
 
 
 @router.get("/me", summary="내 정보 조회")
-async def read_me(current_user: User = Depends(get_current_user)):
-    data = MeResponse.model_validate(current_user).model_dump(mode="json")
-    return ok(data)
+async def read_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """본인 정보. 매니저로 등록된 부서들이 있으면 managed_departments 에 임베드."""
+    managed_dept_ids = await permission_service.get_user_managed_department_ids(
+        db, current_user.id
+    )
+    managed_briefs: list[DepartmentBriefResponse] = []
+    if managed_dept_ids:
+        rows = await db.scalars(
+            select(Department)
+            .where(Department.id.in_(managed_dept_ids))
+            .order_by(Department.name.asc())
+        )
+        managed_briefs = [
+            DepartmentBriefResponse.model_validate(d) for d in rows
+        ]
+
+    me = MeResponse.model_validate(current_user)
+    me.managed_departments = managed_briefs
+    return ok(me.model_dump(mode="json"))
 
 
 @router.patch("/me/password", summary="내 비밀번호 변경 (현재 비밀번호 검증)")
