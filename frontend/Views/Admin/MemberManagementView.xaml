@@ -220,6 +220,156 @@
             </Setter>
         </Style>
 
+        <!--
+            ===================== Filter ComboBox =====================
+            검색 필드 드롭다운 / 인라인 부서·권한 편집 콤보 등 본 화면의 모든 드롭다운에 공용으로 사용.
+            • 흰 배경 + 옅은 회색 테두리 + 둥근 모서리(6px)로 카드/입력 박스와 톤을 맞춘다.
+            • Hover/Open/Focus 시에는 BrandPrimary(파란) 테두리로 강조.
+            • 펼친 팝업 내부에서 '현재 선택 항목'은 AccentSoft(연한 파랑) 배경 + BrandPrimary 글자색으로 표시.
+        -->
+        <Style x:Key="FilterComboBoxItemStyle" TargetType="{x:Type ComboBoxItem}">
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBoxItem}">
+                        <Border x:Name="ItemBorder"
+                                Margin="4,2"
+                                Background="Transparent"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- Hover(키보드 이동 포함): 더 옅은 파란 톤 -->
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource ShellSubtleActionHoverBrush}" />
+                            </Trigger>
+                            <!-- 현재 선택된 항목: 연한 파란 배경 + 파란 글자 -->
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource BrandPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FilterComboBoxToggleButtonStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="ClickMode" Value="Press" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FilterComboBoxStyle" TargetType="{x:Type ComboBox}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource FilterComboBoxItemStyle}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBox}">
+                        <Grid>
+                            <Border x:Name="FieldBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6" />
+
+                            <!-- 클릭 영역: 보이지 않는 ToggleButton 이 콤보 전체를 덮어 어디를 눌러도 펼치도록 함 -->
+                            <ToggleButton Focusable="False"
+                                          IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Style="{StaticResource FilterComboBoxToggleButtonStyle}" />
+
+                            <!-- 본문(선택 텍스트) + 우측 ▾ 아이콘 -->
+                            <Grid Margin="{TemplateBinding Padding}" IsHitTestVisible="False">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter Grid.Column="0"
+                                                  VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left"
+                                                  Content="{TemplateBinding SelectionBoxItem}"
+                                                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                                  ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                                <TextBlock Grid.Column="1"
+                                           Margin="8,0,0,0"
+                                           VerticalAlignment="Center"
+                                           FontFamily="Segoe MDL2 Assets"
+                                           FontSize="10"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="&#xE70D;" />
+                            </Grid>
+
+                            <!-- 펼침 팝업: 흰 배경, 라운드, 옅은 그림자 -->
+                            <Popup x:Name="Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Slide">
+                                <Border x:Name="DropDownBorder"
+                                        MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Margin="0,4,0,8"
+                                        Background="{StaticResource WhiteBrush}"
+                                        BorderBrush="{StaticResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        SnapsToDevicePixels="True">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="14"
+                                                          Direction="270"
+                                                          ShadowDepth="3"
+                                                          Opacity="0.12"
+                                                          Color="#1E3A8A" />
+                                    </Border.Effect>
+                                    <ScrollViewer Padding="2" SnapsToDevicePixels="True">
+                                        <StackPanel IsItemsHost="True"
+                                                    KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="FieldBorder" Property="BorderBrush" Value="{StaticResource BrandPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="FieldBorder" Property="BorderBrush" Value="{StaticResource BrandPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="FieldBorder" Property="BorderBrush" Value="{StaticResource BrandPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 부서 추가 인라인 입력 박스 -->
         <Style x:Key="InlineInputStyle" TargetType="{x:Type TextBox}">
             <Setter Property="Padding" Value="10,8" />
@@ -312,8 +462,7 @@
                               Width="110"
                               Height="36"
                               Margin="0,0,8,0"
-                              VerticalContentAlignment="Center"
-                              FontSize="13"
+                              Style="{StaticResource FilterComboBoxStyle}"
                               ItemsSource="{Binding SearchFieldOptions}"
                               SelectedItem="{Binding SelectedSearchField}"
                               DisplayMemberPath="Label" />
@@ -924,8 +1073,9 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <ComboBox VerticalAlignment="Center"
-                                                                  Padding="6,4"
+                                                        <ComboBox Style="{StaticResource FilterComboBoxStyle}"
+                                                                  VerticalAlignment="Center"
+                                                                  Padding="10,6"
                                                                   FontSize="12"
                                                                   ItemsSource="{Binding DataContext.DepartmentEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                   SelectedValuePath="Id"
@@ -951,8 +1101,9 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <ComboBox VerticalAlignment="Center"
-                                                                  Padding="6,4"
+                                                        <ComboBox Style="{StaticResource FilterComboBoxStyle}"
+                                                                  VerticalAlignment="Center"
+                                                                  Padding="10,6"
                                                                   FontSize="12"
                                                                   ItemsSource="{Binding DataContext.RoleEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                   SelectedValuePath="Value"
