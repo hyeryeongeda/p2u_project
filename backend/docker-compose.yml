@@ -68,6 +68,9 @@ services:
       PP_WEIGHTS: /opt/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
+      # Dockerfile.worker 의 ENV 가 이미지에 누락된 케이스 보강.
+      # /app/inference_kits/pid_extract/src 는 pp 의 pipeline_extract 모듈 노출용.
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src
     volumes:
       - ./api:/app                          # 코드 핫리로드
       - ./models:/opt/models:ro             # YOLO weight 마운트 (read-only)
