@@ -1,1 +1,1 @@
-"""exec_v1 overlays — 단계별 시각화 함수."""
+"""AI pipeline overlays — 단계별 시각화 함수."""

@@ -1,13 +1,13 @@
 r"""경로 해석 centralize. 로컬(Windows worktree) / 서버(Linux) 모두 동작.
 
 우선순위:
-  1. 환경변수 (SEMES_ROOT, DXF_PATH, DICT_DIR)
+  1. 환경변수 (AI_DATA_ROOT, DXF_PATH, DICT_DIR)
   2. 자동 추론 (symbol_detect 의 상위 폴더들 탐색)
   3. 기본값
 
 환경변수 세팅 예:
-  export SEMES_ROOT=/path/to/semes
-  export DXF_PATH=/path/to/semes/data/semes_data/DXF_from_cad/sample.dxf
+  export AI_DATA_ROOT=/path/to/data
+  export DXF_PATH=/path/to/data/semes_data/DXF_from_cad/sample.dxf
 """
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ from pathlib import Path
 SYMBOL_DETECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _resolve_semes_root() -> Path:
-    """SEMES_ROOT 자동 추론. data/semes_data/DXF_from_cad 가 있는 디렉토리."""
-    env = os.environ.get("SEMES_ROOT")
+def _resolve_data_root() -> Path:
+    """AI_DATA_ROOT 자동 추론. data/semes_data/DXF_from_cad 가 있는 디렉토리."""
+    env = os.environ.get("AI_DATA_ROOT")
     if env:
         return Path(env).resolve()
 
@@ -47,14 +47,14 @@ def _resolve_semes_root() -> Path:
     return SYMBOL_DETECT_ROOT.parent.resolve()
 
 
-SEMES_ROOT = _resolve_semes_root()
+DATA_ROOT = _resolve_data_root()
 
 # DXF 입력
-DXF_DIR = SEMES_ROOT / "data" / "semes_data" / "DXF_from_cad"
+DXF_DIR = DATA_ROOT / "data" / "semes_data" / "DXF_from_cad"
 DXF_PATH = Path(os.environ.get("DXF_PATH", DXF_DIR / "SSAFY학습용데이터(2).dxf"))
 
 # 심볼 딕셔너리 (엑셀 추출)
-DICT_DIR = Path(os.environ.get("DICT_DIR", SEMES_ROOT / "data" / "dictionary"))
+DICT_DIR = Path(os.environ.get("DICT_DIR", DATA_ROOT / "data" / "dictionary"))
 
 # symbol_detect 내부 산출물 디렉토리
 DATA_DIR = SYMBOL_DETECT_ROOT / "data"
@@ -97,7 +97,7 @@ def print_env():
     """현재 경로 설정 출력 (디버그)."""
     print("[paths]")
     print(f"  SYMBOL_DETECT_ROOT = {SYMBOL_DETECT_ROOT}")
-    print(f"  SEMES_ROOT         = {SEMES_ROOT}")
+    print(f"  DATA_ROOT          = {DATA_ROOT}")
     print(f"  DXF_PATH           = {DXF_PATH}  (exists={DXF_PATH.exists()})")
     print(f"  DICT_DIR           = {DICT_DIR}  (exists={DICT_DIR.exists()})")
 
