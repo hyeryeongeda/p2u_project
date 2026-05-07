@@ -30,7 +30,7 @@ public class SaveResultViewModel : ViewModelBase
         BackToReviewCommand = new RelayCommand(BackToReview);
     }
 
-    public string AnalysisSummary => Session.AnalysisResult?.Summary ?? "저장할 분석 결과가 없습니다.";
+    public string AnalysisSummary => Session.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
 
     public string StatusMessage => Session.StatusMessage;
 
@@ -38,7 +38,7 @@ public class SaveResultViewModel : ViewModelBase
 
     public string ConfirmationMessage => Session.ConfirmationMessage;
 
-    public string SaveMessage => Session.SaveResult?.Message ?? "아직 저장을 실행하지 않았습니다.";
+    public string SaveMessage => Session.SaveResult?.Message ?? "아직 서버 자동 저장 상태를 확인하지 않았습니다.";
 
     public string SavedAt => Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
 
@@ -64,12 +64,12 @@ public class SaveResultViewModel : ViewModelBase
 
         if (Session.AnalysisResult is null)
         {
-            Session.StatusMessage = "저장할 결과가 없습니다. 검수 단계로 돌아가주세요.";
-            Session.ErrorMessage = "분석 결과가 비어 있습니다.";
+            Session.StatusMessage = "확인할 결과가 없습니다. 검수 단계로 돌아가주세요.";
+            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
         }
         else if (Session.SaveResult is null)
         {
-            Session.StatusMessage = "검토가 끝난 결과를 저장할 수 있습니다.";
+            Session.StatusMessage = "검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.";
             Session.ErrorMessage = string.Empty;
         }
     }

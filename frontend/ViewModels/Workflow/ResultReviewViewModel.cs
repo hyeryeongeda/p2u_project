@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
@@ -32,15 +35,25 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly INavigationService _navigationService;
     private readonly IResultStorageService _resultStorageService;
     private readonly IDrawingAccessGrantService _drawingAccessGrantService;
-    private readonly AsyncRelayCommand _saveCommand;
+    private readonly IDrawingResultService? _drawingResultService;
+    private readonly RelayCommand _saveCommand;
+    private readonly AsyncRelayCommand _confirmReviewProceedCommand;
+    private readonly AsyncRelayCommand _loadRawResultJsonCommand;
     private readonly RelayCommand _createDrawingShareCommand;
     private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
+    private readonly RelayCommand _copyRawResultJsonCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
     private string _drawingImageSaveStatusMessage = string.Empty;
     private string _drawingImageSaveErrorMessage = string.Empty;
+    private bool _isReviewProceedConfirmationVisible;
+    private string _rawResultJson = string.Empty;
+    private string _rawResultJsonStatusMessage = string.Empty;
+    private string _rawResultJsonErrorMessage = string.Empty;
+    private bool _isRawResultJsonPanelVisible;
+    private bool _isLoadingRawResultJson;
     private string _sharePanelStatusMessage = string.Empty;
     private string _sharePanelErrorMessage = string.Empty;
     private string _shareGranteeUserId = string.Empty;
@@ -53,12 +66,14 @@ public class ResultReviewViewModel : ViewModelBase
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
         IResultStorageService resultStorageService,
-        IDrawingAccessGrantService drawingAccessGrantService)
+        IDrawingAccessGrantService drawingAccessGrantService,
+        IDrawingResultService? drawingResultService = null)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _resultStorageService = resultStorageService ?? throw new ArgumentNullException(nameof(resultStorageService));
         _drawingAccessGrantService = drawingAccessGrantService ?? throw new ArgumentNullException(nameof(drawingAccessGrantService));
+        _drawingResultService = drawingResultService;
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
@@ -66,9 +81,18 @@ public class ResultReviewViewModel : ViewModelBase
         SharedUsers = new ObservableCollection<SharedUserListItem>();
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
-        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
+        GoToUploadCommand = new RelayCommand(() => _navigationService.NavigateTo<UploadViewModel>());
+        _saveCommand = new RelayCommand(ShowReviewProceedConfirmation, () => CanCheckAutoSaveStatus);
         SaveCommand = _saveCommand;
+        _confirmReviewProceedCommand = new AsyncRelayCommand(SaveAsync, () => CanCheckAutoSaveStatus);
+        ConfirmReviewProceedCommand = _confirmReviewProceedCommand;
+        CancelReviewProceedCommand = new RelayCommand(CancelReviewProceedConfirmation);
         ExportCommand = new RelayCommand(Export);
+        _loadRawResultJsonCommand = new AsyncRelayCommand(LoadRawResultJsonAsync, () => !IsLoadingRawResultJson);
+        LoadRawResultJsonCommand = _loadRawResultJsonCommand;
+        CloseRawResultJsonCommand = new RelayCommand(CloseRawResultJsonPanel);
+        _copyRawResultJsonCommand = new RelayCommand(CopyRawResultJson, () => HasRawResultJson);
+        CopyRawResultJsonCommand = _copyRawResultJsonCommand;
 
         StartEditTitleCommand = new RelayCommand(StartEditTitle);
         ConfirmEditTitleCommand = new RelayCommand(ConfirmEditTitle);
@@ -255,8 +279,8 @@ public class ResultReviewViewModel : ViewModelBase
     public string SaveButtonLabel => Session.IsSaving
         ? "상태 확인 중..."
         : HasSuccessfulSave
-            ? "저장 완료"
-            : "자동 저장 대기";
+            ? "자동 저장 확인됨"
+            : "자동 저장 상태 확인";
 
     public string SaveStatusMessage
     {
@@ -264,12 +288,12 @@ public class ResultReviewViewModel : ViewModelBase
         {
             if (Session.AnalysisResult is null)
             {
-                return "저장할 분석 결과가 없습니다.";
+                return "확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
             }
 
             if (!HasAutoSavedResult)
             {
-                return "서버 자동 저장 상태를 확인할 수 없습니다.";
+                return "서버 자동 저장 참조를 확인할 수 없습니다. 결과 목록에서 다시 진입하거나 새로 분석해 주세요.";
             }
 
             return "분석 결과는 서버에 자동 저장되었습니다.";
@@ -285,8 +309,8 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasSuccessfulSave => HasAutoSavedResult || Session.SaveResult?.IsSuccess == true;
 
     public string SaveResultMessage => HasSuccessfulSave
-        ? Session.SaveResult?.Message ?? "별도 저장 요청 없이 결과 목록에서 다시 확인할 수 있습니다."
-        : "분석 완료 후 결과가 준비되면 자동 저장 상태가 표시됩니다.";
+        ? Session.SaveResult?.Message ?? "별도 저장 요청 없이 결과 목록에서 다시 확인할 수 있습니다. 도면 이미지 저장은 PNG 파일 다운로드만 수행합니다."
+        : "분석 완료 후 결과가 준비되면 서버 자동 저장 상태가 표시됩니다.";
 
     public string SavedAtLabel => HasSuccessfulSave
         ? Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "서버 기록 기준"
@@ -299,6 +323,60 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasStorageReference => !string.IsNullOrWhiteSpace(StorageReference);
 
     public bool HasSaveFeedback => HasSavingStatus || HasSuccessfulSave || HasSaveErrorMessage;
+
+    public string ResultReviewStatusTitle
+    {
+        get
+        {
+            if (Session.AnalysisResult is null)
+            {
+                return "분석 결과 없음";
+            }
+
+            if (HasOverallEmptyResult)
+            {
+                return "표시할 결과 없음";
+            }
+
+            if (HasPartialResultNotice)
+            {
+                return "부분 결과 확인 필요";
+            }
+
+            return "결과 검토 가능";
+        }
+    }
+
+    public string ResultReviewStatusMessage
+    {
+        get
+        {
+            if (Session.AnalysisResult is null)
+            {
+                return "분석 결과가 없어 P&ID를 표시할 수 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
+            }
+
+            if (HasOverallEmptyResult)
+            {
+                return "분석은 완료되었지만 표시할 객체나 연결 관계가 없습니다. 다른 도면으로 다시 업로드 후 분석해 주세요.";
+            }
+
+            if (HasPartialResultNotice)
+            {
+                return "일부 결과만 표시됩니다. 화면과 목록을 확인한 뒤 필요한 경우 도면 이미지를 저장해 주세요.";
+            }
+
+            return "결과를 확인한 뒤 도면 이미지를 PNG로 저장할 수 있습니다. 서버 결과는 자동 저장되어 결과 목록에서 다시 열 수 있습니다.";
+        }
+    }
+
+    public bool CanCheckAutoSaveStatus => Session.AnalysisResult is not null && !Session.IsSaving;
+
+    public bool IsReviewProceedConfirmationVisible
+    {
+        get => _isReviewProceedConfirmationVisible;
+        private set => SetProperty(ref _isReviewProceedConfirmationVisible, value);
+    }
 
     public string DrawingImageSaveStatusMessage
     {
@@ -331,6 +409,72 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasDrawingImageSaveErrorMessage => !string.IsNullOrWhiteSpace(DrawingImageSaveErrorMessage);
 
     public bool HasDrawingImageSaveFeedback => HasDrawingImageSaveStatusMessage || HasDrawingImageSaveErrorMessage;
+
+    public bool IsRawResultJsonPanelVisible
+    {
+        get => _isRawResultJsonPanelVisible;
+        private set => SetProperty(ref _isRawResultJsonPanelVisible, value);
+    }
+
+    public bool IsLoadingRawResultJson
+    {
+        get => _isLoadingRawResultJson;
+        private set
+        {
+            if (SetProperty(ref _isLoadingRawResultJson, value))
+            {
+                OnPropertyChanged(nameof(RawResultJsonButtonLabel));
+                _loadRawResultJsonCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string RawResultJson
+    {
+        get => _rawResultJson;
+        private set
+        {
+            if (SetProperty(ref _rawResultJson, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasRawResultJson));
+                _copyRawResultJsonCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasRawResultJson => !string.IsNullOrWhiteSpace(RawResultJson);
+
+    public string RawResultJsonStatusMessage
+    {
+        get => _rawResultJsonStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _rawResultJsonStatusMessage, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasRawResultJsonStatusMessage));
+            }
+        }
+    }
+
+    public bool HasRawResultJsonStatusMessage => !string.IsNullOrWhiteSpace(RawResultJsonStatusMessage);
+
+    public string RawResultJsonErrorMessage
+    {
+        get => _rawResultJsonErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _rawResultJsonErrorMessage, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasRawResultJsonErrorMessage));
+            }
+        }
+    }
+
+    public bool HasRawResultJsonErrorMessage => !string.IsNullOrWhiteSpace(RawResultJsonErrorMessage);
+
+    public string RawResultJsonButtonLabel => IsLoadingRawResultJson
+        ? "원본 JSON 불러오는 중..."
+        : "원본 JSON 보기";
 
     public IReadOnlyList<ReviewIssue> ReviewIssues => Session.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
 
@@ -414,20 +558,31 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.CurrentDrawingItem);
 
+    public bool CanManageCurrentDrawingShare =>
+        UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
+
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
         && !IsLoadingSharedUsers
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+        && CanManageCurrentDrawingShare;
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+        && CanManageCurrentDrawingShare;
 
-    public bool CanViewDrawingSharePanel => Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null;
+    public bool CanViewDrawingSharePanel =>
+        (Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
+        && CanManageCurrentDrawingShare;
 
     public ICommand GoToDashboardCommand { get; }
+    public ICommand GoToUploadCommand { get; }
     public ICommand SaveCommand { get; }
+    public ICommand ConfirmReviewProceedCommand { get; }
+    public ICommand CancelReviewProceedCommand { get; }
     public ICommand ExportCommand { get; }
+    public ICommand LoadRawResultJsonCommand { get; }
+    public ICommand CloseRawResultJsonCommand { get; }
+    public ICommand CopyRawResultJsonCommand { get; }
     public ICommand StartEditTitleCommand { get; }
     public ICommand ConfirmEditTitleCommand { get; }
     public ICommand CancelEditTitleCommand { get; }
@@ -442,11 +597,12 @@ public class ResultReviewViewModel : ViewModelBase
         Session.CurrentStep = WorkflowStep.ResultReview;
         UserMenu.Refresh();
         ClearDrawingImageSaveFeedback();
+        IsReviewProceedConfirmationVisible = false;
 
         if (Session.AnalysisResult is null)
         {
-            Session.StatusMessage = "표시할 분석 결과가 없습니다. 화면을 먼저 분석해 주세요.";
-            Session.ErrorMessage = "분석 결과가 비어 있습니다.";
+            Session.StatusMessage = "표시할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
+            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
             RefreshDiagramRenderer();
             RefreshResultCollections();
             _ = RefreshSharedUsersAsync();
@@ -470,6 +626,7 @@ public class ResultReviewViewModel : ViewModelBase
         if (e.PropertyName == nameof(AppSession.AnalysisResult))
         {
             ClearDrawingImageSaveFeedback();
+            ClearRawResultJson();
             RaiseResultMetadataChanged();
             RefreshResultCollections();
             _ = RefreshSharedUsersAsync();
@@ -481,6 +638,7 @@ public class ResultReviewViewModel : ViewModelBase
         if (e.PropertyName == nameof(AppSession.CurrentDrawingItem))
         {
             ClearDrawingImageSaveFeedback();
+            ClearRawResultJson();
             _drawingTitleOverride = string.Empty;
             OnPropertyChanged(nameof(DrawingTitle));
             OnPropertyChanged(nameof(DisplayUploadDate));
@@ -602,9 +760,115 @@ public class ResultReviewViewModel : ViewModelBase
         DrawingImageSaveErrorMessage = string.Empty;
     }
 
+    private void ClearRawResultJson()
+    {
+        RawResultJson = string.Empty;
+        RawResultJsonStatusMessage = string.Empty;
+        RawResultJsonErrorMessage = string.Empty;
+        IsRawResultJsonPanelVisible = false;
+    }
+
+    private async Task LoadRawResultJsonAsync()
+    {
+        IsRawResultJsonPanelVisible = true;
+        RawResultJsonStatusMessage = "분석 결과 원본 JSON을 확인합니다.";
+        RawResultJsonErrorMessage = string.Empty;
+
+        string? drawingId = ResolveServerDrawingId();
+        if (string.IsNullOrWhiteSpace(drawingId))
+        {
+            RawResultJson = string.Empty;
+            RawResultJsonStatusMessage = string.Empty;
+            RawResultJsonErrorMessage = "원본 JSON을 불러올 수 없습니다. 분석 결과가 아직 준비되지 않았습니다.";
+            return;
+        }
+
+        if (_drawingResultService is null)
+        {
+            RawResultJson = string.Empty;
+            RawResultJsonStatusMessage = string.Empty;
+            RawResultJsonErrorMessage = "원본 JSON을 불러올 수 없습니다. 실제 API 연결 상태에서 다시 시도해 주세요.";
+            return;
+        }
+
+        IsLoadingRawResultJson = true;
+
+        try
+        {
+            string rawJson = await _drawingResultService.GetRawAnalysisResultJsonAsync(
+                drawingId,
+                CancellationToken.None);
+
+            RawResultJson = FormatJsonForDisplay(rawJson);
+            RawResultJsonStatusMessage = "원본 JSON을 불러왔습니다.";
+            RawResultJsonErrorMessage = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ResultReview] Raw result JSON load failed: {ex}");
+            RawResultJson = string.Empty;
+            RawResultJsonStatusMessage = string.Empty;
+            RawResultJsonErrorMessage = BuildRawResultJsonErrorMessage(ex);
+        }
+        finally
+        {
+            IsLoadingRawResultJson = false;
+        }
+    }
+
+    private void CloseRawResultJsonPanel()
+    {
+        IsRawResultJsonPanelVisible = false;
+    }
+
+    private void CopyRawResultJson()
+    {
+        if (!HasRawResultJson)
+        {
+            RawResultJsonStatusMessage = string.Empty;
+            RawResultJsonErrorMessage = "복사할 원본 JSON이 없습니다.";
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(RawResultJson);
+            RawResultJsonStatusMessage = "원본 JSON을 클립보드에 복사했습니다.";
+            RawResultJsonErrorMessage = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ResultReview] Raw result JSON copy failed: {ex}");
+            RawResultJsonStatusMessage = string.Empty;
+            RawResultJsonErrorMessage = "원본 JSON을 복사하지 못했습니다.";
+        }
+    }
+
     private async Task SaveAsync()
     {
+        IsReviewProceedConfirmationVisible = false;
         await ResultSaveWorkflow.ExecuteAsync(Session, _resultStorageService, CancellationToken.None);
+    }
+
+    private void ShowReviewProceedConfirmation()
+    {
+        if (Session.AnalysisResult is null)
+        {
+            Session.StatusMessage = "확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
+            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+            RaiseSaveStateChanged();
+            return;
+        }
+
+        IsReviewProceedConfirmationVisible = true;
+        Session.StatusMessage = "결과를 확인한 뒤 자동 저장 상태 확인을 진행해 주세요.";
+        Session.ErrorMessage = string.Empty;
+    }
+
+    private void CancelReviewProceedConfirmation()
+    {
+        IsReviewProceedConfirmationVisible = false;
+        Session.StatusMessage = "자동 저장 상태 확인을 취소했습니다.";
     }
 
     private void RaiseResultMetadataChanged()
@@ -697,7 +961,9 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(StorageReference));
         OnPropertyChanged(nameof(HasStorageReference));
         OnPropertyChanged(nameof(HasSaveFeedback));
+        OnPropertyChanged(nameof(CanCheckAutoSaveStatus));
         _saveCommand.RaiseCanExecuteChanged();
+        _confirmReviewProceedCommand.RaiseCanExecuteChanged();
     }
 
     private void RefreshDiagramRenderer()
@@ -762,6 +1028,12 @@ public class ResultReviewViewModel : ViewModelBase
         SharedUsers.Clear();
         SharePanelStatusMessage = string.Empty;
         SharePanelErrorMessage = string.Empty;
+
+        if (!CanManageCurrentDrawingShare)
+        {
+            RaiseSharePanelStateChanged();
+            return;
+        }
 
         string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
@@ -923,6 +1195,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShareGranteeUserId));
         OnPropertyChanged(nameof(ShareDurationDaysText));
         OnPropertyChanged(nameof(IsCurrentDrawingOwner));
+        OnPropertyChanged(nameof(CanManageCurrentDrawingShare));
         OnPropertyChanged(nameof(CanCreateDrawingShare));
         OnPropertyChanged(nameof(CanRevokeDrawingShare));
         OnPropertyChanged(nameof(CanViewDrawingSharePanel));
@@ -970,6 +1243,64 @@ public class ResultReviewViewModel : ViewModelBase
             "REVOKED" => "회수됨",
             _ => string.IsNullOrWhiteSpace(status) ? "-" : status.Trim()
         };
+    }
+
+    private string? ResolveServerDrawingId()
+    {
+        string? drawingId = FirstNotEmpty(
+            Session.CurrentDrawingItem?.Id,
+            Session.AnalysisResult?.DrawingId);
+
+        return Guid.TryParse(drawingId, out _)
+            ? drawingId
+            : null;
+    }
+
+    private static string FormatJsonForDisplay(string rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(rawJson);
+            return JsonSerializer.Serialize(
+                document.RootElement,
+                new JsonSerializerOptions { WriteIndented = true });
+        }
+        catch (JsonException)
+        {
+            return rawJson.Trim();
+        }
+    }
+
+    private static string BuildRawResultJsonErrorMessage(Exception exception)
+    {
+        ApiException? apiException = exception as ApiException
+            ?? exception.InnerException as ApiException;
+
+        if (apiException is not null)
+        {
+            return apiException.StatusCode switch
+            {
+                HttpStatusCode.Unauthorized => "원본 JSON을 확인하려면 다시 로그인해 주세요.",
+                HttpStatusCode.Forbidden => "이 도면의 원본 JSON을 확인할 권한이 없습니다.",
+                HttpStatusCode.NotFound => "원본 JSON을 불러올 수 없습니다. 분석 결과가 아직 준비되지 않았습니다.",
+                HttpStatusCode.Conflict => "분석 결과가 아직 준비되지 않았습니다.",
+                (HttpStatusCode)422 => "원본 JSON을 불러올 수 없습니다. 도면 식별자를 확인해 주세요.",
+                _ when (int)apiException.StatusCode >= 500 => "서버 오류로 원본 JSON을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                _ => "원본 JSON을 불러오지 못했습니다. 서버 응답을 확인해 주세요."
+            };
+        }
+
+        if (exception is OperationCanceledException)
+        {
+            return "원본 JSON 조회가 취소되었습니다.";
+        }
+
+        return "원본 JSON을 불러오지 못했습니다.";
     }
 
     private static string BuildSharePanelLoadErrorMessage(Exception exception)
@@ -1515,6 +1846,8 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoSceneNotice));
         OnPropertyChanged(nameof(HasEndpointResolutionNotice));
         OnPropertyChanged(nameof(HasPartialResultNotice));
+        OnPropertyChanged(nameof(ResultReviewStatusTitle));
+        OnPropertyChanged(nameof(ResultReviewStatusMessage));
         OnPropertyChanged(nameof(EmptyResultMessage));
         OnPropertyChanged(nameof(PartialResultMessage));
         OnPropertyChanged(nameof(ParseFailureMessage));

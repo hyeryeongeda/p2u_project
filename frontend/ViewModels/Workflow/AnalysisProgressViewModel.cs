@@ -121,6 +121,12 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public bool HasCompletedAnalysis => Session.AnalysisResult is not null && !Session.IsAnalyzing;
 
+    public bool CanRetryAnalysis => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing;
+
+    public string FailureRecoveryMessage => CanRetryAnalysis
+        ? "같은 파일로 다시 시도하거나, 문제가 반복되면 새 도면을 업로드해 주세요."
+        : "다시 업로드 후 분석을 진행해 주세요.";
+
     private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
 
     public ICommand RetryCommand { get; }
@@ -272,7 +278,7 @@ public class AnalysisProgressViewModel : ViewModelBase
             SetErrorState(
                 AnalysisProgressStage.Failed,
                 "분석에 실패했습니다. 다시 시도하거나 업로드 화면으로 돌아가 주세요.",
-                ex.Message);
+                BuildAnalysisFailureMessage(ex));
         }
         finally
         {
@@ -428,6 +434,8 @@ public class AnalysisProgressViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(IsAnalyzing));
         OnPropertyChanged(nameof(HasCompletedAnalysis));
+        OnPropertyChanged(nameof(CanRetryAnalysis));
+        OnPropertyChanged(nameof(FailureRecoveryMessage));
         RaiseCommandState();
     }
 
@@ -455,6 +463,24 @@ public class AnalysisProgressViewModel : ViewModelBase
             AnalysisProgressStage.Failed => "분석 실패",
             _ => "처리 중"
         };
+    }
+
+    private static string BuildAnalysisFailureMessage(Exception exception)
+    {
+        string message = exception.Message?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
+        }
+
+        if (message.Contains(" at ", StringComparison.Ordinal)
+            || message.Contains("Exception:", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Traceback", StringComparison.OrdinalIgnoreCase))
+        {
+            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
+        }
+
+        return message;
     }
 
     private static string ResolveStageTitle(AnalysisProgressStage stage)
