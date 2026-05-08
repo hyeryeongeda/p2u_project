@@ -12,13 +12,30 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
+        <!-- ===== 로컬 컬러 토큰 (GRANT 페이지 한정) ===== -->
+        <!-- 프로젝트 메인 컬러를 포인트로 사용. 글로벌 팔레트는 건드리지 않는다. -->
+        <SolidColorBrush x:Key="GrantAccentBrush" Color="#002F6C" />
+        <SolidColorBrush x:Key="GrantAccentSoftBrush" Color="#EBF0F7" />
+        <SolidColorBrush x:Key="GrantAccentSoftBorderBrush" Color="#C7D2E0" />
+        <SolidColorBrush x:Key="GrantHoverBrush" Color="#F5F7FB" />
+
+        <!-- ===== 카드 (받은/보낸 요청 1건) =====
+             radius 14, 얇은 보더 + 미세한 drop-shadow 로 입체감을 살린다. -->
         <Style x:Key="GrantListItemStyle" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="18,16" />
-            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="22,18" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="14"
+                                      ShadowDepth="2"
+                                      Opacity="0.06"
+                                      Color="#16233B" />
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="MetaLabelStyle" TargetType="{x:Type TextBlock}">
@@ -33,16 +50,204 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <Style x:Key="SmallApproveButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource PrimaryActionButtonStyle}">
-            <Setter Property="MinWidth" Value="78" />
-            <Setter Property="Padding" Value="14,8" />
+        <!-- ===== 액션 버튼 (승인/거절) =====
+             radius 8 의 둥근 사각형(soft chip 스타일), 투박한 기본 버튼 표면을 제거. -->
+        <Style x:Key="PillBaseButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="MinWidth" Value="84" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SmallApproveButtonStyle"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource PillBaseButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource GrantAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GrantAccentBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+        </Style>
+
+        <Style x:Key="SmallRejectButtonStyle"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource PillBaseButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GrantAccentSoftBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource GrantAccentBrush}" />
+        </Style>
+
+        <!-- 새로고침 등 헤더 영역의 ghost 버튼 -->
+        <Style x:Key="GhostHeaderButtonStyle"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource PillBaseButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="18,9" />
             <Setter Property="FontSize" Value="12" />
         </Style>
 
-        <Style x:Key="SmallRejectButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryActionButtonStyle}">
-            <Setter Property="MinWidth" Value="78" />
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="FontSize" Value="12" />
+        <!-- ===== 모던 TabControl =====
+             기본 사각 외곽선/배경을 제거하고, 헤더 하단에 1px 분리선만 둔다. -->
+        <Style x:Key="ModernTabControlStyle" TargetType="{x:Type TabControl}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TabControl}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="0,0,0,1">
+                                <TabPanel x:Name="HeaderPanel"
+                                          Background="Transparent"
+                                          IsItemsHost="True"
+                                          KeyboardNavigation.TabIndex="1" />
+                            </Border>
+
+                            <ContentPresenter Grid.Row="1"
+                                              ContentSource="SelectedContent"
+                                              Margin="0,4,0,0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 모던 TabItem =====
+             - 사각 헤더/보더 제거
+             - 호버: 부드러운 회색 fill
+             - 선택: 텍스트 navy(#002F6C) + 하단 인디케이터 애니메이션 -->
+        <Style x:Key="ModernTabItemStyle" TargetType="{x:Type TabItem}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="22,12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type TabItem}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10,10,0,0"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <ContentPresenter x:Name="ContentSite"
+                                                  ContentSource="Header"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  RecognizesAccessKey="True" />
+
+                                <!-- 하단 인디케이터: 선택 시 좌우로 펼쳐지는 애니메이션 -->
+                                <Border x:Name="Indicator"
+                                        Height="3"
+                                        Margin="0,0,0,-1"
+                                        VerticalAlignment="Bottom"
+                                        Background="{StaticResource GrantAccentBrush}"
+                                        CornerRadius="2,2,0,0"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform ScaleX="0" />
+                                    </Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource GrantHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource GrantAccentBrush}" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="Indicator"
+                                                Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                To="1"
+                                                Duration="0:0:0.25">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="Indicator"
+                                                Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                To="0"
+                                                Duration="0:0:0.18">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseIn" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== 상태 칩 (StatusLabel) =====
+             radius 8 의 둥근 사각형, 얇은 보더 + soft fill. -->
+        <Style x:Key="StatusChipBorderStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{StaticResource GrantAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource GrantAccentSoftBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+        </Style>
+
+        <Style x:Key="StatusChipTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource GrantAccentBrush}" />
         </Style>
     </UserControl.Resources>
 
@@ -62,6 +267,7 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
+            <!-- ===== 페이지 헤더 ===== -->
             <Grid Grid.Row="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -69,14 +275,17 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{StaticResource AccentSoftBrush}"
-                            CornerRadius="4"
-                            Padding="10,5"
+                    <!-- MANAGER 배지: 둥근 사각형(radius 8) + navy 텍스트 -->
+                    <Border Background="{StaticResource GrantAccentSoftBrush}"
+                            BorderBrush="{StaticResource GrantAccentSoftBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,4"
                             VerticalAlignment="Center">
-                        <TextBlock Text="GRANT"
+                        <TextBlock Text="MANAGER"
                                    FontSize="11"
                                    FontWeight="Bold"
-                                   Foreground="{StaticResource AccentFillDarkBrush}" />
+                                   Foreground="{StaticResource GrantAccentBrush}" />
                     </Border>
                     <TextBlock Margin="12,0,0,0"
                                VerticalAlignment="Center"
@@ -87,11 +296,12 @@
                 </StackPanel>
 
                 <Button Grid.Column="1"
-                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Style="{StaticResource GhostHeaderButtonStyle}"
                         Command="{Binding RefreshCommand}"
                         Content="새로고침" />
             </Grid>
 
+            <!-- ===== 상태 / 에러 / 로딩 메시지 ===== -->
             <StackPanel Grid.Row="1" Margin="0,14,0,0">
                 <TextBlock FontSize="12"
                            Foreground="{StaticResource SecondaryTextBrush}"
@@ -99,7 +309,7 @@
                            Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <TextBlock Margin="0,6,0,0"
                            FontSize="12"
-                           Foreground="{StaticResource AccentFillDarkBrush}"
+                           Foreground="{StaticResource ErrorBrush}"
                            Text="{Binding ErrorMessage}"
                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <TextBlock Margin="0,6,0,0"
@@ -109,10 +319,15 @@
                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}" />
             </StackPanel>
 
+            <!-- ===== 받은 요청 / 보낸 요청 탭 ===== -->
             <TabControl Grid.Row="2"
                         Margin="0,18,0,0"
+                        Style="{StaticResource ModernTabControlStyle}"
                         SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
-                <TabItem Header="받은 요청">
+
+                <!-- ============== 받은 요청 ============== -->
+                <TabItem Header="받은 요청"
+                         Style="{StaticResource ModernTabItemStyle}">
                     <Grid Margin="0,16,0,0">
                         <ScrollViewer VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
@@ -132,18 +347,13 @@
                                                                    FontWeight="SemiBold"
                                                                    Foreground="{StaticResource PrimaryTextBrush}"
                                                                    Text="{Binding DrawingDisplay}" />
-                                                        <Border Margin="10,0,0,0"
-                                                                Padding="8,3"
-                                                                CornerRadius="4"
-                                                                Background="{StaticResource AccentSoftBrush}">
-                                                            <TextBlock FontSize="11"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{StaticResource AccentFillDarkBrush}"
+                                                        <Border Style="{StaticResource StatusChipBorderStyle}">
+                                                            <TextBlock Style="{StaticResource StatusChipTextStyle}"
                                                                        Text="{Binding StatusLabel}" />
                                                         </Border>
                                                     </StackPanel>
 
-                                                    <Grid Margin="0,12,0,0">
+                                                    <Grid Margin="0,14,0,0">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="120" />
                                                             <ColumnDefinition Width="*" />
@@ -205,7 +415,9 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem Header="보낸 요청">
+                <!-- ============== 보낸 요청 ============== -->
+                <TabItem Header="보낸 요청"
+                         Style="{StaticResource ModernTabItemStyle}">
                     <Grid Margin="0,16,0,0">
                         <ScrollViewer VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
@@ -219,18 +431,13 @@
                                                                FontWeight="SemiBold"
                                                                Foreground="{StaticResource PrimaryTextBrush}"
                                                                Text="{Binding DrawingDisplay}" />
-                                                    <Border Margin="10,0,0,0"
-                                                            Padding="8,3"
-                                                            CornerRadius="4"
-                                                            Background="{StaticResource AccentSoftBrush}">
-                                                        <TextBlock FontSize="11"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource AccentFillDarkBrush}"
+                                                    <Border Style="{StaticResource StatusChipBorderStyle}">
+                                                        <TextBlock Style="{StaticResource StatusChipTextStyle}"
                                                                    Text="{Binding StatusLabel}" />
                                                     </Border>
                                                 </StackPanel>
 
-                                                <Grid Margin="0,12,0,0">
+                                                <Grid Margin="0,14,0,0">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="120" />
                                                         <ColumnDefinition Width="*" />
