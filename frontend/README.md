@@ -25,7 +25,7 @@
 | 변수명 | 예시 값 | 설명 | 필수 여부 | 사용 위치 |
 |---|---|---|---|---|
 | `PID_USE_REAL_API` | `true`, `1`, `yes`, `false` | 분석/도면 목록/공유 권한/결과 저장 서비스를 real API 구현으로 등록할지 결정한다. true/1/yes만 활성으로 처리한다. | 선택. 기본값은 mock mode | `frontend/App.xaml.cs` |
-| `PID_API_BASE_URL` | `http://localhost:8000` | `ApiClient`의 `HttpClient.BaseAddress`로 사용된다. 미설정 시 `http://localhost:8000`을 사용한다. | 선택. real API 검증 시 권장 | `frontend/App.xaml.cs`, `frontend/Services/Api/ApiClient.cs` |
+| `PID_API_BASE_URL` | `http://localhost:18000` | `ApiClient`의 `HttpClient.BaseAddress`로 사용된다. 미설정 시 FE 코드 기본값 `http://localhost:18000`을 사용한다. backend docker compose 기본 포트 `8000`으로 검증할 때는 `http://localhost:8000`을 명시한다. | 선택. real API 검증 시 권장 | `frontend/App.xaml.cs`, `frontend/Services/Api/ApiClient.cs` |
 | `PID_API_ACCESS_TOKEN` | `eyJ...` | 앱 시작 시 `AuthTokenProvider`에 넣는 초기 bearer token이다. 자동화/수동 QA에서 로그인 우회가 필요할 때 사용한다. | 선택 | `frontend/App.xaml.cs` |
 | `PID_API_USER_IDENTIFIER` | `qa@example.com` | `PID_API_ACCESS_TOKEN`이 있을 때 세션 사용자 식별자를 보강한다. 미설정 시 `env-token`을 사용한다. | 선택 | `frontend/App.xaml.cs` |
 | `PID_MOCK_SCENE` | `Fixtures/empty-result` | mock 분석 결과 scene을 수동 선택한다. 확장자 없는 파일명 또는 `Dashboard/name`, `Fixtures/name` 상대 경로를 사용할 수 있다. | 선택 | `frontend/Services/Analysis/MockAnalysisSceneLoader.cs` |
@@ -36,15 +36,18 @@
 
 | 환경 | FE 기준 | API base URL | 비고 |
 |---|---|---|---|
-| local | 확인됨 | `http://localhost:8000` | `PID_API_BASE_URL` 미설정 시 기본값. `backend/docker-compose.yml`의 `API_HOST_PORT` 기본값도 8000이다. |
-| dev | 확인 필요 | 확인 필요 | 현재 repo README, backend `.env.example`, docker-compose에서 dev 도메인을 확인하지 못했다. |
-| prod | 확인 필요 | 확인 필요 | 현재 repo README, backend `.env.example`, docker-compose에서 prod 도메인을 확인하지 못했다. |
+| local FE default | 확인됨 | `http://localhost:18000` | `PID_API_BASE_URL` 미설정 시 `frontend/App.xaml.cs`가 사용하는 기본값이다. API path가 `/api/v1/...` 형태라 실제 요청 예시는 `http://localhost:18000/api/v1/drawings`가 된다. |
+| local BE docker compose default | 확인됨 | `http://localhost:8000` | `backend/.env.example`의 `API_HOST_PORT=8000`과 `backend/docker-compose.yml`의 `${API_HOST_PORT:-8000}:8000` 기준이다. 이 기본값으로 백엔드를 띄우면 FE 실행 전에 `PID_API_BASE_URL=http://localhost:8000`을 명시한다. |
+| dev | 팀 환경 기준으로 설정 필요 | 팀 환경 기준으로 설정 필요 | 현재 repo의 backend `.env.example`, `backend/docker-compose.yml`에서 dev 도메인은 확정되어 있지 않다. |
+| prod | 팀 환경 기준으로 설정 필요 | 팀 환경 기준으로 설정 필요 | 현재 repo의 backend `.env.example`, `backend/docker-compose.yml`에서 prod 도메인은 확정되어 있지 않다. |
 
 base URL 입력 기준:
 
-- `http://localhost:8000`처럼 host까지만 넣어도 `/api/v1/...` 요청이 정상 조합된다.
-- `https://example.com/dev/api/v1`처럼 base URL이 이미 `/api/v1`로 끝나도 `ApiClient.BuildUri()`가 `/api/v1` 중복을 줄인다.
-- repo에서 dev/prod 도메인은 확인되지 않았으므로, MR 전 인프라 담당자에게 공식 dev/prod base URL을 확인해야 한다.
+- `http://localhost:18000`처럼 host까지만 넣어도 `/api/v1/...` 요청이 정상 조합된다.
+- `http://localhost:18000/api/v1` 또는 `https://example.com/dev/api/v1`처럼 base URL이 이미 `/api/v1`로 끝나도 `ApiClient.BuildUri()`가 `/api/v1` 중복을 줄인다.
+- backend docker compose 기본 포트 `8000`을 그대로 쓰는 경우에는 `PID_API_BASE_URL=http://localhost:8000`을 설정한다. FE 기본값 `18000`에 맞추려면 backend `.env`에서 `API_HOST_PORT=18000`으로 맞춘 뒤 컨테이너를 실행한다.
+- Swagger는 백엔드가 실제로 노출된 host port 기준으로 접속한다. 예: `http://localhost:18000/docs` 또는 `http://localhost:8000/docs`.
+- repo에서 dev/prod 도메인은 확인되지 않았으므로, 팀 환경 기준으로 공식 dev/prod base URL을 확인해야 한다.
 
 ## Git Bash 설정 예시
 
@@ -69,6 +72,14 @@ dotnet run --project frontend/frontend.csproj
 
 ```bash
 export PID_USE_REAL_API=true
+export PID_API_BASE_URL=http://localhost:18000
+dotnet run --project frontend/frontend.csproj
+```
+
+backend docker compose 기본 포트 `8000`을 그대로 쓰는 경우:
+
+```bash
+export PID_USE_REAL_API=true
 export PID_API_BASE_URL=http://localhost:8000
 dotnet run --project frontend/frontend.csproj
 ```
@@ -77,7 +88,7 @@ dotnet run --project frontend/frontend.csproj
 
 ```bash
 export PID_USE_REAL_API=true
-export PID_API_BASE_URL=<확인 필요: dev API base URL>
+export PID_API_BASE_URL=<팀 환경 기준으로 설정 필요: dev API base URL>
 dotnet run --project frontend/frontend.csproj
 ```
 
@@ -104,6 +115,14 @@ dotnet run --project frontend/frontend.csproj
 
 ```powershell
 $env:PID_USE_REAL_API = "true"
+$env:PID_API_BASE_URL = "http://localhost:18000"
+dotnet run --project frontend/frontend.csproj
+```
+
+backend docker compose 기본 포트 `8000`을 그대로 쓰는 경우:
+
+```powershell
+$env:PID_USE_REAL_API = "true"
 $env:PID_API_BASE_URL = "http://localhost:8000"
 dotnet run --project frontend/frontend.csproj
 ```
@@ -112,16 +131,17 @@ dotnet run --project frontend/frontend.csproj
 
 ```powershell
 $env:PID_USE_REAL_API = "true"
-$env:PID_API_BASE_URL = "<확인 필요: dev API base URL>"
+$env:PID_API_BASE_URL = "<팀 환경 기준으로 설정 필요: dev API base URL>"
 dotnet run --project frontend/frontend.csproj
 ```
 
 ## 실행 전 체크리스트
 
 - backend 또는 대상 dev 서버가 실행 중인지 확인한다.
-- dev 서버 URL을 브라우저나 curl로 접근할 수 있는지 확인한다.
-- `PID_USE_REAL_API` 값이 원하는 모드와 맞는지 확인한다.
-- `PID_API_BASE_URL` 값이 host 또는 공식 base path와 맞는지 확인한다.
+- Swagger가 실제 노출 포트에서 열리는지 확인한다. 예: `http://localhost:18000/docs` 또는 `http://localhost:8000/docs`.
+- `PID_USE_REAL_API` 값이 원하는 모드와 맞는지 확인한다. real API 검증은 `true`, mock 검증은 제거하거나 `false`로 둔다.
+- `PID_API_BASE_URL` 값이 FE 기본값 `http://localhost:18000`, backend docker compose 기본값 `http://localhost:8000`, 또는 팀 공식 dev URL 중 실제 실행 환경과 맞는지 확인한다.
+- 로그인 화면에서 토큰을 발급받을 수 있는지 확인한다. 로그인 우회 QA가 필요할 때만 `PID_API_ACCESS_TOKEN`과 필요 시 `PID_API_USER_IDENTIFIER`를 주입한다.
 - 환경변수를 변경했다면 WPF 앱을 완전히 종료한 뒤 다시 실행한다.
 - mock으로 되돌릴 때는 `PID_USE_REAL_API`를 제거하거나 `false`로 설정한다.
 - 기본 mock scene으로 되돌릴 때는 `PID_MOCK_SCENE`도 제거한다.
@@ -150,7 +170,7 @@ dotnet run --project frontend/frontend.csproj
 
 ### API 호출이 localhost로 나가는 경우
 
-- `PID_API_BASE_URL`이 설정되지 않으면 기본값 `http://localhost:8000`을 사용한다.
+- `PID_API_BASE_URL`이 설정되지 않으면 FE 코드 기본값 `http://localhost:18000`을 사용한다.
 - dev 검증 시에는 공식 dev base URL을 명시하고 앱을 재실행한다.
 
 ### dev URL 뒤에 `/api/v1`이 중복되는 경우
