@@ -124,7 +124,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     public bool CanRetryAnalysis => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing;
 
     public string FailureRecoveryMessage => CanRetryAnalysis
-        ? "같은 파일로 다시 시도하거나, 문제가 반복되면 새 도면을 업로드해 주세요."
+        ? "같은 파일을 다시 업로드해 분석을 재요청하거나, 문제가 반복되면 새 도면을 업로드해 주세요."
         : "다시 업로드 후 분석을 진행해 주세요.";
 
     private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
@@ -272,6 +272,22 @@ public class AnalysisProgressViewModel : ViewModelBase
             {
                 _navigationService.NavigateTo<UploadViewModel>();
             }
+        }
+        catch (Exception ex) when (IsResultAvailabilityFailure(ex))
+        {
+            SetErrorState(
+                AnalysisProgressStage.Unknown,
+                "분석 결과를 아직 확인하지 못했습니다. 잠시 후 다시 시도하거나 결과 목록에서 다시 열어 주세요.",
+                BuildAnalysisFailureMessage(ex),
+                Math.Max(Session.AnalysisProgress, 90));
+        }
+        catch (Exception ex) when (IsStatusCheckFailure(ex))
+        {
+            SetErrorState(
+                AnalysisProgressStage.Unknown,
+                "분석 상태 확인을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                BuildAnalysisFailureMessage(ex),
+                Session.AnalysisProgress);
         }
         catch (Exception ex)
         {
@@ -481,6 +497,32 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
 
         return message;
+    }
+
+    private static bool IsResultAvailabilityFailure(Exception exception)
+    {
+        string message = exception.Message ?? string.Empty;
+
+        return message.Contains("RESULT_NOT_READY", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("result_not_ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not_ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("분석 결과가 아직 준비", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("결과가 아직 준비", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsStatusCheckFailure(Exception exception)
+    {
+        if (exception is TimeoutException)
+        {
+            return true;
+        }
+
+        string message = exception.Message ?? string.Empty;
+        return message.Contains("분석 상태", StringComparison.OrdinalIgnoreCase)
+            && (message.Contains("확인할 수 없습니다", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("초과", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string ResolveStageTitle(AnalysisProgressStage stage)

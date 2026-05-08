@@ -806,16 +806,15 @@ public class HomeViewModel : ViewModelBase
     {
         string message = exception.Message;
 
+        if (IsResultNotReadyMessage(message)
+            || message.Contains("HTTP 409", StringComparison.OrdinalIgnoreCase))
+        {
+            return "The analysis result is not ready yet. Please try again after analysis is completed.";
+        }
+
         if (message.Contains("HTTP 404", StringComparison.OrdinalIgnoreCase))
         {
             return "The drawing could not be found on the server.";
-        }
-
-        if (message.Contains("HTTP 409", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("not ready", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase))
-        {
-            return "The analysis result is not ready yet. Please try again after analysis is completed.";
         }
 
         if (message.Contains("HTTP 422", StringComparison.OrdinalIgnoreCase))
@@ -824,6 +823,17 @@ public class HomeViewModel : ViewModelBase
         }
 
         return $"Failed to open the drawing. {message}";
+    }
+
+    private static bool IsResultNotReadyMessage(string message)
+    {
+        return message.Contains("RESULT_NOT_READY", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("result_not_ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("not_ready", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("분석 결과가 아직 준비", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("결과가 아직 준비", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeExtension(string? inputFormat, string fileName)
