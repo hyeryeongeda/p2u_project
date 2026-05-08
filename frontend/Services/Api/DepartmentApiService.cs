@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using frontend.Services.Api.Dtos;
@@ -17,6 +18,21 @@ public sealed class DepartmentApiService
     public DepartmentApiService(ApiClient apiClient)
     {
         _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
+    }
+
+    /// <summary>
+    /// 부서 트리 조회. GET /api/v1/departments/tree
+    /// 백엔드가 parent_id 기반 계층을 children 으로 내려주므로 관리자 화면 트리 표시에 사용한다.
+    /// </summary>
+    public async Task<IReadOnlyList<DepartmentTreeNodeDto>> GetDepartmentTreeAsync(
+        CancellationToken cancellationToken)
+    {
+        DepartmentTreeResponseDto response =
+            await _apiClient.GetAsync<DepartmentTreeResponseDto>(
+                "/api/v1/departments/tree",
+                cancellationToken);
+
+        return response.Data?.Items ?? new List<DepartmentTreeNodeDto>();
     }
 
     /// <summary>
@@ -100,5 +116,91 @@ public sealed class DepartmentApiService
         // 응답이 비어있는 백엔드 변형(204 No Content 등)도 안전하게 다룰 수 있도록,
         // data 가 비어있으면 입력값으로 채운 임시 객체를 반환한다.
         return response.Data ?? new DepartmentDto { Id = departmentId, Name = newName.Trim() };
+    }
+
+    /// <summary>
+    /// 부서 부모 변경. PATCH /api/v1/departments/{department_id}/parent
+    /// parentId 가 null/빈 값이면 루트 부서로 변경된다.
+    /// </summary>
+    public async Task<DepartmentDto> UpdateDepartmentParentAsync(
+        string departmentId,
+        string? parentId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+
+        UpdateDepartmentParentRequestDto body = new()
+        {
+            ParentId = string.IsNullOrWhiteSpace(parentId) ? null : parentId.Trim()
+        };
+        string path = $"/api/v1/departments/{departmentId}/parent";
+
+        UpdateDepartmentResponseDto response =
+            await _apiClient.PatchJsonAsync<UpdateDepartmentParentRequestDto, UpdateDepartmentResponseDto>(
+                path,
+                body,
+                cancellationToken);
+
+        return response.Data ?? new DepartmentDto { Id = departmentId, ParentId = body.ParentId };
+    }
+
+    /// <summary>
+    /// 부서장 등록. POST /api/v1/departments/{department_id}/managers
+    /// 백엔드는 대상 사용자가 ENGINEER 이면 MANAGER 로 자동 승격한다.
+    /// </summary>
+    public async Task<DepartmentManagerDto> AssignDepartmentManagerAsync(
+        string departmentId,
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new ArgumentException("userId is required.", nameof(userId));
+        }
+
+        string trimmedDepartmentId = departmentId.Trim();
+        string trimmedUserId = userId.Trim();
+        AssignDepartmentManagerRequestDto body = new() { UserId = trimmedUserId };
+        string path = $"/api/v1/departments/{trimmedDepartmentId}/managers";
+        DepartmentManagerResponseDto response =
+            await _apiClient.PostJsonAsync<AssignDepartmentManagerRequestDto, DepartmentManagerResponseDto>(
+                path,
+                body,
+                cancellationToken);
+
+        return response.Data ?? new DepartmentManagerDto
+        {
+            DepartmentId = trimmedDepartmentId,
+            UserId = trimmedUserId
+        };
+    }
+
+    /// <summary>
+    /// 부서장 해제. DELETE /api/v1/departments/{department_id}/managers/{user_id}
+    /// 백엔드는 남은 부서장 매핑이 없을 때 MANAGER 를 ENGINEER 로 강등한다.
+    /// </summary>
+    public Task RemoveDepartmentManagerAsync(
+        string departmentId,
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new ArgumentException("userId is required.", nameof(userId));
+        }
+
+        string path = $"/api/v1/departments/{departmentId.Trim()}/managers/{userId.Trim()}";
+        return _apiClient.DeleteAsync(path, cancellationToken);
     }
 }
