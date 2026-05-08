@@ -16,8 +16,8 @@ public sealed class DepartmentDto
     [JsonPropertyName("name")]
     public string Name { get; init; } = string.Empty;
 
-    [JsonPropertyName("code")]
-    public string? Code { get; init; }
+    [JsonPropertyName("parent_id")]
+    public string? ParentId { get; init; }
 
     [JsonPropertyName("created_at")]
     public DateTimeOffset? CreatedAt { get; init; }
@@ -60,15 +60,16 @@ public sealed class DepartmentListResponseDto
 
 /// <summary>
 /// POST /api/v1/departments 요청 본문. 새 부서 추가(어드민 전용, S14P31S306-346).
-/// code 는 선택값이며 미지정 시 백엔드가 name 기반으로 자동 생성하거나 null 을 허용한다고 가정.
+/// 백엔드 extra=forbid 계약에 맞춰 name, parent_id 만 전송한다.
 /// </summary>
 public sealed class CreateDepartmentRequestDto
 {
     [JsonPropertyName("name")]
     public string Name { get; init; } = string.Empty;
 
-    [JsonPropertyName("code")]
-    public string? Code { get; init; }
+    [JsonPropertyName("parent_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentId { get; init; }
 }
 
 /// <summary>POST /api/v1/departments 응답 래퍼. 생성된 부서를 그대로 반환.</summary>
@@ -82,13 +83,18 @@ public sealed class CreateDepartmentResponseDto
 }
 
 /// <summary>
-/// PATCH /api/v1/departments/{department_id} 요청 본문. 부서명 변경 전용.
-/// 빈 값은 보내지 않고, name 만 patch 한다(필요 시 code 도 추가 필드로 확장 가능).
+/// PATCH /api/v1/departments/{department_id} 요청 본문.
+/// 백엔드 extra=forbid 계약에 맞춰 name, parent_id 만 전송한다.
 /// </summary>
 public sealed class UpdateDepartmentRequestDto
 {
     [JsonPropertyName("name")]
-    public string Name { get; init; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("parent_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ParentId { get; init; }
 }
 
 /// <summary>PATCH /api/v1/departments/{department_id} 응답 래퍼.</summary>

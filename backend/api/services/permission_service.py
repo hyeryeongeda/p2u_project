@@ -242,12 +242,11 @@ async def can_approve_grant(
 ) -> bool:
     """approve/reject 자격.
 
-    - admin: 항상 OK
     - PENDING_LEAD: owner 부서의 매니저 (자기 부서 또는 그 조상)
     - PENDING_CHIEF: grant.lca_department_id 의 매니저 (자기 또는 그 조상)
+
+    ADMIN 우회 분기는 제거됨 (ADMIN 은 도면/grant 영역 미관여 정책).
     """
-    if user.role == UserRole.ADMIN:
-        return True
     if grant.status not in (
         DrawingGrantStatus.PENDING_LEAD,
         DrawingGrantStatus.PENDING_CHIEF,

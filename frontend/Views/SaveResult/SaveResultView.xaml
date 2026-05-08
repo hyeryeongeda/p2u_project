@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock Text="결과 저장"
+            <TextBlock Text="자동 저장 상태 확인"
                        Style="{StaticResource PageTitleTextStyle}" />
             <TextBlock Text="{Binding AnalysisSummary}"
                        Style="{StaticResource PageDescriptionTextStyle}" />
@@ -56,7 +56,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="저장 결과"
+                    <TextBlock Text="자동 저장 상태"
                                Style="{StaticResource SectionTitleTextStyle}" />
                     <TextBlock Margin="0,14,0,0"
                                Text="{Binding SaveMessage}"
@@ -64,13 +64,13 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="저장 메타데이터"
+                    <TextBlock Text="서버 저장 메타데이터"
                                Style="{StaticResource SectionTitleTextStyle}" />
                     <TextBlock Margin="0,14,0,0"
-                               Text="{Binding SavedAt, StringFormat=저장 시각: {0}}"
+                               Text="{Binding SavedAt, StringFormat=확인 시각: {0}}"
                                Style="{StaticResource BodyTextStyle}" />
                     <TextBlock Margin="0,10,0,0"
-                               Text="{Binding StorageReference, StringFormat=저장 참조값: {0}}"
+                               Text="{Binding StorageReference, StringFormat=서버 참조값: {0}}"
                                Style="{StaticResource BodyTextStyle}" />
                 </StackPanel>
             </Grid>
@@ -79,7 +79,7 @@
         <WrapPanel Grid.Row="6">
             <Button Width="120"
                     Command="{Binding SaveCommand}"
-                    Content="저장 실행"
+                    Content="자동 저장 확인"
                     Style="{StaticResource PrimaryActionButtonStyle}" />
             <Button Width="130"
                     Command="{Binding GoHomeCommand}"

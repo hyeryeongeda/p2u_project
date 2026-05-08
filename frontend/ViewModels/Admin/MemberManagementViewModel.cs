@@ -79,7 +79,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 권한/상태 필터 옵션은 향후 화면 재도입 시 재사용을 위해 보존한다.
         // 이번 스프린트에서는 화면에서 분리하여 권한은 '모든 권한'(=null), 상태는 항상 ACTIVE 로 고정.
-        // 구성원 관리 화면 의미상 '구성원'은 활성 사용자만을 가리키므로 PENDING/REJECTED/INACTIVE 는
+        // 구성원 관리 화면 의미상 '구성원'은 활성 사용자만을 가리키므로 PENDING/REJECTED/DELETED 는
         // 이 목록에서 노출되어선 안 된다(승인 대기 사용자는 회원가입 승인 화면이 별도로 다룬다).
         RoleOptions = new ObservableCollection<RoleFilterOption>
         {
@@ -94,7 +94,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
             new(null,       "전체 상태"),
             new("PENDING",  "대기"),
             new("REJECTED", "거절"),
-            new("INACTIVE", "비활성"),
+            new("DELETED",  "삭제됨"),
         };
         _selectedRoleFilter = RoleOptions[0];     // null = 필터 미적용
         _selectedStatusFilter = StatusOptions[0]; // ACTIVE 고정
@@ -129,10 +129,15 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 멤버 인라인 편집 / 제거 확인 플로우.
         DepartmentEditOptions = new ObservableCollection<DepartmentNodeViewModel>();
+        // 권한 콤보 옵션:
+        //  • DB user_role enum 은 ADMIN / MANAGER / ENGINEER 세 가지지만,
+        //  • 운영 정책상 ADMIN 권한은 불변이며 이 화면에서 부여/회수하지 않는다.
+        //  • 따라서 콤보에는 매니저/엔지니어만 노출하여 두 권한 사이의 스왑만 허용한다.
+        //    (관리자 행에서는 CanEditRole=false 로 콤보 자체가 보이지 않도록 처리.)
         RoleEditOptions = new ObservableCollection<RoleEditOption>
         {
-            new("ADMIN", "관리자"),
             new("ENGINEER", "엔지니어"),
+            new("MANAGER",  "매니저"),
         };
 
         InviteUserCommand = new RelayCommand(InviteUser);
@@ -315,7 +320,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    /// <summary>부서 추가 인라인 입력의 텍스트.</summary>
+    /// <summary>부서 추가 인라인 입력의 이름 텍스트.</summary>
     public string NewDepartmentName
     {
         get => _newDepartmentName;
@@ -497,7 +502,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
                     {
                         continue;
                     }
-                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.Code, memberCount: 0));
+                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.ParentId, memberCount: 0));
                 }
             });
 
@@ -620,7 +625,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
                     if (ct.IsCancellationRequested) { return; }
                     DispatchToUi(() =>
                     {
-                        Members.Clear();
+                        ClearMembersAndDetach();
                         OnPropertyChanged(nameof(IsMembersEmpty));
                         OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
                     });
@@ -668,11 +673,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
             DispatchToUi(() =>
             {
-                Members.Clear();
+                ClearMembersAndDetach();
                 foreach (UserMeDataDto u in filtered)
                 {
                     if (string.IsNullOrWhiteSpace(u.Id)) { continue; }
-                    Members.Add(new MemberItemViewModel(u));
+                    Members.Add(new MemberItemViewModel(u, ResolveDepartmentNode));
                 }
                 OnPropertyChanged(nameof(IsMembersEmpty));
                 OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
@@ -762,11 +767,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, code: null, cts.Token);
+            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, parentId: null, cts.Token);
 
             DispatchToUi(() =>
             {
-                DepartmentNodeViewModel node = new(created.Id, created.Name, created.Code, memberCount: 0);
+                DepartmentNodeViewModel node = new(created.Id, created.Name, created.ParentId, memberCount: 0);
                 DepartmentNodes.Add(node);
                 SelectedDepartmentNode = node;
                 IsAddingDepartment = false;
@@ -966,11 +971,13 @@ public sealed class MemberManagementViewModel : ViewModelBase
             DispatchToUi(() =>
             {
                 string finalName = string.IsNullOrWhiteSpace(updated.Name) ? newName : updated.Name;
+                // 노드의 Name 만 갱신하면 됨:
+                //  • 우측 멤버 행: 각 MemberItemViewModel 이 노드의 PropertyChanged 를 구독하므로 자동 전파.
+                //  • 우측 헤더(SelectedDepartmentName): OnDepartmentNodePropertyChanged 가 자동 전파.
+                //  • 좌측 트리: 노드 자체의 Name 바인딩이 자동 갱신.
                 node.ApplyRenamed(finalName);
                 // PropertyChanged 구독 해제 + 노드 상태 정리.
                 DetachRenamingNode();
-                // 우측 패널 헤더 부서명도 동기화
-                OnPropertyChanged(nameof(SelectedDepartmentName));
             });
         }
         catch (ApiException apiEx)
@@ -1175,6 +1182,17 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private void StartRemoveMember(MemberItemViewModel? member)
     {
         if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
+
+        // 운영 정책: ADMIN 사용자는 이 화면에서 제거할 수 없다.
+        // UI 측에서는 CanRemove=false 로 '제거' 버튼이 보이지 않지만,
+        // 다른 경로(키보드 단축키/단위 테스트 등)로 호출될 가능성에 대비한 방어 코드.
+        if (!member.CanRemove)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[admin/users] REMOVE 차단: 관리자 사용자(user_id={member.Id}) 는 이 화면에서 제거 불가.");
+            return;
+        }
+
         ErrorMessage = string.Empty;
         _removingMember = member;
         OnPropertyChanged(nameof(IsConfirmingRemoveMember));
@@ -1320,11 +1338,18 @@ public sealed class MemberManagementViewModel : ViewModelBase
         OnPropertyChanged(nameof(DepartmentCount));
         OnPropertyChanged(nameof(CheckedDepartmentCount));
         OnPropertyChanged(nameof(HasCheckedDepartments));
+
+        // B+ 단일 소스화: 부서 노드가 추가/삭제되면 멤버 행이 들고 있는 노드 참조도 재해석 해야 한다.
+        // (멤버가 부서보다 먼저 로드된 케이스에서 신규 노드 adopt, 또는 노드 삭제 시 구독 해제.)
+        RebindAllMemberDepartments();
     }
 
     /// <summary>
-    /// 각 부서 노드의 IsChecked 변경을 받아 '부서 삭제' 버튼 활성/비활성을 즉시 반영한다.
-    /// (체크 0건 → 비활성, 1건 이상 → 활성.)
+    /// 각 부서 노드의 PropertyChanged 를 부모 VM 에서도 일부 반영한다.
+    /// <list type="bullet">
+    ///   <item>IsChecked: '부서 삭제' 버튼 활성/비활성 즉시 갱신.</item>
+    ///   <item>Name: 현재 선택된 노드의 이름이 바뀌면 우측 헤더(SelectedDepartmentName) 도 자동 동기화.</item>
+    /// </list>
     /// </summary>
     private void OnDepartmentNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1334,7 +1359,60 @@ public sealed class MemberManagementViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasCheckedDepartments));
             (StartDeleteDepartmentCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (ConfirmDeleteDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+            return;
         }
+
+        if (e.PropertyName == nameof(DepartmentNodeViewModel.Name)
+            && ReferenceEquals(sender, _selectedDepartmentNode))
+        {
+            // 좌측에서 현재 선택된 부서를 rename 하면 우측 헤더 부서명도 자동 갱신.
+            OnPropertyChanged(nameof(SelectedDepartmentName));
+        }
+    }
+
+    // ───────────── B+ 단일 소스화: 멤버 ↔ 부서 노드 바인딩 헬퍼 ─────────────
+
+    /// <summary>
+    /// 멤버 행이 표시할 부서 노드를 ID 로 찾아 반환. 합성 항목('전체 사용자') 은 제외한다.
+    /// MemberItemViewModel 생성자와 RebindDepartment 에서 resolver 로 사용된다.
+    /// </summary>
+    private DepartmentNodeViewModel? ResolveDepartmentNode(string? deptId)
+    {
+        if (string.IsNullOrWhiteSpace(deptId)) { return null; }
+        foreach (DepartmentNodeViewModel node in DepartmentNodes)
+        {
+            if (node.IsAllUsers) { continue; }
+            if (string.Equals(node.Id, deptId, StringComparison.Ordinal))
+            {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// 부서 콜렉션이 추가/삭제되었을 때, 모든 멤버 행이 자기 노드 참조를 다시 해석하도록 한다.
+    /// (부서 추가: 이전에 해석 못 한 행이 새 노드를 adopt / 부서 삭제: 사라진 노드 구독 해제.)
+    /// </summary>
+    private void RebindAllMemberDepartments()
+    {
+        foreach (MemberItemViewModel m in Members)
+        {
+            m.RebindDepartment();
+        }
+    }
+
+    /// <summary>
+    /// Members.Clear 전에 각 행의 부서 노드 PropertyChanged 구독을 먼저 해제한다.
+    /// (구독을 끊지 않으면 노드가 행을 GC 로부터 보호하여 메모리 누수가 발생.)
+    /// </summary>
+    private void ClearMembersAndDetach()
+    {
+        foreach (MemberItemViewModel m in Members)
+        {
+            m.Detach();
+        }
+        Members.Clear();
     }
 
     private void RaiseCommandCanExecute()
@@ -1371,12 +1449,21 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     private static string MapDepartmentMutationError(string action, ApiException exception)
     {
+        // 409 Conflict 의 의미는 액션마다 다르다.
+        //  • 부서 추가: 이미 사용 중인 이름 또는 코드 (BE 의 unique 제약 위반)
+        //  • 부서 삭제: 해당 부서에 소속된 사용자가 남아있음
+        if (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            return action == "부서 추가"
+                ? "이미 사용 중인 부서명 또는 코드입니다."
+                : "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.";
+        }
+
         return exception.StatusCode switch
         {
             System.Net.HttpStatusCode.Unauthorized => $"{action} 권한이 필요합니다. 다시 로그인해 주세요.",
             System.Net.HttpStatusCode.Forbidden    => $"{action} 권한이 없습니다.",
             System.Net.HttpStatusCode.NotFound     => "해당 부서를 찾을 수 없습니다(이미 삭제되었을 수 있습니다).",
-            System.Net.HttpStatusCode.Conflict     => "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.",
             (System.Net.HttpStatusCode)422         => "요청 형식이 올바르지 않습니다.",
             _                                       => $"{action}에 실패했습니다. 잠시 후 다시 시도해 주세요."
         };
@@ -1438,25 +1525,25 @@ public sealed class DepartmentNodeViewModel : ObservableObject
     private string _name;
     private string _editingName = string.Empty;
 
-    private DepartmentNodeViewModel(string? id, string name, string? code, int memberCount, bool isAllUsers)
+    private DepartmentNodeViewModel(string? id, string name, string? parentId, int memberCount, bool isAllUsers)
     {
         Id = id;
         _name = name;
-        Code = code;
+        ParentId = parentId;
         _memberCount = memberCount;
         IsAllUsers = isAllUsers;
     }
 
-    public DepartmentNodeViewModel(string id, string name, string? code, int memberCount)
-        : this(id, name, code, memberCount, isAllUsers: false)
+    public DepartmentNodeViewModel(string id, string name, string? parentId, int memberCount)
+        : this(id, name, parentId, memberCount, isAllUsers: false)
     {
     }
 
     public static DepartmentNodeViewModel CreateAllUsers()
-        => new(id: null, name: "전체 사용자", code: null, memberCount: 0, isAllUsers: true);
+        => new(id: null, name: "전체 사용자", parentId: null, memberCount: 0, isAllUsers: true);
 
     public string? Id { get; }
-    public string? Code { get; }
+    public string? ParentId { get; }
     public bool IsAllUsers { get; }
 
     /// <summary>표시되는 부서명. 이름 변경이 성공하면 즉시 갱신된다.</summary>
@@ -1509,23 +1596,35 @@ public sealed class DepartmentNodeViewModel : ObservableObject
 public sealed class MemberItemViewModel : ObservableObject
 {
     private string _departmentId;
-    private string _departmentName;
+    // ───────────── B+ 단일 소스화 ─────────────
+    // 부서 이름은 자체 보관하지 않는다. 좌측 부서 트리(_departmentNode)의 Name 을 그대로 표시하며,
+    // 노드를 해석할 수 없는 경우(아직 부서 콜렉션이 비어있거나 부서가 삭제된 경우) 만 폴백 이름을 사용한다.
+    // 이렇게 하면 부서 이름이 변경됐을 때 좌/우/헤더가 모두 한 번의 PropertyChanged 로 자동 동기화된다.
+    private DepartmentNodeViewModel? _departmentNode;
+    private string _fallbackDepartmentName;
+    private readonly Func<string?, DepartmentNodeViewModel?>? _deptResolver;
+
     private string _roleRaw;
     private string _roleLabel;
     private bool _isEditing;
     private string _editingDepartmentId;
     private string _editingRoleRaw = "ENGINEER";
 
-    public MemberItemViewModel(UserMeDataDto dto)
+    public MemberItemViewModel(UserMeDataDto dto, Func<string?, DepartmentNodeViewModel?>? departmentResolver = null)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
         Id = dto.Id ?? string.Empty;
         Name = string.IsNullOrWhiteSpace(dto.Name) ? "—" : dto.Name;
         Email = string.IsNullOrWhiteSpace(dto.LoginId) ? "—" : dto.LoginId;
-        _departmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
+
+        // 부서 식별자와 폴백 이름만 자체 보관. 표시 이름은 _departmentNode.Name 을 따라간다.
         _departmentId = dto.Department?.Id ?? string.Empty;
+        _fallbackDepartmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
         _editingDepartmentId = _departmentId;
+
+        _deptResolver = departmentResolver;
+        AttachToDepartmentNode(_deptResolver?.Invoke(_departmentId));
 
         _roleRaw = (dto.Role ?? string.Empty).ToUpperInvariant();
         _editingRoleRaw = string.IsNullOrWhiteSpace(_roleRaw) ? "ENGINEER" : _roleRaw;
@@ -1537,7 +1636,7 @@ public sealed class MemberItemViewModel : ObservableObject
             "ACTIVE"   => "활성",
             "PENDING"  => "대기",
             "REJECTED" => "거절",
-            "INACTIVE" => "비활성",
+            "DELETED"  => "삭제됨",
             ""         => "—",
             _           => dto.Status!
         };
@@ -1557,19 +1656,40 @@ public sealed class MemberItemViewModel : ObservableObject
     public string DepartmentId
     {
         get => _departmentId;
-        private set => SetProperty(ref _departmentId, value ?? string.Empty);
+        private set
+        {
+            if (SetProperty(ref _departmentId, value ?? string.Empty))
+            {
+                // 부서가 변경되면 새 ID 로 노드 참조를 재해석해 표시 이름이 자동 동기화되도록 한다.
+                AttachToDepartmentNode(_deptResolver?.Invoke(_departmentId));
+            }
+        }
     }
 
-    public string DepartmentName
-    {
-        get => _departmentName;
-        private set => SetProperty(ref _departmentName, value ?? string.Empty);
-    }
+    /// <summary>
+    /// 표시용 부서명(읽기 전용 계산 속성).
+    /// 좌측 부서 노드의 Name 을 그대로 노출하며, 노드를 해석할 수 없을 때만 폴백 이름을 사용한다.
+    /// 노드의 Name 이 변경되면 OnDepartmentNodePropertyChanged 가 PropertyChanged 를 자동 전파하므로
+    /// 좌측에서 부서 이름을 바꾸기만 해도 우측 멤버 행이 즉시 갱신된다.
+    /// </summary>
+    public string DepartmentName =>
+        _departmentNode is not null && !string.IsNullOrWhiteSpace(_departmentNode.Name)
+            ? _departmentNode.Name
+            : _fallbackDepartmentName;
 
     public string RoleRaw
     {
         get => _roleRaw;
-        private set => SetProperty(ref _roleRaw, value ?? string.Empty);
+        private set
+        {
+            // RoleRaw 가 바뀌면 권한 편집 가능 여부(CanEditRole)와 제거 가능 여부(CanRemove)도
+            // 함께 갱신해야 한다(둘 다 ADMIN 여부에 의존하므로).
+            if (SetProperty(ref _roleRaw, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(CanEditRole));
+                OnPropertyChanged(nameof(CanRemove));
+            }
+        }
     }
 
     public string RoleLabel
@@ -1577,6 +1697,23 @@ public sealed class MemberItemViewModel : ObservableObject
         get => _roleLabel;
         private set => SetProperty(ref _roleLabel, value ?? string.Empty);
     }
+
+    /// <summary>
+    /// 권한 콤보(편집 모드)에 노출할지 여부.
+    /// 운영 정책: ADMIN 권한은 불변이며 이 화면에서 변경 불가.
+    /// 매니저 ↔ 엔지니어 사이의 스왑만 허용하므로 ADMIN 행에서는 false 를 반환하여
+    /// XAML 측에서 권한 콤보 대신 읽기 텍스트(RoleLabel)만 보이도록 한다.
+    /// </summary>
+    public bool CanEditRole =>
+        !string.Equals(_roleRaw, "ADMIN", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 액션 컬럼의 '제거' 버튼 노출 여부.
+    /// 운영 정책: 관리자(ADMIN) 사용자는 이 화면에서 제거할 수 없다.
+    /// (ADMIN 행에서는 false 를 반환하여 '제거' 버튼이 숨겨지도록 함.)
+    /// </summary>
+    public bool CanRemove =>
+        !string.Equals(_roleRaw, "ADMIN", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>편집 모드(드롭다운 표시) 여부.</summary>
     public bool IsEditing
@@ -1610,11 +1747,67 @@ public sealed class MemberItemViewModel : ObservableObject
     internal void ApplyUpdate(UserMeDataDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
+
+        // 폴백 이름을 응답으로 갱신. (부서 노드를 해석하지 못한 경우의 표시용)
+        if (!string.IsNullOrWhiteSpace(dto.Department?.Name))
+        {
+            _fallbackDepartmentName = dto.Department!.Name!;
+        }
+        // DepartmentId setter 안에서 AttachToDepartmentNode 가 호출되어 DepartmentName 도 자동 갱신.
+        // 단, 부서 ID 가 그대로면 setter 가 단락되므로 폴백만 업데이트된 케이스를 위해 명시적으로 한 번 더 통지.
         DepartmentId = dto.Department?.Id ?? string.Empty;
-        DepartmentName = string.IsNullOrWhiteSpace(dto.Department?.Name) ? "—" : dto.Department!.Name!;
+        OnPropertyChanged(nameof(DepartmentName));
+
         string normalizedRole = (dto.Role ?? string.Empty).ToUpperInvariant();
         RoleRaw = normalizedRole;
         RoleLabel = MapRoleLabel(normalizedRole, dto.Role);
+    }
+
+    // ───────────── B+ 단일 소스화: 부서 노드 바인딩 ─────────────
+
+    /// <summary>
+    /// 현재 부서 ID 를 다시 resolver 에 통과시켜 노드 참조를 갱신한다.
+    /// 부모 VM 이 부서 콜렉션 변경(추가/삭제) 시 호출하여, 그 시점에야 해석 가능해진 노드를 재바인딩하거나
+    /// 사라진 노드의 구독을 정리한다.
+    /// </summary>
+    internal void RebindDepartment()
+    {
+        AttachToDepartmentNode(_deptResolver?.Invoke(_departmentId));
+    }
+
+    /// <summary>
+    /// 이 행이 콜렉션에서 제거되기 전에 호출하여 노드 PropertyChanged 구독을 해제한다.
+    /// (호출하지 않으면 노드가 행을 GC 로부터 보호하여 메모리 누수가 발생한다.)
+    /// </summary>
+    internal void Detach()
+    {
+        AttachToDepartmentNode(null);
+    }
+
+    private void AttachToDepartmentNode(DepartmentNodeViewModel? node)
+    {
+        if (ReferenceEquals(_departmentNode, node)) { return; }
+
+        if (_departmentNode is not null)
+        {
+            _departmentNode.PropertyChanged -= OnDepartmentNodePropertyChanged;
+        }
+        _departmentNode = node;
+        if (_departmentNode is not null)
+        {
+            _departmentNode.PropertyChanged += OnDepartmentNodePropertyChanged;
+        }
+        // 표시 이름의 출처가 바뀌었으므로 즉시 통지.
+        OnPropertyChanged(nameof(DepartmentName));
+    }
+
+    private void OnDepartmentNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DepartmentNodeViewModel.Name))
+        {
+            // 좌측 부서 트리에서 이름이 바뀌면 우측 멤버 행도 자동으로 다시 그려진다.
+            OnPropertyChanged(nameof(DepartmentName));
+        }
     }
 
     private static string MapRoleLabel(string normalized, string? raw)

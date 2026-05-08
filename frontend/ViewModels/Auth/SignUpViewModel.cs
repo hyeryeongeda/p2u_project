@@ -358,7 +358,7 @@ public class SignUpViewModel : ViewModelBase
                     {
                         continue;
                     }
-                    DepartmentOptions.Add(new DepartmentOption(d.Id, d.Name, d.Code));
+                    DepartmentOptions.Add(new DepartmentOption(d.Id, d.Name));
                 }
 
                 // 사용자가 로딩 중에 미리 무언가 선택했다면 매칭되는 새 객체로 복원.

@@ -6,11 +6,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from models.department_policy import DrawingShareMode
+
 
 class DepartmentPolicyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     department_id: uuid.UUID
+    share_mode: DrawingShareMode
     auto_approve_intra_team: bool
     auto_approve_cross_team: bool
     allow_re_request_after_reject: bool
@@ -30,6 +33,7 @@ class DepartmentPolicyUpdateRequest(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
 
+    share_mode: DrawingShareMode | None = None
     auto_approve_intra_team: bool | None = None
     auto_approve_cross_team: bool | None = None
     allow_re_request_after_reject: bool | None = None

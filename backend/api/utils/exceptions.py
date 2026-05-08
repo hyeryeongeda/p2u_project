@@ -104,14 +104,6 @@ class DepartmentNameAlreadyExists(APIException):
         super().__init__(f"department name '{name}' already exists")
 
 
-class DepartmentCodeAlreadyExists(APIException):
-    status_code = 409
-    error_code = "DEPARTMENT_CODE_EXISTS"
-
-    def __init__(self, code: str) -> None:
-        super().__init__(f"department code '{code}' already exists")
-
-
 class DepartmentHasUsers(APIException):
     """부서를 참조하는 활성 사용자가 남아 있어 삭제 불가."""
     status_code = 409
@@ -137,6 +129,17 @@ class AdminTargetProtected(APIException):
     status_code = 403
     error_code = "ADMIN_TARGET_PROTECTED"
     default_message = "Admin users cannot be deleted"
+
+
+class AdminSelfDeleteForbidden(APIException):
+    """admin 사용자는 본인 탈퇴(/users/me DELETE) 불가.
+
+    admin 계정이 사라지면 시스템 운영이 끊기므로, 탈퇴를 원할 경우
+    먼저 다른 admin 이 role 을 강등하거나 새 admin 을 추가한 뒤 진행.
+    """
+    status_code = 403
+    error_code = "ADMIN_SELF_DELETE_FORBIDDEN"
+    default_message = "Admin users cannot delete themselves"
 
 
 # ---------- 413 / 422 / 503 ----------
@@ -301,13 +304,27 @@ class GrantDurationExceeded(APIException):
 
 
 class GrantExpiresTooSoon(APIException):
-    """expires_at 이 과거이거나 너무 임박해서 의미 없는 grant."""
+    """expires_at 이 과거이거나 너무 임박해서 의미 없는 grant.
+
+    cutoff 는 _resolve_expires_at 의 `now + 5분`. 메시지에 동일 값 노출.
+    """
     status_code = 422
     error_code = "GRANT_EXPIRES_TOO_SOON"
-    default_message = "expires_at must be sufficiently in the future"
+    default_message = (
+        "expires_at must be at least 5 minutes in the future"
+    )
 
 
 class GrantPermanentDisallowed(APIException):
+    """부서 정책이 영구 grant 를 비허용 (max 설정 + default 없음).
+
+    풀려면: 클라이언트가 expires_at 또는 duration_days 를 명시하거나,
+    부서 매니저가 default_grant_duration_days 정책을 설정.
+    """
     status_code = 422
     error_code = "GRANT_PERMANENT_DISALLOWED"
-    default_message = "Department policy requires expires_at to be set (permanent grants disallowed)"
+    default_message = (
+        "Permanent grants are disallowed by department policy. "
+        "Specify expires_at or duration_days, or ask a manager to set "
+        "default_grant_duration_days on the department policy."
+    )

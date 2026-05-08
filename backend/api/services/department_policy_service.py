@@ -8,11 +8,12 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.department_policy import DepartmentPolicy
+from models.department_policy import DepartmentPolicy, DrawingShareMode
 from models.user import User
 
 
 DEFAULT_POLICY_FIELDS = {
+    "share_mode": DrawingShareMode.INDIVIDUAL,
     "auto_approve_intra_team": False,
     "auto_approve_cross_team": False,
     "allow_re_request_after_reject": True,
@@ -54,6 +55,7 @@ async def upsert_policy(
     dept_id: uuid.UUID,
     actor: User,
     *,
+    share_mode: DrawingShareMode | None = None,
     auto_approve_intra_team: bool | None = None,
     auto_approve_cross_team: bool | None = None,
     allow_re_request_after_reject: bool | None = None,
@@ -67,6 +69,8 @@ async def upsert_policy(
         policy = _make_default(dept_id)
         created = True
 
+    if share_mode is not None:
+        policy.share_mode = share_mode
     if auto_approve_intra_team is not None:
         policy.auto_approve_intra_team = auto_approve_intra_team
     if auto_approve_cross_team is not None:

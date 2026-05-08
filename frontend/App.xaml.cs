@@ -30,7 +30,7 @@ public partial class App : Application
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
         string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
-            ?? "http://localhost:8000";
+            ?? "http://localhost:18000";
 
         // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
         string? initialAccessToken = Environment.GetEnvironmentVariable("PID_API_ACCESS_TOKEN");
@@ -63,13 +63,14 @@ public partial class App : Application
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService, authTokenProvider));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, drawingResultService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
         viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
         viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
+        viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
         viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).

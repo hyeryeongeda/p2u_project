@@ -120,15 +120,16 @@ public sealed class AdminUserApiService
         {
             parts.Add($"department_id={Uri.EscapeDataString(departmentId)}");
         }
-        // GET 쿼리는 백엔드가 enum 의 멤버 이름(대문자, 'ACTIVE'/'ADMIN' 등) 으로 받는다.
-        // PATCH 본문은 enum value(소문자) 로 받지만 의미가 다르므로 GET 에는 정규화하지 않는다.
-        if (!string.IsNullOrWhiteSpace(role))
+        // UserRole enum value 는 소문자, UserStatus enum value 는 대문자다.
+        string? roleValue = NormalizeRoleApiValue(role);
+        if (!string.IsNullOrWhiteSpace(roleValue))
         {
-            parts.Add($"role={Uri.EscapeDataString(role.Trim())}");
+            parts.Add($"role={Uri.EscapeDataString(roleValue)}");
         }
-        if (!string.IsNullOrWhiteSpace(status))
+        string? statusValue = NormalizeStatusApiValue(status);
+        if (!string.IsNullOrWhiteSpace(statusValue))
         {
-            parts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+            parts.Add($"status={Uri.EscapeDataString(statusValue)}");
         }
         if (!string.IsNullOrWhiteSpace(query))
         {
@@ -163,13 +164,12 @@ public sealed class AdminUserApiService
             throw new ArgumentException("userId is required.", nameof(userId));
         }
 
-        // 백엔드 검증은 role/status 를 소문자(enum value) 로만 받는다(예: 'admin'/'engineer', 'active'/'inactive').
-        // 프론트는 대문자로 일관성 있게 다루므로, 송신 직전에만 소문자로 정규화한다.
+        // UserRole enum value 는 소문자, UserStatus enum value 는 대문자다.
         UpdateAdminUserRequestDto body = new()
         {
             DepartmentId = string.IsNullOrWhiteSpace(departmentId) ? null : departmentId,
-            Role = string.IsNullOrWhiteSpace(role) ? null : role.Trim().ToLowerInvariant(),
-            Status = string.IsNullOrWhiteSpace(status) ? null : status.Trim().ToLowerInvariant(),
+            Role = NormalizeRoleApiValue(role),
+            Status = NormalizeStatusApiValue(status),
         };
 
         string path = $"/api/v1/admin/users/{userId}";
@@ -188,8 +188,7 @@ public sealed class AdminUserApiService
 
     /// <summary>
     /// 사용자 삭제(soft delete + PII 스크럽).
-    /// DELETE /api/v1/admin/users  (식별자는 URL path 가 아니라 JSON body 로 전달.)
-    /// 백엔드 schemas.user.AdminUserDeleteRequest = { "user_id": &lt;UUID&gt; }.
+    /// DELETE /api/v1/admin/users/{user_id}
     /// 자기 자신/관리자/이미 삭제됨 등 비즈니스 에러는 ApiException 으로 호출자에서 분기.
     /// </summary>
     public Task DeleteUserAsync(string userId, CancellationToken cancellationToken)
@@ -199,7 +198,32 @@ public sealed class AdminUserApiService
             throw new ArgumentException("userId is required.", nameof(userId));
         }
 
-        AdminUserDeleteRequestDto body = new() { UserId = userId };
-        return _apiClient.DeleteJsonAsync("/api/v1/admin/users", body, cancellationToken);
+        string path = $"/api/v1/admin/users/{Uri.EscapeDataString(userId.Trim())}";
+        return _apiClient.DeleteAsync(path, cancellationToken);
+    }
+
+    private static string? NormalizeRoleApiValue(string? role)
+    {
+        return string.IsNullOrWhiteSpace(role)
+            ? null
+            : role.Trim().ToLowerInvariant();
+    }
+
+    private static string? NormalizeStatusApiValue(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return null;
+        }
+
+        string value = status.Trim().ToUpperInvariant();
+        if (string.Equals(value, "INACTIVE", StringComparison.OrdinalIgnoreCase))
+        {
+            return "DELETED";
+        }
+
+        return value is "PENDING" or "ACTIVE" or "REJECTED" or "DELETED"
+            ? value
+            : null;
     }
 }

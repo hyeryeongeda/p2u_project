@@ -138,6 +138,19 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
     }
 
+    public Task<string> GetRawAnalysisResultJsonAsync(
+        string drawingId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        return ExecuteAsync(
+            DrawingApiOperation.Result,
+            () => _apiClient.GetAsync<string>(
+                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download",
+                cancellationToken));
+    }
+
     public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
         return ExecuteAsync(
@@ -238,17 +251,12 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
     private static AnalysisStatusState ParseStatus(string status)
     {
-        string normalized = status.Trim().ToLowerInvariant()
-            .Replace("_", string.Empty, StringComparison.Ordinal)
-            .Replace("-", string.Empty, StringComparison.Ordinal)
-            .Replace(" ", string.Empty, StringComparison.Ordinal);
-
-        return normalized switch
+        return DrawingStatusMapper.Parse(status) switch
         {
-            "completed" or "complete" or "done" or "success" or "succeeded" or "finished" => AnalysisStatusState.Completed,
-            "failed" or "fail" or "error" or "errored" or "canceled" or "cancelled" => AnalysisStatusState.Failed,
-            "running" or "processing" or "analyzing" or "inprogress" or "started" => AnalysisStatusState.Running,
-            "queued" or "pending" or "waiting" or "created" or "uploaded" or "ready" => AnalysisStatusState.Pending,
+            DrawingStatus.Uploaded => AnalysisStatusState.Pending,
+            DrawingStatus.Processing => AnalysisStatusState.Running,
+            DrawingStatus.Completed => AnalysisStatusState.Completed,
+            DrawingStatus.Failed => AnalysisStatusState.Failed,
             _ => AnalysisStatusState.Unknown
         };
     }

@@ -7,9 +7,11 @@
              mc:Ignorable="d"
              d:DesignHeight="260"
              d:DesignWidth="150">
-    <Grid Width="{Binding Width}"
-          Height="{Binding Height}"
+    <Grid Width="{Binding DisplayWidth}"
+          Height="{Binding DisplayHeight}"
           Visibility="{Binding Visibility}"
+          Opacity="{Binding NodeOpacity}"
+          ToolTip="{Binding NodeToolTip}"
           RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
             <RotateTransform Angle="{Binding Rotation}" />
@@ -29,6 +31,12 @@
             </Image.Style>
         </Image>
 
+        <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                BorderThickness="{Binding DisplayStrokeThickness}"
+                Background="Transparent"
+                Visibility="{Binding HighlightVisibility}"
+                IsHitTestVisible="False" />
+
         <Grid>
             <Grid.Style>
                 <Style TargetType="Grid">
@@ -42,13 +50,13 @@
             </Grid.Style>
 
             <Border Background="{Binding BodyBrush}"
-                    BorderBrush="{Binding StrokeBrush}"
-                    BorderThickness="{Binding StrokeThickness}"
+                    BorderBrush="{Binding DisplayStrokeBrush}"
+                    BorderThickness="{Binding DisplayStrokeThickness}"
                     CornerRadius="10" />
 
             <Border Margin="8"
                     VerticalAlignment="Bottom"
-                    Height="{Binding FillHeight}"
+                    Height="{Binding DisplayFillHeight}"
                     Background="{Binding FillBrush}"
                     CornerRadius="4" />
         </Grid>
@@ -74,11 +82,16 @@
                        Margin="0,0,0,6"
                        VerticalAlignment="Bottom"
                        HorizontalAlignment="Center"
-                       Text="{Binding Label}"
+                       Text="{Binding DisplayLabel}"
+                       Visibility="{Binding LabelVisibility}"
+                       MaxWidth="{Binding LabelMaxWidth}"
                        Foreground="{Binding LabelBrush}"
                        FontFamily="{Binding LabelFontFamily}"
                        FontWeight="{Binding LabelFontWeight}"
-                       FontSize="{Binding LabelFontSize}" />
+                       FontSize="{Binding DisplayLabelFontSize}"
+                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="NoWrap"
+                       ToolTip="{Binding Label}" />
         </DockPanel>
     </Grid>
 </UserControl>

@@ -69,6 +69,9 @@ services:
       PP_WEIGHTS: /opt/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
+      # Dockerfile.worker 의 ENV 가 이미지에 누락된 케이스 보강.
+      # /app/inference_kits/pid_extract/src 는 pp 의 pipeline_extract 모듈 노출용.
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src
       # pid engine — AI pipeline (DXF vector). 미설정 시 pid 비활성.
       AI_PIPELINE_DIR: /opt/ai/pipeline
       # pid engine 의 YOLO .pt 위치 (host: AI/models, container: /opt/ai/models — AI 통째 mount 로 자연 노출).

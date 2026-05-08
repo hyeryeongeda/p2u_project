@@ -1,6 +1,6 @@
 """Drawing endpoints (async)."""
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from fastapi import (
@@ -8,6 +8,7 @@ from fastapi import (
     Depends,
     File,
     Form,
+    HTTPException,
     Query,
     UploadFile,
     status,
@@ -31,6 +32,8 @@ from schemas.drawing import (
     RunAnalysisResponse,
 )
 from schemas.grant import GrantCreateRequest, GrantListItem, GrantResponse
+from schemas.department import DepartmentBriefResponse
+from schemas.user import UserSearchItem
 from services import access_grant_service, drawing_service, inference_service
 from utils.exceptions import NotFound
 from utils.responses import no_content, ok
@@ -243,7 +246,7 @@ async def delete_drawing(
 # ---------- 도면 권한 부여(grant) ----------
 @router.post(
     "/{drawing_id}/grants",
-    summary="도면 공유 요청 (owner/admin)",
+    summary="도면 공유 요청 (owner)",
     status_code=status.HTTP_201_CREATED,
 )
 async def request_grant(
@@ -252,7 +255,14 @@ async def request_grant(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    grant = await access_grant_service.request_grant(
+    """공유 요청. owner 부서 정책의 share_mode 에 따라 분기.
+
+    응답: 항상 grants 배열.
+      - INDIVIDUAL : 1건 (grantee_user_id 가 받음)
+      - TEAM       : N건 (owner 부서 ACTIVE 멤버 전원, 본인/이미 active grant 보유자 제외)
+        대상이 0명이면 빈 배열.
+    """
+    grants = await access_grant_service.request_grant(
         db,
         current_user,
         drawing_id,
@@ -260,13 +270,27 @@ async def request_grant(
         explicit_expires_at=payload.expires_at,
         duration_days=payload.duration_days,
     )
-    data = GrantResponse.model_validate(grant).model_dump(mode="json")
-    msg = (
-        "Grant auto-approved"
-        if grant.status.value == "APPROVED"
-        else "Grant request created"
+    items = [GrantResponse.model_validate(g).model_dump(mode="json") for g in grants]
+    auto_approved_count = sum(1 for g in grants if g.status.value == "APPROVED")
+    if not grants:
+        msg = "No eligible grantees found"
+    elif auto_approved_count == len(grants):
+        msg = (
+            f"{len(grants)} grant(s) auto-approved"
+            if len(grants) > 1
+            else "Grant auto-approved"
+        )
+    else:
+        msg = (
+            f"{len(grants)} grant request(s) created"
+            if len(grants) > 1
+            else "Grant request created"
+        )
+    return ok(
+        {"items": items, "total": len(items)},
+        message=msg,
+        status_code=status.HTTP_201_CREATED,
     )
-    return ok(data, message=msg, status_code=status.HTTP_201_CREATED)
 
 
 @router.get("/{drawing_id}/grants", summary="도면별 grant 목록 (owner/admin)")
@@ -288,5 +312,83 @@ async def list_drawing_grants(
             "total": total,
             "skip": skip,
             "limit": limit,
+        }
+    )
+
+
+@router.get(
+    "/{drawing_id}/grants/preview",
+    summary="TEAM 공유 미리보기 (owner)",
+)
+async def preview_team_grant(
+    drawing_id: uuid.UUID,
+    expires_at: datetime | None = Query(
+        default=None,
+        description="명시적 만료 시각. 정책 위반 시 422.",
+    ),
+    duration_days: int | None = Query(
+        default=None, ge=1, le=36500,
+        description="만료까지 일수. expires_at 과 동시 지정 불가.",
+    ),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """TEAM 모드 일괄 부여 미리보기.
+
+    응답:
+      - items: grant 가 생성될 사용자 목록 (UserSearchItem)
+      - total: 위 목록 길이
+      - share_mode: owner 부서의 공유 모드 ("INDIVIDUAL" | "TEAM")
+        TEAM 이 아니면 items 는 빈 배열 (정책상 일괄 부여 대상 아님).
+        프론트는 이 값으로 UI 분기.
+
+    expires_at 결정 cascade (실제 공유 시와 완전 동일):
+      1) explicit_expires_at 주어짐         → 그 시각
+      2) duration_days 주어짐               → now + duration_days
+      3) 둘 다 없음 + 부서 정책에
+         default_grant_duration_days 설정   → now + default 값
+      4) 위 모두 없음                       → 영구 (None)
+
+    정책 검증 (위반 시 422):
+      - candidate <= now + 5분             → GRANT_EXPIRES_TOO_SOON
+      - candidate > now + max_grant_duration_days
+                                            → GRANT_DURATION_EXCEEDED
+      - candidate is None + 정책이 max 만 설정
+                                            → GRANT_PERMANENT_DISALLOWED
+
+    이메일은 같은 부서끼리라 항상 평문 (마스킹 없음).
+    """
+    if expires_at is not None and duration_days is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="Specify either expires_at or duration_days, not both",
+        )
+
+    targets, share_mode = await access_grant_service.preview_team_grant_targets(
+        db,
+        current_user,
+        drawing_id,
+        explicit_expires_at=expires_at,
+        duration_days=duration_days,
+    )
+    items = [
+        UserSearchItem(
+            id=u.id,
+            login_id=u.login_id,
+            login_id_masked=False,
+            name=u.name,
+            department=(
+                DepartmentBriefResponse.model_validate(u.department)
+                if u.department is not None
+                else None
+            ),
+        ).model_dump(mode="json")
+        for u in targets
+    ]
+    return ok(
+        {
+            "items": items,
+            "total": len(items),
+            "share_mode": share_mode.value,
         }
     )

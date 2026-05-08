@@ -118,7 +118,8 @@ public sealed class ApiDrawingListService : IDrawingListService
                 Path.GetFileName(sourceFile),
                 title) ?? title,
             InputFormat = inputFormat,
-            Status = FirstNotEmpty(value.Status, FindString(value.Extra, "status")) ?? string.Empty,
+            Status = DrawingStatusMapper.NormalizeStatusValue(
+                FirstNotEmpty(value.Status, FindString(value.Extra, "status"))),
             OwnerId = ownerId,
             OwnerName = ownerName,
             DepartmentName = departmentName,

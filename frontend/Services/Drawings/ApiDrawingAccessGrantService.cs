@@ -39,13 +39,41 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             .ToArray();
     }
 
+    public async Task<IReadOnlyList<DrawingAccessGrantItem>> GetIncomingGrantRequestsAsync(
+        CancellationToken cancellationToken)
+    {
+        DrawingGrantListResponseDto response =
+            await _apiClient.GetAsync<DrawingGrantListResponseDto>(
+                "/api/v1/grants/incoming?skip=0&limit=100",
+                cancellationToken);
+
+        return response.ReadItems()
+            .Select(Map)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
+        CancellationToken cancellationToken)
+    {
+        DrawingGrantListResponseDto response =
+            await _apiClient.GetAsync<DrawingGrantListResponseDto>(
+                "/api/v1/grants/outgoing?skip=0&limit=100",
+                cancellationToken);
+
+        return response.ReadItems()
+            .Select(Map)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
+            .ToArray();
+    }
+
     public Task RevokeGrantAsync(string grantId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(grantId);
         return _apiClient.DeleteAsync($"/api/v1/grants/{Uri.EscapeDataString(grantId)}", cancellationToken);
     }
 
-    public async Task<DrawingAccessGrantItem> CreateGrantAsync(
+    public async Task<IReadOnlyList<DrawingAccessGrantItem>> CreateGrantAsync(
         string drawingId,
         string granteeUserId,
         int? durationDays,
@@ -60,15 +88,52 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             DurationDays = durationDays
         };
 
-        DrawingGrantResponseDto response =
-            await _apiClient.PostJsonAsync<DrawingGrantCreateRequestDto, DrawingGrantResponseDto>(
+        DrawingGrantListResponseDto response =
+            await _apiClient.PostJsonAsync<DrawingGrantCreateRequestDto, DrawingGrantListResponseDto>(
                 $"/api/v1/drawings/{Uri.EscapeDataString(drawingId)}/grants",
                 request,
                 cancellationToken);
 
+        return response.ReadItems()
+            .Select(Map)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
+            .ToArray();
+    }
+
+    public async Task<DrawingAccessGrantItem> ApproveGrantAsync(
+        string grantId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(grantId);
+
+        DrawingGrantResponseDto response =
+            await _apiClient.PatchJsonAsync<EmptyRequestDto, DrawingGrantResponseDto>(
+                $"/api/v1/grants/{Uri.EscapeDataString(grantId)}/approve",
+                new EmptyRequestDto(),
+                cancellationToken);
+
         DrawingGrantListItemDto? grant = response.ReadGrant();
         return grant is null
-            ? throw new InvalidOperationException("Grant creation response did not contain grant data.")
+            ? throw new InvalidOperationException("Grant approval response did not contain grant data.")
+            : Map(grant);
+    }
+
+    public async Task<DrawingAccessGrantItem> RejectGrantAsync(
+        string grantId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(grantId);
+
+        DrawingGrantResponseDto response =
+            await _apiClient.PatchJsonAsync<DrawingGrantRejectRequestDto, DrawingGrantResponseDto>(
+                $"/api/v1/grants/{Uri.EscapeDataString(grantId)}/reject",
+                new DrawingGrantRejectRequestDto { Reason = reason },
+                cancellationToken);
+
+        DrawingGrantListItemDto? grant = response.ReadGrant();
+        return grant is null
+            ? throw new InvalidOperationException("Grant rejection response did not contain grant data.")
             : Map(grant);
     }
 
@@ -79,9 +144,16 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             Id = value.Id ?? string.Empty,
             DrawingId = value.DrawingId ?? string.Empty,
             GranteeUserId = value.GranteeUserId ?? string.Empty,
+            RequestedBy = value.RequestedBy ?? string.Empty,
+            ApproverUserId = value.ApproverUserId ?? string.Empty,
             Status = value.Status ?? string.Empty,
             Scope = value.Scope ?? string.Empty,
+            LcaDepartmentId = value.LcaDepartmentId ?? string.Empty,
             ExpiresAt = ParseDate(value.ExpiresAt),
+            ApprovedAt = ParseDate(value.ApprovedAt),
+            RejectedAt = ParseDate(value.RejectedAt),
+            RevokedAt = ParseDate(value.RevokedAt),
+            RejectionReason = value.RejectionReason ?? string.Empty,
             CreatedAt = ParseDate(value.CreatedAt) ?? DateTime.MinValue
         };
     }
@@ -130,18 +202,45 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             }
 
             JsonElement? payload = FindPayload(Data, Extra);
-            JsonElement? items = FindElement(payload, "items", "grants", "data");
-            if (items is not { ValueKind: JsonValueKind.Array })
+            if (payload is { ValueKind: JsonValueKind.Array })
             {
-                return Array.Empty<DrawingGrantListItemDto>();
+                return DeserializeItems(payload.Value);
             }
 
-            return items.Value.EnumerateArray()
+            JsonElement? items = FindElement(payload, "items", "grants", "data");
+            if (items is { ValueKind: JsonValueKind.Array })
+            {
+                return DeserializeItems(items.Value);
+            }
+
+            if (payload is { ValueKind: JsonValueKind.Object } && LooksLikeGrant(payload.Value))
+            {
+                DrawingGrantListItemDto? item =
+                    JsonSerializer.Deserialize<DrawingGrantListItemDto>(
+                        payload.Value.GetRawText(),
+                        ApiClient.JsonOptions);
+
+                return item is null
+                    ? Array.Empty<DrawingGrantListItemDto>()
+                    : new[] { item };
+            }
+
+            return Array.Empty<DrawingGrantListItemDto>();
+        }
+
+        private static IReadOnlyList<DrawingGrantListItemDto> DeserializeItems(JsonElement items)
+        {
+            return items.EnumerateArray()
                 .Where(item => item.ValueKind == JsonValueKind.Object)
                 .Select(item => JsonSerializer.Deserialize<DrawingGrantListItemDto>(item.GetRawText(), ApiClient.JsonOptions))
                 .Where(item => item is not null)
                 .Select(item => item!)
                 .ToArray();
+        }
+
+        private static bool LooksLikeGrant(JsonElement element)
+        {
+            return FindElement(element, "id", "drawing_id", "grantee_user_id") is not null;
         }
 
         private static JsonElement? FindPayload(
@@ -201,6 +300,16 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
         public int? DurationDays { get; init; }
     }
 
+    private sealed class EmptyRequestDto
+    {
+    }
+
+    private sealed class DrawingGrantRejectRequestDto
+    {
+        [JsonPropertyName("reason")]
+        public string? Reason { get; init; }
+    }
+
     private sealed class DrawingGrantResponseDto
     {
         [JsonPropertyName("data")]
@@ -251,14 +360,35 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
         [JsonPropertyName("grantee_user_id")]
         public string? GranteeUserId { get; init; }
 
+        [JsonPropertyName("requested_by")]
+        public string? RequestedBy { get; init; }
+
+        [JsonPropertyName("approver_user_id")]
+        public string? ApproverUserId { get; init; }
+
         [JsonPropertyName("status")]
         public string? Status { get; init; }
 
         [JsonPropertyName("scope")]
         public string? Scope { get; init; }
 
+        [JsonPropertyName("lca_department_id")]
+        public string? LcaDepartmentId { get; init; }
+
         [JsonPropertyName("expires_at")]
         public string? ExpiresAt { get; init; }
+
+        [JsonPropertyName("approved_at")]
+        public string? ApprovedAt { get; init; }
+
+        [JsonPropertyName("rejected_at")]
+        public string? RejectedAt { get; init; }
+
+        [JsonPropertyName("revoked_at")]
+        public string? RevokedAt { get; init; }
+
+        [JsonPropertyName("rejection_reason")]
+        public string? RejectionReason { get; init; }
 
         [JsonPropertyName("created_at")]
         public string? CreatedAt { get; init; }

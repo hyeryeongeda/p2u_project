@@ -18,6 +18,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaxZoom = 6d;
     private const double ZoomStepFactor = 1.12d;
     private const double ZoomChangeEpsilon = 0.0001d;
+    private const double ZoomedOutThreshold = 0.6d;
+    private const double ZoomedInThreshold = 1.2d;
 
     // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율(약 2%).
     // 너무 작은 컨테이너에서는 최소 패딩으로, 너무 큰 컨테이너에서는 최대 패딩으로 클램프한다.
@@ -47,6 +49,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private double _panStartOffsetX;
     private double _panStartOffsetY;
     private double _lastFitScale = 1d;
+    private readonly IReadOnlyDictionary<string, DiagramEdgeViewModel> _edgesById;
+    private readonly IReadOnlyDictionary<string, DiagramNodeViewModel> _nodesById;
+    private string _hoveredEdgeId = string.Empty;
+    private string _selectedEdgeId = string.Empty;
+    private string _selectedNodeId = string.Empty;
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
@@ -79,6 +86,17 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .OrderBy(annotation => annotation.ZIndex)
             .Select(annotation => new DiagramAnnotationViewModel(annotation))
             .ToArray();
+
+        _edgesById = Edges
+            .Where(edge => !string.IsNullOrWhiteSpace(edge.Id))
+            .GroupBy(edge => edge.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        _nodesById = Nodes
+            .Where(node => !string.IsNullOrWhiteSpace(node.Id))
+            .GroupBy(node => node.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        ApplyAdaptiveRenderingState();
 
         RawContentBounds = ComputeSourceContentBounds();
         RenderWidth = Math.Max(1d, RawContentBounds.Width + (RenderSurfacePadding * 2d));
@@ -146,6 +164,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public ICommand ZoomOutCommand { get; }
 
+    public string DiagnosticsSummary => BuildDiagnosticsSummary();
+
     public double Zoom
     {
         get => _zoom;
@@ -153,12 +173,76 @@ public sealed class DiagramRendererViewModel : ObservableObject
         {
             if (SetProperty(ref _zoom, ClampZoom(value)))
             {
+                ApplyAdaptiveRenderingState();
                 OnPropertyChanged(nameof(ZoomLabel));
+                OnPropertyChanged(nameof(LabelDetailLevel));
+                OnPropertyChanged(nameof(IsZoomedOut));
+                OnPropertyChanged(nameof(IsNormalZoom));
+                OnPropertyChanged(nameof(IsZoomedIn));
+                OnPropertyChanged(nameof(ShouldShowNodeLabel));
+                OnPropertyChanged(nameof(ShouldShowMinorLabel));
+                OnPropertyChanged(nameof(ShouldShowAnnotation));
+                OnPropertyChanged(nameof(SymbolDisplayScale));
+                OnPropertyChanged(nameof(DiagnosticsSummary));
             }
         }
     }
 
     public string ZoomLabel => ((int)Math.Round(Zoom * 100d)).ToString(CultureInfo.InvariantCulture) + "%";
+
+    public DiagramLabelDetailLevel LabelDetailLevel => ResolveLabelDetailLevel(Zoom);
+
+    public bool IsZoomedOut => LabelDetailLevel == DiagramLabelDetailLevel.Overview;
+
+    public bool IsNormalZoom => LabelDetailLevel == DiagramLabelDetailLevel.Normal;
+
+    public bool IsZoomedIn => LabelDetailLevel == DiagramLabelDetailLevel.Detail;
+
+    public bool ShouldShowNodeLabel => Nodes.Any(node => node.LabelVisibility == Visibility.Visible);
+
+    public bool ShouldShowMinorLabel => Nodes.Any(node => node.MinorLabelVisibility == Visibility.Visible);
+
+    public bool ShouldShowAnnotation => Annotations.Any(annotation => annotation.DisplayVisibility == Visibility.Visible);
+
+    public double SymbolDisplayScale => Nodes.Count == 0
+        ? 1d
+        : Nodes.Average(node => node.SymbolDisplayScale);
+
+    public string HoveredEdgeId
+    {
+        get => _hoveredEdgeId;
+        private set
+        {
+            if (SetProperty(ref _hoveredEdgeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string SelectedEdgeId
+    {
+        get => _selectedEdgeId;
+        private set
+        {
+            if (SetProperty(ref _selectedEdgeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string SelectedNodeId
+    {
+        get => _selectedNodeId;
+        private set
+        {
+            if (SetProperty(ref _selectedNodeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
 
     public double OffsetX
     {
@@ -281,6 +365,57 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public void EndPan()
     {
         _isPanning = false;
+    }
+
+    public void SetHoveredEdge(string? edgeId)
+    {
+        string normalizedEdgeId = NormalizeSelectionId(edgeId);
+        if (!string.IsNullOrWhiteSpace(normalizedEdgeId) && !_edgesById.ContainsKey(normalizedEdgeId))
+        {
+            normalizedEdgeId = string.Empty;
+        }
+
+        if (HoveredEdgeId == normalizedEdgeId)
+        {
+            return;
+        }
+
+        HoveredEdgeId = normalizedEdgeId;
+        RefreshInteractionState();
+    }
+
+    public void SelectEdge(string? edgeId)
+    {
+        string normalizedEdgeId = NormalizeSelectionId(edgeId);
+        if (!string.IsNullOrWhiteSpace(normalizedEdgeId) && !_edgesById.ContainsKey(normalizedEdgeId))
+        {
+            normalizedEdgeId = string.Empty;
+        }
+
+        SelectedNodeId = string.Empty;
+        SelectedEdgeId = normalizedEdgeId;
+        RefreshInteractionState();
+    }
+
+    public void SelectNode(string? nodeId)
+    {
+        string normalizedNodeId = NormalizeSelectionId(nodeId);
+        if (!string.IsNullOrWhiteSpace(normalizedNodeId) && !_nodesById.ContainsKey(normalizedNodeId))
+        {
+            normalizedNodeId = string.Empty;
+        }
+
+        SelectedEdgeId = string.Empty;
+        SelectedNodeId = normalizedNodeId;
+        RefreshInteractionState();
+    }
+
+    public void ClearSelection()
+    {
+        HoveredEdgeId = string.Empty;
+        SelectedEdgeId = string.Empty;
+        SelectedNodeId = string.Empty;
+        RefreshInteractionState();
     }
 
     public void SetManualCamera(double zoom, double offsetX, double offsetY)
@@ -618,6 +753,139 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return Math.Clamp(value, min, max);
     }
 
+    private void RefreshInteractionState()
+    {
+        DiagramEdgeViewModel? selectedEdge = null;
+        if (!string.IsNullOrWhiteSpace(SelectedEdgeId))
+        {
+            _edgesById.TryGetValue(SelectedEdgeId, out selectedEdge);
+        }
+        string selectedFrom = selectedEdge?.From ?? string.Empty;
+        string selectedTo = selectedEdge?.To ?? string.Empty;
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            edge.SetInteractionState(
+                string.Equals(edge.Id, HoveredEdgeId, StringComparison.Ordinal),
+                string.Equals(edge.Id, SelectedEdgeId, StringComparison.Ordinal));
+            edge.ApplyAdaptiveRendering(Zoom);
+        }
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            bool isSelected = string.Equals(node.Id, SelectedNodeId, StringComparison.Ordinal);
+            bool isConnected = !string.IsNullOrWhiteSpace(SelectedEdgeId)
+                && (string.Equals(node.Id, selectedFrom, StringComparison.Ordinal)
+                    || string.Equals(node.Id, selectedTo, StringComparison.Ordinal));
+
+            node.SetInteractionState(isSelected, isConnected);
+            node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
+        }
+
+        OnPropertyChanged(nameof(ShouldShowNodeLabel));
+        OnPropertyChanged(nameof(ShouldShowMinorLabel));
+        OnPropertyChanged(nameof(SymbolDisplayScale));
+        OnPropertyChanged(nameof(DiagnosticsSummary));
+    }
+
+    private static string NormalizeSelectionId(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+    }
+
+    private void ApplyAdaptiveRenderingState()
+    {
+        DiagramLabelDetailLevel labelDetailLevel = LabelDetailLevel;
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            node.ApplyAdaptiveRendering(Zoom, labelDetailLevel);
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            edge.ApplyAdaptiveRendering(Zoom);
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            annotation.ApplyAdaptiveRendering(Zoom, labelDetailLevel);
+        }
+    }
+
+    private static DiagramLabelDetailLevel ResolveLabelDetailLevel(double zoom)
+    {
+        if (zoom < ZoomedOutThreshold)
+        {
+            return DiagramLabelDetailLevel.Overview;
+        }
+
+        return zoom < ZoomedInThreshold
+            ? DiagramLabelDetailLevel.Normal
+            : DiagramLabelDetailLevel.Detail;
+    }
+
+    private string BuildDiagnosticsSummary()
+    {
+        int segmentCount = Edges.Sum(edge => edge.Segments.Count);
+        int danglingEdgeCount = Edges.Count(edge =>
+            string.IsNullOrWhiteSpace(edge.From) || string.IsNullOrWhiteSpace(edge.To));
+        int defaultNodeCount = Nodes.Count(node => node.UsesDefaultNodeTemplate);
+        int hiddenLabelCount = Nodes.Count(node => !string.IsNullOrWhiteSpace(node.Label) && node.LabelVisibility != Visibility.Visible);
+        int minimizedLabelCount = Nodes.Count(node => node.IsLabelMinimized);
+        int hiddenAnnotationCount = Annotations.Count(annotation =>
+            annotation.Visibility == Visibility.Visible && annotation.DisplayVisibility != Visibility.Visible);
+        string templateCounts = FormatCounts(Nodes
+            .GroupBy(node => node.TemplateKind, StringComparer.OrdinalIgnoreCase)
+            .Select(group => (Name: group.Key, Count: group.Count())));
+        string labelPrefixCounts = FormatCounts(Nodes
+            .Select(node => node.LabelPrefix)
+            .Where(prefix => !string.IsNullOrWhiteSpace(prefix))
+            .GroupBy(prefix => prefix, StringComparer.OrdinalIgnoreCase)
+            .Select(group => (Name: group.Key, Count: group.Count()))
+            .OrderByDescending(item => item.Count)
+            .Take(12));
+
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "zoom={0:0.####}, labelDetail={1}, nodeLabelPolicy={2}, symbolDisplayScale={3:0.####}, nodes={4}, defaultNodes={5}, hiddenLabels={6}, minimizedLabels={7}, annotations={8}, hiddenAnnotations={9}, edges={10}, segments={11}, danglingEdges={12}, templates=[{13}], labelPrefixes=[{14}]",
+            Zoom,
+            LabelDetailLevel,
+            ResolveLabelPolicyDescription(LabelDetailLevel),
+            SymbolDisplayScale,
+            Nodes.Count,
+            defaultNodeCount,
+            hiddenLabelCount,
+            minimizedLabelCount,
+            Annotations.Count,
+            hiddenAnnotationCount,
+            Edges.Count,
+            segmentCount,
+            danglingEdgeCount,
+            templateCounts,
+            labelPrefixCounts);
+    }
+
+    private static string ResolveLabelPolicyDescription(DiagramLabelDetailLevel labelDetailLevel)
+    {
+        return labelDetailLevel switch
+        {
+            DiagramLabelDetailLevel.Overview => "major-short-labels-only",
+            DiagramLabelDetailLevel.Detail => "expanded-labels-and-annotations",
+            _ => "standard-ellipsis-labels"
+        };
+    }
+
+    private static string FormatCounts(IEnumerable<(string Name, int Count)> counts)
+    {
+        return string.Join(
+            ", ",
+            counts
+                .OrderByDescending(item => item.Count)
+                .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(item => $"{item.Name}:{item.Count.ToString(CultureInfo.InvariantCulture)}"));
+    }
+
     private void LogViewport(double viewportWidth, double viewportHeight)
     {
         RenderDiagnosticsLogger.LogRendererViewport(
@@ -647,8 +915,41 @@ public enum DiagramFitMode
     Manual,
 }
 
-public sealed class DiagramNodeViewModel
+public enum DiagramLabelDetailLevel
 {
+    Overview,
+    Normal,
+    Detail,
+}
+
+public sealed class DiagramNodeViewModel : ObservableObject
+{
+    private const double AdaptiveZoomFloor = 0.0001d;
+    private const double MinimumScreenStrokeThickness = 0.75d;
+    private const double MaximumScreenStrokeThickness = 2.4d;
+
+    private string _displayLabel = string.Empty;
+    private double _displayX;
+    private double _displayY;
+    private double _displayWidth;
+    private double _displayHeight;
+    private double _displayFillHeight;
+    private double _displayStrokeThickness;
+    private double _displayBorderThickness;
+    private double _displayLabelFontSize;
+    private double _innerLabelMaxWidth;
+    private double _labelMaxWidth;
+    private double _defaultLabelFontSize;
+    private double _nodeOpacity = 1d;
+    private double _symbolDisplayScale = 1d;
+    private Brush _displayStrokeBrush = Brushes.Transparent;
+    private Visibility _highlightVisibility = Visibility.Collapsed;
+    private Visibility _labelVisibility = Visibility.Visible;
+    private Visibility _minorLabelVisibility = Visibility.Visible;
+    private bool _isLabelMinimized;
+    private bool _isSelected;
+    private bool _isConnectedHighlight;
+
     public DiagramNodeViewModel(DiagramNode node)
     {
         Source = node ?? throw new ArgumentNullException(nameof(node));
@@ -684,6 +985,13 @@ public sealed class DiagramNodeViewModel
         IsAlarmVisible = !string.IsNullOrWhiteSpace(Source.AlarmState) && !Source.AlarmState.Equals("normal", StringComparison.OrdinalIgnoreCase);
         AssetImageSource = DiagramSymbolAssetResolver.ResolveNodeImage(Source);
         HasAssetImage = AssetImageSource is not null;
+        TemplateKind = ResolveTemplateKind(TemplateKey, NodeType, SymbolAssetKey, HasAssetImage);
+        UsesDefaultNodeTemplate = TemplateKind == "default";
+        LabelPrefix = ExtractLabelPrefix(Label);
+        IsMajorSymbol = ResolveIsMajorSymbol(TemplateKind);
+        IsTextLikeNode = ResolveIsTextLikeNode(TemplateKind, TemplateKey, NodeType, Label, SymbolAssetKey, HasAssetImage);
+        NodeToolTip = BuildNodeToolTip();
+        ApplyAdaptiveRendering(1d, DiagramLabelDetailLevel.Normal);
     }
 
     public DiagramNode Source { get; }
@@ -747,10 +1055,503 @@ public sealed class DiagramNodeViewModel
     public bool IsAlarmVisible { get; }
 
     public bool HasAssetImage { get; }
+
+    public string DisplayLabel
+    {
+        get => _displayLabel;
+        private set => SetProperty(ref _displayLabel, value);
+    }
+
+    public double DisplayX
+    {
+        get => _displayX;
+        private set => SetProperty(ref _displayX, value);
+    }
+
+    public double DisplayY
+    {
+        get => _displayY;
+        private set => SetProperty(ref _displayY, value);
+    }
+
+    public double DisplayWidth
+    {
+        get => _displayWidth;
+        private set => SetProperty(ref _displayWidth, value);
+    }
+
+    public double DisplayHeight
+    {
+        get => _displayHeight;
+        private set => SetProperty(ref _displayHeight, value);
+    }
+
+    public double DisplayFillHeight
+    {
+        get => _displayFillHeight;
+        private set => SetProperty(ref _displayFillHeight, value);
+    }
+
+    public double DisplayStrokeThickness
+    {
+        get => _displayStrokeThickness;
+        private set => SetProperty(ref _displayStrokeThickness, value);
+    }
+
+    public double DisplayBorderThickness
+    {
+        get => _displayBorderThickness;
+        private set => SetProperty(ref _displayBorderThickness, value);
+    }
+
+    public Brush DisplayStrokeBrush
+    {
+        get => _displayStrokeBrush;
+        private set => SetProperty(ref _displayStrokeBrush, value);
+    }
+
+    public Visibility HighlightVisibility
+    {
+        get => _highlightVisibility;
+        private set => SetProperty(ref _highlightVisibility, value);
+    }
+
+    public double DisplayLabelFontSize
+    {
+        get => _displayLabelFontSize;
+        private set => SetProperty(ref _displayLabelFontSize, value);
+    }
+
+    public double InnerLabelMaxWidth
+    {
+        get => _innerLabelMaxWidth;
+        private set => SetProperty(ref _innerLabelMaxWidth, value);
+    }
+
+    public double LabelMaxWidth
+    {
+        get => _labelMaxWidth;
+        private set => SetProperty(ref _labelMaxWidth, value);
+    }
+
+    public double DefaultLabelFontSize
+    {
+        get => _defaultLabelFontSize;
+        private set => SetProperty(ref _defaultLabelFontSize, value);
+    }
+
+    public double NodeOpacity
+    {
+        get => _nodeOpacity;
+        private set => SetProperty(ref _nodeOpacity, value);
+    }
+
+    public double SymbolDisplayScale
+    {
+        get => _symbolDisplayScale;
+        private set => SetProperty(ref _symbolDisplayScale, value);
+    }
+
+    public Visibility LabelVisibility
+    {
+        get => _labelVisibility;
+        private set => SetProperty(ref _labelVisibility, value);
+    }
+
+    public Visibility MinorLabelVisibility
+    {
+        get => _minorLabelVisibility;
+        private set => SetProperty(ref _minorLabelVisibility, value);
+    }
+
+    public bool IsLabelMinimized
+    {
+        get => _isLabelMinimized;
+        private set => SetProperty(ref _isLabelMinimized, value);
+    }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        private set => SetProperty(ref _isSelected, value);
+    }
+
+    public bool IsConnectedHighlight
+    {
+        get => _isConnectedHighlight;
+        private set => SetProperty(ref _isConnectedHighlight, value);
+    }
+
+    public string TemplateKind { get; }
+
+    public bool UsesDefaultNodeTemplate { get; }
+
+    public string LabelPrefix { get; }
+
+    public bool IsMajorSymbol { get; }
+
+    public bool IsTextLikeNode { get; }
+
+    public string NodeToolTip { get; }
+
+    internal void SetInteractionState(bool isSelected, bool isConnectedHighlight)
+    {
+        IsSelected = isSelected;
+        IsConnectedHighlight = isConnectedHighlight;
+    }
+
+    internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
+    {
+        double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
+        bool isEmphasized = IsSelected || IsConnectedHighlight;
+        (double minScreenShortSide, double maxScreenLongSide) = ResolveSymbolDisplayBounds();
+        double displayScale = ComputeSymbolDisplayScale(Width, Height, safeZoom, minScreenShortSide, maxScreenLongSide);
+        double displayWidth = Math.Max(1d, Width * displayScale);
+        double displayHeight = Math.Max(1d, Height * displayScale);
+
+        DisplayWidth = displayWidth;
+        DisplayHeight = displayHeight;
+        DisplayX = X + ((Width - displayWidth) / 2d);
+        DisplayY = Y + ((Height - displayHeight) / 2d);
+        DisplayFillHeight = Math.Max(0d, displayHeight * Source.FillLevel);
+        DisplayStrokeThickness = ResolveDisplayStrokeThickness(StrokeThickness, safeZoom, isEmphasized);
+        DisplayBorderThickness = ResolveDisplayStrokeThickness(BorderThickness, safeZoom, isEmphasized);
+        DisplayStrokeBrush = ResolveDisplayStrokeBrush(isEmphasized);
+        HighlightVisibility = isEmphasized ? Visibility.Visible : Visibility.Collapsed;
+        SymbolDisplayScale = displayScale;
+
+        string displayLabel = BuildDisplayLabel(Label, displayWidth, labelDetailLevel, IsMajorSymbol, IsTextLikeNode, isEmphasized);
+        DisplayLabel = displayLabel;
+        IsLabelMinimized = IsMinimizedLabel(Label, displayLabel, labelDetailLevel);
+        LabelVisibility = ResolveLabelVisibility(displayLabel, labelDetailLevel, isEmphasized);
+        MinorLabelVisibility = ResolveMinorLabelVisibility(labelDetailLevel);
+        NodeOpacity = ResolveNodeOpacity(labelDetailLevel, isEmphasized);
+        DisplayLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, false);
+        DefaultLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, true);
+        LabelMaxWidth = Math.Max(10d, displayWidth + 18d);
+        InnerLabelMaxWidth = Math.Max(10d, displayWidth - 12d);
+    }
+
+    private static string BuildDisplayLabel(
+        string label,
+        double width,
+        DiagramLabelDetailLevel labelDetailLevel,
+        bool isMajorSymbol,
+        bool isTextLikeNode,
+        bool isEmphasized)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = label.Trim();
+
+        if (labelDetailLevel == DiagramLabelDetailLevel.Overview)
+        {
+            return isMajorSymbol || isEmphasized ? BuildShortTag(trimmed) : string.Empty;
+        }
+
+        int maxLength = labelDetailLevel == DiagramLabelDetailLevel.Detail
+            ? width < 48d ? 12 : width < 72d ? 20 : 32
+            : width < 48d ? 8 : width < 72d ? 12 : 20;
+
+        if (isTextLikeNode && labelDetailLevel == DiagramLabelDetailLevel.Normal)
+        {
+            maxLength = Math.Min(maxLength, 8);
+        }
+
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength] + "...";
+    }
+
+    private Visibility ResolveLabelVisibility(string displayLabel, DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
+    {
+        if (string.IsNullOrWhiteSpace(displayLabel))
+        {
+            return Visibility.Collapsed;
+        }
+
+        if (Visibility != Visibility.Visible)
+        {
+            return Visibility.Collapsed;
+        }
+
+        if (labelDetailLevel == DiagramLabelDetailLevel.Overview && !IsMajorSymbol && !isEmphasized)
+        {
+            return Visibility.Collapsed;
+        }
+
+        return Visibility.Visible;
+    }
+
+    private Visibility ResolveMinorLabelVisibility(DiagramLabelDetailLevel labelDetailLevel)
+    {
+        return Visibility == Visibility.Visible
+            && labelDetailLevel == DiagramLabelDetailLevel.Detail
+            && !string.IsNullOrWhiteSpace(NodeType)
+            && !IsTextLikeNode
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private double ResolveNodeOpacity(DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
+    {
+        if (Visibility != Visibility.Visible)
+        {
+            return 0d;
+        }
+
+        if (isEmphasized)
+        {
+            return 1d;
+        }
+
+        if (labelDetailLevel != DiagramLabelDetailLevel.Overview)
+        {
+            return 1d;
+        }
+
+        if (IsTextLikeNode)
+        {
+            return 0.22d;
+        }
+
+        return IsMajorSymbol ? 1d : 0.68d;
+    }
+
+    private (double MinScreenShortSide, double MaxScreenLongSide) ResolveSymbolDisplayBounds()
+    {
+        return TemplateKind switch
+        {
+            "valve" or "instrument" or "alarm" => (14d, 36d),
+            "tank" or "pump" or "equipment" or "asset" => (24d, 80d),
+            _ => (18d, 48d)
+        };
+    }
+
+    private static double ComputeSymbolDisplayScale(
+        double width,
+        double height,
+        double zoom,
+        double minScreenShortSide,
+        double maxScreenLongSide)
+    {
+        double shortSide = Math.Min(Math.Max(1d, width), Math.Max(1d, height));
+        double longSide = Math.Max(Math.Max(1d, width), Math.Max(1d, height));
+        double screenShortSide = shortSide * zoom;
+        double screenLongSide = longSide * zoom;
+        double displayScale = 1d;
+
+        if (screenShortSide > 0d && screenShortSide < minScreenShortSide)
+        {
+            displayScale = minScreenShortSide / screenShortSide;
+        }
+
+        double scaledScreenLongSide = screenLongSide * displayScale;
+        if (scaledScreenLongSide > maxScreenLongSide)
+        {
+            displayScale *= maxScreenLongSide / scaledScreenLongSide;
+        }
+
+        return Math.Clamp(displayScale, 0.05d, 60d);
+    }
+
+    private Brush ResolveDisplayStrokeBrush(bool isEmphasized)
+    {
+        if (IsSelected)
+        {
+            return Brushes.White;
+        }
+
+        return isEmphasized ? Brushes.Gold : StrokeBrush;
+    }
+
+    private static double ResolveDisplayStrokeThickness(double sourceThickness, double zoom, bool isEmphasized)
+    {
+        double baseThickness = sourceThickness > 0d ? sourceThickness : 1d;
+        if (isEmphasized)
+        {
+            baseThickness += 1.3d;
+        }
+
+        double screenThickness = Math.Clamp(
+            baseThickness * zoom,
+            MinimumScreenStrokeThickness,
+            isEmphasized ? MaximumScreenStrokeThickness + 1.4d : MaximumScreenStrokeThickness);
+
+        return screenThickness / zoom;
+    }
+
+    private static double ResolveDisplayFontSize(
+        double sourceFontSize,
+        double zoom,
+        DiagramLabelDetailLevel labelDetailLevel,
+        bool isDefaultTemplateText)
+    {
+        double baseFontSize = sourceFontSize > 0d ? sourceFontSize : 12d;
+        double minScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Overview ? 8d : 9d;
+        double maxScreenSize = labelDetailLevel switch
+        {
+            DiagramLabelDetailLevel.Detail => 16d,
+            DiagramLabelDetailLevel.Overview => 11d,
+            _ => 13d
+        };
+
+        if (isDefaultTemplateText)
+        {
+            maxScreenSize = Math.Min(maxScreenSize, 12d);
+        }
+
+        double screenSize = Math.Clamp(baseFontSize * zoom, minScreenSize, maxScreenSize);
+        return screenSize / zoom;
+    }
+
+    private static string BuildShortTag(string label)
+    {
+        string firstToken = label
+            .Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault() ?? label;
+
+        return firstToken.Length <= 8 ? firstToken : firstToken[..8] + "...";
+    }
+
+    private static bool IsMinimizedLabel(
+        string originalLabel,
+        string displayLabel,
+        DiagramLabelDetailLevel labelDetailLevel)
+    {
+        return !string.IsNullOrWhiteSpace(originalLabel)
+            && labelDetailLevel == DiagramLabelDetailLevel.Overview
+            && !string.Equals(originalLabel.Trim(), displayLabel, StringComparison.Ordinal);
+    }
+
+    private string BuildNodeToolTip()
+    {
+        return string.Join(
+            Environment.NewLine,
+            $"Id: {Id}",
+            $"Label: {Label}",
+            $"Type: {NodeType}",
+            $"Template: {TemplateKey}",
+            $"Asset: {SymbolAssetKey}");
+    }
+
+    private static bool ResolveIsMajorSymbol(string templateKind)
+    {
+        return templateKind is "tank" or "valve" or "pump";
+    }
+
+    private static bool ResolveIsTextLikeNode(
+        string templateKind,
+        string templateKey,
+        string nodeType,
+        string label,
+        string symbolAssetKey,
+        bool hasAssetImage)
+    {
+        if (hasAssetImage || ResolveIsMajorSymbol(templateKind))
+        {
+            return false;
+        }
+
+        string key = $"{templateKind} {templateKey} {nodeType} {symbolAssetKey}".Trim().ToLowerInvariant();
+        if (key.Contains("text", StringComparison.Ordinal)
+            || key.Contains("label", StringComparison.Ordinal)
+            || key.Contains("annotation", StringComparison.Ordinal)
+            || key.Contains("unknown", StringComparison.Ordinal)
+            || key.Contains("default", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        string trimmed = label.Trim();
+        if (trimmed.Length == 0)
+        {
+            return false;
+        }
+
+        if (trimmed.Length <= 6)
+        {
+            return true;
+        }
+
+        return trimmed.StartsWith("%%", StringComparison.Ordinal)
+            || trimmed.All(ch => char.IsLetterOrDigit(ch) || ch is '%' or '-' or '_' or '.');
+    }
+
+    private static string ResolveTemplateKind(string templateKey, string nodeType, string symbolAssetKey, bool hasAssetImage)
+    {
+        string key = $"{symbolAssetKey} {templateKey} {nodeType}".Trim().ToLowerInvariant();
+
+        if (key.Contains("tank", StringComparison.Ordinal))
+        {
+            return "tank";
+        }
+
+        if (key.Contains("valve", StringComparison.Ordinal))
+        {
+            return "valve";
+        }
+
+        if (key.Contains("pump", StringComparison.Ordinal))
+        {
+            return "pump";
+        }
+
+        if (key.Contains("instrument", StringComparison.Ordinal))
+        {
+            return "instrument";
+        }
+
+        if (key.Contains("equipment", StringComparison.Ordinal))
+        {
+            return "equipment";
+        }
+
+        if (key.Contains("alarm", StringComparison.Ordinal))
+        {
+            return "alarm";
+        }
+
+        if (key.Contains("fitting", StringComparison.Ordinal))
+        {
+            return "fitting";
+        }
+
+        return hasAssetImage ? "asset" : "default";
+    }
+
+    private static string ExtractLabelPrefix(string label)
+    {
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            return string.Empty;
+        }
+
+        string normalized = new(label
+            .Trim()
+            .Where(char.IsLetterOrDigit)
+            .Select(char.ToUpperInvariant)
+            .ToArray());
+
+        return new string(normalized.TakeWhile(char.IsLetter).ToArray());
+    }
 }
 
-public sealed class DiagramEdgeViewModel
+public sealed class DiagramEdgeViewModel : ObservableObject
 {
+    private const double AdaptiveZoomFloor = 0.0001d;
+    private const double MinimumScreenStrokeThickness = 0.85d;
+    private const double MaximumScreenStrokeThickness = 2.6d;
+    private const double MaximumHighlightedScreenStrokeThickness = 5.6d;
+
+    private double _displayStrokeThickness;
+    private double _displayOpacity = 1d;
+    private Brush _displayStrokeBrush = Brushes.Transparent;
+    private int _displayZIndex;
+    private bool _isHovered;
+    private bool _isSelected;
+
     public DiagramEdgeViewModel(DiagramEdge edge)
     {
         Source = edge ?? throw new ArgumentNullException(nameof(edge));
@@ -761,7 +1562,9 @@ public sealed class DiagramEdgeViewModel
         StrokeThickness = Source.StrokeWidth > 0 ? Source.StrokeWidth : 2d;
         StrokeBrush = DiagramVisualHelper.ToBrush(Source.Color, "#36D6FF");
         ZIndex = Source.ZIndex;
+        DisplayZIndex = Source.ZIndex;
         Visibility = Source.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        ApplyAdaptiveRendering(1d);
     }
 
     public DiagramEdge Source { get; }
@@ -776,11 +1579,78 @@ public sealed class DiagramEdgeViewModel
 
     public double StrokeThickness { get; }
 
+    public double DisplayStrokeThickness
+    {
+        get => _displayStrokeThickness;
+        private set => SetProperty(ref _displayStrokeThickness, value);
+    }
+
     public Brush StrokeBrush { get; }
+
+    public Brush DisplayStrokeBrush
+    {
+        get => _displayStrokeBrush;
+        private set => SetProperty(ref _displayStrokeBrush, value);
+    }
+
+    public double DisplayOpacity
+    {
+        get => _displayOpacity;
+        private set => SetProperty(ref _displayOpacity, value);
+    }
 
     public int ZIndex { get; }
 
+    public int DisplayZIndex
+    {
+        get => _displayZIndex;
+        private set => SetProperty(ref _displayZIndex, value);
+    }
+
     public Visibility Visibility { get; }
+
+    public bool IsHovered
+    {
+        get => _isHovered;
+        private set => SetProperty(ref _isHovered, value);
+    }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        private set => SetProperty(ref _isSelected, value);
+    }
+
+    internal void SetInteractionState(bool isHovered, bool isSelected)
+    {
+        IsHovered = isHovered;
+        IsSelected = isSelected;
+    }
+
+    internal void ApplyAdaptiveRendering(double zoom)
+    {
+        double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
+        double emphasisThickness = IsSelected ? StrokeThickness + 2d : IsHovered ? StrokeThickness + 1.2d : StrokeThickness;
+        double screenThickness = Math.Clamp(
+            emphasisThickness * safeZoom,
+            MinimumScreenStrokeThickness,
+            IsSelected || IsHovered ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
+
+        DisplayStrokeThickness = screenThickness / safeZoom;
+        DisplayStrokeBrush = ResolveDisplayStrokeBrush();
+        DisplayOpacity = IsSelected ? 1d : IsHovered ? 0.92d : 0.72d;
+        DisplayZIndex = IsSelected ? ZIndex + 100 : IsHovered ? ZIndex + 80 : ZIndex;
+    }
+
+    private Brush ResolveDisplayStrokeBrush()
+    {
+        if (IsSelected)
+        {
+            return Brushes.Gold;
+        }
+
+        return IsHovered ? Brushes.White : StrokeBrush;
+    }
 }
 
 public sealed class DiagramPanelViewModel
@@ -852,8 +1722,15 @@ public sealed class DiagramPanelViewModel
     public bool IsAlarmVisible { get; }
 }
 
-public sealed class DiagramAnnotationViewModel
+public sealed class DiagramAnnotationViewModel : ObservableObject
 {
+    private const double AdaptiveZoomFloor = 0.0001d;
+
+    private string _displayText = string.Empty;
+    private double _displayFontSize;
+    private double _displayOpacity = 1d;
+    private Visibility _displayVisibility = Visibility.Visible;
+
     public DiagramAnnotationViewModel(DiagramAnnotation annotation)
     {
         Source = annotation ?? throw new ArgumentNullException(nameof(annotation));
@@ -869,6 +1746,7 @@ public sealed class DiagramAnnotationViewModel
         FontFamily = DiagramVisualHelper.ToFontFamily(Source.Style.FontFamily, "Segoe UI");
         FontWeight = DiagramVisualHelper.ToFontWeight(Source.Style.FontWeight, FontWeights.Normal);
         FontSize = Source.Style.FontSize > 0 ? Source.Style.FontSize : 12d;
+        ApplyAdaptiveRendering(1d, DiagramLabelDetailLevel.Normal);
     }
 
     public DiagramAnnotation Source { get; }
@@ -876,6 +1754,12 @@ public sealed class DiagramAnnotationViewModel
     public string Id { get; }
 
     public string Text { get; }
+
+    public string DisplayText
+    {
+        get => _displayText;
+        private set => SetProperty(ref _displayText, value);
+    }
 
     public double X { get; }
 
@@ -896,6 +1780,57 @@ public sealed class DiagramAnnotationViewModel
     public FontWeight FontWeight { get; }
 
     public double FontSize { get; }
+
+    public double DisplayFontSize
+    {
+        get => _displayFontSize;
+        private set => SetProperty(ref _displayFontSize, value);
+    }
+
+    public double DisplayOpacity
+    {
+        get => _displayOpacity;
+        private set => SetProperty(ref _displayOpacity, value);
+    }
+
+    public Visibility DisplayVisibility
+    {
+        get => _displayVisibility;
+        private set => SetProperty(ref _displayVisibility, value);
+    }
+
+    internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
+    {
+        if (Visibility != Visibility.Visible || labelDetailLevel == DiagramLabelDetailLevel.Overview)
+        {
+            DisplayVisibility = Visibility.Collapsed;
+            DisplayText = Text;
+            DisplayOpacity = 0d;
+            DisplayFontSize = FontSize;
+            return;
+        }
+
+        double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
+        double maxScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 15d : 12d;
+        double minScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 10d : 9d;
+        double screenSize = Math.Clamp(FontSize * safeZoom, minScreenSize, maxScreenSize);
+
+        DisplayVisibility = Visibility.Visible;
+        DisplayText = labelDetailLevel == DiagramLabelDetailLevel.Detail ? Text : BuildDisplayText(Text);
+        DisplayOpacity = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 1d : 0.78d;
+        DisplayFontSize = screenSize / safeZoom;
+    }
+
+    private static string BuildDisplayText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = text.Trim();
+        return trimmed.Length <= 18 ? trimmed : trimmed[..18] + "...";
+    }
 }
 
 internal static class DiagramVisualHelper

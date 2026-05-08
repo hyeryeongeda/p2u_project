@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.department import Department
 from models.user import User, UserStatus
 from utils.exceptions import (
-    DepartmentCodeAlreadyExists,
     DepartmentCycleDetected,
     DepartmentHasUsers,
     DepartmentNameAlreadyExists,
@@ -30,15 +29,6 @@ async def is_name_taken(
     db: AsyncSession, name: str, *, exclude_id: uuid.UUID | None = None
 ) -> bool:
     stmt = select(Department.id).where(Department.name == name)
-    if exclude_id is not None:
-        stmt = stmt.where(Department.id != exclude_id)
-    return (await db.scalar(stmt)) is not None
-
-
-async def is_code_taken(
-    db: AsyncSession, code: str, *, exclude_id: uuid.UUID | None = None
-) -> bool:
-    stmt = select(Department.id).where(Department.code == code)
     if exclude_id is not None:
         stmt = stmt.where(Department.id != exclude_id)
     return (await db.scalar(stmt)) is not None
@@ -92,17 +82,14 @@ async def create_department(
     db: AsyncSession,
     *,
     name: str,
-    code: str | None,
     parent_id: uuid.UUID | None = None,
 ) -> Department:
     if await is_name_taken(db, name):
         raise DepartmentNameAlreadyExists(name)
-    if code and await is_code_taken(db, code):
-        raise DepartmentCodeAlreadyExists(code)
     if parent_id is not None:
         await _get_or_404(db, parent_id)
 
-    dept = Department(name=name, code=code, parent_id=parent_id)
+    dept = Department(name=name, parent_id=parent_id)
     db.add(dept)
     try:
         await db.commit()
@@ -110,8 +97,6 @@ async def create_department(
         await db.rollback()
         if await is_name_taken(db, name):
             raise DepartmentNameAlreadyExists(name)
-        if code and await is_code_taken(db, code):
-            raise DepartmentCodeAlreadyExists(code)
         raise
     await db.refresh(dept)
     return dept
@@ -122,19 +107,12 @@ async def update_department(
     dept_id: uuid.UUID,
     *,
     name: str | None,
-    code: str | None,
 ) -> Department:
     dept = await _get_or_404(db, dept_id)
     if name is not None and name != dept.name:
         if await is_name_taken(db, name, exclude_id=dept_id):
             raise DepartmentNameAlreadyExists(name)
         dept.name = name
-    if code is not None:
-        normalized = code or None
-        if normalized and normalized != dept.code:
-            if await is_code_taken(db, normalized, exclude_id=dept_id):
-                raise DepartmentCodeAlreadyExists(normalized)
-        dept.code = normalized
     await db.commit()
     await db.refresh(dept)
     return dept

@@ -7,9 +7,11 @@
              mc:Ignorable="d"
              d:DesignHeight="90"
              d:DesignWidth="90">
-    <Grid Width="{Binding Width}"
-          Height="{Binding Height}"
+    <Grid Width="{Binding DisplayWidth}"
+          Height="{Binding DisplayHeight}"
           Visibility="{Binding Visibility}"
+          Opacity="{Binding NodeOpacity}"
+          ToolTip="{Binding NodeToolTip}"
           RenderTransformOrigin="0.5,0.5">
         <Grid.RenderTransform>
             <RotateTransform Angle="{Binding Rotation}" />
@@ -29,10 +31,16 @@
             </Image.Style>
         </Image>
 
+        <Border BorderBrush="{Binding DisplayStrokeBrush}"
+                BorderThickness="{Binding DisplayStrokeThickness}"
+                Background="Transparent"
+                Visibility="{Binding HighlightVisibility}"
+                IsHitTestVisible="False" />
+
         <Path Stretch="Fill"
-              Stroke="{Binding StrokeBrush}"
+              Stroke="{Binding DisplayStrokeBrush}"
               Fill="{Binding BodyBrush}"
-              StrokeThickness="{Binding StrokeThickness}"
+              StrokeThickness="{Binding DisplayStrokeThickness}"
               Data="M 0 0 L 0.5 0.5 L 0 1 Z M 1 0 L 0.5 0.5 L 1 1 Z">
             <Path.Style>
                 <Style TargetType="Path">
@@ -65,10 +73,15 @@
         <TextBlock Margin="0,8,0,-24"
                    VerticalAlignment="Bottom"
                    HorizontalAlignment="Center"
-                   Text="{Binding Label}"
+                   Text="{Binding DisplayLabel}"
+                   Visibility="{Binding LabelVisibility}"
+                   MaxWidth="{Binding LabelMaxWidth}"
                    Foreground="{Binding LabelBrush}"
                    FontFamily="{Binding LabelFontFamily}"
                    FontWeight="{Binding LabelFontWeight}"
-                   FontSize="{Binding LabelFontSize}" />
+                   FontSize="{Binding DisplayLabelFontSize}"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="NoWrap"
+                   ToolTip="{Binding Label}" />
     </Grid>
 </UserControl>

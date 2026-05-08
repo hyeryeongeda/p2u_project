@@ -11,7 +11,11 @@ from models.drawing_access_grant import DrawingGrantScope, DrawingGrantStatus
 
 # ---------- 요청 ----------
 class GrantCreateRequest(BaseModel):
-    """도면 공유 요청 생성. owner 또는 admin 만 호출.
+    """도면 공유 요청 생성. owner 만 호출 (admin 은 도면 영역에서 손 뗌).
+
+    grantee_user_id 는 owner 부서 정책의 share_mode 에 따라 의미가 다름:
+      - INDIVIDUAL : 필수. 지정된 사용자 1명에게 grant 생성.
+      - TEAM       : 무시됨. owner 부서 ACTIVE 멤버 전원에게 일괄 grant.
 
     expires_at 과 duration_days 는 둘 중 하나만 사용.
     둘 다 없으면 부서 정책의 default_grant_duration_days 적용,
@@ -19,7 +23,7 @@ class GrantCreateRequest(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
 
-    grantee_user_id: uuid.UUID
+    grantee_user_id: uuid.UUID | None = None
     expires_at: datetime | None = None
     duration_days: int | None = Field(default=None, ge=1, le=36500)
 

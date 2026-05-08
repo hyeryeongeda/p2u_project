@@ -27,11 +27,13 @@ from schemas.policy import (
     DepartmentPolicyResponse,
     DepartmentPolicyUpdateRequest,
 )
+from schemas.user import UserSearchItem
 from services import (
     department_manager_service,
     department_policy_service,
     department_service,
     permission_service,
+    user_service,
 )
 from utils.responses import no_content, ok
 
@@ -69,7 +71,7 @@ async def department_tree(
     rows = await department_service.list_all_for_tree(db)
     by_id: dict[uuid.UUID, DepartmentTreeNode] = {
         d.id: DepartmentTreeNode(
-            id=d.id, name=d.name, code=d.code, parent_id=d.parent_id, children=[]
+            id=d.id, name=d.name, parent_id=d.parent_id, children=[]
         )
         for d in rows
     }
@@ -116,7 +118,7 @@ async def create_department(
     _: User = Depends(require_admin),
 ):
     dept = await department_service.create_department(
-        db, name=payload.name, code=payload.code, parent_id=payload.parent_id
+        db, name=payload.name, parent_id=payload.parent_id
     )
     return ok(
         _to_data(dept),
@@ -133,7 +135,7 @@ async def update_department(
     _: User = Depends(require_admin),
 ):
     dept = await department_service.update_department(
-        db, dept_id, name=payload.name, code=payload.code
+        db, dept_id, name=payload.name
     )
     return ok(_to_data(dept), message="Department updated")
 
@@ -214,6 +216,61 @@ async def remove_manager(
     return no_content()
 
 
+# ---------- 부서 멤버 ----------
+@router.get("/{dept_id}/members", summary="부서 멤버 목록")
+async def list_department_members(
+    dept_id: uuid.UUID,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """부서 ACTIVE 멤버 목록.
+
+    이메일 노출 정책은 /users/search 와 동일 (하이브리드):
+      - caller 와 같은 본부면 평문, 외부 본부면 마스킹.
+      - admin 은 항상 평문.
+    """
+    await department_service.ensure_exists(db, dept_id)
+    items, total = await user_service.list_department_members(
+        db,
+        department_id=dept_id,
+        exclude_user_id=current_user.id,
+        skip=skip,
+        limit=limit,
+    )
+
+    division_dept_ids = await user_service.get_caller_division_department_ids(
+        db, current_user
+    )
+
+    rendered = []
+    for u in items:
+        same_division = division_dept_ids is None or (
+            u.department_id is not None and u.department_id in division_dept_ids
+        )
+        login_id = (
+            u.login_id if same_division else user_service.mask_email(u.login_id)
+        )
+        rendered.append(
+            UserSearchItem(
+                id=u.id,
+                login_id=login_id,
+                login_id_masked=not same_division,
+                name=u.name,
+                department=None,  # 부서별 조회라 dept 필드 중복 — 생략
+            ).model_dump(mode="json")
+        )
+    return ok(
+        {
+            "items": rendered,
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+    )
+
+
 # ---------- 부서 권한 정책 ----------
 def _to_policy_data(policy) -> dict:
     return DepartmentPolicyResponse.model_validate(policy).model_dump(mode="json")
@@ -261,6 +318,7 @@ async def update_policy(
         db,
         dept_id,
         current_user,
+        share_mode=payload.share_mode,
         auto_approve_intra_team=payload.auto_approve_intra_team,
         auto_approve_cross_team=payload.auto_approve_cross_team,
         allow_re_request_after_reject=payload.allow_re_request_after_reject,

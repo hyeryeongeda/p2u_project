@@ -282,7 +282,7 @@ public class UserMenuContext : ObservableObject, IDisposable
             return;
         }
 
-        _session.StatusMessage = "공유 관리 API 계약 확정 후 전용 화면으로 연결할 예정입니다.";
+        _navigationService.NavigateTo<frontend.ViewModels.Admin.DrawingShareApprovalViewModel>();
     }
 
     private void GoHome()

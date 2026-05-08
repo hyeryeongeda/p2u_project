@@ -9,7 +9,6 @@ from dependencies.permissions import require_admin
 from models.user import User, UserRole, UserStatus
 from schemas.user import (
     AdminPasswordResetResponse,
-    AdminUserDeleteRequest,
     AdminUserResponse,
     AdminUserUpdateRequest,
     RejectRequest,
@@ -142,11 +141,11 @@ async def reset_password(
     return ok(data, message="Temporary password issued")
 
 
-@router.delete("/users", summary="사용자 삭제 (대상 role != admin)")
+@router.delete("/users/{user_id}", summary="사용자 삭제 (대상 role != admin)")
 async def delete_user(
-    payload: AdminUserDeleteRequest,
+    user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    await admin_service.delete_user(db, payload.user_id, admin)
+    await admin_service.delete_user(db, user_id, admin)
     return no_content()

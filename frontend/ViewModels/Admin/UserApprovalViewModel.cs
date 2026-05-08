@@ -202,7 +202,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
                     {
                         continue;
                     }
-                    DepartmentOptions.Add(new DepartmentOption(d.Id, d.Name, d.Code));
+                    DepartmentOptions.Add(new DepartmentOption(d.Id, d.Name));
                 }
                 ApplySelectionToDepartmentCombo();
             });
