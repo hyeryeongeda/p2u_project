@@ -31,7 +31,7 @@ public static class ApiErrorMessageMapper
             DrawingApiOperation.Upload => MapUpload(exception.StatusCode),
             DrawingApiOperation.Run => MapRun(exception.StatusCode),
             DrawingApiOperation.Status => MapStatusOrResult(exception.StatusCode, "분석 상태를 조회할 수 없습니다."),
-            DrawingApiOperation.Result => MapStatusOrResult(exception.StatusCode, "분석 결과를 조회할 수 없습니다."),
+            DrawingApiOperation.Result => MapResult(exception.StatusCode, apiError),
             DrawingApiOperation.List => MapList(exception.StatusCode),
             DrawingApiOperation.Detail => MapStatusOrResult(exception.StatusCode, "도면 정보를 조회할 수 없습니다."),
             DrawingApiOperation.Delete => MapDelete(exception.StatusCode),
@@ -86,6 +86,24 @@ public static class ApiErrorMessageMapper
         };
     }
 
+    private static string MapResult(HttpStatusCode statusCode, BackendApiError? apiError)
+    {
+        if (IsResultNotReady(apiError))
+        {
+            return "분석 결과가 아직 준비되지 않았습니다. 잠시 후 다시 확인해 주세요.";
+        }
+
+        return statusCode switch
+        {
+            HttpStatusCode.Unauthorized => "인증이 필요합니다. 로그인 토큰을 확인해 주세요.",
+            HttpStatusCode.Forbidden => "이 도면의 분석 결과에 접근할 권한이 없습니다.",
+            HttpStatusCode.NotFound => "분석 결과를 조회할 수 없습니다. 결과가 아직 준비되지 않았거나 도면 참조를 확인할 수 없습니다.",
+            (HttpStatusCode)422 => "요청 입력값이 올바르지 않습니다.",
+            _ when (int)statusCode >= 500 => "서버 오류로 분석 결과를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => "분석 결과를 조회할 수 없습니다."
+        };
+    }
+
     private static string MapList(HttpStatusCode statusCode)
     {
         return statusCode switch
@@ -118,6 +136,11 @@ public static class ApiErrorMessageMapper
         BackendApiError? apiError)
     {
         if (apiError is null)
+        {
+            return message;
+        }
+
+        if (IsResultNotReady(apiError))
         {
             return message;
         }
@@ -292,6 +315,27 @@ public static class ApiErrorMessageMapper
         }
 
         return true;
+    }
+
+    private static bool IsResultNotReady(BackendApiError? apiError)
+    {
+        return ContainsResultNotReady(apiError?.Error)
+            || ContainsResultNotReady(apiError?.Message);
+    }
+
+    private static bool ContainsResultNotReady(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        return value.Contains("RESULT_NOT_READY", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("result_not_ready", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("not ready", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("not_ready", StringComparison.OrdinalIgnoreCase)
+            || value.Contains("아직 준비", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? SanitizeForUi(string? value, int maxLength)

@@ -308,7 +308,7 @@
                                    HorizontalAlignment="Left">
                             <Button Margin="0,0,8,0"
                                     Command="{Binding RetryCommand}"
-                                    Content="다시 시도">
+                                    Content="같은 파일로 재시도">
                                 <Button.Style>
                                     <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AccentActionButtonStyle}">
                                         <Setter Property="Visibility" Value="Collapsed" />
