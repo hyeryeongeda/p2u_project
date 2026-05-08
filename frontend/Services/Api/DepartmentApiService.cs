@@ -26,7 +26,7 @@ public sealed class DepartmentApiService
     /// </summary>
     public async Task<DepartmentDto> CreateDepartmentAsync(
         string name,
-        string? code,
+        string? parentId,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -37,7 +37,7 @@ public sealed class DepartmentApiService
         CreateDepartmentRequestDto body = new()
         {
             Name = name.Trim(),
-            Code = string.IsNullOrWhiteSpace(code) ? null : code.Trim()
+            ParentId = string.IsNullOrWhiteSpace(parentId) ? null : parentId.Trim()
         };
 
         CreateDepartmentResponseDto response =

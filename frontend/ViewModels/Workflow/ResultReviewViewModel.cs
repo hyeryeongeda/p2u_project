@@ -559,18 +559,16 @@ public class ResultReviewViewModel : ViewModelBase
     public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.CurrentDrawingItem);
 
     public bool CanManageCurrentDrawingShare =>
-        UserRolePolicy.IsAdmin(Session.CurrentUserRole) || IsCurrentDrawingOwner;
+        IsCurrentDrawingOwner;
 
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
         && !IsLoadingSharedUsers
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole)
-        && CanManageCurrentDrawingShare;
+        && IsCurrentDrawingOwner;
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
-        && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole)
-        && CanManageCurrentDrawingShare;
+        && IsCurrentDrawingOwner;
 
     public bool CanViewDrawingSharePanel =>
         (Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
@@ -1118,15 +1116,21 @@ public class ResultReviewViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-            await _drawingAccessGrantService.CreateGrantAsync(
-                drawingId,
-                granteeUserId,
-                durationDays,
-                cts.Token);
+            IReadOnlyList<DrawingAccessGrantItem> createdGrants =
+                await _drawingAccessGrantService.CreateGrantAsync(
+                    drawingId,
+                    granteeUserId,
+                    durationDays,
+                    cts.Token);
 
             ShareGranteeUserId = string.Empty;
             ShareDurationDaysText = string.Empty;
-            Session.StatusMessage = "공유 요청을 생성했습니다.";
+            Session.StatusMessage = createdGrants.Count switch
+            {
+                0 => "공유 가능한 대상자가 없어 새 공유 요청이 생성되지 않았습니다.",
+                1 => "공유 요청을 생성했습니다.",
+                _ => $"{createdGrants.Count}건의 공유 요청을 생성했습니다."
+            };
             await RefreshSharedUsersAsync();
         }
         catch (OperationCanceledException)
@@ -1321,7 +1325,7 @@ public class ResultReviewViewModel : ViewModelBase
         {
             return apiException.StatusCode switch
             {
-                HttpStatusCode.Forbidden => $"{prefix} 도면 소유자 또는 관리자 권한이 필요합니다.",
+                HttpStatusCode.Forbidden => $"{prefix} 이 도면의 공유 권한이 없습니다.",
                 HttpStatusCode.NotFound => $"{prefix} 도면 또는 공유 요청을 찾을 수 없습니다.",
                 (HttpStatusCode)409 => $"{prefix} 이미 활성화된 공유 요청이 있을 수 있습니다.",
                 (HttpStatusCode)422 => $"{prefix} 사용자 ID 또는 공유 기간을 확인해 주세요.",

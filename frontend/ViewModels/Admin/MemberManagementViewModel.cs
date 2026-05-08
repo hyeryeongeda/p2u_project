@@ -41,7 +41,6 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private SearchFieldOption _selectedSearchField = null!;
     private string _globalSearchText = string.Empty;
     private string _newDepartmentName = string.Empty;
-    private string _newDepartmentCode = string.Empty;
     private bool _isEditingDepartments;
     private bool _isAddingDepartment;
     private bool _isConfirmingDelete;
@@ -80,7 +79,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 권한/상태 필터 옵션은 향후 화면 재도입 시 재사용을 위해 보존한다.
         // 이번 스프린트에서는 화면에서 분리하여 권한은 '모든 권한'(=null), 상태는 항상 ACTIVE 로 고정.
-        // 구성원 관리 화면 의미상 '구성원'은 활성 사용자만을 가리키므로 PENDING/REJECTED/INACTIVE 는
+        // 구성원 관리 화면 의미상 '구성원'은 활성 사용자만을 가리키므로 PENDING/REJECTED/DELETED 는
         // 이 목록에서 노출되어선 안 된다(승인 대기 사용자는 회원가입 승인 화면이 별도로 다룬다).
         RoleOptions = new ObservableCollection<RoleFilterOption>
         {
@@ -95,7 +94,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
             new(null,       "전체 상태"),
             new("PENDING",  "대기"),
             new("REJECTED", "거절"),
-            new("INACTIVE", "비활성"),
+            new("DELETED",  "삭제됨"),
         };
         _selectedRoleFilter = RoleOptions[0];     // null = 필터 미적용
         _selectedStatusFilter = StatusOptions[0]; // ACTIVE 고정
@@ -334,17 +333,6 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// 부서 추가 인라인 입력의 코드 텍스트(선택값).
-    /// 백엔드는 code 를 자동 생성하지 않으므로(nullable + partial unique index 설계),
-    /// 의미 약어가 있을 때만 admin 이 직접 입력한다. 빈 값은 null 로 전송된다.
-    /// </summary>
-    public string NewDepartmentCode
-    {
-        get => _newDepartmentCode;
-        set => SetProperty(ref _newDepartmentCode, value ?? string.Empty);
-    }
-
     /// <summary>부서 삭제 확인 오버레이 노출 여부.</summary>
     public bool IsConfirmingDelete
     {
@@ -514,7 +502,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
                     {
                         continue;
                     }
-                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.Code, memberCount: 0));
+                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.ParentId, memberCount: 0));
                 }
             });
 
@@ -752,7 +740,6 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private void StartAddDepartment()
     {
         NewDepartmentName = string.Empty;
-        NewDepartmentCode = string.Empty;
         IsAddingDepartment = true;
         ErrorMessage = string.Empty;
     }
@@ -761,7 +748,6 @@ public sealed class MemberManagementViewModel : ViewModelBase
     {
         IsAddingDepartment = false;
         NewDepartmentName = string.Empty;
-        NewDepartmentCode = string.Empty;
     }
 
     private bool CanConfirmAddDepartment()
@@ -776,26 +762,20 @@ public sealed class MemberManagementViewModel : ViewModelBase
         string name = _newDepartmentName.Trim();
         if (string.IsNullOrWhiteSpace(name)) { return; }
 
-        // 코드는 선택값. 빈 문자열·공백만 입력된 경우 null 로 전송하여 백엔드의
-        // partial unique index(WHERE code IS NOT NULL) 와 일관되게 다룬다.
-        string trimmedCode = _newDepartmentCode.Trim();
-        string? codeToSend = string.IsNullOrWhiteSpace(trimmedCode) ? null : trimmedCode;
-
         IsSubmitting = true;
         ErrorMessage = string.Empty;
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, codeToSend, cts.Token);
+            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, parentId: null, cts.Token);
 
             DispatchToUi(() =>
             {
-                DepartmentNodeViewModel node = new(created.Id, created.Name, created.Code, memberCount: 0);
+                DepartmentNodeViewModel node = new(created.Id, created.Name, created.ParentId, memberCount: 0);
                 DepartmentNodes.Add(node);
                 SelectedDepartmentNode = node;
                 IsAddingDepartment = false;
                 NewDepartmentName = string.Empty;
-                NewDepartmentCode = string.Empty;
             });
         }
         catch (ApiException apiEx)
@@ -1545,25 +1525,25 @@ public sealed class DepartmentNodeViewModel : ObservableObject
     private string _name;
     private string _editingName = string.Empty;
 
-    private DepartmentNodeViewModel(string? id, string name, string? code, int memberCount, bool isAllUsers)
+    private DepartmentNodeViewModel(string? id, string name, string? parentId, int memberCount, bool isAllUsers)
     {
         Id = id;
         _name = name;
-        Code = code;
+        ParentId = parentId;
         _memberCount = memberCount;
         IsAllUsers = isAllUsers;
     }
 
-    public DepartmentNodeViewModel(string id, string name, string? code, int memberCount)
-        : this(id, name, code, memberCount, isAllUsers: false)
+    public DepartmentNodeViewModel(string id, string name, string? parentId, int memberCount)
+        : this(id, name, parentId, memberCount, isAllUsers: false)
     {
     }
 
     public static DepartmentNodeViewModel CreateAllUsers()
-        => new(id: null, name: "전체 사용자", code: null, memberCount: 0, isAllUsers: true);
+        => new(id: null, name: "전체 사용자", parentId: null, memberCount: 0, isAllUsers: true);
 
     public string? Id { get; }
-    public string? Code { get; }
+    public string? ParentId { get; }
     public bool IsAllUsers { get; }
 
     /// <summary>표시되는 부서명. 이름 변경이 성공하면 즉시 갱신된다.</summary>
@@ -1656,7 +1636,7 @@ public sealed class MemberItemViewModel : ObservableObject
             "ACTIVE"   => "활성",
             "PENDING"  => "대기",
             "REJECTED" => "거절",
-            "INACTIVE" => "비활성",
+            "DELETED"  => "삭제됨",
             ""         => "—",
             _           => dto.Status!
         };

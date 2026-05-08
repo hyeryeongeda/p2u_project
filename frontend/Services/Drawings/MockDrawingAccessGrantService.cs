@@ -73,7 +73,7 @@ public sealed class MockDrawingAccessGrantService : IDrawingAccessGrantService
         return Task.FromResult<IReadOnlyList<DrawingAccessGrantItem>>(_items.ToArray());
     }
 
-    public Task<DrawingAccessGrantItem> CreateGrantAsync(
+    public Task<IReadOnlyList<DrawingAccessGrantItem>> CreateGrantAsync(
         string drawingId,
         string granteeUserId,
         int? durationDays,
@@ -94,7 +94,7 @@ public sealed class MockDrawingAccessGrantService : IDrawingAccessGrantService
         };
 
         _items.Add(item);
-        return Task.FromResult(item);
+        return Task.FromResult<IReadOnlyList<DrawingAccessGrantItem>>(new[] { item });
     }
 
     public Task<DrawingAccessGrantItem> ApproveGrantAsync(

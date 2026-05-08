@@ -73,7 +73,7 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
         return _apiClient.DeleteAsync($"/api/v1/grants/{Uri.EscapeDataString(grantId)}", cancellationToken);
     }
 
-    public async Task<DrawingAccessGrantItem> CreateGrantAsync(
+    public async Task<IReadOnlyList<DrawingAccessGrantItem>> CreateGrantAsync(
         string drawingId,
         string granteeUserId,
         int? durationDays,
@@ -88,16 +88,16 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             DurationDays = durationDays
         };
 
-        DrawingGrantResponseDto response =
-            await _apiClient.PostJsonAsync<DrawingGrantCreateRequestDto, DrawingGrantResponseDto>(
+        DrawingGrantListResponseDto response =
+            await _apiClient.PostJsonAsync<DrawingGrantCreateRequestDto, DrawingGrantListResponseDto>(
                 $"/api/v1/drawings/{Uri.EscapeDataString(drawingId)}/grants",
                 request,
                 cancellationToken);
 
-        DrawingGrantListItemDto? grant = response.ReadGrant();
-        return grant is null
-            ? throw new InvalidOperationException("Grant creation response did not contain grant data.")
-            : Map(grant);
+        return response.ReadItems()
+            .Select(Map)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
+            .ToArray();
     }
 
     public async Task<DrawingAccessGrantItem> ApproveGrantAsync(
@@ -202,18 +202,45 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             }
 
             JsonElement? payload = FindPayload(Data, Extra);
-            JsonElement? items = FindElement(payload, "items", "grants", "data");
-            if (items is not { ValueKind: JsonValueKind.Array })
+            if (payload is { ValueKind: JsonValueKind.Array })
             {
-                return Array.Empty<DrawingGrantListItemDto>();
+                return DeserializeItems(payload.Value);
             }
 
-            return items.Value.EnumerateArray()
+            JsonElement? items = FindElement(payload, "items", "grants", "data");
+            if (items is { ValueKind: JsonValueKind.Array })
+            {
+                return DeserializeItems(items.Value);
+            }
+
+            if (payload is { ValueKind: JsonValueKind.Object } && LooksLikeGrant(payload.Value))
+            {
+                DrawingGrantListItemDto? item =
+                    JsonSerializer.Deserialize<DrawingGrantListItemDto>(
+                        payload.Value.GetRawText(),
+                        ApiClient.JsonOptions);
+
+                return item is null
+                    ? Array.Empty<DrawingGrantListItemDto>()
+                    : new[] { item };
+            }
+
+            return Array.Empty<DrawingGrantListItemDto>();
+        }
+
+        private static IReadOnlyList<DrawingGrantListItemDto> DeserializeItems(JsonElement items)
+        {
+            return items.EnumerateArray()
                 .Where(item => item.ValueKind == JsonValueKind.Object)
                 .Select(item => JsonSerializer.Deserialize<DrawingGrantListItemDto>(item.GetRawText(), ApiClient.JsonOptions))
                 .Where(item => item is not null)
                 .Select(item => item!)
                 .ToArray();
+        }
+
+        private static bool LooksLikeGrant(JsonElement element)
+        {
+            return FindElement(element, "id", "drawing_id", "grantee_user_id") is not null;
         }
 
         private static JsonElement? FindPayload(
