@@ -19,7 +19,7 @@ public interface IDrawingAccessGrantService
     Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
         CancellationToken cancellationToken);
 
-    Task<DrawingAccessGrantItem> CreateGrantAsync(
+    Task<IReadOnlyList<DrawingAccessGrantItem>> CreateGrantAsync(
         string drawingId,
         string granteeUserId,
         int? durationDays,

@@ -104,13 +104,3 @@ public sealed class UpdateAdminUserResponseDto
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 }
-
-/// <summary>
-/// DELETE /api/v1/admin/users 요청 본문. 백엔드 schemas.user.AdminUserDeleteRequest 와 1:1.
-/// 식별자를 URL path 가 아닌 body 로 받는 백엔드 명세에 맞춘다.
-/// </summary>
-public sealed class AdminUserDeleteRequestDto
-{
-    [JsonPropertyName("user_id")]
-    public string UserId { get; init; } = string.Empty;
-}
