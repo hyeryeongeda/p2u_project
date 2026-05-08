@@ -51,6 +51,32 @@ public sealed class AdminUserApiService
     }
 
     /// <summary>
+    /// 관리자 사용자 단건 조회. 부서장 등록/해제처럼 다른 엔드포인트가 role 을 바꾼 뒤 최신 행 상태를 다시 맞출 때 사용한다.
+    /// GET /api/v1/admin/users/{user_id}
+    /// </summary>
+    public async Task<UserMeDataDto> GetUserAsync(
+        string userId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new ArgumentException("userId is required.", nameof(userId));
+        }
+
+        string path = $"/api/v1/admin/users/{Uri.EscapeDataString(userId.Trim())}";
+        UpdateAdminUserResponseDto response =
+            await _apiClient.GetAsync<UpdateAdminUserResponseDto>(
+                path,
+                cancellationToken);
+
+        if (response.Data is null)
+        {
+            throw new InvalidOperationException("사용자 조회 응답이 비어 있습니다.");
+        }
+        return response.Data;
+    }
+
+    /// <summary>
     /// 가입 승인. 부서를 변경하지 않으면 departmentId 는 null 로 호출 → 빈 본문 전송.
     /// PATCH /api/v1/admin/users/{user_id}/approve
     /// </summary>

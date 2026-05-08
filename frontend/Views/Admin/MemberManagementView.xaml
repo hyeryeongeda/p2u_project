@@ -630,6 +630,16 @@
                                            Text="이름" />
                                 <TextBox Style="{StaticResource InlineInputStyle}"
                                          Text="{Binding NewDepartmentName, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Style="{StaticResource SectionLabelStyle}"
+                                           Margin="0,8,0,4"
+                                           Text="상위 부서" />
+                                <ComboBox Style="{StaticResource FilterComboBoxStyle}"
+                                          Padding="10,6"
+                                          FontSize="12"
+                                          ItemsSource="{Binding DepartmentParentOptions}"
+                                          SelectedValuePath="Id"
+                                          DisplayMemberPath="Name"
+                                          SelectedValue="{Binding NewDepartmentParentId, Mode=TwoWay}" />
                                 <Grid Margin="0,10,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -756,7 +766,7 @@
                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
+                                    <Grid Margin="{Binding TreeIndent}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" /> <!-- 편집 모드 체크박스 -->
                                             <ColumnDefinition Width="Auto" /> <!-- ▸ -->
@@ -785,7 +795,7 @@
                                                    FontSize="11"
                                                    VerticalAlignment="Center"
                                                    Foreground="{StaticResource SecondaryTextBrush}"
-                                                   Text="▸" />
+                                                   Text="{Binding TreeMarker}" />
 
                                         <!-- 부서명: 읽기 TextBlock / 편집 TextBox 토글 -->
                                         <Grid Grid.Column="2" Margin="8,0,0,0">

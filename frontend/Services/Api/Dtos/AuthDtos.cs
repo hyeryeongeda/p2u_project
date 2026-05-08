@@ -93,9 +93,6 @@ public sealed class UserDepartmentDto
 
     [JsonPropertyName("name")]
     public string? Name { get; init; }
-
-    [JsonPropertyName("code")]
-    public string? Code { get; init; }
 }
 
 /// <summary>

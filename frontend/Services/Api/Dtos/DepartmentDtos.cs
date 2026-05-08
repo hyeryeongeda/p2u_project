@@ -58,6 +58,42 @@ public sealed class DepartmentListResponseDto
     public string? Message { get; init; }
 }
 
+/// <summary>GET /api/v1/departments/tree 의 노드. children 으로 계층을 표현한다.</summary>
+public sealed class DepartmentTreeNodeDto
+{
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = string.Empty;
+
+    [JsonPropertyName("parent_id")]
+    public string? ParentId { get; init; }
+
+    [JsonPropertyName("children")]
+    public List<DepartmentTreeNodeDto> Children { get; init; } = new();
+}
+
+/// <summary>GET /api/v1/departments/tree 응답의 data 본체.</summary>
+public sealed class DepartmentTreeDataDto
+{
+    [JsonPropertyName("items")]
+    public List<DepartmentTreeNodeDto> Items { get; init; } = new();
+
+    [JsonPropertyName("total")]
+    public int Total { get; init; }
+}
+
+/// <summary>GET /api/v1/departments/tree 응답 래퍼.</summary>
+public sealed class DepartmentTreeResponseDto
+{
+    [JsonPropertyName("data")]
+    public DepartmentTreeDataDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
 /// <summary>
 /// POST /api/v1/departments 요청 본문. 새 부서 추가(어드민 전용, S14P31S306-346).
 /// 백엔드 extra=forbid 계약에 맞춰 name, parent_id 만 전송한다.
@@ -91,7 +127,14 @@ public sealed class UpdateDepartmentRequestDto
     [JsonPropertyName("name")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; init; }
+}
 
+/// <summary>
+/// PATCH /api/v1/departments/{department_id}/parent 요청 본문.
+/// parent_id=null 이면 루트 부서로 변경한다.
+/// </summary>
+public sealed class UpdateDepartmentParentRequestDto
+{
     [JsonPropertyName("parent_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ParentId { get; init; }
@@ -102,6 +145,39 @@ public sealed class UpdateDepartmentResponseDto
 {
     [JsonPropertyName("data")]
     public DepartmentDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
+/// <summary>POST /api/v1/departments/{department_id}/managers 요청 본문.</summary>
+public sealed class AssignDepartmentManagerRequestDto
+{
+    [JsonPropertyName("user_id")]
+    public string UserId { get; init; } = string.Empty;
+}
+
+/// <summary>부서장 매핑 응답 본문.</summary>
+public sealed class DepartmentManagerDto
+{
+    [JsonPropertyName("department_id")]
+    public string DepartmentId { get; init; } = string.Empty;
+
+    [JsonPropertyName("user_id")]
+    public string UserId { get; init; } = string.Empty;
+
+    [JsonPropertyName("assigned_by")]
+    public string? AssignedBy { get; init; }
+
+    [JsonPropertyName("assigned_at")]
+    public DateTimeOffset? AssignedAt { get; init; }
+}
+
+/// <summary>부서장 매핑 생성 응답 래퍼.</summary>
+public sealed class DepartmentManagerResponseDto
+{
+    [JsonPropertyName("data")]
+    public DepartmentManagerDto? Data { get; init; }
 
     [JsonPropertyName("message")]
     public string? Message { get; init; }

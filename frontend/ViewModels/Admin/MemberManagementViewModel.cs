@@ -41,6 +41,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private SearchFieldOption _selectedSearchField = null!;
     private string _globalSearchText = string.Empty;
     private string _newDepartmentName = string.Empty;
+    private string _newDepartmentParentId = string.Empty;
     private bool _isEditingDepartments;
     private bool _isAddingDepartment;
     private bool _isConfirmingDelete;
@@ -85,7 +86,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         {
             new(null, "모든 권한"),
             new("ADMIN", "관리자"),
-            new("MANAGER", "매니저"),
+            new("MANAGER", "부서장"),
             new("ENGINEER", "엔지니어"),
         };
         StatusOptions = new ObservableCollection<StatusFilterOption>
@@ -129,6 +130,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 멤버 인라인 편집 / 제거 확인 플로우.
         DepartmentEditOptions = new ObservableCollection<DepartmentNodeViewModel>();
+        DepartmentParentOptions = new ObservableCollection<DepartmentParentOption>();
         // 권한 콤보 옵션:
         //  • DB user_role enum 은 ADMIN / MANAGER / ENGINEER 세 가지지만,
         //  • 운영 정책상 ADMIN 권한은 불변이며 이 화면에서 부여/회수하지 않는다.
@@ -137,7 +139,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         RoleEditOptions = new ObservableCollection<RoleEditOption>
         {
             new("ENGINEER", "엔지니어"),
-            new("MANAGER",  "매니저"),
+            new("MANAGER",  "부서장"),
         };
 
         InviteUserCommand = new RelayCommand(InviteUser);
@@ -151,7 +153,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
         CancelAdminPromotionCommand = new RelayCommand(CancelAdminPromotion);
 
         // 부서 콜렉션 변경 시 편집용 부서 옵션도 동기화(합성 항목 제외).
-        DepartmentNodes.CollectionChanged += (_, __) => RefreshDepartmentEditOptions();
+        DepartmentNodes.CollectionChanged += (_, __) =>
+        {
+            RefreshDepartmentEditOptions();
+            RefreshDepartmentParentOptions();
+        };
 
         AllUsersNode = DepartmentNodeViewModel.CreateAllUsers();
         DepartmentNodes.Add(AllUsersNode);
@@ -333,6 +339,19 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
+    /// <summary>새 부서 생성 시 선택한 상위 부서 ID. 빈 값이면 루트 부서로 생성한다.</summary>
+    public string NewDepartmentParentId
+    {
+        get => _newDepartmentParentId;
+        set
+        {
+            if (SetProperty(ref _newDepartmentParentId, value ?? string.Empty))
+            {
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
     /// <summary>부서 삭제 확인 오버레이 노출 여부.</summary>
     public bool IsConfirmingDelete
     {
@@ -452,6 +471,9 @@ public sealed class MemberManagementViewModel : ViewModelBase
     /// <summary>행 인라인 편집의 부서 콤보 옵션(합성 항목 '전체 사용자' 제외).</summary>
     public ObservableCollection<DepartmentNodeViewModel> DepartmentEditOptions { get; }
 
+    /// <summary>새 부서 생성 시 선택할 상위 부서 옵션. 첫 항목은 루트 부서이다.</summary>
+    public ObservableCollection<DepartmentParentOption> DepartmentParentOptions { get; }
+
     /// <summary>행 인라인 편집의 권한 콤보 옵션.</summary>
     public ObservableCollection<RoleEditOption> RoleEditOptions { get; }
 
@@ -482,8 +504,8 @@ public sealed class MemberManagementViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            IReadOnlyList<DepartmentDto> list =
-                await _authApiService.GetDepartmentsAsync(skip: 0, limit: 500, cts.Token);
+            IReadOnlyList<DepartmentTreeNodeDto> tree =
+                await _departmentApiService.GetDepartmentTreeAsync(cts.Token);
 
             DispatchToUi(() =>
             {
@@ -496,13 +518,9 @@ public sealed class MemberManagementViewModel : ViewModelBase
                     }
                 }
 
-                foreach (DepartmentDto d in list)
+                foreach (DepartmentNodeViewModel node in BuildDepartmentNodesFromTree(tree))
                 {
-                    if (string.IsNullOrWhiteSpace(d.Id) || string.IsNullOrWhiteSpace(d.Name))
-                    {
-                        continue;
-                    }
-                    DepartmentNodes.Add(new DepartmentNodeViewModel(d.Id, d.Name, d.ParentId, memberCount: 0));
+                    DepartmentNodes.Add(node);
                 }
             });
 
@@ -739,7 +757,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     private void StartAddDepartment()
     {
+        RefreshDepartmentParentOptions();
         NewDepartmentName = string.Empty;
+        NewDepartmentParentId = SelectedDepartmentNode is { IsAllUsers: false }
+            ? SelectedDepartmentNode.Id ?? string.Empty
+            : string.Empty;
         IsAddingDepartment = true;
         ErrorMessage = string.Empty;
     }
@@ -748,6 +770,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     {
         IsAddingDepartment = false;
         NewDepartmentName = string.Empty;
+        NewDepartmentParentId = string.Empty;
     }
 
     private bool CanConfirmAddDepartment()
@@ -767,15 +790,20 @@ public sealed class MemberManagementViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, parentId: null, cts.Token);
+            string? parentId = string.IsNullOrWhiteSpace(_newDepartmentParentId)
+                ? null
+                : _newDepartmentParentId;
+            DepartmentDto created = await _departmentApiService.CreateDepartmentAsync(name, parentId, cts.Token);
 
             DispatchToUi(() =>
             {
-                DepartmentNodeViewModel node = new(created.Id, created.Name, created.ParentId, memberCount: 0);
-                DepartmentNodes.Add(node);
+                int depth = ResolveDepartmentNode(created.ParentId)?.Depth + 1 ?? 0;
+                DepartmentNodeViewModel node = new(created.Id, created.Name, created.ParentId, memberCount: 0, depth);
+                InsertDepartmentNodeInTreeOrder(node);
                 SelectedDepartmentNode = node;
                 IsAddingDepartment = false;
                 NewDepartmentName = string.Empty;
+                NewDepartmentParentId = string.Empty;
             });
         }
         catch (ApiException apiEx)
@@ -1012,6 +1040,26 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
+    private void RefreshDepartmentParentOptions()
+    {
+        string previous = _newDepartmentParentId;
+        DepartmentParentOptions.Clear();
+        DepartmentParentOptions.Add(DepartmentParentOption.Root);
+
+        foreach (DepartmentNodeViewModel node in DepartmentNodes)
+        {
+            if (node.IsAllUsers || string.IsNullOrWhiteSpace(node.Id)) { continue; }
+            string indent = node.Depth <= 0 ? string.Empty : new string(' ', node.Depth * 2);
+            DepartmentParentOptions.Add(new DepartmentParentOption(
+                node.Id!,
+                $"{indent}{node.Name}"));
+        }
+
+        NewDepartmentParentId = DepartmentParentOptions.Any(o => string.Equals(o.Id, previous, StringComparison.Ordinal))
+            ? previous
+            : string.Empty;
+    }
+
     private void StartEditMember(MemberItemViewModel? member)
     {
         if (member is null || string.IsNullOrWhiteSpace(member.Id)) { return; }
@@ -1104,8 +1152,56 @@ public sealed class MemberManagementViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(ApiTimeout);
-            UserMeDataDto updated = await _adminUserApiService.UpdateUserAsync(
-                member.Id, newDeptId, newRole, status: null, cts.Token);
+            string? normalizedNewRole = string.IsNullOrWhiteSpace(newRole)
+                ? null
+                : newRole.Trim().ToUpperInvariant();
+            string? targetDeptId = string.IsNullOrWhiteSpace(newDeptId)
+                ? member.DepartmentId
+                : newDeptId.Trim();
+
+            bool wasManager = string.Equals(member.RoleRaw, "MANAGER", StringComparison.OrdinalIgnoreCase);
+            bool assignManager = string.Equals(normalizedNewRole, "MANAGER", StringComparison.OrdinalIgnoreCase);
+            bool removeManager = string.Equals(normalizedNewRole, "ENGINEER", StringComparison.OrdinalIgnoreCase);
+            bool moveManager = wasManager
+                && normalizedNewRole is null
+                && !string.IsNullOrWhiteSpace(newDeptId)
+                && !string.Equals(member.DepartmentId, targetDeptId, StringComparison.Ordinal);
+
+            if ((assignManager || moveManager) && string.IsNullOrWhiteSpace(targetDeptId))
+            {
+                DispatchToUi(() => ErrorMessage = "부서장 등록에는 대상 부서 선택이 필요합니다.");
+                return;
+            }
+
+            UserMeDataDto? updatedFromDepartment = null;
+            if (!string.IsNullOrWhiteSpace(newDeptId))
+            {
+                updatedFromDepartment = await _adminUserApiService.UpdateUserAsync(
+                    member.Id, newDeptId, role: null, status: null, cts.Token);
+            }
+
+            if (removeManager || moveManager)
+            {
+                if (string.IsNullOrWhiteSpace(member.DepartmentId))
+                {
+                    DispatchToUi(() => ErrorMessage = "부서장 해제를 위해 기존 부서 정보를 확인할 수 없습니다. BE/PM 확인이 필요합니다.");
+                    return;
+                }
+
+                await _departmentApiService.RemoveDepartmentManagerAsync(
+                    member.DepartmentId, member.Id, cts.Token);
+            }
+
+            if (assignManager || moveManager)
+            {
+                await _departmentApiService.AssignDepartmentManagerAsync(
+                    targetDeptId!, member.Id, cts.Token);
+            }
+
+            UserMeDataDto updated = assignManager || removeManager || moveManager
+                ? await _adminUserApiService.GetUserAsync(member.Id, cts.Token)
+                : updatedFromDepartment ?? await _adminUserApiService.UpdateUserAsync(
+                    member.Id, departmentId: null, role: normalizedNewRole, status: null, cts.Token);
             System.Diagnostics.Debug.WriteLine(
                 $"[admin/users] EDIT 성공 user_id={member.Id} dept_id={updated.Department?.Id} role={updated.Role}");
 
@@ -1311,6 +1407,76 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     // ---------------- Helpers ----------------
 
+    private static List<DepartmentNodeViewModel> BuildDepartmentNodesFromTree(
+        IEnumerable<DepartmentTreeNodeDto> roots)
+    {
+        List<DepartmentNodeViewModel> result = new();
+        HashSet<string> visited = new(StringComparer.Ordinal);
+
+        void AddNode(DepartmentTreeNodeDto dto, int depth)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Id) || string.IsNullOrWhiteSpace(dto.Name))
+            {
+                return;
+            }
+            if (!visited.Add(dto.Id))
+            {
+                return;
+            }
+
+            result.Add(new DepartmentNodeViewModel(dto.Id, dto.Name, dto.ParentId, memberCount: 0, depth));
+
+            foreach (DepartmentTreeNodeDto child in dto.Children)
+            {
+                AddNode(child, depth + 1);
+            }
+        }
+
+        foreach (DepartmentTreeNodeDto root in roots)
+        {
+            AddNode(root, depth: 0);
+        }
+
+        return result;
+    }
+
+    private void InsertDepartmentNodeInTreeOrder(DepartmentNodeViewModel node)
+    {
+        if (string.IsNullOrWhiteSpace(node.ParentId))
+        {
+            DepartmentNodes.Add(node);
+            return;
+        }
+
+        int parentIndex = -1;
+        int parentDepth = -1;
+        for (int i = 0; i < DepartmentNodes.Count; i++)
+        {
+            DepartmentNodeViewModel current = DepartmentNodes[i];
+            if (string.Equals(current.Id, node.ParentId, StringComparison.Ordinal))
+            {
+                parentIndex = i;
+                parentDepth = current.Depth;
+                break;
+            }
+        }
+
+        if (parentIndex < 0)
+        {
+            DepartmentNodes.Add(node);
+            return;
+        }
+
+        int insertIndex = parentIndex + 1;
+        while (insertIndex < DepartmentNodes.Count
+               && DepartmentNodes[insertIndex].Depth > parentDepth)
+        {
+            insertIndex++;
+        }
+
+        DepartmentNodes.Insert(insertIndex, node);
+    }
+
     private void OnDepartmentsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         // 새로 추가된 노드의 IsChecked 변경을 감지하기 위해 PropertyChanged 를 구독한다.
@@ -1367,6 +1533,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
         {
             // 좌측에서 현재 선택된 부서를 rename 하면 우측 헤더 부서명도 자동 갱신.
             OnPropertyChanged(nameof(SelectedDepartmentName));
+        }
+
+        if (e.PropertyName == nameof(DepartmentNodeViewModel.Name))
+        {
+            RefreshDepartmentParentOptions();
         }
     }
 
@@ -1450,12 +1621,12 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private static string MapDepartmentMutationError(string action, ApiException exception)
     {
         // 409 Conflict 의 의미는 액션마다 다르다.
-        //  • 부서 추가: 이미 사용 중인 이름 또는 코드 (BE 의 unique 제약 위반)
+        //  • 부서 추가: 이미 사용 중인 이름 (BE 의 unique 제약 위반)
         //  • 부서 삭제: 해당 부서에 소속된 사용자가 남아있음
         if (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
         {
             return action == "부서 추가"
-                ? "이미 사용 중인 부서명 또는 코드입니다."
+                ? "이미 사용 중인 부서명입니다."
                 : "해당 부서에 소속된 사용자가 있어 처리할 수 없습니다.";
         }
 
@@ -1525,26 +1696,30 @@ public sealed class DepartmentNodeViewModel : ObservableObject
     private string _name;
     private string _editingName = string.Empty;
 
-    private DepartmentNodeViewModel(string? id, string name, string? parentId, int memberCount, bool isAllUsers)
+    private DepartmentNodeViewModel(string? id, string name, string? parentId, int memberCount, bool isAllUsers, int depth)
     {
         Id = id;
         _name = name;
         ParentId = parentId;
         _memberCount = memberCount;
         IsAllUsers = isAllUsers;
+        Depth = Math.Max(0, depth);
     }
 
-    public DepartmentNodeViewModel(string id, string name, string? parentId, int memberCount)
-        : this(id, name, parentId, memberCount, isAllUsers: false)
+    public DepartmentNodeViewModel(string id, string name, string? parentId, int memberCount, int depth = 0)
+        : this(id, name, parentId, memberCount, isAllUsers: false, depth)
     {
     }
 
     public static DepartmentNodeViewModel CreateAllUsers()
-        => new(id: null, name: "전체 사용자", parentId: null, memberCount: 0, isAllUsers: true);
+        => new(id: null, name: "전체 사용자", parentId: null, memberCount: 0, isAllUsers: true, depth: 0);
 
     public string? Id { get; }
     public string? ParentId { get; }
     public bool IsAllUsers { get; }
+    public int Depth { get; }
+    public Thickness TreeIndent => new(Math.Min(Depth, 8) * 14, 0, 0, 0);
+    public string TreeMarker => Depth == 0 ? "•" : "└";
 
     /// <summary>표시되는 부서명. 이름 변경이 성공하면 즉시 갱신된다.</summary>
     public string Name
@@ -1815,7 +1990,7 @@ public sealed class MemberItemViewModel : ObservableObject
         return normalized switch
         {
             "ADMIN"    => "관리자",
-            "MANAGER"  => "매니저",
+            "MANAGER"  => "부서장",
             "ENGINEER" => "엔지니어",
             ""         => "—",
             _           => raw ?? "—"
@@ -1884,4 +2059,19 @@ public sealed class RoleEditOption
 
     public string Value { get; }
     public string Label { get; }
+}
+
+/// <summary>새 부서 생성 시 상위 부서를 고르는 콤보 옵션.</summary>
+public sealed class DepartmentParentOption
+{
+    public static DepartmentParentOption Root { get; } = new(string.Empty, "루트 부서");
+
+    public DepartmentParentOption(string id, string name)
+    {
+        Id = id ?? string.Empty;
+        Name = string.IsNullOrWhiteSpace(name) ? "이름 없는 부서" : name;
+    }
+
+    public string Id { get; }
+    public string Name { get; }
 }
