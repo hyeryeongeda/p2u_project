@@ -15,12 +15,12 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))   # exec_v3 package import 가능하게
+HERE = Path(__file__).resolve().parent           # AI/pipeline
+sys.path.insert(0, str(HERE))                     # config.py 직접 import 가능
+sys.path.insert(0, str(HERE.parent))              # AI/ 를 package root 로 (lib import)
 
 import config as C
-from exec_v3.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
+from stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
 
 
 def main():
