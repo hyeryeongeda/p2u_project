@@ -21,6 +21,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double ZoomedOutThreshold = 0.6d;
     private const double ZoomedInThreshold = 1.2d;
     private const double NodeLabelVisibleZoomThreshold = ZoomedInThreshold;
+    private const double DefaultAspectRatio = 16d / 9d;
+    private const double MinimumReasonableAspectRatio = 0.2d;
+    private const double MaximumReasonableAspectRatio = 8d;
+    private const double MinimumMeaningfulSceneDimension = 1d;
 
     // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율(약 2%).
     // 너무 작은 컨테이너에서는 최소 패딩으로, 너무 큰 컨테이너에서는 최대 패딩으로 클램프한다.
@@ -129,14 +133,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
         get
         {
             Rect bounds = ContentBounds;
-            if (bounds.Width <= 0d || bounds.Height <= 0d)
-            {
-                return 16d / 9d;
-            }
-
-            return bounds.Width / bounds.Height;
+            return ResolveAspectRatio(bounds.Width, bounds.Height, DefaultAspectRatio);
         }
     }
+
+    public double SceneAspectRatio => ResolveSceneAspectRatio();
 
     public double SceneWidth { get; }
 
@@ -738,6 +739,36 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private static double ClampZoom(double value)
     {
         return Math.Clamp(value, MinZoom, MaxZoom);
+    }
+
+    private static double ResolveAspectRatio(double width, double height, double fallback)
+    {
+        double aspectRatio = width / height;
+        if (IsReasonableAspectRatio(aspectRatio))
+        {
+            return aspectRatio;
+        }
+
+        return IsReasonableAspectRatio(fallback) ? fallback : DefaultAspectRatio;
+    }
+
+    private double ResolveSceneAspectRatio()
+    {
+        if (SceneWidth > MinimumMeaningfulSceneDimension
+            && SceneHeight > MinimumMeaningfulSceneDimension)
+        {
+            return ResolveAspectRatio(SceneWidth, SceneHeight, ContentAspectRatio);
+        }
+
+        return ContentAspectRatio;
+    }
+
+    private static bool IsReasonableAspectRatio(double aspectRatio)
+    {
+        return !double.IsNaN(aspectRatio)
+            && !double.IsInfinity(aspectRatio)
+            && aspectRatio >= MinimumReasonableAspectRatio
+            && aspectRatio <= MaximumReasonableAspectRatio;
     }
 
     private Point ClampOffset(double zoom, double offsetX, double offsetY)
