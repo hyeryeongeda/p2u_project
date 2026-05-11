@@ -12,7 +12,7 @@ public class NavigationService : ObservableObject, INavigationService
     private readonly IPostLoginRouter _postLoginRouter;
     private readonly Stack<ViewModelBase> _history = [];
     private readonly HashSet<Type> _unauthenticatedAllowedTypes = [];
-    private readonly HashSet<Type> _adminOnlyTypes = [];
+    private readonly Dictionary<Type, Func<UserPermissions, bool>> _typeRequirements = [];
     private Type? _defaultAuthenticatedEntryType;
     private ViewModelBase? _currentViewModel;
 
@@ -36,9 +36,11 @@ public class NavigationService : ObservableObject, INavigationService
         _unauthenticatedAllowedTypes.Add(typeof(TViewModel));
     }
 
-    public void RestrictToAdmin<TViewModel>() where TViewModel : ViewModelBase
+    public void Restrict<TViewModel>(Func<UserPermissions, bool> requirement)
+        where TViewModel : ViewModelBase
     {
-        _adminOnlyTypes.Add(typeof(TViewModel));
+        ArgumentNullException.ThrowIfNull(requirement);
+        _typeRequirements[typeof(TViewModel)] = requirement;
     }
 
     public void SetDefaultAuthenticatedEntry<TViewModel>() where TViewModel : ViewModelBase
@@ -77,13 +79,12 @@ public class NavigationService : ObservableObject, INavigationService
             return;
         }
 
-        // ===== 관리자 전용 가드 =====
-        // RestrictToAdmin 으로 등록된 화면은 CanAccessAdminDashboard capability 를 가진 사용자만 진입한다.
-        // 그 외 권한은 가장 안전한 기본 진입점으로 우회한다.
+        // ===== capability 진입 가드 =====
+        // Restrict<T>(predicate) 로 등록된 화면은 predicate 가 false 면 안전한 화면으로 우회한다.
         //   • 인증된 사용자 → DefaultAuthenticatedEntry (보통 HomeViewModel, 도면 목록 대시보드)
         //   • 미인증       → LoginViewModel
-        if (_adminOnlyTypes.Contains(viewModelType)
-            && !_session.Permissions.CanAccessAdminDashboard)
+        if (_typeRequirements.TryGetValue(viewModelType, out Func<UserPermissions, bool>? requirement)
+            && !requirement(_session.Permissions))
         {
             Type? fallbackType = _session.IsAuthenticated
                 ? _defaultAuthenticatedEntryType

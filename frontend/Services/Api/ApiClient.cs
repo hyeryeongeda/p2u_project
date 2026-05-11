@@ -20,6 +20,7 @@ public sealed class ApiClient
 
     private readonly HttpClient _httpClient;
     private readonly IAuthTokenProvider _authTokenProvider;
+    private IApiAuthEventSink? _authEventSink;
 
     public ApiClient(string baseUrl, IAuthTokenProvider authTokenProvider, HttpClient? httpClient = null)
     {
@@ -32,6 +33,17 @@ public sealed class ApiClient
         _httpClient = httpClient ?? new HttpClient();
         _httpClient.BaseAddress = EnsureTrailingSlash(new Uri(baseUrl, UriKind.Absolute));
         _httpClient.Timeout = TimeSpan.FromSeconds(100);
+    }
+
+    /// <summary>
+    /// 401/403 응답을 가로채는 sink 를 주입한다. NavigationService 와 AppSession 이 모두 만들어진 뒤
+    /// App.xaml.cs 의 부트스트랩 단계에서 호출한다(생성자에서 받지 않는 이유: ApiClient 가 nav/session 의
+    /// 생성 순서보다 앞에 있어야 ApiAuthEventSink 가 NavigationService 를 받을 수 있기 때문).
+    /// 같은 ApiClient 인스턴스에 두 번 주입되면 마지막 sink 가 활성화된다.
+    /// </summary>
+    public void SetAuthEventSink(IApiAuthEventSink sink)
+    {
+        _authEventSink = sink ?? throw new ArgumentNullException(nameof(sink));
     }
 
     public async Task<TResponse> GetAsync<TResponse>(string path, CancellationToken cancellationToken)
@@ -105,6 +117,7 @@ public sealed class ApiClient
 
         if (!response.IsSuccessStatusCode)
         {
+            NotifyAuthEventIfNeeded(response.StatusCode, path);
             throw new ApiException(response.StatusCode, responseBody, path);
         }
     }
@@ -128,6 +141,7 @@ public sealed class ApiClient
 
         if (!response.IsSuccessStatusCode)
         {
+            NotifyAuthEventIfNeeded(response.StatusCode, path);
             throw new ApiException(response.StatusCode, responseBody, path);
         }
     }
@@ -146,6 +160,7 @@ public sealed class ApiClient
 
         if (!response.IsSuccessStatusCode)
         {
+            NotifyAuthEventIfNeeded(response.StatusCode, path);
             throw new ApiException(response.StatusCode, responseBody, path);
         }
 
@@ -161,6 +176,32 @@ public sealed class ApiClient
 
         return JsonSerializer.Deserialize<TResponse>(responseBody, JsonOptions)
             ?? throw new InvalidOperationException($"API response body is empty or invalid. Path={path}");
+    }
+
+    /// <summary>
+    /// 응답 상태가 401/403 이면 등록된 sink 에 통지한다. sink 내부 예외는 본 호출자에게 영향을 주지 않도록 흡수한다
+    /// (sink 가 던지더라도 원래의 ApiException 가 우선 호출자에게 도달해야 한다).
+    /// </summary>
+    private void NotifyAuthEventIfNeeded(System.Net.HttpStatusCode statusCode, string requestPath)
+    {
+        IApiAuthEventSink? sink = _authEventSink;
+        if (sink is null) { return; }
+
+        try
+        {
+            if (statusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                sink.OnUnauthorized(requestPath);
+            }
+            else if (statusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                sink.OnForbidden(requestPath);
+            }
+        }
+        catch
+        {
+            // 의도적으로 무시. sink 동작이 실패해도 호출자는 원래의 ApiException 으로 흐름이 이어진다.
+        }
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path)

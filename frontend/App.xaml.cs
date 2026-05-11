@@ -41,6 +41,11 @@ public partial class App : Application
         AdminUserApiService adminUserApiService = new(apiClient);
         DepartmentApiService departmentApiService = new(apiClient);
 
+        // 401/403 응답을 가로채는 sink. 인증 만료(401) 시 세션을 정리하고 Login 으로 강제 이동시킨다.
+        // NavigationService 가 이미 만들어진 뒤에 sink 를 ApiClient 에 연결해야 하므로 여기서 wiring 한다.
+        IApiAuthEventSink apiAuthEventSink = new ApiAuthEventSink(appSession, navigationService, authTokenProvider);
+        apiClient.SetAuthEventSink(apiAuthEventSink);
+
         // 사전 토큰이 주입돼 있으면 세션도 인증된 상태로 부팅(비인가 접근 가드가 Home 진입을 허용하도록).
         // 식별자는 PID_API_USER_IDENTIFIER 로 보강 가능. 미지정 시 placeholder 사용.
         if (!string.IsNullOrWhiteSpace(authTokenProvider.AccessToken))
@@ -93,12 +98,13 @@ public partial class App : Application
         navigationService.AllowUnauthenticated<SignUpViewModel>();
         navigationService.AllowUnauthenticated<SignUpCompleteViewModel>();
 
-        // 관리자 가드: ADMIN 권한이 아닌 사용자가 진입을 시도하면 NavigationService 가
-        // 인증된 경우 기본 진입(Home), 미인증인 경우 Login 으로 우회시킨다.
+        // 진입 가드: 각 화면이 요구하는 capability 를 명시한다. 요구사항을 충족하지 못한 사용자는
+        // 인증된 경우 기본 진입(Home), 미인증인 경우 Login 으로 우회된다.
         // UserApprovalViewModel / MemberManagementViewModel 은 standalone 으로 등록되지 않으며
-        // 본 대시보드의 ContentControl 안에서만 사용되므로 별도 RestrictToAdmin 등록을 하지 않는다.
+        // AdminDashboardViewModel 의 ContentControl 안에서만 사용되므로 별도 가드 등록을 하지 않는다.
         navigationService.SetDefaultAuthenticatedEntry<HomeViewModel>();
-        navigationService.RestrictToAdmin<AdminDashboardViewModel>();
+        navigationService.Restrict<AdminDashboardViewModel>(p => p.CanAccessAdminDashboard);
+        navigationService.Restrict<DrawingShareApprovalViewModel>(p => p.CanReviewDrawingShareRequests);
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 
