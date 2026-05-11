@@ -257,15 +257,27 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         }
         catch (ApiException apiEx)
         {
-            DispatchToUi(() => ErrorMessage = MapActionError("승인", apiEx));
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = MapActionError("승인", apiEx);
+            });
         }
         catch (OperationCanceledException)
         {
-            DispatchToUi(() => ErrorMessage = "승인 처리 시간이 초과되었습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "승인 처리 시간이 초과되었습니다. 목록은 유지됩니다.";
+            });
         }
         catch (Exception)
         {
-            DispatchToUi(() => ErrorMessage = "승인 처리에 실패했습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "승인 처리에 실패했습니다. 목록은 유지됩니다.";
+            });
         }
         finally
         {
@@ -293,15 +305,27 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         }
         catch (ApiException apiEx)
         {
-            DispatchToUi(() => ErrorMessage = MapActionError("거절", apiEx));
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = MapActionError("거절", apiEx);
+            });
         }
         catch (OperationCanceledException)
         {
-            DispatchToUi(() => ErrorMessage = "거절 처리 시간이 초과되었습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "거절 처리 시간이 초과되었습니다. 목록은 유지됩니다.";
+            });
         }
         catch (Exception)
         {
-            DispatchToUi(() => ErrorMessage = "거절 처리에 실패했습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "거절 처리에 실패했습니다. 목록은 유지됩니다.";
+            });
         }
         finally
         {
@@ -552,7 +576,7 @@ public sealed class DrawingGrantRequestItemViewModel
     public string ProcessedAtDisplay { get; }
 
     public string ActionHint => CanApproveOrReject
-        ? "승인 또는 거절 대기"
+        ? "처리 대기 중인 요청입니다."
         : "이미 처리된 요청입니다.";
 
     private static string ResolveProcessedAt(DrawingAccessGrantItem item)
