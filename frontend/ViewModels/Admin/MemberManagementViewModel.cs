@@ -34,6 +34,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private readonly AdminUserApiService _adminUserApiService;
     private readonly AuthApiService _authApiService;
     private readonly DepartmentApiService _departmentApiService;
+    private readonly AsyncRelayCommand _saveDepartmentPolicyCommand;
 
     private DepartmentNodeViewModel? _selectedDepartmentNode;
     private RoleFilterOption _selectedRoleFilter;
@@ -47,12 +48,25 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private bool _isConfirmingDelete;
     private bool _isLoadingDepartments;
     private bool _isLoadingMembers;
+    private bool _isLoadingDepartmentPolicy;
+    private bool _isSavingDepartmentPolicy;
     private bool _isSubmitting;
     private string _errorMessage = string.Empty;
     private CancellationTokenSource? _membersReloadCts;
+    private CancellationTokenSource? _policyLoadCts;
     private DepartmentNodeViewModel? _renamingNode;
     private MemberItemViewModel? _editingMember;
     private MemberItemViewModel? _removingMember;
+    private string _loadedPolicyDepartmentId = string.Empty;
+    private int? _loadedDefaultGrantDurationDays;
+    private int? _loadedMaxGrantDurationDays;
+    private bool _policyAutoApproveIntraTeam;
+    private bool _policyAutoApproveCrossTeam;
+    private string _policyDefaultGrantDurationDaysText = string.Empty;
+    private string _policyMaxGrantDurationDaysText = string.Empty;
+    private string _departmentPolicyStatusMessage = string.Empty;
+    private string _departmentPolicyErrorMessage = string.Empty;
+    private DateTimeOffset? _departmentPolicyUpdatedAt;
     // 관리자 권한 부여 확인 모달 상태 (저장 시 newRole==ADMIN 일 때만 활성).
     private MemberItemViewModel? _promotingMember;
     private string? _pendingEditDeptId;
@@ -151,6 +165,8 @@ public sealed class MemberManagementViewModel : ViewModelBase
         CancelRemoveMemberCommand = new RelayCommand(CancelRemoveMember);
         ConfirmAdminPromotionCommand = new AsyncRelayCommand(ConfirmAdminPromotionAsync, () => !IsSubmitting && _promotingMember is not null);
         CancelAdminPromotionCommand = new RelayCommand(CancelAdminPromotion);
+        _saveDepartmentPolicyCommand = new AsyncRelayCommand(SaveDepartmentPolicyAsync, CanSaveDepartmentPolicy);
+        SaveDepartmentPolicyCommand = _saveDepartmentPolicyCommand;
 
         // 부서 콜렉션 변경 시 편집용 부서 옵션도 동기화(합성 항목 제외).
         DepartmentNodes.CollectionChanged += (_, __) =>
@@ -196,8 +212,11 @@ public sealed class MemberManagementViewModel : ViewModelBase
                 OnPropertyChanged(nameof(SelectedDepartmentName));
                 OnPropertyChanged(nameof(SelectedDepartmentMemberCount));
                 OnPropertyChanged(nameof(CanShowDeleteDepartment));
+                OnPropertyChanged(nameof(IsDepartmentPolicyEditorVisible));
+                OnPropertyChanged(nameof(IsDepartmentPolicyGuideVisible));
                 RaiseCommandCanExecute();
                 _ = ReloadMembersAsync();
+                _ = LoadSelectedDepartmentPolicyAsync();
             }
         }
     }
@@ -405,7 +424,12 @@ public sealed class MemberManagementViewModel : ViewModelBase
         }
     }
 
-    public bool IsBusy => IsLoadingDepartments || IsLoadingMembers || IsSubmitting;
+    public bool IsBusy =>
+        IsLoadingDepartments
+        || IsLoadingMembers
+        || IsLoadingDepartmentPolicy
+        || IsSavingDepartmentPolicy
+        || IsSubmitting;
 
     /// <summary>로딩이 끝났는데 결과가 0건일 때 빈 상태 안내를 표시.</summary>
     public bool IsMembersEmpty => !IsLoadingMembers && Members.Count == 0;
@@ -423,6 +447,119 @@ public sealed class MemberManagementViewModel : ViewModelBase
     }
 
     public bool HasError => !string.IsNullOrWhiteSpace(_errorMessage);
+
+    public bool IsLoadingDepartmentPolicy
+    {
+        get => _isLoadingDepartmentPolicy;
+        private set
+        {
+            if (SetProperty(ref _isLoadingDepartmentPolicy, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool IsSavingDepartmentPolicy
+    {
+        get => _isSavingDepartmentPolicy;
+        private set
+        {
+            if (SetProperty(ref _isSavingDepartmentPolicy, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                RaiseCommandCanExecute();
+            }
+        }
+    }
+
+    public bool PolicyAutoApproveIntraTeam
+    {
+        get => _policyAutoApproveIntraTeam;
+        set
+        {
+            if (SetProperty(ref _policyAutoApproveIntraTeam, value))
+            {
+                _saveDepartmentPolicyCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool PolicyAutoApproveCrossTeam
+    {
+        get => _policyAutoApproveCrossTeam;
+        set
+        {
+            if (SetProperty(ref _policyAutoApproveCrossTeam, value))
+            {
+                _saveDepartmentPolicyCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string PolicyDefaultGrantDurationDaysText
+    {
+        get => _policyDefaultGrantDurationDaysText;
+        set
+        {
+            if (SetProperty(ref _policyDefaultGrantDurationDaysText, value ?? string.Empty))
+            {
+                _saveDepartmentPolicyCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string PolicyMaxGrantDurationDaysText
+    {
+        get => _policyMaxGrantDurationDaysText;
+        set
+        {
+            if (SetProperty(ref _policyMaxGrantDurationDaysText, value ?? string.Empty))
+            {
+                _saveDepartmentPolicyCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public string DepartmentPolicyStatusMessage
+    {
+        get => _departmentPolicyStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _departmentPolicyStatusMessage, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasDepartmentPolicyStatusMessage));
+            }
+        }
+    }
+
+    public bool HasDepartmentPolicyStatusMessage => !string.IsNullOrWhiteSpace(DepartmentPolicyStatusMessage);
+
+    public string DepartmentPolicyErrorMessage
+    {
+        get => _departmentPolicyErrorMessage;
+        private set
+        {
+            if (SetProperty(ref _departmentPolicyErrorMessage, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(HasDepartmentPolicyErrorMessage));
+            }
+        }
+    }
+
+    public bool HasDepartmentPolicyErrorMessage => !string.IsNullOrWhiteSpace(DepartmentPolicyErrorMessage);
+
+    public bool IsDepartmentPolicyEditorVisible =>
+        SelectedDepartmentNode is { IsAllUsers: false }
+        && !string.IsNullOrWhiteSpace(SelectedDepartmentNode.Id);
+
+    public bool IsDepartmentPolicyGuideVisible => !IsDepartmentPolicyEditorVisible;
+
+    public string DepartmentPolicyUpdatedAtLabel =>
+        _departmentPolicyUpdatedAt.HasValue
+            ? _departmentPolicyUpdatedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm")
+            : "저장 이력 없음";
 
     // ---------------- Commands ----------------
 
@@ -495,6 +632,8 @@ public sealed class MemberManagementViewModel : ViewModelBase
     /// <summary>관리자 권한 부여 확인 모달의 '취소' 버튼.</summary>
     public ICommand CancelAdminPromotionCommand { get; }
 
+    public ICommand SaveDepartmentPolicyCommand { get; }
+
     // ---------------- Loading ----------------
 
     private async Task LoadDepartmentsAsync()
@@ -544,6 +683,271 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
         // 부서 로딩 완료 후 첫 멤버 로드.
         await ReloadMembersAsync();
+    }
+
+    private async Task LoadSelectedDepartmentPolicyAsync()
+    {
+        _policyLoadCts?.Cancel();
+        _policyLoadCts?.Dispose();
+        _policyLoadCts = null;
+
+        string? departmentId = SelectedDepartmentNode is { IsAllUsers: false }
+            ? SelectedDepartmentNode.Id
+            : null;
+
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            ResetDepartmentPolicyState();
+            return;
+        }
+
+        string requestedDepartmentId = departmentId.Trim();
+        CancellationTokenSource cts = new(ApiTimeout);
+        _policyLoadCts = cts;
+
+        IsLoadingDepartmentPolicy = true;
+        DepartmentPolicyStatusMessage = "부서 규칙을 불러오는 중입니다.";
+        DepartmentPolicyErrorMessage = string.Empty;
+
+        try
+        {
+            DepartmentPolicyDto policy =
+                await _departmentApiService.GetDepartmentPolicyAsync(requestedDepartmentId, cts.Token);
+
+            if (cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            DispatchToUi(() =>
+            {
+                if (!IsSelectedDepartmentId(requestedDepartmentId))
+                {
+                    return;
+                }
+
+                ApplyDepartmentPolicy(policy);
+                DepartmentPolicyStatusMessage = string.Empty;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            DispatchToUi(() =>
+            {
+                if (ReferenceEquals(_policyLoadCts, cts)
+                    && IsSelectedDepartmentId(requestedDepartmentId))
+                {
+                    DepartmentPolicyStatusMessage = string.Empty;
+                    DepartmentPolicyErrorMessage = "부서 규칙 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.";
+                }
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() =>
+            {
+                if (IsSelectedDepartmentId(requestedDepartmentId))
+                {
+                    DepartmentPolicyStatusMessage = string.Empty;
+                    DepartmentPolicyErrorMessage =
+                        ApiErrorMessageMapper.ToDepartmentPolicyMessage("부서 규칙을 불러오지 못했습니다.", apiEx);
+                }
+            });
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() =>
+            {
+                if (IsSelectedDepartmentId(requestedDepartmentId))
+                {
+                    DepartmentPolicyStatusMessage = string.Empty;
+                    DepartmentPolicyErrorMessage = "부서 규칙을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
+                }
+            });
+        }
+        finally
+        {
+            DispatchToUi(() =>
+            {
+                if (ReferenceEquals(_policyLoadCts, cts))
+                {
+                    IsLoadingDepartmentPolicy = false;
+                    _policyLoadCts = null;
+                }
+            });
+            cts.Dispose();
+        }
+    }
+
+    private async Task SaveDepartmentPolicyAsync()
+    {
+        if (!CanSaveDepartmentPolicy())
+        {
+            return;
+        }
+
+        string? departmentId = SelectedDepartmentNode?.Id;
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            DepartmentPolicyErrorMessage = "부서를 선택한 뒤 규칙을 저장해 주세요.";
+            return;
+        }
+
+        bool hasValidDefaultDays = TryParsePolicyDuration(
+            PolicyDefaultGrantDurationDaysText,
+            "기본 공유 기간",
+            out int? defaultDays,
+            out string? defaultError);
+        bool hasValidMaxDays = TryParsePolicyDuration(
+            PolicyMaxGrantDurationDaysText,
+            "최대 공유 기간",
+            out int? maxDays,
+            out string? maxError);
+        if (!hasValidDefaultDays || !hasValidMaxDays)
+        {
+            DepartmentPolicyStatusMessage = string.Empty;
+            DepartmentPolicyErrorMessage = defaultError ?? maxError ?? "공유 기간 입력값을 확인해 주세요.";
+            return;
+        }
+
+        int? effectiveDefaultDays = defaultDays ?? _loadedDefaultGrantDurationDays;
+        int? effectiveMaxDays = maxDays ?? _loadedMaxGrantDurationDays;
+        if (effectiveDefaultDays.HasValue
+            && effectiveMaxDays.HasValue
+            && effectiveDefaultDays.Value > effectiveMaxDays.Value)
+        {
+            DepartmentPolicyStatusMessage = string.Empty;
+            DepartmentPolicyErrorMessage = "기본 공유 기간은 최대 공유 기간보다 길 수 없습니다.";
+            return;
+        }
+
+        string requestedDepartmentId = departmentId.Trim();
+        IsSavingDepartmentPolicy = true;
+        DepartmentPolicyStatusMessage = "부서 규칙을 저장하는 중입니다.";
+        DepartmentPolicyErrorMessage = string.Empty;
+
+        try
+        {
+            using CancellationTokenSource cts = new(ApiTimeout);
+            DepartmentPolicyDto policy = await _departmentApiService.UpdateDepartmentPolicyAsync(
+                requestedDepartmentId,
+                PolicyAutoApproveIntraTeam,
+                PolicyAutoApproveCrossTeam,
+                defaultDays,
+                maxDays,
+                cts.Token);
+
+            DispatchToUi(() =>
+            {
+                if (!IsSelectedDepartmentId(requestedDepartmentId))
+                {
+                    return;
+                }
+
+                ApplyDepartmentPolicy(policy);
+                DepartmentPolicyStatusMessage = "부서 규칙을 저장했습니다.";
+                DepartmentPolicyErrorMessage = string.Empty;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            DispatchToUi(() =>
+            {
+                DepartmentPolicyStatusMessage = string.Empty;
+                DepartmentPolicyErrorMessage = "부서 규칙 저장 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.";
+            });
+        }
+        catch (ApiException apiEx)
+        {
+            DispatchToUi(() =>
+            {
+                DepartmentPolicyStatusMessage = string.Empty;
+                DepartmentPolicyErrorMessage =
+                    ApiErrorMessageMapper.ToDepartmentPolicyMessage("부서 규칙을 저장하지 못했습니다.", apiEx);
+            });
+        }
+        catch (Exception)
+        {
+            DispatchToUi(() =>
+            {
+                DepartmentPolicyStatusMessage = string.Empty;
+                DepartmentPolicyErrorMessage = "부서 규칙을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+            });
+        }
+        finally
+        {
+            DispatchToUi(() => IsSavingDepartmentPolicy = false);
+        }
+    }
+
+    private bool CanSaveDepartmentPolicy()
+    {
+        return IsDepartmentPolicyEditorVisible
+               && !IsLoadingDepartmentPolicy
+               && !IsSavingDepartmentPolicy
+               && !IsLoadingDepartments;
+    }
+
+    private void ApplyDepartmentPolicy(DepartmentPolicyDto policy)
+    {
+        _loadedPolicyDepartmentId = string.IsNullOrWhiteSpace(policy.DepartmentId)
+            ? SelectedDepartmentNode?.Id ?? string.Empty
+            : policy.DepartmentId;
+        _loadedDefaultGrantDurationDays = policy.DefaultGrantDurationDays;
+        _loadedMaxGrantDurationDays = policy.MaxGrantDurationDays;
+
+        PolicyAutoApproveIntraTeam = policy.AutoApproveIntraTeam;
+        PolicyAutoApproveCrossTeam = policy.AutoApproveCrossTeam;
+        PolicyDefaultGrantDurationDaysText = policy.DefaultGrantDurationDays?.ToString() ?? string.Empty;
+        PolicyMaxGrantDurationDaysText = policy.MaxGrantDurationDays?.ToString() ?? string.Empty;
+        _departmentPolicyUpdatedAt = policy.UpdatedAt;
+        OnPropertyChanged(nameof(DepartmentPolicyUpdatedAtLabel));
+    }
+
+    private void ResetDepartmentPolicyState()
+    {
+        _loadedPolicyDepartmentId = string.Empty;
+        _loadedDefaultGrantDurationDays = null;
+        _loadedMaxGrantDurationDays = null;
+        PolicyAutoApproveIntraTeam = false;
+        PolicyAutoApproveCrossTeam = false;
+        PolicyDefaultGrantDurationDaysText = string.Empty;
+        PolicyMaxGrantDurationDaysText = string.Empty;
+        DepartmentPolicyStatusMessage = string.Empty;
+        DepartmentPolicyErrorMessage = string.Empty;
+        _departmentPolicyUpdatedAt = null;
+        OnPropertyChanged(nameof(DepartmentPolicyUpdatedAtLabel));
+    }
+
+    private bool IsSelectedDepartmentId(string departmentId)
+    {
+        return SelectedDepartmentNode is { IsAllUsers: false }
+               && !string.IsNullOrWhiteSpace(SelectedDepartmentNode.Id)
+               && string.Equals(SelectedDepartmentNode.Id, departmentId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool TryParsePolicyDuration(
+        string text,
+        string fieldName,
+        out int? value,
+        out string? errorMessage)
+    {
+        value = null;
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(text.Trim(), out int parsed) || parsed < 1 || parsed > 36500)
+        {
+            errorMessage = $"{fieldName}은 1~36500 사이의 일수로 입력해 주세요.";
+            return false;
+        }
+
+        value = parsed;
+        return true;
     }
 
     /// <summary>
@@ -1596,6 +2000,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         (ConfirmRenameDepartmentCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (ConfirmEditMemberCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (ConfirmRemoveMemberCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        _saveDepartmentPolicyCommand.RaiseCanExecuteChanged();
     }
 
     private static string MapDepartmentLoadError(ApiException exception)

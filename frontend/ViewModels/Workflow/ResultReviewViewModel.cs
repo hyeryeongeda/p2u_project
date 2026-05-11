@@ -1321,6 +1321,12 @@ public class ResultReviewViewModel : ViewModelBase
 
     private static string BuildSharePanelMutationErrorMessage(string prefix, Exception exception)
     {
+        if (exception is ApiException grantPolicyException
+            && ContainsGrantPolicyError(grantPolicyException.ResponseBody))
+        {
+            return ApiErrorMessageMapper.ToGrantPolicyMessage(prefix, grantPolicyException);
+        }
+
         if (exception is ApiException apiException)
         {
             return apiException.StatusCode switch
@@ -1334,6 +1340,15 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         return $"{prefix} {exception.Message}";
+    }
+
+    private static bool ContainsGrantPolicyError(string responseBody)
+    {
+        return !string.IsNullOrWhiteSpace(responseBody)
+               && (responseBody.Contains("VALIDATION_ERROR", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_EXPIRES_TOO_SOON", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_DURATION_EXCEEDED", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_PERMANENT_DISALLOWED", StringComparison.OrdinalIgnoreCase));
     }
 
     private void RaiseResultCollectionStateChanged()
