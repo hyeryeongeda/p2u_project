@@ -5,7 +5,9 @@ FROM python:3.11-slim-bookworm
 WORKDIR /app
 
 COPY api/requirements-web.txt .
-RUN pip install --no-cache-dir -r requirements-web.txt
+# BuildKit cache mount + timeout/retries — PyPI read timeout 잦은 회선 방어.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 -r requirements-web.txt
 
 COPY api/ /app/
 

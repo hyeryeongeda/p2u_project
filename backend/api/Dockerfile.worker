@@ -62,14 +62,30 @@ WORKDIR /app
 #      PyPI default torch 는 CUDA 포함 ~900MB 라 dev 머신에 부담 + 한국에서 read timeout 잦음.
 #    GPU 프로덕션 빌드 시 PIP_TORCH_INDEX 를 cu121 로 override:
 #      docker compose build --build-arg PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu121 worker
-#    paddlepaddle 도 자체 mirror 에서 받음 — PyPI 보다 안정적.
+#
+#    paddle 미러 분리: 과거엔 --extra-index-url 로 같이 줬는데, pip 가 numpy 등
+#    무거운 일반 휠까지 baidu(베이징) 미러에서 받기 시작하면 한국→중국 회선이 죽어
+#    매번 read timeout. paddlepaddle 본체만 별도 RUN 으로 격리.
+#
+#    BuildKit cache mount: --no-cache-dir 제거하고 /root/.cache/pip 마운트 →
+#    한 번 받은 휠은 재빌드 시 즉시 회수. (network 이슈 시에도 부분 진전 보존)
 ARG PIP_TORCH_INDEX=https://download.pytorch.org/whl/cpu
 ARG PIP_PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cpu/
 COPY api/requirements-worker.txt api/requirements-web.txt ./
-RUN pip install --no-cache-dir --timeout=600 --retries=5 \
+
+# 2a. 일반 deps + torch CPU wheel (PyPI + pytorch index). paddle 미러는 여기서 제외.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
       --extra-index-url "${PIP_TORCH_INDEX}" \
-      --extra-index-url "${PIP_PADDLE_INDEX}" \
       -r requirements-worker.txt
+
+# 2b. paddlepaddle 본체만 baidu 미러에서. numpy 등 의존성은 2a 에서 이미 설치돼
+#     "Requirement already satisfied" 로 즉시 스킵 → baidu 회선엔 paddlepaddle 한 개만 흐름.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      --index-url "${PIP_PADDLE_INDEX}" \
+      --extra-index-url https://pypi.org/simple \
+      "paddlepaddle>=2.6.0,<3.0.0"
 
 # 3. PaddleOCR 모델 캐시 워밍 — 첫 분석 시 ~100MB 다운로드 회피.
 #    한국어 + 영문 둘 다 미리 받아두면 컨테이너가 오프라인이어도 동작.
@@ -96,7 +112,10 @@ RUN pip install --no-cache-dir uv
 # entrypoint script — 컨테이너 boot 시 AI venv (AI_ROOT/.venv) 셋업 (idempotent, requirements 해시 검사).
 COPY api/scripts/setup_ai_venv.sh /usr/local/bin/setup_ai_venv.sh
 COPY api/scripts/worker_entrypoint.sh /usr/local/bin/worker_entrypoint.sh
-RUN chmod +x /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh
+# Windows 에서 git checkout 시 CRLF 로 변환된 .sh 가 들어오면 shebang 깨짐
+# (`/usr/bin/env: 'bash\r': No such file or directory`). 방어적으로 LF 강제.
+RUN sed -i 's/\r$//' /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh \
+ && chmod +x /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/worker_entrypoint.sh"]
 CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]
