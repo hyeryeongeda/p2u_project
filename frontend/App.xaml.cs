@@ -68,18 +68,16 @@ public partial class App : Application
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
-        viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
-        viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
         viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
         viewModelFactory.Register(() =>
         {
             // 관리자 대시보드는 두 자식 화면(회원가입 승인 / 구성원 관리) 의 ViewModel 인스턴스를 직접 보유한다.
-            // 자체 진입 경로(예: UserMenu → 회원가입 승인) 에서 단독 진입할 때와 동일한 동작을 보장하기 위해
-            // 동일한 ctor 인자로 신규 인스턴스를 만들어 주입한다(IsEmbedded 는 대시보드 VM 내부에서 true 로 설정).
+            // 두 자식 VM 은 본 대시보드의 ContentControl 안에서만 렌더링되므로 standalone 팩토리 등록은 두지 않는다.
+            // 임베드 모드는 생성자 인자(isEmbedded: true) 로 한 번 확정되어 이후 변하지 않는다.
             UserApprovalViewModel embeddedApproval =
-                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider);
+                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider, isEmbedded: true);
             MemberManagementViewModel embeddedMembers =
-                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider);
+                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider, isEmbedded: true);
             return new AdminDashboardViewModel(
                 appSession,
                 navigationService,
@@ -96,10 +94,10 @@ public partial class App : Application
 
         // 관리자 가드: ADMIN 권한이 아닌 사용자가 진입을 시도하면 NavigationService 가
         // 인증된 경우 기본 진입(Home), 미인증인 경우 Login 으로 우회시킨다.
+        // UserApprovalViewModel / MemberManagementViewModel 은 standalone 으로 등록되지 않으며
+        // 본 대시보드의 ContentControl 안에서만 사용되므로 별도 RestrictToAdmin 등록을 하지 않는다.
         navigationService.SetDefaultAuthenticatedEntry<HomeViewModel>();
         navigationService.RestrictToAdmin<AdminDashboardViewModel>();
-        navigationService.RestrictToAdmin<UserApprovalViewModel>();
-        navigationService.RestrictToAdmin<MemberManagementViewModel>();
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

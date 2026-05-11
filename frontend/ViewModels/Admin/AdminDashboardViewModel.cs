@@ -33,9 +33,12 @@ public sealed class AdminDashboardViewModel : ViewModelBase
         UserApproval = userApprovalViewModel ?? throw new ArgumentNullException(nameof(userApprovalViewModel));
         MemberManagement = memberManagementViewModel ?? throw new ArgumentNullException(nameof(memberManagementViewModel));
 
-        // 자식 VM 을 대시보드에 임베드된 상태로 표기. 자식 화면이 자체 헤더를 그리지 않도록 한다.
-        UserApproval.IsEmbedded = true;
-        MemberManagement.IsEmbedded = true;
+        // 자식 VM 은 isEmbedded: true 로 생성되어 주입되는 것이 본 컨테이너의 계약이다.
+        // 잘못된 인스턴스가 주입되어 부모 헤더/탭과 시각적으로 겹치는 일을 방지하기 위해 디버그 단계에서 검증한다.
+        System.Diagnostics.Debug.Assert(UserApproval.IsEmbedded,
+            "AdminDashboardViewModel 는 임베드 모드(IsEmbedded=true) 의 UserApprovalViewModel 을 받아야 합니다.");
+        System.Diagnostics.Debug.Assert(MemberManagement.IsEmbedded,
+            "AdminDashboardViewModel 는 임베드 모드(IsEmbedded=true) 의 MemberManagementViewModel 을 받아야 합니다.");
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
