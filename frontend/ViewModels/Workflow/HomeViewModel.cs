@@ -827,6 +827,20 @@ public class HomeViewModel : ViewModelBase
             willFetchResult: true,
             navigationTarget: nameof(AnalysisProgressViewModel),
             reason: reason);
+        RenderDiagnosticsLogger.LogAnalysisLoopTrace(
+            "open-processing",
+            item,
+            "dashboard click",
+            requestRun: false,
+            willCallUpload: false,
+            willCallRun: false,
+            willPollStatus: true,
+            cancellationReason: AnalysisCancellationReason.None.ToString(),
+            latestServerStatus: item.Status,
+            latestServerProgress: item.Progress,
+            displayedProgress: item.Progress,
+            displayedStageText: nameof(AnalysisProgressStage.Analyzing),
+            nextNavigationTarget: nameof(AnalysisProgressViewModel));
         Session.CurrentDrawingItem = item;
         Session.SelectedDrawingFile = drawingFile;
         if (!Session.IsAnalyzing)

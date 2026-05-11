@@ -131,6 +131,13 @@ public sealed class ApiDrawingListService : IDrawingListService
                 value.PipelineRoute,
                 value.PipelineRouteSnake,
                 FindString(value.Extra, "pipelineRoute", "pipeline_route")) ?? string.Empty,
+            Progress = Math.Clamp(
+                value.Progress
+                    ?? value.ProgressPercentSnake
+                    ?? FindInt(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent")
+                    ?? 0,
+                0,
+                100),
             FileSizeBytes = value.SizeBytes
                 ?? value.SizeBytesSnake
                 ?? FindLong(value.Extra, "sizeBytes", "size_bytes")
@@ -233,6 +240,28 @@ public sealed class ApiDrawingListService : IDrawingListService
 
         if (value.Value.ValueKind == JsonValueKind.String
             && long.TryParse(value.Value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+        {
+            return number;
+        }
+
+        return null;
+    }
+
+    private static int? FindInt(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        JsonElement? value = FindElement(extra, names);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.Number && value.Value.TryGetInt32(out int number))
+        {
+            return number;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.String
+            && int.TryParse(value.Value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
         {
             return number;
         }

@@ -25,6 +25,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
     private readonly object _gate = new();
 
     private CancellationTokenSource? _currentCts;
+    private AnalysisCancellationReason _currentCancellationReason = AnalysisCancellationReason.None;
     private bool _isRunning;
 
     public AnalysisRunner(IAnalysisService analysisService, AppSession session)
@@ -99,10 +100,14 @@ public sealed class AnalysisRunner : IAnalysisRunner
         return true;
     }
 
-    public void CancelCurrent()
+    public void CancelCurrent(AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest)
     {
         CancellationTokenSource? cts;
-        lock (_gate) { cts = _currentCts; }
+        lock (_gate)
+        {
+            cts = _currentCts;
+            _currentCancellationReason = reason;
+        }
 
         if (cts is null) { return; }
 
@@ -115,7 +120,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
     private void StartInternal(QueuedRequest request)
     {
         CancellationTokenSource cts = new();
-        lock (_gate) { _currentCts = cts; }
+        lock (_gate)
+        {
+            _currentCts = cts;
+            _currentCancellationReason = AnalysisCancellationReason.None;
+        }
 
         // UI 스레드에서 세션 초기 상태 세팅(콜백 출처가 어디든 통일된 UI 갱신을 보장).
         Dispatch(() =>
@@ -139,7 +148,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
     private void StartExistingInternal(ExistingRequest request)
     {
         CancellationTokenSource cts = new();
-        lock (_gate) { _currentCts = cts; }
+        lock (_gate)
+        {
+            _currentCts = cts;
+            _currentCancellationReason = AnalysisCancellationReason.None;
+        }
 
         Dispatch(() =>
         {
@@ -179,6 +192,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         bool succeeded = false;
         AnalysisResult? result = null;
         Exception? error = null;
+        AnalysisCancellationReason cancellationReason = AnalysisCancellationReason.None;
 
         try
         {
@@ -194,6 +208,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         {
             // 명시적 취소: 사용자가 Cancel 버튼을 눌렀거나, 외부에서 CancelCurrent() 호출.
             error = null;
+            cancellationReason = GetCurrentCancellationReason();
         }
         catch (Exception ex)
         {
@@ -255,6 +270,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         lock (_gate)
         {
             if (_currentCts == cts) { _currentCts = null; }
+            _currentCancellationReason = AnalysisCancellationReason.None;
         }
         try { cts.Dispose(); } catch (ObjectDisposedException) { }
 
@@ -284,6 +300,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         bool succeeded = false;
         AnalysisResult? result = null;
         Exception? error = null;
+        AnalysisCancellationReason cancellationReason = AnalysisCancellationReason.None;
 
         try
         {
@@ -302,6 +319,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         catch (OperationCanceledException)
         {
             error = null;
+            cancellationReason = GetCurrentCancellationReason();
         }
         catch (Exception ex)
         {
@@ -331,6 +349,32 @@ public sealed class AnalysisRunner : IAnalysisRunner
             }
             else if (error is null)
             {
+                if (cancellationReason == AnalysisCancellationReason.UserNavigation)
+                {
+                    request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
+                    request.Item.CurrentStepText = string.Empty;
+                    _session.AnalysisStage = AnalysisProgressStage.Analyzing;
+                    _session.StatusMessage = "서버 처리 상태 확인을 일시 중지했습니다. 도면은 서버에서 계속 처리 중입니다.";
+                    _session.ErrorMessage = string.Empty;
+                    _session.IsAnalysisProgressIndeterminate = false;
+                    _session.IsAnalyzing = false;
+                    RenderDiagnosticsLogger.LogAnalysisLoopTrace(
+                        "polling-cancel",
+                        request.Item,
+                        request.RequestRun ? "retry" : "dashboard click",
+                        request.RequestRun,
+                        willCallUpload: false,
+                        willCallRun: request.RequestRun,
+                        willPollStatus: true,
+                        cancellationReason: cancellationReason.ToString(),
+                        latestServerStatus: "unknown",
+                        latestServerProgress: null,
+                        displayedProgress: _session.AnalysisProgress,
+                        displayedStageText: _session.AnalysisStage.ToString(),
+                        nextNavigationTarget: "HomeViewModel");
+                    return;
+                }
+
                 _session.AnalysisStage = AnalysisProgressStage.Preparing;
                 _session.StatusMessage = "분석 상태 확인이 취소되었습니다.";
                 _session.IsAnalysisProgressIndeterminate = false;
@@ -351,6 +395,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         lock (_gate)
         {
             if (_currentCts == cts) { _currentCts = null; }
+            _currentCancellationReason = AnalysisCancellationReason.None;
             _isRunning = false;
         }
         try { cts.Dispose(); } catch (ObjectDisposedException) { }
@@ -391,6 +436,16 @@ public sealed class AnalysisRunner : IAnalysisRunner
         if (app is null) { action(); return; }
         if (app.Dispatcher.CheckAccess()) { action(); }
         else { app.Dispatcher.Invoke(action); }
+    }
+
+    private AnalysisCancellationReason GetCurrentCancellationReason()
+    {
+        lock (_gate)
+        {
+            return _currentCancellationReason == AnalysisCancellationReason.None
+                ? AnalysisCancellationReason.UserRequest
+                : _currentCancellationReason;
+        }
     }
 
     private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem);

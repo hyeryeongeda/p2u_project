@@ -17,8 +17,6 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int UploadingProgress = 0;
     private const int RunRequestProgress = 15;
     private const int PollingStartedProgress = 30;
-    private const int UnknownStatusProgress = 45;
-    private const int RunningAnalysisProgress = 60;
     private const int LoadingResultProgress = 90;
     private const int StatusCompletedProgress = 95;
     private const int CompletedProgress = 100;
@@ -29,6 +27,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private readonly AppSession? _session;
     private readonly TimeSpan _pollingInterval;
     private readonly int _maxPollingAttempts;
+
+    private bool HasAccessToken => !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken);
 
     public AnalysisApiService(
         ApiClient apiClient,
@@ -81,7 +81,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     nameof(AnalysisApiService),
                     "POST",
                     $"{DrawingsPath}/upload",
-                    "upload-new");
+                    "upload-new",
+                    tokenExists: HasAccessToken);
                 return _apiClient.PostMultipartAsync<DrawingUploadResponseDto>(
                     $"{DrawingsPath}/upload",
                     drawingFile.FilePath,
@@ -117,7 +118,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     nameof(AnalysisApiService),
                     "POST",
                     path,
-                    "upload-new-run");
+                    "upload-new-run",
+                    drawingId,
+                    tokenExists: HasAccessToken);
                 return _apiClient.PostAsync<DrawingRunResponseDto>(
                     path,
                     cancellationToken);
@@ -163,7 +166,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.Analyzing,
-            PollingStartedProgress,
+            0,
             "기존 도면의 분석 상태를 확인하는 중입니다...",
             true));
 
@@ -214,7 +217,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     nameof(AnalysisApiService),
                     "POST",
                     path,
-                    "retry-existing-run");
+                    "retry-existing-run",
+                    drawingId,
+                    tokenExists: HasAccessToken);
                 return _apiClient.PostAsync<DrawingRunResponseDto>(
                     path,
                     cancellationToken);
@@ -226,7 +231,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             "AI가 도면을 분석하는 중입니다...",
             true));
 
-        await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
+        await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken, requestRun: true);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.LoadingResult,
@@ -265,7 +270,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     nameof(AnalysisApiService),
                     "GET",
                     path,
-                    "list-drawings");
+                    "list-drawings",
+                    tokenExists: HasAccessToken);
                 return _apiClient.GetWithStatusAsync<DrawingsListResponseDto>(path, cancellationToken);
             });
 
@@ -370,7 +376,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private async Task PollUntilCompletedAsync(
         string drawingId,
         Action<AnalysisProgressUpdate> progressCallback,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool requestRun = false)
     {
         int consecutiveUnknownStatusAttempts = 0;
 
@@ -391,7 +398,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                         nameof(AnalysisApiService),
                         "GET",
                         path,
-                        "status-poll");
+                        "status-poll",
+                        drawingId,
+                        tokenExists: HasAccessToken);
                     return _apiClient.GetAsync<DrawingStatusResponseDto>(
                         path,
                         cancellationToken);
@@ -412,6 +421,15 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 progress,
                 ResolveStatusMessage(state, consecutiveUnknownStatusAttempts),
                 isIndeterminate));
+
+            RenderDiagnosticsLogger.LogAnalysisPollingTrace(
+                "polling-start",
+                drawingId,
+                status,
+                apiProgress,
+                progress,
+                stage.ToString(),
+                requestRun: requestRun);
 
             if (consecutiveUnknownStatusAttempts >= MaxConsecutiveUnknownStatusAttempts)
             {
@@ -494,16 +512,16 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 ? StatusCompletedProgress
                 : LoadingResultProgress;
 
-            return Math.Clamp(apiProgress.Value, PollingStartedProgress, maxProgress);
+            return Math.Clamp(apiProgress.Value, 0, maxProgress);
         }
 
         return state switch
         {
-            AnalysisStatusState.Pending => PollingStartedProgress,
-            AnalysisStatusState.Running => RunningAnalysisProgress,
+            AnalysisStatusState.Pending => 0,
+            AnalysisStatusState.Running => 0,
             AnalysisStatusState.Completed => StatusCompletedProgress,
             AnalysisStatusState.Failed => FailedProgress,
-            _ => UnknownStatusProgress
+            _ => 0
         };
     }
 
