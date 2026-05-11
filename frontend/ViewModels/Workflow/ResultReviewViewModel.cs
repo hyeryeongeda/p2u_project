@@ -809,9 +809,15 @@ public class ResultReviewViewModel : ViewModelBase
         RawResultJsonStatusMessage = "분석 결과 원본 JSON을 확인합니다.";
         RawResultJsonErrorMessage = string.Empty;
 
-        string? drawingId = ResolveServerDrawingId();
+        string? drawingId = ResolveServerDrawingId("raw-json-download");
         if (string.IsNullOrWhiteSpace(drawingId))
         {
+            RenderDiagnosticsLogger.LogDrawingIdTrace(
+                nameof(ResultReviewViewModel),
+                "raw-json-download-blocked",
+                ("AnalysisResult.DrawingId", Session.AnalysisResult?.DrawingId),
+                ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id),
+                ("SaveResult.StorageReference", Session.SaveResult?.StorageReference));
             RawResultJson = string.Empty;
             RawResultJsonStatusMessage = string.Empty;
             RawResultJsonErrorMessage = "원본 JSON을 불러올 수 없습니다. 분석 결과가 아직 준비되지 않았습니다.";
@@ -830,6 +836,12 @@ public class ResultReviewViewModel : ViewModelBase
 
         try
         {
+            RenderDiagnosticsLogger.LogDrawingIdTrace(
+                nameof(ResultReviewViewModel),
+                "raw-json-download-request",
+                ("resolvedDrawingId", drawingId),
+                ("AnalysisResult.DrawingId", Session.AnalysisResult?.DrawingId),
+                ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id));
             string rawJson = await _drawingResultService.GetRawAnalysisResultJsonAsync(
                 drawingId,
                 CancellationToken.None);
@@ -1356,15 +1368,58 @@ public class ResultReviewViewModel : ViewModelBase
         };
     }
 
-    private string? ResolveServerDrawingId()
+    private string? ResolveServerDrawingId(string purpose)
     {
-        string? drawingId = FirstNotEmpty(
-            Session.CurrentDrawingItem?.Id,
-            Session.AnalysisResult?.DrawingId);
+        string? analysisResultDrawingId = Session.AnalysisResult?.DrawingId;
+        string? currentDrawingItemId = Session.CurrentDrawingItem?.Id;
+        string? saveReferenceDrawingId = ExtractDrawingIdFromStorageReference(Session.SaveResult?.StorageReference);
 
-        return Guid.TryParse(drawingId, out _)
-            ? drawingId
-            : null;
+        string? drawingId = FirstValidServerDrawingId(
+            analysisResultDrawingId,
+            currentDrawingItemId,
+            saveReferenceDrawingId);
+
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(ResultReviewViewModel),
+            $"{purpose}-resolve",
+            ("AnalysisResult.DrawingId", analysisResultDrawingId),
+            ("CurrentDrawingItem.Id", currentDrawingItemId),
+            ("SaveResult.StorageReference.drawingId", saveReferenceDrawingId),
+            ("resolvedDrawingId", drawingId));
+
+        return drawingId;
+    }
+
+    private static string? FirstValidServerDrawingId(params string?[] values)
+    {
+        foreach (string? value in values)
+        {
+            if (IsUsableServerDrawingId(value))
+            {
+                return value!.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsUsableServerDrawingId(string? value)
+    {
+        return !string.IsNullOrWhiteSpace(value)
+            && !value.Trim().StartsWith("local-", StringComparison.OrdinalIgnoreCase)
+            && Guid.TryParse(value.Trim(), out _);
+    }
+
+    private static string? ExtractDrawingIdFromStorageReference(string? value)
+    {
+        const string Prefix = "drawing:";
+        if (string.IsNullOrWhiteSpace(value)
+            || !value.Trim().StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return value.Trim()[Prefix.Length..];
     }
 
     private static string FormatJsonForDisplay(string rawJson)
