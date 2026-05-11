@@ -55,6 +55,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
 
         ApproveCommand = new AsyncRelayCommand(ApproveAsync, CanActOnSelected);
         RejectCommand = new AsyncRelayCommand(RejectAsync, CanActOnSelected);
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
 
         // 화면 진입 직후 두 가지를 병렬로 로드.
         _ = LoadDepartmentsAsync();
@@ -194,8 +195,38 @@ public sealed class UserApprovalViewModel : ViewModelBase
 
     public ICommand ApproveCommand { get; }
     public ICommand RejectCommand { get; }
+    public ICommand RefreshCommand { get; }
 
     // ---------------- 로딩 ----------------
+
+    /// <summary>
+    /// 사용자가 새로고침 버튼을 눌렀을 때 호출. 현재 선택된 사용자 Id 를 기억해 두고
+    /// 새 목록을 받은 뒤 동일 Id 가 있으면 다시 선택해, 갱신으로 선택이 사라지는 UX 를 줄인다.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        if (IsBusy) { return; }
+
+        string? previousSelectedId = SelectedUser?.Id;
+        await LoadPendingUsersAsync().ConfigureAwait(false);
+
+        if (string.IsNullOrEmpty(previousSelectedId))
+        {
+            return;
+        }
+
+        DispatchToUi(() =>
+        {
+            foreach (PendingUserItemViewModel item in PendingUsers)
+            {
+                if (string.Equals(item.Id, previousSelectedId, StringComparison.Ordinal))
+                {
+                    SelectedUser = item;
+                    return;
+                }
+            }
+        });
+    }
 
     private async Task LoadDepartmentsAsync()
     {
@@ -435,6 +466,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
     {
         (ApproveCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (RejectCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (RefreshCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private static void DispatchToUi(Action action)
