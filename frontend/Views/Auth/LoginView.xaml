@@ -92,6 +92,7 @@
                 <!-- ===== 로그인 버튼 ===== -->
                 <Button Margin="0,24,0,0"
                         Style="{StaticResource AuthPrimaryButtonStyle}"
+                        IsDefault="True"
                         Command="{Binding LoginCommand}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <TextBlock Text="로그인"
