@@ -86,6 +86,7 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogDrawingListFetchTrace(
         string apiMode,
+        string baseUrl,
         string endpoint,
         string? scope,
         string queryParameters,
@@ -94,11 +95,13 @@ internal static class RenderDiagnosticsLogger
         int rawItemCount,
         int mappedItemCount,
         string? currentUserId,
+        string? currentRole,
         bool tokenExists)
     {
         Log(
             "DrawingListFetchTrace",
             $"apiMode={apiMode}, "
+            + $"baseUrl={FormatRaw(baseUrl)}, "
             + $"endpoint={endpoint}, "
             + $"scope={FormatRaw(scope)}, "
             + $"queryParameters={FormatRaw(queryParameters)}, "
@@ -107,7 +110,30 @@ internal static class RenderDiagnosticsLogger
             + $"rawItemCount={rawItemCount}, "
             + $"mappedItemCount={mappedItemCount}, "
             + $"currentUserId={FormatRaw(currentUserId)}, "
+            + $"currentRole={FormatRaw(currentRole)}, "
             + $"tokenExists={tokenExists}");
+    }
+
+    public static void LogDrawingListHttpErrorTrace(
+        string endpoint,
+        string? scope,
+        string httpStatusCode,
+        string? errorBody,
+        bool tokenExists,
+        string? currentUserId,
+        string? currentRole,
+        string probableLayer)
+    {
+        Log(
+            "DrawingListHttpErrorTrace",
+            $"endpoint={endpoint}, "
+            + $"scope={FormatRaw(scope)}, "
+            + $"httpStatusCode={FormatRaw(httpStatusCode)}, "
+            + $"errorBodyPreview={FormatRaw(RedactAndTruncate(errorBody, 1000))}, "
+            + $"tokenExists={tokenExists}, "
+            + $"currentUserId={FormatRaw(currentUserId)}, "
+            + $"currentRole={FormatRaw(currentRole)}, "
+            + $"probableLayer={FormatRaw(probableLayer)}");
     }
 
     public static void LogDrawingListFilterTrace(
@@ -748,6 +774,32 @@ internal static class RenderDiagnosticsLogger
     private static string FormatRaw(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? "unset" : value.Trim();
+    }
+
+    private static string RedactAndTruncate(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        string text = value.Trim();
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"(?i)(authorization\s*[:=]\s*bearer\s+)[^\s,""}]+",
+            "$1[redacted]");
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"(?i)(""(?:access_?token|refresh_?token|token)""\s*:\s*"")[^""]*",
+            "$1[redacted]");
+        text = System.Text.RegularExpressions.Regex.Replace(
+            text,
+            @"(?i)((?:access_?token|refresh_?token|token)\s*[:=]\s*)[^\s,""}]+",
+            "$1[redacted]");
+
+        return text.Length <= maxLength
+            ? text
+            : text[..maxLength] + "...";
     }
 
     private static string FormatJsonElement(JsonElement? value)
