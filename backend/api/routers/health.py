@@ -1,16 +1,16 @@
 """Health check endpoints.
 
 /health         단순 alive 체크 (load balancer 용)
-/health/ready   ML 추론 준비 상태 (web 컨테이너 입장 — 로컬에서 확인 가능한 것만)
+/health/ready   ML 추론 준비 상태
 
-NOTE: web 컨테이너에는 torch/ultralytics 등 ML 패키지가 안 깔려 있음.
-      여기서는 weight 파일 경로 존재만 확인. 진짜 모델 로드 상태는 worker 가
-      Redis 에 publish 하거나 Celery `inspect().ping()` 으로 별도 확인 (추후 PR).
+- weights: api 컨테이너에서도 backend/models 가 read-only mount 되어 있어
+           파일 존재/크기는 직접 stat 가능. 엔진 레지스트리 순회로 다중 노출.
+- dwg_converter: api 컨테이너엔 LibreDWG 미설치 (Dockerfile.web 의도된 분리).
+                 Celery `tasks.health.probe` 로 worker 에 위임해 실제 가용성 회신.
 """
 from __future__ import annotations
 
-import shutil
-from pathlib import Path
+import asyncio
 
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
@@ -26,51 +26,101 @@ async def health():
     return ok({"status": "ok"})
 
 
-def _weight_status() -> dict:
-    """worker 가 mount 한 weight 파일 가용성. web 컨테이너는 mount 안 했어도
-    docker-compose 에서 backend/models 가 전체 공유되므로 path 만 체크."""
-    p = settings.PP_WEIGHTS
-    if not p.exists():
-        return {"available": False, "path": str(p), "reason": "file_missing"}
-    return {
-        "available": True,
-        "path": str(p),
-        "name": p.name,
-        "size_mb": round(p.stat().st_size / (1024 * 1024), 1),
-    }
+def _weights_status() -> dict:
+    """엔진 레지스트리의 각 엔진별 weight 파일 가용성.
+
+    모델 디렉터리는 settings.PP_WEIGHTS 의 부모. 각 엔진의 weights_filename 을
+    그 아래에서 stat. 하나라도 존재하면 ready=True (engines 리스트에 개별 상태 포함)."""
+    from ml.engines import REGISTRY, DEFAULT_ENGINE
+
+    models_dir = settings.PP_WEIGHTS.parent
+    items: list[dict] = []
+    any_available = False
+    for eng in REGISTRY.values():
+        p = models_dir / eng.weights_filename
+        exists = p.exists()
+        info: dict = {
+            "engine": eng.name,
+            "weights": eng.weights_filename,
+            "path": str(p),
+            "available": exists,
+            "default": eng.name == DEFAULT_ENGINE,
+        }
+        if exists:
+            info["size_mb"] = round(p.stat().st_size / (1024 * 1024), 1)
+            any_available = True
+        else:
+            info["reason"] = "file_missing"
+        items.append(info)
+
+    return {"available": any_available, "models_dir": str(models_dir), "engines": items}
 
 
-def _converter_status() -> dict:
-    """DWG → DXF 변환기 가용성. PATH 에 있는지만 확인 (실제 동작은 worker 가)."""
-    bin_name = settings.LIBREDWG_BIN
-    found = shutil.which(bin_name) or (
-        bin_name if Path(bin_name).is_absolute() and Path(bin_name).is_file() else None
-    )
-    return {
-        "available": found is not None,
-        "binary": found or bin_name,
-    }
+def _converter_status_sync(
+    ping_timeout: float = 1.0, probe_timeout: float = 1.5,
+) -> dict:
+    """worker 에 Celery 로 dwg2dxf 가용성 질의. 짧은 timeout 으로 health 응답 지연 방지.
+
+    실패 케이스:
+        - broker 다운 → OperationalError
+        - worker 없음 → ping 빈 응답
+        - worker 응답 지연 → CeleryTimeoutError
+    어느 경우든 available=False + reason 으로 반환 (ready 자체는 막지 않음).
+    """
+    try:
+        from celery.exceptions import TimeoutError as CeleryTimeoutError
+        from kombu.exceptions import OperationalError
+
+        from celery_app import celery_app
+    except Exception as e:  # noqa: BLE001 — import 실패는 환경 문제
+        return {"available": False, "binary": settings.LIBREDWG_BIN,
+                "reason": f"celery_import_failed: {e!r}"}
+
+    try:
+        replies = celery_app.control.ping(timeout=ping_timeout)
+        if not replies:
+            return {"available": False, "binary": settings.LIBREDWG_BIN,
+                    "reason": "no_worker_online"}
+
+        async_result = celery_app.send_task("tasks.health.probe")
+        try:
+            info = async_result.get(timeout=probe_timeout, disable_sync_subtasks=False)
+        finally:
+            async_result.forget()
+    except OperationalError as e:
+        return {"available": False, "binary": settings.LIBREDWG_BIN,
+                "reason": f"broker_unreachable: {e!r}"}
+    except CeleryTimeoutError:
+        return {"available": False, "binary": settings.LIBREDWG_BIN,
+                "reason": f"worker_probe_timeout_{probe_timeout}s"}
+    except Exception as e:  # noqa: BLE001
+        return {"available": False, "binary": settings.LIBREDWG_BIN,
+                "reason": f"probe_failed: {e!r}"}
+
+    conv = dict(info.get("dwg_converter") or {})
+    conv["checked_via"] = f"celery@{info.get('worker', '?')}"
+    return conv
 
 
 @router.get("/health/ready", summary="준비 상태 (모델/변환기 가용성)")
 async def ready():
-    weight = _weight_status()
-    if not weight["available"]:
+    weights = _weights_status()
+    if not weights["available"]:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
                 "error": "MODEL_NOT_READY",
-                "message": f"weight not found: {weight['path']}",
+                "message": f"no engine weight available under {weights['models_dir']}",
                 "status_code": 503,
-                "details": [{"weight": weight}],
+                "details": [{"weights": weights}],
             },
         )
 
-    converter = _converter_status()
+    converter = await asyncio.to_thread(_converter_status_sync)
     return ok(
         {
             "status": "ready",
-            "weight": weight,
+            "weights": weights,
             "dwg_converter": converter,
         },
         # DWG 변환기 부재는 ready 자체를 막지 않음 — DWG 가 아닌 입력은 정상 처리.
