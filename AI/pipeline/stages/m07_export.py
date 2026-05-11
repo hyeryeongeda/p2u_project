@@ -75,7 +75,7 @@ SCHEMA_DOC = {
         "m01_render": "DXF → 풀 PNG (color_swap_bw 검출용 + black 분류용) + meta",
         "m02_detect": "YOLO v7 검출 + tile NMS + size/contain postprocess",
         "m03_classify": "cls_v1 7-class + cls_v2 essential binary",
-        "m04_text_match": "DXF text 추출 + 룰 분류 + NN 매칭 (선택 VLM 보강)",
+        "m04_text_match": "DXF text 추출 + 룰 분류 + NN 매칭",
         "m05_pipe_filter": "DXF entity → layer 필터 → 심볼/텍스트 마스킹 → endpoint chain",
         "m06_pipe_assoc": "endpoint-symbol NN + line text 부여 + pipe-pipe union-find",
         "m07_export": "최종 통합 graph (이 파일)",

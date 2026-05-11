@@ -94,6 +94,8 @@ def convert(src_dwg: Path, work_dir: Path) -> Path:
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=settings.LIBREDWG_TIMEOUT_SECONDS,
             check=False,
         )

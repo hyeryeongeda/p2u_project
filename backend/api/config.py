@@ -46,9 +46,9 @@ class Settings(BaseSettings):
     ML_CONFIDENCE_THRESHOLD: float = 0.25
     ML_IOU_THRESHOLD: float = 0.45
 
-    # exec_v1 (v7 engine) 위치. v7 엔진이 subprocess 로 호출.
+    # AI pipeline (pid engine) 위치. pid 엔진이 subprocess 로 호출.
     # docker-compose 에서 worker 컨테이너에 mount + env 로 override 가능.
-    EXEC_V1_DIR: Path = Path("/opt/exec_v1")
+    AI_PIPELINE_DIR: Path = Path("/opt/ai/pipeline")
 
     # DWG → DXF 변환 (LibreDWG / dwg2dxf)
     # 컨테이너에 `apt install libredwg-tools` 로 설치. 미설치 시 .dwg 업로드는

@@ -1,4 +1,4 @@
-# exec_v1 — Python dependencies (Python 3.10+).
+# AI pipeline — Python dependencies (Python 3.10+).
 # PyTorch CUDA 빌드는 INSTALL.md 의 별도 명령으로 설치. 여기엔 미포함.
 
 # DXF parsing & rendering
@@ -14,8 +14,3 @@ scipy>=1.10
 
 # YOLO inference
 ultralytics>=8.2
-
-# VLM (Qwen 2.5 VL) — optional, --enable-vlm 시에만 필요
-transformers>=4.45
-accelerate>=0.30
-qwen-vl-utils>=0.0.8

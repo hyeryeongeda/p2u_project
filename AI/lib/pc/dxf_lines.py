@@ -18,7 +18,7 @@ from typing import Optional
 
 import ezdxf
 
-# symbol_detect 의 좌표 변환 함수 재사용. exec_v1 에선 config.py 가 _pkg/sd 를 sys.path 에 추가.
+# symbol_detect 의 좌표 변환 함수 재사용. pipeline/config.py 가 lib/sd 를 sys.path 에 추가.
 from dxf_render import FullRenderInfo, dxf_point_to_px  # noqa: E402
 
 

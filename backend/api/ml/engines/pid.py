@@ -1,17 +1,17 @@
-"""V7 엔진 — exec_v1 (DXF vector pipeline) 래퍼.
+"""PID 엔진 — AI pipeline (DXF vector pipeline) 래퍼.
 
-v7 은 DXF entity 를 직접 읽어 (vector layer) symbol/pipe/text 를 추출하므로 raster
+DXF entity 를 직접 읽어 (vector layer) symbol/pipe/text 를 추출하므로 raster
 PDF 는 의미가 없다. 따라서 입력은 DXF 또는 DWG (→DXF) 만 허용.
 
 격리 정책:
-    exec_v1 의 의존성 (ezdxf, ultralytics, paddle, qwen-vl ...) 이 backend 의 의존성과
-    충돌 가능 + exec_v1 는 자체 sys.path 부트스트랩을 가지므로 in-process import 시
-    side-effect 가 큼 → **subprocess** 로 격리. exec_v1/run.py 를 그대로 호출하고
+    AI pipeline 의 의존성 (ezdxf, ultralytics, paddle ...) 이 backend 의 의존성과
+    충돌 가능 + AI pipeline 은 자체 sys.path 부트스트랩을 가지므로 in-process import 시
+    side-effect 가 큼 → **subprocess** 로 격리. AI/pipeline/run.py 를 그대로 호출하고
     stdout 의 stage marker (`--- m01_render ---`, `--- m01_render done ...`) 를
     파싱해 progress 갱신.
 
 산출물:
-    {out_dir}/{name}/07_graph/graph.json    — exec_v1 m07 산출 (원본 schema)
+    {out_dir}/{name}/07_graph/graph.json    — pipeline m07 산출 (원본 schema)
     → 본 엔진이 in-memory 로 backend.json schema 변환 후 반환.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 logger = logging.getLogger(__name__)
 
 
-# exec_v1 의 stage 진행률 분배 (5~95 구간). m04 (text_match) 은 VLM off 면 짧음 — 작게.
+# pipeline 의 stage 진행률 분배 (5~95 구간).
 # m02 detect / m05 pipe_filter / m06 pipe_assoc 가 무거운 편.
 STAGE_WEIGHTS: dict[str, int] = {
     "m01_render":       6,
@@ -46,7 +46,7 @@ STAGE_WEIGHTS: dict[str, int] = {
 _STAGE_START_RE = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
 
 
-# ---------- graph.json → backend.json 변환 (graph_to_backend.py 와 동일 로직 vendored) ----------
+# ---------- graph.json → backend.json 변환 ----------
 
 CATEGORY_MAP = {
     "VALVE":      "valve",
@@ -116,8 +116,8 @@ def _convert_graph(graph: dict, *, keep_dangling: bool = False) -> dict:
 
 # ---------- 엔진 ----------
 
-class V7Engine:
-    name = "v7"
+class PIDEngine:
+    name = "pid"
     weights_filename = "symbol_detect_v7.pt"
     supported_inputs = {"DXF", "DWG"}
 
@@ -126,7 +126,7 @@ class V7Engine:
 
     def prepare_input(self, source: Path, input_format: str, work_dir: Path,
                       progress_cb: ProgressCb = None) -> Path:
-        """DWG → DXF, DXF 는 그대로. v7 은 raster 입력 미지원."""
+        """DWG → DXF, DXF 는 그대로. raster 입력 미지원."""
         fmt = input_format.upper()
         if not self.supports(fmt):
             raise UnsupportedInputFormat(self.name, fmt, self.supported_inputs)
@@ -149,9 +149,9 @@ class V7Engine:
             **opts: Any) -> dict:
         """DXF → backend.json dict.
 
-        exec_v1/run.py 를 subprocess 로 호출. SEMES_OUTPUT_DIR 환경변수로 산출물 위치 지정.
-        device="cuda:N" → SEMES_GPU_DEVICE=N 으로 매핑 ("cpu" 면 "" 로 GPU 비활성).
-        weights override 시 SEMES_DETECT_WEIGHTS 로 전달.
+        AI/pipeline/run.py 를 subprocess 로 호출. AI_OUTPUT_DIR 환경변수로 산출물 위치 지정.
+        device="cuda:N" → AI_GPU_DEVICE=N 으로 매핑 ("cpu" 면 "" 로 GPU 비활성).
+        weights override 시 AI_DETECT_WEIGHTS 로 전달.
         """
         from config import settings
 
@@ -160,44 +160,46 @@ class V7Engine:
         if not dxf.exists():
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
-        exec_v1_dir = Path(settings.EXEC_V1_DIR).resolve()
-        run_py = exec_v1_dir / "run.py"
+        ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
+        run_py = ai_pipeline_dir / "run.py"
         if not run_py.exists():
             raise RuntimeError(
-                f"exec_v1/run.py not found at {run_py}. "
-                "settings.EXEC_V1_DIR 를 exec_v1 폴더 경로로 설정 필요."
+                f"AI pipeline run.py not found at {run_py}. "
+                "settings.AI_PIPELINE_DIR 를 AI/pipeline 폴더 경로로 설정 필요."
             )
 
-        # exec_v1 의 격리된 venv 우선 사용 (Dockerfile.worker entrypoint 가 생성).
+        # 격리된 venv 우선 사용 (Dockerfile.worker entrypoint 가 생성).
         # venv 미존재 시 sys.executable fallback — dev 환경에서 worker 외부 실행할 때 동작.
         # Linux/POSIX: .venv/bin/python, Windows: .venv/Scripts/python.exe 둘 다 시도.
+        # venv 위치는 AI/pipeline/.venv 가 아닌 AI/.venv (pipeline 의 부모, AI_ROOT) 기준.
+        ai_root = ai_pipeline_dir.parent
         python_bin: Path | None = None
         for candidate in (
-            exec_v1_dir / ".venv" / "bin" / "python",
-            exec_v1_dir / ".venv" / "Scripts" / "python.exe",
+            ai_root / ".venv" / "bin" / "python",
+            ai_root / ".venv" / "Scripts" / "python.exe",
         ):
             if candidate.exists():
                 python_bin = candidate
                 break
         if python_bin is None:
             logger.warning(
-                "[v7] exec_v1 venv not found at %s/.venv — falling back to sys.executable. "
-                "deps (transformers, ezdxf 등) 가 worker venv 에 없으면 ImportError.",
-                exec_v1_dir,
+                "[pid] AI venv not found at %s/.venv — falling back to sys.executable. "
+                "deps (ultralytics, ezdxf 등) 가 worker venv 에 없으면 ImportError.",
+                ai_root,
             )
             python_bin = Path(sys.executable)
 
-        # 환경변수 — exec_v1 의 CFG 가 읽음
+        # 환경변수 — pipeline/config.py 의 CFG 가 읽음
         env = os.environ.copy()
-        env["SEMES_OUTPUT_DIR"] = str(out_dir.resolve())
+        env["AI_OUTPUT_DIR"] = str(out_dir.resolve())
         if weights is not None:
-            env["SEMES_DETECT_WEIGHTS"] = str(Path(weights).resolve())
+            env["AI_DETECT_WEIGHTS"] = str(Path(weights).resolve())
         if device is not None:
             # "cuda:0" → "0", "cpu" → ""
             if device.startswith("cuda:"):
-                env["SEMES_GPU_DEVICE"] = device.split(":", 1)[1]
+                env["AI_GPU_DEVICE"] = device.split(":", 1)[1]
             elif device == "cpu":
-                env["SEMES_GPU_DEVICE"] = ""
+                env["AI_GPU_DEVICE"] = ""
 
         run_name = "backend_run"  # out_dir 안에 고정 이름. 이전 산출물 덮어씀.
         cmd = [
@@ -205,7 +207,7 @@ class V7Engine:
             "--dxf", str(dxf),
             "--name", run_name,
         ]
-        # opts → CLI flag pass-through (필요 시 --enable-vlm 등). 공백 구분 dict 형태.
+        # opts → CLI flag pass-through. 공백 구분 dict 형태.
         for k, v in (opts or {}).items():
             if v is None or v is False:
                 continue
@@ -215,7 +217,7 @@ class V7Engine:
             else:
                 cmd.extend([cli_key, str(v)])
 
-        logger.info("[v7] subprocess: %s", " ".join(cmd))
+        logger.info("[pid] subprocess: %s", " ".join(cmd))
 
         # 진행률 추적 — stage marker 파싱
         elapsed = 0
@@ -253,13 +255,13 @@ class V7Engine:
         rc = proc.wait()
         if rc != 0:
             tail = "\n".join(log_lines[-40:])
-            raise RuntimeError(f"exec_v1 run.py failed (rc={rc}):\n{tail}")
+            raise RuntimeError(f"AI pipeline run.py failed (rc={rc}):\n{tail}")
 
         # graph.json 위치
         graph_path = out_dir / run_name / "07_graph" / "graph.json"
         if not graph_path.exists():
             tail = "\n".join(log_lines[-40:])
-            raise RuntimeError(f"exec_v1 wrote no graph.json at {graph_path}:\n{tail}")
+            raise RuntimeError(f"AI pipeline wrote no graph.json at {graph_path}:\n{tail}")
 
         graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
         backend = _convert_graph(graph, keep_dangling=False)
@@ -272,7 +274,7 @@ class V7Engine:
             "engine": self.name,
             "model": Path(self.weights_filename).stem,   # "symbol_detect_v7"
             "device": device,
-            "line_source": "dxf_vector",                  # exec_v1 은 항상 vector
+            "line_source": "dxf_vector",                  # AI pipeline 은 항상 vector
             "totals": {
                 "symbols": n_nodes,
                 "edges_input": n_edges_in,

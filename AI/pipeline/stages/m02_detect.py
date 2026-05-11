@@ -21,7 +21,7 @@ YOLOv8x 학습은 1024 imgsz 에서. 풀 PNG 를 통째로 1024 로 리사이즈
      큰 박스의 일부분일 가능성. 예: instrument bubble 안의 letter 가 별도 검출됨).
 
 ### 가중치
-`SEMES_DETECT_WEIGHTS` (기본 `models/symbol_detect_v7.pt`).
+`AI_DETECT_WEIGHTS` (기본 `models/symbol_detect_v7.pt`).
 v7 은 dxf1/2/3 + 합성 데이터로 학습. val mAP50-95 0.945 — 학습셋 기준만큼 신규
 도면 일반화는 미지수. confidence 임계 낮추면 (0.15) recall ↑ but 텍스트/dimension
 오인 ↑.

@@ -42,7 +42,7 @@ PROGRESS_COMPLETED = 100
 
 
 # 입력 포맷 → 엔진 입력 변환은 각 engine 의 prepare_input 에서 수행
-# (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, v7 처럼 DXF 가 필요한 엔진이 생기면서 분산).
+# (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, pid 처럼 DXF 가 필요한 엔진이 생기면서 분산).
 
 
 def _save_result_file(drawing_id: uuid.UUID, parsed_at: datetime, result: dict) -> Path:

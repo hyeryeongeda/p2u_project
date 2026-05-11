@@ -14,7 +14,7 @@ import ezdxf
 
 # symbol_detect/lib/dxf_render.py 의 좌표 변환 함수를 그대로 재사용.
 # 우리 패키지에도 lib/ 가 있어서 패키지 충돌을 피하려고 lib 디렉토리 자체를 path 에 넣음.
-# exec_v1: sys.path 부트스트랩은 config.py 에서 처리. 원래 inline insert 제거.
+# sys.path 부트스트랩은 pipeline/config.py 에서 처리. 원래 inline insert 제거.
 from dxf_render import FullRenderInfo, dxf_bbox_to_px, dxf_point_to_px  # noqa: E402
 
 
