@@ -34,11 +34,13 @@ public interface INavigationService : INotifyPropertyChanged
     void AllowUnauthenticated<TViewModel>() where TViewModel : ViewModelBase;
 
     /// <summary>
-    /// 지정한 ViewModel 타입을 "관리자(ADMIN) 전용 화면" 으로 등록한다.
-    /// 본 메서드로 등록된 타입은 세션의 CurrentUserRole 이 ADMIN 이 아닐 경우 NavigateTo 호출이 우회된다.
+    /// 지정한 ViewModel 타입에 capability 진입 요구사항을 등록한다.
+    /// requirement 가 false 를 반환하면 NavigateTo 호출이 안전한 화면으로 우회된다.
     /// (인증 상태 별 우회 대상: 인증됨 → DefaultAuthenticatedEntry, 미인증 → LoginViewModel)
+    /// 예: <c>Restrict&lt;AdminDashboardViewModel&gt;(p =&gt; p.CanAccessAdminDashboard);</c>
     /// </summary>
-    void RestrictToAdmin<TViewModel>() where TViewModel : ViewModelBase;
+    void Restrict<TViewModel>(System.Func<frontend.State.UserPermissions, bool> requirement)
+        where TViewModel : ViewModelBase;
 
     /// <summary>
     /// 일반 권한 사용자(관리자 가드 우회 대상) 의 기본 진입 ViewModel 을 지정한다.
