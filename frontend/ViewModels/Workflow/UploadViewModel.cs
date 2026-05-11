@@ -201,6 +201,16 @@ public class UploadViewModel : ViewModelBase
             Session.SelectedDrawingFile!,
             Session.CurrentUserName,
             Session.CurrentUserId);
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            "upload-new",
+            pendingItem,
+            "POST /api/v1/drawings/upload -> POST /api/v1/drawings/{id}/run",
+            willCallUpload: true,
+            willCallRun: true,
+            willPollStatus: true,
+            willFetchResult: true,
+            navigationTarget: nameof(AnalysisProgressViewModel),
+            reason: "explicit-file-upload");
         Session.PendingDrawings.Insert(0, pendingItem);
 
         // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
