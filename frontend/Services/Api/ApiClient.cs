@@ -37,6 +37,8 @@ public sealed class ApiClient
         _httpClient.Timeout = TimeSpan.FromSeconds(100);
     }
 
+    public string BaseUrl => _httpClient.BaseAddress?.ToString() ?? string.Empty;
+
     /// <summary>
     /// 401/403 응답을 가로채는 sink 를 주입한다. NavigationService 와 AppSession 이 모두 만들어진 뒤
     /// App.xaml.cs 의 부트스트랩 단계에서 호출한다(생성자에서 받지 않는 이유: ApiClient 가 nav/session 의

@@ -262,23 +262,36 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             ? DrawingsPath
             : $"{DrawingsPath}?scope={Uri.EscapeDataString(scope.Trim())}";
 
-        ApiResponse<DrawingsListResponseDto> response = await ExecuteAsync(
-            DrawingApiOperation.List,
-            () =>
-            {
-                RenderDiagnosticsLogger.LogEndpointCallTrace(
-                    nameof(AnalysisApiService),
-                    "GET",
-                    path,
-                    "list-drawings",
-                    tokenExists: HasAccessToken);
-                return _apiClient.GetWithStatusAsync<DrawingsListResponseDto>(path, cancellationToken);
-            });
+        ApiResponse<DrawingsListResponseDto> response;
+        try
+        {
+            RenderDiagnosticsLogger.LogEndpointCallTrace(
+                nameof(AnalysisApiService),
+                "GET",
+                path,
+                "list-drawings",
+                tokenExists: HasAccessToken);
+            response = await _apiClient.GetWithStatusAsync<DrawingsListResponseDto>(path, cancellationToken);
+        }
+        catch (ApiException exception)
+        {
+            RenderDiagnosticsLogger.LogDrawingListHttpErrorTrace(
+                endpoint: $"GET {path}",
+                scope: scope,
+                httpStatusCode: ((int)exception.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                errorBody: exception.ResponseBody,
+                tokenExists: HasAccessToken,
+                currentUserId: _session?.CurrentUserId,
+                currentRole: _session?.CurrentUserRole,
+                probableLayer: ResolveDrawingListErrorLayer(exception.StatusCode));
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(DrawingApiOperation.List, exception), exception);
+        }
 
         DrawingSummaryParseResult parseResult = DrawingApiResultMapper.ToDrawingSummaryParseResult(response.Body);
         RenderDiagnosticsLogger.LogDrawingListFetchTrace(
             apiMode: "real-api",
-            endpoint: $"GET {DrawingsPath}",
+            baseUrl: _apiClient.BaseUrl,
+            endpoint: $"GET {path}",
             scope: scope,
             queryParameters: string.IsNullOrWhiteSpace(scope) ? "none" : $"scope={scope.Trim()}",
             httpStatusCode: ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -286,6 +299,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             rawItemCount: parseResult.RawItemCount,
             mappedItemCount: parseResult.Items.Count,
             currentUserId: _session?.CurrentUserId,
+            currentRole: _session?.CurrentUserRole,
             tokenExists: !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken));
 
         return parseResult.Items;
@@ -478,6 +492,27 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         {
             throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(operation, exception), exception);
         }
+    }
+
+    private static string ResolveDrawingListErrorLayer(System.Net.HttpStatusCode statusCode)
+    {
+        int code = (int)statusCode;
+        if (statusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            return "auth";
+        }
+
+        if (statusCode == System.Net.HttpStatusCode.BadRequest || code == 422)
+        {
+            return "FE request";
+        }
+
+        if (code >= 500)
+        {
+            return "BE server";
+        }
+
+        return "unknown";
     }
 
     private static AnalysisStatusState ParseStatus(string status)
