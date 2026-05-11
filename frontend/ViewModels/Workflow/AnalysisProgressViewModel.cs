@@ -1,7 +1,6 @@
 using System;
 using System.ComponentModel;
 using System.IO;
-using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
@@ -70,9 +69,6 @@ public class AnalysisProgressViewModel : ViewModelBase
         _ => $"{DocumentDisplayName} 처리 중"
     };
 
-    // HeaderDescription 은 화면에서 제거됨(중복 설명 정리). 호환을 위해 빈 문자열 반환.
-    public string HeaderDescription => string.Empty;
-
     /// <summary>화면 헤더에 노출할 도면명. 현재 분석 중인 항목 → 진행 중인 파일 → fallback 순으로 해석.</summary>
     public string DocumentDisplayName
     {
@@ -134,11 +130,8 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public bool HasCompletedAnalysis => Session.AnalysisResult is not null && !Session.IsAnalyzing;
 
-    public bool CanRetryAnalysis => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing;
-
-    public string FailureRecoveryMessage => CanRetryAnalysis
-        ? "같은 파일을 다시 업로드해 분석을 재요청하거나, 문제가 반복되면 새 도면을 업로드해 주세요."
-        : "다시 업로드 후 분석을 진행해 주세요.";
+    public string FailureRecoveryMessage =>
+        "분석이 실패했습니다. 같은 파일을 다시 업로드하거나 다른 도면을 올려 진행해 주세요.";
 
     private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
 
@@ -191,7 +184,6 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void CancelAnalysis()
     {
-        Session.AutoOpenResultWhenReady = false;
         _analysisRunner.CancelCurrent();
     }
 
@@ -235,7 +227,6 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(TopStatusText));
         OnPropertyChanged(nameof(HeaderTitle));
-        OnPropertyChanged(nameof(HeaderDescription));
         OnPropertyChanged(nameof(DocumentDisplayName));
         OnPropertyChanged(nameof(AnalysisProgress));
         OnPropertyChanged(nameof(IsProgressIndeterminate));
@@ -252,7 +243,6 @@ public class AnalysisProgressViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(IsAnalyzing));
         OnPropertyChanged(nameof(HasCompletedAnalysis));
-        OnPropertyChanged(nameof(CanRetryAnalysis));
         OnPropertyChanged(nameof(FailureRecoveryMessage));
         RaiseCommandState();
     }

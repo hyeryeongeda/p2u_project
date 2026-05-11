@@ -536,7 +536,6 @@ public class HomeViewModel : ViewModelBase
             Session.StatusMessage = $"{item.Title} analysis result loaded.";
             Session.ErrorMessage = string.Empty;
             Session.ConfirmationMessage = string.Empty;
-            Session.AutoOpenResultWhenReady = false;
             Session.CurrentStep = WorkflowStep.ResultReview;
 
             HomeStatusMessage = string.Empty;
@@ -572,7 +571,6 @@ public class HomeViewModel : ViewModelBase
         Session.StatusMessage = $"{item.Title} mock analysis result loaded.";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
-        Session.AutoOpenResultWhenReady = false;
         Session.CurrentStep = WorkflowStep.ResultReview;
 
         _navigationService.NavigateTo<ResultReviewViewModel>();

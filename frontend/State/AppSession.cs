@@ -22,7 +22,6 @@ public class AppSession : ObservableObject
     private bool _hasUnsavedChanges;
     private bool _simulateNextAnalysisFailure;
     private bool _simulateNextSaveFailure;
-    private bool _autoOpenResultWhenReady = true;
     private string? _currentUserIdentifier;
     private string? _currentUserId;
     private string? _currentUserRole;
@@ -144,12 +143,6 @@ public class AppSession : ObservableObject
         set => SetProperty(ref _simulateNextSaveFailure, value);
     }
 
-    public bool AutoOpenResultWhenReady
-    {
-        get => _autoOpenResultWhenReady;
-        set => SetProperty(ref _autoOpenResultWhenReady, value);
-    }
-
     public string? CurrentUserIdentifier
     {
         get => _currentUserIdentifier;
@@ -251,7 +244,6 @@ public class AppSession : ObservableObject
         StatusMessage = "도면 파일을 업로드해 주세요.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
-        AutoOpenResultWhenReady = true;
     }
 
     public void PrepareForDrawing(DrawingFile drawingFile)
@@ -263,7 +255,6 @@ public class AppSession : ObservableObject
         StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
-        AutoOpenResultWhenReady = true;
     }
 
     public void ClearDrawingSelection()
@@ -275,7 +266,6 @@ public class AppSession : ObservableObject
         StatusMessage = "선택된 파일을 제거했습니다.";
         ErrorMessage = string.Empty;
         ConfirmationMessage = string.Empty;
-        AutoOpenResultWhenReady = true;
     }
 
     public void ResetResults()
