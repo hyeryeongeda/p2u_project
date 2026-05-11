@@ -40,6 +40,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         string? rawDrawingIdSnake = FirstNotEmpty(value.DrawingIdSnake, FindString(value.Extra, "drawing_id"));
         string? rawDrawingNo = FirstNotEmpty(value.DrawingNo, value.DrawingNoSnake, FindString(value.Extra, "drawingNo", "drawing_no"));
         string? rawTitle = FirstNotEmpty(value.Title, value.Name, FindString(value.Extra, "title", "name"));
+        string? rawStatus = FirstNotEmpty(value.Status, FindString(value.Extra, "status"));
 
         string id = FirstGuid(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
             ?? FirstNotEmpty(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
@@ -121,7 +122,7 @@ public sealed class ApiDrawingListService : IDrawingListService
                 title) ?? title,
             InputFormat = inputFormat,
             Status = DrawingStatusMapper.NormalizeStatusValue(
-                FirstNotEmpty(value.Status, FindString(value.Extra, "status"))),
+                rawStatus),
             OwnerId = ownerId,
             OwnerName = ownerName,
             DepartmentName = departmentName,
@@ -141,12 +142,17 @@ public sealed class ApiDrawingListService : IDrawingListService
             scope: backendScope,
             sourceServiceType: typeof(ApiDrawingListService).FullName ?? nameof(ApiDrawingListService),
             rawId: rawId,
+            rawUuid: rawUuid,
             rawDrawingIdSnake: rawDrawingIdSnake,
             rawDrawingId: rawDrawingId,
             rawDrawingNo: rawDrawingNo,
             rawTitleOrName: rawTitle,
+            rawStatus: rawStatus,
+            rawUserId: ownerId,
             mappedId: item.Id,
-            mappedTitle: item.Title);
+            mappedTitle: item.Title,
+            mappedStatus: item.Status,
+            isVisibleCandidate: !string.IsNullOrWhiteSpace(item.Id));
 
         return item;
     }

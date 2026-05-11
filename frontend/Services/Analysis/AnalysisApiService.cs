@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using frontend.Models;
 using frontend.Services.Analysis.Dtos;
 using frontend.Services.Api;
+using frontend.State;
 
 namespace frontend.Services.Analysis;
 
@@ -24,15 +25,21 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
 
     private readonly ApiClient _apiClient;
+    private readonly IAuthTokenProvider? _authTokenProvider;
+    private readonly AppSession? _session;
     private readonly TimeSpan _pollingInterval;
     private readonly int _maxPollingAttempts;
 
     public AnalysisApiService(
         ApiClient apiClient,
+        IAuthTokenProvider? authTokenProvider = null,
+        AppSession? session = null,
         TimeSpan? pollingInterval = null,
         int maxPollingAttempts = 300)
     {
         _apiClient = apiClient;
+        _authTokenProvider = authTokenProvider;
+        _session = session;
         _pollingInterval = pollingInterval ?? TimeSpan.FromSeconds(2);
         _maxPollingAttempts = maxPollingAttempts;
     }
@@ -250,7 +257,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             ? DrawingsPath
             : $"{DrawingsPath}?scope={Uri.EscapeDataString(scope.Trim())}";
 
-        DrawingsListResponseDto response = await ExecuteAsync(
+        ApiResponse<DrawingsListResponseDto> response = await ExecuteAsync(
             DrawingApiOperation.List,
             () =>
             {
@@ -259,10 +266,23 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     "GET",
                     path,
                     "list-drawings");
-                return _apiClient.GetAsync<DrawingsListResponseDto>(path, cancellationToken);
+                return _apiClient.GetWithStatusAsync<DrawingsListResponseDto>(path, cancellationToken);
             });
 
-        return DrawingApiResultMapper.ToDrawingSummaries(response);
+        DrawingSummaryParseResult parseResult = DrawingApiResultMapper.ToDrawingSummaryParseResult(response.Body);
+        RenderDiagnosticsLogger.LogDrawingListFetchTrace(
+            apiMode: "real-api",
+            endpoint: $"GET {DrawingsPath}",
+            scope: scope,
+            queryParameters: string.IsNullOrWhiteSpace(scope) ? "none" : $"scope={scope.Trim()}",
+            httpStatusCode: ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            wrapperPathDetected: parseResult.WrapperPath,
+            rawItemCount: parseResult.RawItemCount,
+            mappedItemCount: parseResult.Items.Count,
+            currentUserId: _session?.CurrentUserId,
+            tokenExists: !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken));
+
+        return parseResult.Items;
     }
 
     public async Task<AnalysisResult> GetAnalysisResultAsync(

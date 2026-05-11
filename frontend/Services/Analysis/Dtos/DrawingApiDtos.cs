@@ -306,9 +306,20 @@ internal sealed class DrawingsListResponseDto
     [JsonPropertyName("items")]
     public IReadOnlyList<DrawingSummaryDto>? Items { get; init; }
 
+    [JsonPropertyName("results")]
+    public IReadOnlyList<DrawingSummaryDto>? Results { get; init; }
+
+    [JsonPropertyName("list")]
+    public IReadOnlyList<DrawingSummaryDto>? List { get; init; }
+
     [JsonPropertyName("data")]
     public JsonElement? Data { get; init; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
+
+internal sealed record DrawingSummaryParseResult(
+    IReadOnlyList<DrawingSummaryDto> Items,
+    string WrapperPath,
+    int RawItemCount);

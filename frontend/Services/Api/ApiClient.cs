@@ -10,6 +10,8 @@ using System.Threading.Tasks;
 
 namespace frontend.Services.Api;
 
+public sealed record ApiResponse<TResponse>(TResponse Body, System.Net.HttpStatusCode StatusCode);
+
 public sealed class ApiClient
 {
     public static readonly JsonSerializerOptions JsonOptions = new()
@@ -48,8 +50,14 @@ public sealed class ApiClient
 
     public async Task<TResponse> GetAsync<TResponse>(string path, CancellationToken cancellationToken)
     {
+        ApiResponse<TResponse> response = await GetWithStatusAsync<TResponse>(path, cancellationToken);
+        return response.Body;
+    }
+
+    public async Task<ApiResponse<TResponse>> GetWithStatusAsync<TResponse>(string path, CancellationToken cancellationToken)
+    {
         using HttpRequestMessage request = CreateRequest(HttpMethod.Get, path);
-        return await SendAsync<TResponse>(request, path, cancellationToken);
+        return await SendWithStatusAsync<TResponse>(request, path, cancellationToken);
     }
 
     public async Task<TResponse> PostAsync<TResponse>(string path, CancellationToken cancellationToken)
@@ -151,6 +159,15 @@ public sealed class ApiClient
         string path,
         CancellationToken cancellationToken)
     {
+        ApiResponse<TResponse> response = await SendWithStatusAsync<TResponse>(request, path, cancellationToken);
+        return response.Body;
+    }
+
+    private async Task<ApiResponse<TResponse>> SendWithStatusAsync<TResponse>(
+        HttpRequestMessage request,
+        string path,
+        CancellationToken cancellationToken)
+    {
         using HttpResponseMessage response = await _httpClient.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
@@ -166,16 +183,17 @@ public sealed class ApiClient
 
         if (typeof(TResponse) == typeof(string))
         {
-            return (TResponse)(object)responseBody;
+            return new ApiResponse<TResponse>((TResponse)(object)responseBody, response.StatusCode);
         }
 
         if (string.IsNullOrWhiteSpace(responseBody))
         {
-            return default!;
+            return new ApiResponse<TResponse>(default!, response.StatusCode);
         }
 
-        return JsonSerializer.Deserialize<TResponse>(responseBody, JsonOptions)
+        TResponse body = JsonSerializer.Deserialize<TResponse>(responseBody, JsonOptions)
             ?? throw new InvalidOperationException($"API response body is empty or invalid. Path={path}");
+        return new ApiResponse<TResponse>(body, response.StatusCode);
     }
 
     /// <summary>

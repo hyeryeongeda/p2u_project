@@ -49,12 +49,17 @@ internal static class RenderDiagnosticsLogger
         string scope,
         string sourceServiceType,
         string? rawId,
+        string? rawUuid,
         string? rawDrawingIdSnake,
         string? rawDrawingId,
         string? rawDrawingNo,
         string? rawTitleOrName,
+        string? rawStatus,
+        string? rawUserId,
         string mappedId,
-        string mappedTitle)
+        string mappedTitle,
+        string mappedStatus,
+        bool isVisibleCandidate)
     {
         string normalizedId = string.IsNullOrWhiteSpace(mappedId) ? "empty" : mappedId.Trim();
         Log(
@@ -63,15 +68,69 @@ internal static class RenderDiagnosticsLogger
             + $"scope={scope}, "
             + $"sourceServiceType={sourceServiceType}, "
             + $"raw.id={FormatRaw(rawId)}, "
+            + $"raw.uuid={FormatRaw(rawUuid)}, "
             + $"raw.drawing_id={FormatRaw(rawDrawingIdSnake)}, "
             + $"raw.drawingId={FormatRaw(rawDrawingId)}, "
             + $"raw.drawing_no={FormatRaw(rawDrawingNo)}, "
             + $"raw.titleOrName={FormatRaw(rawTitleOrName)}, "
+            + $"raw.status={FormatRaw(rawStatus)}, "
+            + $"raw.user_id={FormatRaw(rawUserId)}, "
             + $"mapped.DrawingItem.Id={FormatRaw(mappedId)}, "
             + $"mapped.DrawingItem.Title={FormatRaw(mappedTitle)}, "
+            + $"mapped.DrawingItem.Status={FormatRaw(mappedStatus)}, "
             + $"isLocalId={IsLocalId(normalizedId)}, "
             + $"isGuid={Guid.TryParse(normalizedId, out _)}, "
+            + $"isVisibleCandidate={isVisibleCandidate}, "
             + $"canOpenFromRealApi={Guid.TryParse(normalizedId, out _)}");
+    }
+
+    public static void LogDrawingListFetchTrace(
+        string apiMode,
+        string endpoint,
+        string? scope,
+        string queryParameters,
+        string httpStatusCode,
+        string wrapperPathDetected,
+        int rawItemCount,
+        int mappedItemCount,
+        string? currentUserId,
+        bool tokenExists)
+    {
+        Log(
+            "DrawingListFetchTrace",
+            $"apiMode={apiMode}, "
+            + $"endpoint={endpoint}, "
+            + $"scope={FormatRaw(scope)}, "
+            + $"queryParameters={FormatRaw(queryParameters)}, "
+            + $"httpStatusCode={FormatRaw(httpStatusCode)}, "
+            + $"wrapperPathDetected={FormatRaw(wrapperPathDetected)}, "
+            + $"rawItemCount={rawItemCount}, "
+            + $"mappedItemCount={mappedItemCount}, "
+            + $"currentUserId={FormatRaw(currentUserId)}, "
+            + $"tokenExists={tokenExists}");
+    }
+
+    public static void LogDrawingListFilterTrace(
+        int beforeFilterCount,
+        int afterFilterCount,
+        IEnumerable<(string Id, string Title, string Reason)> removedItems,
+        string selectedScope,
+        string searchKeyword,
+        int visibleFinalCount)
+    {
+        string removed = string.Join(
+            "|",
+            removedItems.Select(item =>
+                $"id={FormatRaw(item.Id)}/title={FormatRaw(item.Title)}/reason={FormatRaw(item.Reason)}"));
+
+        Log(
+            "DrawingListFilterTrace",
+            $"beforeFilterCount={beforeFilterCount}, "
+            + $"afterFilterCount={afterFilterCount}, "
+            + $"removedItems={(string.IsNullOrWhiteSpace(removed) ? "none" : removed)}, "
+            + $"selectedScope={FormatRaw(selectedScope)}, "
+            + $"searchKeyword={FormatRaw(searchKeyword)}, "
+            + $"visibleFinalCount={visibleFinalCount}");
     }
 
     public static void LogDrawingIdTrace(
