@@ -27,3 +27,8 @@ redis>=5.0.0
 # Celery (비동기 태스크 큐 — api 는 dispatch 만, worker 가 실행)
 celery>=5.3.0
 flower>=2.0.0              # Celery 모니터링 웹 UI
+
+# Overlay 이미지 렌더링 (서비스: services/overlay_service.py)
+# 원본 PDF/이미지 위에 분석 결과 박스/라인을 그려 JPG 캐시 생성. 무거운 ML 의존 없음.
+pymupdf>=1.24.0            # fitz: PDF 첫 페이지 raster 렌더
+Pillow>=10.0.0             # 박스/라벨 합성
