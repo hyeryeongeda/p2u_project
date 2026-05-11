@@ -41,9 +41,9 @@ public class UploadViewModel : ViewModelBase
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
-        _selectFileCommand = new RelayCommand(SelectFile, () => !IsUploadLocked);
-        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsUploadLocked);
-        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile && !IsUploadLocked);
+        _selectFileCommand = new RelayCommand(SelectFile);
+        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile);
+        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile);
         _startAnalysisCommand = new RelayCommand(StartAnalysis, () => CanStartAnalysis);
 
         SelectFileCommand = _selectFileCommand;
@@ -81,9 +81,6 @@ public class UploadViewModel : ViewModelBase
     /// </summary>
     public bool IsBackgroundAnalysisRunning => Session.IsAnalyzing;
 
-    /// <summary>업로드 폼을 조작 불가하게 만드는 경우는 없도록 항상 false. (예전 진행 중 lock 동작은 큐잉으로 대체.)</summary>
-    public bool IsUploadLocked => false;
-
     public string ValidationMessage => BuildValidationMessage();
 
     public string UploadLockMessage => IsBackgroundAnalysisRunning
@@ -100,7 +97,7 @@ public class UploadViewModel : ViewModelBase
         set => Session.SimulateNextAnalysisFailure = value;
     }
 
-    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit && !IsUploadLocked;
+    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit;
 
     public ICommand SelectFileCommand { get; }
 
@@ -216,14 +213,12 @@ public class UploadViewModel : ViewModelBase
         if (startedImmediately)
         {
             // 즉시 시작: 기존 동작 그대로 분석 진행 화면으로 이동.
-            Session.AutoOpenResultWhenReady = true;
             Session.StatusMessage = $"{fileToAnalyze.FileName} 분석을 시작합니다.";
             _navigationService.NavigateTo<AnalysisProgressViewModel>();
         }
         else
         {
             // 큐잉: 현재 분석이 끝나면 자동으로 시작되므로 사용자는 대시보드로 돌아가 대기 항목을 확인.
-            Session.AutoOpenResultWhenReady = false;
             Session.StatusMessage = $"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.";
             _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
         }
