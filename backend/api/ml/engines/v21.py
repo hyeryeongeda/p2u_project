@@ -3,7 +3,7 @@
 입력 포맷:
     PDF 직통, DWG/DXF/PNG/JPG/JPEG/TIFF 는 prepare_input 단계에서 PDF 로 변환 후 처리.
 
-모델: $PP_WEIGHTS (default: /opt/models/v21_best.pt). 13-class fine-grained
+모델: $PP_WEIGHTS (default: /opt/ai/models/v21_best.pt). 13-class fine-grained
 (gate_valve, control_valve, pump, vessel, flange, ...). 후처리에서 backend type
 (valve/instrument/equipment/annotation/rotating/fitting) 으로 mapping.
 

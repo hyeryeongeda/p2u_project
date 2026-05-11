@@ -3,8 +3,8 @@
 /health         단순 alive 체크 (load balancer 용)
 /health/ready   ML 추론 준비 상태
 
-- weights: api 컨테이너에서도 backend/models 가 read-only mount 되어 있어
-           파일 존재/크기는 직접 stat 가능. 엔진 레지스트리 순회로 다중 노출.
+- weights: api 컨테이너에도 AI/models 가 read-only mount 되어 있어 파일
+           존재/크기는 직접 stat 가능. 엔진 레지스트리 순회로 다중 노출.
 - dwg_converter: api 컨테이너엔 LibreDWG 미설치 (Dockerfile.web 의도된 분리).
                  Celery `tasks.health.probe` 로 worker 에 위임해 실제 가용성 회신.
 """

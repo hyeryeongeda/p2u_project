@@ -366,14 +366,14 @@ RABBITMQ_PASSWORD=change_me
 
 | 변수명 | 설명 |
 | :-- | :-- |
-| `PP_WEIGHTS` | worker에서 사용하는 기본 추론 weight 경로 |
-| `EXEC_V1_DIR` | `AI/exec_v1` mount 경로 |
-| `SEMES_MODELS_DIR` | YOLO weight 디렉터리 |
-| `SEMES_DETECT_WEIGHTS` | 심볼 검출 모델 path |
-| `SEMES_CLS_WEIGHTS` | 심볼 분류 모델 path |
-| `SEMES_ESS_WEIGHTS` | essential 분류 모델 path |
-| `SEMES_GPU_DEVICE` | 사용할 CUDA device index |
-| `SEMES_OUTPUT_DIR` | AI 실행 산출물 저장 경로 |
+| `PP_WEIGHTS` | v21 엔진 기본 weight 경로 (default `/opt/ai/models/v21_best.pt`) |
+| `AI_PIPELINE_DIR` | `AI/pipeline` mount 경로 (pid 엔진 entry) |
+| `AI_MODELS_DIR` | YOLO `.pt` 디렉터리 (default `/opt/ai/models`) |
+| `AI_DETECT_WEIGHTS` | 심볼 검출 모델 path |
+| `AI_CLS_WEIGHTS` | 심볼 분류 모델 path |
+| `AI_ESS_WEIGHTS` | essential 분류 모델 path |
+| `AI_GPU_DEVICE` | 사용할 CUDA device index (없으면 cpu) |
+| `AI_OUTPUT_DIR` | AI 실행 산출물 저장 경로 |
 
 ## 주요 API
 
