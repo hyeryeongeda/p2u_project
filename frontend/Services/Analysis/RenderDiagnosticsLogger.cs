@@ -153,11 +153,14 @@ internal static class RenderDiagnosticsLogger
         string source,
         string method,
         string path,
-        string reason)
+        string reason,
+        string? drawingId = null,
+        string statusCode = "pending",
+        bool? tokenExists = null)
     {
         Log(
             "AnalysisEndpointTrace",
-            $"source={source}, method={method}, path={path}, reason={reason}");
+            $"source={source}, method={method}, path={path}, drawing_id={FormatRaw(drawingId)}, statusCode={FormatRaw(statusCode)}, tokenExists={(tokenExists.HasValue ? tokenExists.Value.ToString() : "unknown")}, reason={reason}");
     }
 
     public static void LogAnalysisFlowTrace(
@@ -188,6 +191,62 @@ internal static class RenderDiagnosticsLogger
             + $"willFetchResult={willFetchResult}, "
             + $"navigationTarget={navigationTarget}, "
             + $"reason={reason}");
+    }
+
+    public static void LogAnalysisLoopTrace(
+        string action,
+        DrawingListItem? item,
+        string source,
+        bool requestRun,
+        bool willCallUpload,
+        bool willCallRun,
+        bool willPollStatus,
+        string cancellationReason,
+        string latestServerStatus,
+        int? latestServerProgress,
+        int displayedProgress,
+        string displayedStageText,
+        string nextNavigationTarget)
+    {
+        Log(
+            "AnalysisLoopTrace",
+            $"action={action}, "
+            + $"drawing_id={FormatRaw(item?.Id)}, "
+            + $"drawing_no/title={FormatRaw(item?.Title)}, "
+            + $"source={FormatRaw(source)}, "
+            + $"requestRun={requestRun}, "
+            + $"willCallUpload={willCallUpload}, "
+            + $"willCallRun={willCallRun}, "
+            + $"willPollStatus={willPollStatus}, "
+            + $"cancellationReason={FormatRaw(cancellationReason)}, "
+            + $"latestServerStatus={FormatRaw(latestServerStatus)}, "
+            + $"latestServerProgress={(latestServerProgress.HasValue ? latestServerProgress.Value.ToString(CultureInfo.InvariantCulture) : "none")}, "
+            + $"displayedProgress={displayedProgress}, "
+            + $"displayedStageText={FormatRaw(displayedStageText)}, "
+            + $"nextNavigationTarget={FormatRaw(nextNavigationTarget)}");
+    }
+
+    public static void LogAnalysisPollingTrace(
+        string action,
+        string drawingId,
+        string latestServerStatus,
+        int? latestServerProgress,
+        int displayedProgress,
+        string displayedStageText,
+        bool requestRun)
+    {
+        Log(
+            "AnalysisPollingTrace",
+            $"action={action}, "
+            + $"drawing_id={FormatRaw(drawingId)}, "
+            + $"requestRun={requestRun}, "
+            + $"willCallUpload=false, "
+            + $"willCallRun={requestRun}, "
+            + $"willPollStatus=true, "
+            + $"latestServerStatus={FormatRaw(latestServerStatus)}, "
+            + $"latestServerProgress={(latestServerProgress.HasValue ? latestServerProgress.Value.ToString(CultureInfo.InvariantCulture) : "none")}, "
+            + $"displayedProgress={displayedProgress}, "
+            + $"displayedStageText={FormatRaw(displayedStageText)}");
     }
 
     public static void LogRawResultSummary(

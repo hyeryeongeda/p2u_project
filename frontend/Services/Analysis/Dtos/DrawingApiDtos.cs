@@ -30,6 +30,12 @@ internal sealed class DrawingRunResponseDto
     [JsonPropertyName("status")]
     public string? Status { get; init; }
 
+    [JsonPropertyName("progress")]
+    public int? Progress { get; init; }
+
+    [JsonPropertyName("progress_percent")]
+    public int? ProgressPercentSnake { get; init; }
+
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 
@@ -242,6 +248,12 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("status")]
     public string? Status { get; init; }
+
+    [JsonPropertyName("progress")]
+    public int? Progress { get; init; }
+
+    [JsonPropertyName("progress_percent")]
+    public int? ProgressPercentSnake { get; init; }
 
     [JsonPropertyName("ownerName")]
     public string? OwnerName { get; init; }

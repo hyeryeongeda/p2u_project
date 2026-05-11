@@ -32,5 +32,5 @@ public interface IAnalysisRunner
     bool ResumeExisting(DrawingListItem drawingItem, bool requestRun);
 
     /// <summary>현재 진행 중인 분석을 취소한다(큐의 다음 항목은 정상적으로 시작된다).</summary>
-    void CancelCurrent();
+    void CancelCurrent(AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest);
 }

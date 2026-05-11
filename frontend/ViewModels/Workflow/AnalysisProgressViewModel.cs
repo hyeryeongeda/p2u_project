@@ -106,7 +106,9 @@ public class AnalysisProgressViewModel : ViewModelBase
                 ? "..."
                 : $"{AnalysisProgress}%";
 
-    public string ProgressStageText => ResolveStageTitle(CurrentStage);
+    public string ProgressStageText => IsExistingProcessingResume
+        ? "분석 진행 상태 확인 중"
+        : ResolveStageTitle(CurrentStage);
 
     /// <summary>
     /// "파싱 → 심볼 인식 → 토폴로지 → UI 생성" 4단계 브레드크럼의 각 단계 상태.
@@ -141,6 +143,11 @@ public class AnalysisProgressViewModel : ViewModelBase
     private bool CanRetryAnalysis => !Session.IsAnalyzing
         && ((TryGetExistingServerDrawingId(out _) && DrawingStatusMapper.IsFailed(Session.CurrentDrawingItem?.Status))
             || Session.SelectedDrawingFile is not null);
+
+    private bool IsExistingProcessingResume => Session.CurrentDrawingItem is { } item
+        && TryGetExistingServerDrawingId(out _)
+        && ShouldResumeExistingDrawing(item)
+        && Session.AnalysisResult is null;
 
     public ICommand RetryCommand { get; }
 
@@ -243,6 +250,28 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void ReturnToDashboard()
     {
+        if (Session.IsAnalyzing
+            && Session.CurrentDrawingItem is { } item
+            && TryGetExistingServerDrawingId(out _)
+            && ShouldResumeExistingDrawing(item))
+        {
+            RenderDiagnosticsLogger.LogAnalysisLoopTrace(
+                "dashboard-back",
+                item,
+                "navigation",
+                requestRun: false,
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                cancellationReason: AnalysisCancellationReason.UserNavigation.ToString(),
+                latestServerStatus: item.Status,
+                latestServerProgress: item.Progress,
+                displayedProgress: Session.AnalysisProgress,
+                displayedStageText: Session.AnalysisStage.ToString(),
+                nextNavigationTarget: nameof(HomeViewModel));
+            _analysisRunner.CancelCurrent(AnalysisCancellationReason.UserNavigation);
+        }
+
         // 분석은 백그라운드에서 계속 실행된다. 단순히 대시보드로 이동.
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
