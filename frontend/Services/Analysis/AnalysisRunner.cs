@@ -72,6 +72,33 @@ public sealed class AnalysisRunner : IAnalysisRunner
         return true;
     }
 
+    public bool ResumeExisting(DrawingListItem drawingItem, bool requestRun)
+    {
+        ArgumentNullException.ThrowIfNull(drawingItem);
+
+        if (string.IsNullOrWhiteSpace(drawingItem.Id)
+            || drawingItem.Id.StartsWith("local-", StringComparison.OrdinalIgnoreCase)
+            || !Guid.TryParse(drawingItem.Id, out _))
+        {
+            return false;
+        }
+
+        ExistingRequest request = new(drawingItem, requestRun);
+
+        lock (_gate)
+        {
+            if (_isRunning)
+            {
+                return false;
+            }
+
+            _isRunning = true;
+        }
+
+        StartExistingInternal(request);
+        return true;
+    }
+
     public void CancelCurrent()
     {
         CancellationTokenSource? cts;
@@ -107,6 +134,44 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
         // 진짜 백그라운드 실행. await 하지 않으므로 호출자(보통 UploadViewModel) 는 즉시 리턴된다.
         _ = RunPipelineAsync(request, cts);
+    }
+
+    private void StartExistingInternal(ExistingRequest request)
+    {
+        CancellationTokenSource cts = new();
+        lock (_gate) { _currentCts = cts; }
+
+        Dispatch(() =>
+        {
+            _session.CurrentDrawingItem = request.Item;
+            _session.ResetResults();
+            _session.IsAnalyzing = true;
+            _session.AnalysisProgress = 0;
+            _session.IsAnalysisProgressIndeterminate = true;
+            _session.AnalysisStage = request.RequestRun
+                ? AnalysisProgressStage.RequestingAnalysis
+                : AnalysisProgressStage.Analyzing;
+            _session.StatusMessage = request.RequestRun
+                ? "기존 도면의 분석을 다시 요청하는 중입니다..."
+                : "기존 도면의 분석 상태를 확인하는 중입니다...";
+            _session.ErrorMessage = string.Empty;
+            _session.ConfirmationMessage = string.Empty;
+        });
+
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            request.RequestRun ? "retry-existing" : "resume-processing",
+            request.Item,
+            request.RequestRun
+                ? "POST /api/v1/drawings/{id}/run -> GET /api/v1/drawings/{id}/status"
+                : "GET /api/v1/drawings/{id}/status",
+            willCallUpload: false,
+            willCallRun: request.RequestRun,
+            willPollStatus: true,
+            willFetchResult: true,
+            navigationTarget: "AnalysisRunner",
+            reason: request.RequestRun ? "explicit-retry-existing-id" : "existing-processing-id");
+
+        _ = RunExistingPipelineAsync(request, cts);
     }
 
     private async Task RunPipelineAsync(QueuedRequest request, CancellationTokenSource cts)
@@ -214,6 +279,83 @@ public sealed class AnalysisRunner : IAnalysisRunner
         }
     }
 
+    private async Task RunExistingPipelineAsync(ExistingRequest request, CancellationTokenSource cts)
+    {
+        bool succeeded = false;
+        AnalysisResult? result = null;
+        Exception? error = null;
+
+        try
+        {
+            result = request.RequestRun
+                ? await _analysisService.RunExistingAnalysisAsync(
+                    request.Item.Id,
+                    OnProgress,
+                    cts.Token)
+                : await _analysisService.ResumeAnalysisAsync(
+                    request.Item.Id,
+                    OnProgress,
+                    cts.Token);
+
+            succeeded = true;
+        }
+        catch (OperationCanceledException)
+        {
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        Dispatch(() =>
+        {
+            if (succeeded && result is not null)
+            {
+                _session.AnalysisResult = result;
+                _session.AnalysisProgress = 100;
+                _session.IsAnalysisProgressIndeterminate = false;
+                _session.AnalysisStage = AnalysisProgressStage.Completed;
+                _session.StatusMessage = "분석이 완료되었습니다.";
+                _session.ErrorMessage = string.Empty;
+                _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
+                _session.HasUnsavedChanges = true;
+
+                request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
+                request.Item.Progress = 100;
+                request.Item.CurrentStepText = string.Empty;
+
+                int symbolCount = result.Symbols?.Count ?? 0;
+                bool autoSaved = !string.IsNullOrWhiteSpace(result.DrawingId);
+                _session.PendingCompletionToast = new CompletionToastInfo(request.Item, symbolCount, autoSaved);
+            }
+            else if (error is null)
+            {
+                _session.AnalysisStage = AnalysisProgressStage.Preparing;
+                _session.StatusMessage = "분석 상태 확인이 취소되었습니다.";
+                _session.IsAnalysisProgressIndeterminate = false;
+            }
+            else
+            {
+                _session.AnalysisStage = AnalysisProgressStage.Failed;
+                _session.IsAnalysisProgressIndeterminate = false;
+                _session.ErrorMessage = BuildFailureMessage(error);
+
+                request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
+                request.Item.CurrentStepText = "처리 실패";
+            }
+
+            _session.IsAnalyzing = false;
+        });
+
+        lock (_gate)
+        {
+            if (_currentCts == cts) { _currentCts = null; }
+            _isRunning = false;
+        }
+        try { cts.Dispose(); } catch (ObjectDisposedException) { }
+    }
+
     private void OnProgress(AnalysisProgressUpdate update)
     {
         Dispatch(() =>
@@ -252,4 +394,6 @@ public sealed class AnalysisRunner : IAnalysisRunner
     }
 
     private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem);
+
+    private sealed record ExistingRequest(DrawingListItem Item, bool RequestRun);
 }
