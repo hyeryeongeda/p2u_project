@@ -1,6 +1,6 @@
 # build context 가 backend/ 로 올라옴 — Dockerfile 들이 backend/api/ 안에서
-# `COPY api/...` 형태로 참조하기 위함. 그래야 backend/models, backend/api/inference_kits
-# 모두 빌드/마운트 컨텍스트에서 보임.
+# `COPY api/...` 형태로 참조하기 위함. backend/api/inference_kits 등이 빌드 컨텍스트에 포함됨.
+# ML weight 는 backend/ 밖의 ../AI/models 에서 mount (이 파일 services.* volumes 참조).
 #
 # 컨테이너 분리:
 #   api       — FastAPI HTTP, 가벼움 (Dockerfile.web)
