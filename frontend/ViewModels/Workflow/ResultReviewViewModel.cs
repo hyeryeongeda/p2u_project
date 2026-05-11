@@ -229,10 +229,11 @@ public class ResultReviewViewModel : ViewModelBase
     public bool HasDiagramRenderer => DiagramRenderer is not null;
 
     /// <summary>
-    /// 도면 콘텐츠의 가로/세로 비율. 호스트 컨테이너의 동적 높이 계산에 사용된다.
+    /// 도면 scene/page의 가로/세로 비율. 호스트 컨테이너의 동적 높이 계산에 사용된다.
     /// 도면이 없을 경우 16:9로 폴백한다.
     /// </summary>
-    public double DiagramAspectRatio => DiagramRenderer?.ContentAspectRatio ?? (16d / 9d);
+    // Host sizing follows the scene/page ratio; renderer fit/reset still uses content bounds.
+    public double DiagramAspectRatio => DiagramRenderer?.SceneAspectRatio ?? (16d / 9d);
 
     public bool HasScenePayload => Session.AnalysisResult?.DiagramScene is not null;
 
