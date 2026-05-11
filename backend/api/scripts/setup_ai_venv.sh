@@ -50,14 +50,15 @@ if [[ -f "${MARKER}" ]]; then
     exit 0
   fi
   echo "[setup_ai_venv] requirements 변경 감지 (${STORED_HASH} → ${CURRENT_HASH}) — rebuild"
-  rm -rf "${VENV_DIR}"
+  find "${VENV_DIR}" -mindepth 1 -delete
 fi
 
 # 이전 boot 에서 venv 만들고 install 도중 끊긴 경우 — venv 디렉터리는 있는데 marker 없음.
 # uv venv 가 "already exists" 로 거부하므로 먼저 깨끗이 청소.
-if [[ -d "${VENV_DIR}" ]]; then
-  echo "[setup_ai_venv] stale venv detected (no marker) — clearing ${VENV_DIR}"
-  rm -rf "${VENV_DIR}"
+# named volume mount 인 경우 디렉터리 자체는 못 지움 (EBUSY) → 내용물만 비움.
+if [[ -d "${VENV_DIR}" ]] && [[ -n "$(ls -A "${VENV_DIR}" 2>/dev/null)" ]]; then
+  echo "[setup_ai_venv] stale venv detected (no marker) — clearing contents of ${VENV_DIR}"
+  find "${VENV_DIR}" -mindepth 1 -delete
 fi
 
 echo "[setup_ai_venv] creating venv at ${VENV_DIR}"
