@@ -34,7 +34,12 @@ from schemas.drawing import (
 from schemas.grant import GrantCreateRequest, GrantListItem, GrantResponse
 from schemas.department import DepartmentBriefResponse
 from schemas.user import UserSearchItem
-from services import access_grant_service, drawing_service, inference_service
+from services import (
+    access_grant_service,
+    drawing_service,
+    inference_service,
+    overlay_service,
+)
 from utils.exceptions import NotFound
 from utils.responses import no_content, ok
 
@@ -137,6 +142,42 @@ async def analysis_result_meta(
         meta=meta,
     ).model_dump(mode="json")
     return ok(payload)
+
+
+# ---------- 결과 오버레이 이미지 ----------
+@router.get(
+    "/{drawing_id}/result/overlay",
+    summary="분석 결과 오버레이 이미지 (원본 + nodes/edges JPG)",
+)
+async def result_overlay(
+    drawing_id: uuid.UUID,
+    line_width: int = Query(3, ge=1, le=20, description="박스/라인 두께(px)"),
+    font_size: int = Query(14, ge=6, le=64, description="라벨 폰트 크기(px)"),
+    labels: bool = Query(True, description="심볼 라벨 텍스트 표시 여부"),
+    force: bool = Query(False, description="캐시 무시 재생성"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """원본 도면 위에 분석 결과(nodes/edges) 를 오버레이한 JPG 를 반환.
+
+    - 원본이 PDF/PNG/JPG/TIFF 인 경우만 지원. DXF/DWG 는 415 (OVERLAY_UNAVAILABLE).
+    - 분석 미완료(COMPLETED 아님) 면 404 (RESULT_NOT_READY).
+    - 결과는 디스크에 캐시 (`{drawing_id}_overlay.jpg`); `force=true` 로 재생성.
+    """
+    drawing, path = await overlay_service.generate_overlay(
+        db,
+        drawing_id,
+        current_user,
+        line_width=line_width,
+        font_size=font_size,
+        labels=labels,
+        force=force,
+    )
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        filename=f"{drawing.drawing_no}_overlay.jpg",
+    )
 
 
 # ---------- 결과 JSON 파일 다운로드 ----------
