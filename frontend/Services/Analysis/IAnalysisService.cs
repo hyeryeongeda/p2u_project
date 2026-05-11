@@ -12,4 +12,24 @@ public interface IAnalysisService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken);
+
+    Task<AnalysisResult> UploadAndAnalyzeAsync(
+        DrawingFile drawingFile,
+        Action<AnalysisProgressUpdate> progressCallback,
+        bool simulateFailure,
+        CancellationToken cancellationToken);
+
+    Task<AnalysisResult> ResumeAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken);
+
+    Task<AnalysisResult> RunExistingAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken);
+
+    Task<AnalysisResult> OpenExistingDrawingAsync(
+        string drawingId,
+        CancellationToken cancellationToken);
 }
