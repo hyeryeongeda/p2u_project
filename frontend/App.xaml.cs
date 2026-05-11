@@ -57,7 +57,7 @@ public partial class App : Application
 
         string? rawUseRealApi = Environment.GetEnvironmentVariable("PID_USE_REAL_API");
         bool useRealApi = !IsDisabled(rawUseRealApi);
-        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient) : null;
+        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient, authTokenProvider, appSession) : null;
         IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi, analysisApiService);
         IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
         IDrawingListService drawingListService = useRealApi && analysisApiService is not null

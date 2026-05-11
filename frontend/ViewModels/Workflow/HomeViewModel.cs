@@ -115,6 +115,7 @@ public class HomeViewModel : ViewModelBase
                 DrawingsView.Refresh();
                 OnPropertyChanged(nameof(ItemCountLabel));
                 OnPropertyChanged(nameof(IsDrawingListEmpty));
+                LogFilterTrace();
             }
         }
     }
@@ -353,6 +354,7 @@ public class HomeViewModel : ViewModelBase
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+            LogFilterTrace();
             HomeStatusMessage = _allItems.Count == 0
                 ? "No drawings were found."
                 : string.Empty;
@@ -437,6 +439,28 @@ public class HomeViewModel : ViewModelBase
         string search = _searchText.Trim();
         return item.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
             || item.DisplayAuthorLabel.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void LogFilterTrace()
+    {
+        string search = _searchText.Trim();
+        List<(string Id, string Title, string Reason)> removedItems = _allItems
+            .Where(item => !FilterByText(item))
+            .Select(item => (
+                item.Id,
+                item.Title,
+                string.IsNullOrWhiteSpace(search) ? "unknown" : "search"))
+            .Take(20)
+            .ToList();
+        int visibleCount = DrawingsView.Cast<object>().Count();
+
+        RenderDiagnosticsLogger.LogDrawingListFilterTrace(
+            beforeFilterCount: _allItems.Count,
+            afterFilterCount: visibleCount,
+            removedItems: removedItems,
+            selectedScope: SelectedDrawingScope.ToString(),
+            searchKeyword: search,
+            visibleFinalCount: visibleCount);
     }
 
     private void RefreshRoleState()

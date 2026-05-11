@@ -185,18 +185,46 @@ internal static class DrawingApiResultMapper
 
     public static IReadOnlyList<DrawingSummaryDto> ToDrawingSummaries(DrawingsListResponseDto response)
     {
-        if (response.Drawings is { Count: > 0 })
+        return ToDrawingSummaryParseResult(response).Items;
+    }
+
+    public static DrawingSummaryParseResult ToDrawingSummaryParseResult(DrawingsListResponseDto response)
+    {
+        if (response.Drawings is not null)
         {
-            return response.Drawings;
+            return new DrawingSummaryParseResult(response.Drawings, "root.drawings", response.Drawings.Count);
         }
 
-        if (response.Items is { Count: > 0 })
+        if (response.Items is not null)
         {
-            return response.Items;
+            return new DrawingSummaryParseResult(response.Items, "root.items", response.Items.Count);
+        }
+
+        if (response.Results is not null)
+        {
+            return new DrawingSummaryParseResult(response.Results, "root.results", response.Results.Count);
+        }
+
+        if (response.List is not null)
+        {
+            return new DrawingSummaryParseResult(response.List, "root.list", response.List.Count);
+        }
+
+        if (TryReadDrawingSummaryArray(response.Data, "data", out DrawingSummaryParseResult dataResult))
+        {
+            return dataResult;
+        }
+
+        foreach ((string key, JsonElement value) in response.Extra ?? [])
+        {
+            if (TryReadDrawingSummaryArray(value, $"root.{key}", out DrawingSummaryParseResult extraResult))
+            {
+                return extraResult;
+            }
         }
 
         JsonElement? payload = FindPayload(response.Data, response.Extra);
-        return ReadDrawingSummaries(payload, "drawings", "items", "data");
+        return ReadDrawingSummaries(payload, "payload", "drawings", "items", "results", "list", "data");
     }
 
     internal static bool LooksLikeAnalysisDocument(JsonElement root)
@@ -833,16 +861,73 @@ internal static class DrawingApiResultMapper
         return values;
     }
 
-    private static IReadOnlyList<DrawingSummaryDto> ReadDrawingSummaries(JsonElement? payload, params string[] names)
+    private static DrawingSummaryParseResult ReadDrawingSummaries(JsonElement? payload, string basePath, params string[] names)
     {
-        JsonElement? element = FindElement(payload, names);
-
-        if (element is null || element.Value.ValueKind != JsonValueKind.Array)
+        if (payload is null)
         {
-            return Array.Empty<DrawingSummaryDto>();
+            return new DrawingSummaryParseResult(Array.Empty<DrawingSummaryDto>(), "none", 0);
         }
 
-        return element.Value.EnumerateArray()
+        if (payload.Value.ValueKind == JsonValueKind.Array)
+        {
+            IReadOnlyList<DrawingSummaryDto> items = DeserializeDrawingSummaries(payload.Value);
+            return new DrawingSummaryParseResult(items, basePath, payload.Value.GetArrayLength());
+        }
+
+        foreach (string name in names)
+        {
+            JsonElement? element = FindElement(payload, name);
+            if (element is null)
+            {
+                continue;
+            }
+
+            string path = $"{basePath}.{name}";
+            if (element.Value.ValueKind == JsonValueKind.Array)
+            {
+                IReadOnlyList<DrawingSummaryDto> items = DeserializeDrawingSummaries(element.Value);
+                return new DrawingSummaryParseResult(items, path, element.Value.GetArrayLength());
+            }
+
+            if (element.Value.ValueKind == JsonValueKind.Object)
+            {
+                DrawingSummaryParseResult nested = ReadDrawingSummaries(
+                    element.Value,
+                    path,
+                    "drawings",
+                    "items",
+                    "results",
+                    "list",
+                    "data");
+                if (nested.RawItemCount > 0 || nested.WrapperPath != "none")
+                {
+                    return nested;
+                }
+            }
+        }
+
+        return new DrawingSummaryParseResult(Array.Empty<DrawingSummaryDto>(), "none", 0);
+    }
+
+    private static bool TryReadDrawingSummaryArray(
+        JsonElement? element,
+        string basePath,
+        out DrawingSummaryParseResult result)
+    {
+        result = ReadDrawingSummaries(
+            element,
+            basePath,
+            "drawings",
+            "items",
+            "results",
+            "list",
+            "data");
+        return result.WrapperPath != "none";
+    }
+
+    private static IReadOnlyList<DrawingSummaryDto> DeserializeDrawingSummaries(JsonElement element)
+    {
+        return element.EnumerateArray()
             .Where(item => item.ValueKind == JsonValueKind.Object)
             .Select(item => JsonSerializer.Deserialize<DrawingSummaryDto>(item.GetRawText(), ApiClient.JsonOptions))
             .Where(item => item is not null)
