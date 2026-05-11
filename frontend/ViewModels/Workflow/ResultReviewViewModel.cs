@@ -41,6 +41,8 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly AsyncRelayCommand _loadRawResultJsonCommand;
     private readonly RelayCommand _createDrawingShareCommand;
     private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
+    private readonly RelayCommand _confirmRevokeShareCommand;
+    private readonly RelayCommand _cancelRevokeShareCommand;
     private readonly RelayCommand _copyRawResultJsonCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
@@ -59,6 +61,7 @@ public class ResultReviewViewModel : ViewModelBase
     private string _shareGranteeUserId = string.Empty;
     private string _shareDurationDaysText = string.Empty;
     private bool _isLoadingSharedUsers;
+    private SharedUserListItem? _pendingRevokeShareItem;
     private double _zoomLevel = 1.0;
 
     public ResultReviewViewModel(
@@ -108,9 +111,19 @@ public class ResultReviewViewModel : ViewModelBase
         CreateDrawingShareCommand = _createDrawingShareCommand;
 
         _revokeShareCommand = new RelayCommand<SharedUserListItem>(
-            item => _ = RevokeShareAsync(item),
-            item => item is not null && item.CanRevoke && CanRevokeDrawingShare && !IsLoadingSharedUsers);
+            ShowRevokeShareConfirmation,
+            CanStartRevokeShare);
         RevokeShareCommand = _revokeShareCommand;
+
+        _confirmRevokeShareCommand = new RelayCommand(
+            () => _ = ConfirmRevokeShareAsync(),
+            () => IsConfirmingShareRevoke && !IsLoadingSharedUsers);
+        ConfirmRevokeShareCommand = _confirmRevokeShareCommand;
+
+        _cancelRevokeShareCommand = new RelayCommand(
+            CancelRevokeShareConfirmation,
+            () => IsConfirmingShareRevoke && !IsLoadingSharedUsers);
+        CancelRevokeShareCommand = _cancelRevokeShareCommand;
     }
 
     public UserMenuContext UserMenu { get; }
@@ -574,6 +587,19 @@ public class ResultReviewViewModel : ViewModelBase
         (Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
         && CanManageCurrentDrawingShare;
 
+    public bool IsConfirmingShareRevoke => _pendingRevokeShareItem is not null;
+
+    public string PendingRevokeShareTitle => "공유 권한 회수";
+
+    public string PendingRevokeShareMessage => "이 사용자의 도면 접근 권한을 회수합니다. 회수 후에는 다시 공유 요청을 승인해야 접근할 수 있습니다.";
+
+    public string PendingRevokeShareSummary =>
+        _pendingRevokeShareItem is null
+            ? string.Empty
+            : $"{_pendingRevokeShareItem.DisplayUserName} · {_pendingRevokeShareItem.DisplayMeta}";
+
+    public string PendingRevokeSharePrimaryText => "회수";
+
     public ICommand GoToDashboardCommand { get; }
     public ICommand GoToUploadCommand { get; }
     public ICommand SaveCommand { get; }
@@ -591,6 +617,8 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand ResetZoomCommand { get; }
     public ICommand CreateDrawingShareCommand { get; }
     public ICommand RevokeShareCommand { get; }
+    public ICommand ConfirmRevokeShareCommand { get; }
+    public ICommand CancelRevokeShareCommand { get; }
 
     public override void OnNavigatedTo()
     {
@@ -598,6 +626,7 @@ public class ResultReviewViewModel : ViewModelBase
         UserMenu.Refresh();
         ClearDrawingImageSaveFeedback();
         IsReviewProceedConfirmationVisible = false;
+        ClearRevokeShareConfirmation();
 
         if (Session.AnalysisResult is null)
         {
@@ -672,6 +701,11 @@ public class ResultReviewViewModel : ViewModelBase
         if (e.PropertyName is nameof(AppSession.CurrentUserRole)
             or nameof(AppSession.CurrentUserId))
         {
+            if (!CanRevokeDrawingShare)
+            {
+                ClearRevokeShareConfirmation();
+            }
+
             RaiseSharePanelStateChanged();
         }
     }
@@ -1150,36 +1184,92 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    private async Task RevokeShareAsync(SharedUserListItem? item)
+    private bool CanStartRevokeShare(SharedUserListItem? item)
     {
-        if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
+        return item is not null
+            && item.CanRevoke
+            && CanRevokeDrawingShare
+            && !IsLoadingSharedUsers
+            && !IsConfirmingShareRevoke;
+    }
+
+    private void ShowRevokeShareConfirmation(SharedUserListItem? item)
+    {
+        if (!CanStartRevokeShare(item))
         {
             Session.StatusMessage = "공유 권한을 회수할 수 없습니다.";
             return;
         }
 
+        _pendingRevokeShareItem = item;
+        SharePanelErrorMessage = string.Empty;
+        SharePanelStatusMessage = "회수할 공유 권한을 확인해 주세요.";
+        RaiseRevokeShareConfirmationStateChanged();
+        RaiseSharePanelStateChanged();
+    }
+
+    private async Task ConfirmRevokeShareAsync()
+    {
+        SharedUserListItem? item = _pendingRevokeShareItem;
+        ClearRevokeShareConfirmation();
+        await RevokeShareAsync(item);
+    }
+
+    private void CancelRevokeShareConfirmation()
+    {
+        ClearRevokeShareConfirmation();
+        SharePanelStatusMessage = "공유 권한 회수를 취소했습니다.";
+        RaiseSharePanelStateChanged();
+    }
+
+    private void ClearRevokeShareConfirmation()
+    {
+        if (_pendingRevokeShareItem is null)
+        {
+            RaiseRevokeShareConfirmationStateChanged();
+            return;
+        }
+
+        _pendingRevokeShareItem = null;
+        RaiseRevokeShareConfirmationStateChanged();
+    }
+
+    private async Task RevokeShareAsync(SharedUserListItem? item)
+    {
+        if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
+        {
+            SharePanelErrorMessage = "공유 권한을 회수할 수 없습니다.";
+            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(item.GrantId))
         {
-            Session.StatusMessage = "공유 권한 식별자가 없어 회수할 수 없습니다.";
+            SharePanelErrorMessage = "공유 권한 정보가 부족해 회수할 수 없습니다.";
+            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
             return;
         }
 
         IsLoadingSharedUsers = true;
         SharePanelErrorMessage = string.Empty;
+        SharePanelStatusMessage = "공유 권한을 회수하는 중입니다.";
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
             await _drawingAccessGrantService.RevokeGrantAsync(item.GrantId, cts.Token);
-            Session.StatusMessage = $"{item.DisplayUserName} 공유 권한을 회수했습니다.";
             await RefreshSharedUsersAsync();
+            SharePanelStatusMessage = $"{item.DisplayUserName}님의 공유 권한을 회수했습니다.";
+            Session.StatusMessage = SharePanelStatusMessage;
         }
         catch (OperationCanceledException)
         {
+            SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = "공유 권한 회수 요청 시간이 초과되었습니다.";
             Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
         }
         catch (Exception ex)
         {
+            SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 권한을 회수하지 못했습니다.", ex);
             Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
         }
@@ -1207,6 +1297,20 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanViewDrawingSharePanel));
         _createDrawingShareCommand.RaiseCanExecuteChanged();
         _revokeShareCommand.RaiseCanExecuteChanged();
+        _confirmRevokeShareCommand.RaiseCanExecuteChanged();
+        _cancelRevokeShareCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RaiseRevokeShareConfirmationStateChanged()
+    {
+        OnPropertyChanged(nameof(IsConfirmingShareRevoke));
+        OnPropertyChanged(nameof(PendingRevokeShareTitle));
+        OnPropertyChanged(nameof(PendingRevokeShareMessage));
+        OnPropertyChanged(nameof(PendingRevokeShareSummary));
+        OnPropertyChanged(nameof(PendingRevokeSharePrimaryText));
+        _revokeShareCommand.RaiseCanExecuteChanged();
+        _confirmRevokeShareCommand.RaiseCanExecuteChanged();
+        _cancelRevokeShareCommand.RaiseCanExecuteChanged();
     }
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
@@ -1321,6 +1425,12 @@ public class ResultReviewViewModel : ViewModelBase
 
     private static string BuildSharePanelMutationErrorMessage(string prefix, Exception exception)
     {
+        if (exception is ApiException grantPolicyException
+            && ContainsGrantPolicyError(grantPolicyException.ResponseBody))
+        {
+            return ApiErrorMessageMapper.ToGrantPolicyMessage(prefix, grantPolicyException);
+        }
+
         if (exception is ApiException apiException)
         {
             return apiException.StatusCode switch
@@ -1334,6 +1444,15 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         return $"{prefix} {exception.Message}";
+    }
+
+    private static bool ContainsGrantPolicyError(string responseBody)
+    {
+        return !string.IsNullOrWhiteSpace(responseBody)
+               && (responseBody.Contains("VALIDATION_ERROR", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_EXPIRES_TOO_SOON", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_DURATION_EXCEEDED", StringComparison.OrdinalIgnoreCase)
+                   || responseBody.Contains("GRANT_PERMANENT_DISALLOWED", StringComparison.OrdinalIgnoreCase));
     }
 
     private void RaiseResultCollectionStateChanged()
@@ -1961,17 +2080,17 @@ public class ResultReviewViewModel : ViewModelBase
 
         public bool CanRevoke { get; init; }
 
-        public string DisplayUserName => string.IsNullOrWhiteSpace(UserName) ? "사용자 미확인" : UserName;
+        public string DisplayUserName => string.IsNullOrWhiteSpace(UserName) ? "공유 대상 미확인" : UserName;
 
         public string DisplayMeta
         {
             get
             {
-                string department = string.IsNullOrWhiteSpace(DepartmentName) ? "-" : DepartmentName;
-                string scope = string.IsNullOrWhiteSpace(AccessScope) ? "-" : AccessScope;
+                string department = string.IsNullOrWhiteSpace(DepartmentName) ? "부서 정보 없음" : DepartmentName;
+                string scope = string.IsNullOrWhiteSpace(AccessScope) ? "공유 범위 미지정" : AccessScope;
                 string sharedUntil = SharedUntil.HasValue
                     ? SharedUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    : "기한 없음";
+                    : "만료일 없음";
 
                 return $"{department} · {scope} · {sharedUntil}";
             }

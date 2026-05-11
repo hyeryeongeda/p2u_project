@@ -103,6 +103,25 @@ public partial class DiagramCanvasView : UserControl
         }
     }
 
+    private void OnNodeMouseEnter(object sender, MouseEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramNodeViewModel node })
+        {
+            renderer.SetHoveredNode(node.Id);
+        }
+    }
+
+    private void OnNodeMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (DataContext is DiagramRendererViewModel renderer
+            && sender is FrameworkElement { DataContext: DiagramNodeViewModel node }
+            && string.Equals(renderer.HoveredNodeId, node.Id, StringComparison.Ordinal))
+        {
+            renderer.SetHoveredNode(null);
+        }
+    }
+
     private void OnNodePreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (DataContext is DiagramRendererViewModel renderer

@@ -43,6 +43,22 @@ public static class ApiErrorMessageMapper
         return $"{message} {BuildDiagnostic(exception)}";
     }
 
+    public static string ToDepartmentPolicyMessage(string prefix, ApiException exception)
+    {
+        BackendApiError? apiError = TryParseBackendApiError(exception.ResponseBody);
+        LogApiError(exception, apiError);
+
+        return BuildPolicyOrGrantMessage(prefix, exception, apiError);
+    }
+
+    public static string ToGrantPolicyMessage(string prefix, ApiException exception)
+    {
+        BackendApiError? apiError = TryParseBackendApiError(exception.ResponseBody);
+        LogApiError(exception, apiError);
+
+        return BuildPolicyOrGrantMessage(prefix, exception, apiError);
+    }
+
     private static string MapUpload(HttpStatusCode statusCode)
     {
         return statusCode switch
@@ -160,6 +176,53 @@ public static class ApiErrorMessageMapper
         return string.Equals(message, backendMessage, StringComparison.OrdinalIgnoreCase)
             ? message
             : $"{message} {backendMessage}";
+    }
+
+    private static string BuildPolicyOrGrantMessage(
+        string prefix,
+        ApiException exception,
+        BackendApiError? apiError)
+    {
+        string? knownMessage = MapPolicyOrGrantError(apiError?.Error);
+        if (!string.IsNullOrWhiteSpace(knownMessage))
+        {
+            return $"{prefix} {knownMessage} {BuildDiagnostic(exception)}";
+        }
+
+        string message = exception.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => $"{prefix} 다시 로그인한 뒤 시도해 주세요.",
+            HttpStatusCode.Forbidden => $"{prefix} 이 부서 규칙을 변경할 권한이 없습니다.",
+            HttpStatusCode.NotFound => $"{prefix} 선택한 부서 또는 도면을 찾을 수 없습니다.",
+            HttpStatusCode.Conflict => $"{prefix} 이미 처리 중이거나 현재 상태에서 변경할 수 없습니다.",
+            (HttpStatusCode)422 => $"{prefix} 기간은 1~36500일 사이로 입력해 주세요.",
+            _ when (int)exception.StatusCode >= 500 => $"{prefix} 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => $"{prefix} 요청을 처리하지 못했습니다."
+        };
+
+        message = ApplyBackendErrorHints(message, exception.StatusCode, apiError);
+        return $"{message} {BuildDiagnostic(exception)}";
+    }
+
+    private static string? MapPolicyOrGrantError(string? errorCode)
+    {
+        if (string.IsNullOrWhiteSpace(errorCode))
+        {
+            return null;
+        }
+
+        return errorCode.Trim().ToUpperInvariant() switch
+        {
+            "VALIDATION_ERROR" => "기간은 1~36500일 사이의 숫자로 입력해 주세요.",
+            "GRANT_EXPIRES_TOO_SOON" => "만료 시각은 현재보다 최소 5분 이후여야 합니다.",
+            "GRANT_DURATION_EXCEEDED" => "요청한 공유 기간이 부서의 최대 공유 기간을 넘었습니다.",
+            "GRANT_PERMANENT_DISALLOWED" => "이 부서는 무기한 공유를 허용하지 않습니다. 공유 기간을 입력해 주세요.",
+            "ACTIVE_GRANT_EXISTS" => "이미 활성 상태인 공유 요청이 있습니다.",
+            "RE_REQUEST_DISABLED" => "거절된 공유 요청은 현재 부서 정책상 다시 요청할 수 없습니다.",
+            "RE_REQUEST_COOLDOWN" => "거절된 공유 요청은 일정 시간이 지난 뒤 다시 요청할 수 있습니다.",
+            "FORBIDDEN" or "HTTP_ERROR" => null,
+            _ => null
+        };
     }
 
     private static string BuildDiagnostic(ApiException exception)

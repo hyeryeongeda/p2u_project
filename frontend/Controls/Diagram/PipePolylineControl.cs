@@ -10,6 +10,7 @@ namespace frontend.Controls.Diagram;
 public sealed class PipePolylineControl : Shape
 {
     private const double DefaultHitStrokeThickness = 12d;
+    private const double SegmentJoinTolerance = 0.75d;
 
     public static readonly DependencyProperty SegmentsProperty =
         DependencyProperty.Register(
@@ -48,10 +49,37 @@ public sealed class PipePolylineControl : Shape
             using StreamGeometryContext context = geometry.Open();
             if (Segments is { Count: > 0 })
             {
+                Point? currentEnd = null;
                 foreach (DiagramSegment segment in Segments)
                 {
-                    context.BeginFigure(new Point(segment.X1, segment.Y1), false, false);
-                    context.LineTo(new Point(segment.X2, segment.Y2), true, false);
+                    Point start = new(segment.X1, segment.Y1);
+                    Point end = new(segment.X2, segment.Y2);
+
+                    if (currentEnd is null)
+                    {
+                        context.BeginFigure(start, false, false);
+                        context.LineTo(end, true, false);
+                        currentEnd = end;
+                        continue;
+                    }
+
+                    Point previousEnd = currentEnd.Value;
+                    if (IsSamePoint(previousEnd, start))
+                    {
+                        context.LineTo(end, true, false);
+                        currentEnd = end;
+                    }
+                    else if (IsSamePoint(previousEnd, end))
+                    {
+                        context.LineTo(start, true, false);
+                        currentEnd = start;
+                    }
+                    else
+                    {
+                        context.BeginFigure(start, false, false);
+                        context.LineTo(end, true, false);
+                        currentEnd = end;
+                    }
                 }
             }
 
@@ -80,5 +108,11 @@ public sealed class PipePolylineControl : Shape
         return DefiningGeometry.StrokeContains(hitPen, hitTestParameters.HitPoint)
             ? new PointHitTestResult(this, hitTestParameters.HitPoint)
             : null;
+    }
+
+    private static bool IsSamePoint(Point first, Point second)
+    {
+        return Math.Abs(first.X - second.X) <= SegmentJoinTolerance
+            && Math.Abs(first.Y - second.Y) <= SegmentJoinTolerance;
     }
 }

@@ -591,7 +591,7 @@
                                 <TextBlock VerticalAlignment="Center"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="권한 API 기준으로 공유 상태를 표시합니다." />
+                                           Text="현재 이 도면에 공유된 사용자를 표시합니다." />
                                 <Button Margin="12,0,0,0"
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
                                         Command="{Binding CreateDrawingShareCommand}"
@@ -623,7 +623,7 @@
                                            Grid.ColumnSpan="3"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="사용자 검색 API가 없어 임시로 공유 대상 사용자 UUID를 직접 입력합니다." />
+                                           Text="공유 대상 사용자 ID와 기간을 입력해 요청을 보낼 수 있습니다." />
 
                                 <TextBox Grid.Row="2"
                                          Grid.Column="0"
@@ -796,6 +796,56 @@
                         <Button Style="{StaticResource ExportButtonStyle}"
                                 Command="{Binding ConfirmReviewProceedCommand}"
                                 Content="확인 후 진행" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Grid.RowSpan="2"
+              Panel.ZIndex="20"
+              Background="#80000000"
+              Visibility="{Binding IsConfirmingShareRevoke, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Width="440"
+                    MaxWidth="520"
+                    Padding="24"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{StaticResource WhiteBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <StackPanel>
+                    <TextBlock FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="{Binding PendingRevokeShareTitle}" />
+                    <TextBlock Margin="0,12,0,0"
+                               FontSize="13"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               Text="{Binding PendingRevokeShareMessage}"
+                               TextWrapping="Wrap" />
+                    <Border Margin="0,16,0,0"
+                            Padding="14,12"
+                            Background="{StaticResource SoftSurfaceBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                        <TextBlock FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                   Text="{Binding PendingRevokeShareSummary}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <WrapPanel Margin="0,22,0,0"
+                               HorizontalAlignment="Right">
+                        <Button Margin="0,0,8,0"
+                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding CancelRevokeShareCommand}"
+                                Content="취소" />
+                        <Button Style="{StaticResource ExportButtonStyle}"
+                                Command="{Binding ConfirmRevokeShareCommand}"
+                                Content="{Binding PendingRevokeSharePrimaryText}" />
                     </WrapPanel>
                 </StackPanel>
             </Border>

@@ -24,6 +24,8 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     private string _errorMessage = string.Empty;
     private string _statusMessage = string.Empty;
     private int _selectedTabIndex;
+    private DrawingGrantRequestItemViewModel? _pendingActionRequest;
+    private DrawingGrantRequestAction _pendingAction = DrawingGrantRequestAction.None;
 
     public DrawingShareApprovalViewModel(
         AppSession session,
@@ -38,13 +40,21 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         IncomingRequests = new ObservableCollection<DrawingGrantRequestItemViewModel>();
         OutgoingRequests = new ObservableCollection<DrawingGrantRequestItemViewModel>();
 
-        RefreshCommand = new AsyncRelayCommand(() => LoadRequestsAsync(clearMessages: true), () => !IsBusy);
+        RefreshCommand = new AsyncRelayCommand(
+            () => LoadRequestsAsync(clearMessages: true),
+            () => !IsBusy && !IsConfirmingRequestAction);
         ApproveCommand = new RelayCommand<DrawingGrantRequestItemViewModel>(
-            item => _ = ApproveAsync(item),
+            ShowApproveConfirmation,
             CanActOnRequest);
         RejectCommand = new RelayCommand<DrawingGrantRequestItemViewModel>(
-            item => _ = RejectAsync(item),
+            ShowRejectConfirmation,
             CanActOnRequest);
+        ConfirmRequestActionCommand = new RelayCommand(
+            () => _ = ConfirmRequestActionAsync(),
+            () => IsConfirmingRequestAction && !IsBusy);
+        CancelRequestActionCommand = new RelayCommand(
+            CancelRequestAction,
+            () => IsConfirmingRequestAction && !IsBusy);
     }
 
     public UserMenuContext UserMenu { get; }
@@ -58,6 +68,10 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     public ICommand ApproveCommand { get; }
 
     public ICommand RejectCommand { get; }
+
+    public ICommand ConfirmRequestActionCommand { get; }
+
+    public ICommand CancelRequestActionCommand { get; }
 
     public int SelectedTabIndex
     {
@@ -94,6 +108,36 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     }
 
     public bool IsBusy => IsLoading || IsSubmitting;
+
+    public bool IsConfirmingRequestAction =>
+        _pendingActionRequest is not null
+        && _pendingAction is DrawingGrantRequestAction.Approve or DrawingGrantRequestAction.Reject;
+
+    public string PendingRequestActionTitle => _pendingAction switch
+    {
+        DrawingGrantRequestAction.Approve => "도면 공유 요청 승인",
+        DrawingGrantRequestAction.Reject => "도면 공유 요청 거절",
+        _ => string.Empty
+    };
+
+    public string PendingRequestActionMessage => _pendingAction switch
+    {
+        DrawingGrantRequestAction.Approve => "표시된 공유 범위와 만료 일시로 접근 권한을 부여합니다.",
+        DrawingGrantRequestAction.Reject => "이 요청을 거절하면 대상 사용자는 이 도면에 접근할 수 없습니다.",
+        _ => string.Empty
+    };
+
+    public string PendingRequestActionSummary =>
+        _pendingActionRequest is null
+            ? string.Empty
+            : $"{_pendingActionRequest.DrawingDisplay} · {_pendingActionRequest.GranteeDisplay} · {_pendingActionRequest.ScopeLabel}";
+
+    public string PendingRequestActionPrimaryText => _pendingAction switch
+    {
+        DrawingGrantRequestAction.Approve => "승인",
+        DrawingGrantRequestAction.Reject => "거절",
+        _ => "확인"
+    };
 
     public int IncomingCount => IncomingRequests.Count;
 
@@ -145,7 +189,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
     private async Task LoadRequestsAsync(bool clearMessages)
     {
-        if (!UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole))
+        if (!Session.Permissions.CanManageDrawingAccess)
         {
             ErrorMessage = "승인 요청을 조회할 권한이 없습니다.";
             return;
@@ -205,6 +249,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         IsSubmitting = true;
         try
         {
+            StatusMessage = "승인 요청을 처리하는 중입니다.";
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
             await _grantService.ApproveGrantAsync(item!.GrantId, cts.Token);
             StatusMessage = "도면 공유 요청을 승인했습니다.";
@@ -212,15 +257,27 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         }
         catch (ApiException apiEx)
         {
-            DispatchToUi(() => ErrorMessage = MapActionError("승인", apiEx));
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = MapActionError("승인", apiEx);
+            });
         }
         catch (OperationCanceledException)
         {
-            DispatchToUi(() => ErrorMessage = "승인 처리 시간이 초과되었습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "승인 처리 시간이 초과되었습니다. 목록은 유지됩니다.";
+            });
         }
         catch (Exception)
         {
-            DispatchToUi(() => ErrorMessage = "승인 처리에 실패했습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "승인 처리에 실패했습니다. 목록은 유지됩니다.";
+            });
         }
         finally
         {
@@ -240,6 +297,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         IsSubmitting = true;
         try
         {
+            StatusMessage = "거절 요청을 처리하는 중입니다.";
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
             await _grantService.RejectGrantAsync(item!.GrantId, null, cts.Token);
             StatusMessage = "도면 공유 요청을 거절했습니다.";
@@ -247,15 +305,27 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         }
         catch (ApiException apiEx)
         {
-            DispatchToUi(() => ErrorMessage = MapActionError("거절", apiEx));
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = MapActionError("거절", apiEx);
+            });
         }
         catch (OperationCanceledException)
         {
-            DispatchToUi(() => ErrorMessage = "거절 처리 시간이 초과되었습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "거절 처리 시간이 초과되었습니다. 목록은 유지됩니다.";
+            });
         }
         catch (Exception)
         {
-            DispatchToUi(() => ErrorMessage = "거절 처리에 실패했습니다. 목록은 유지됩니다.");
+            DispatchToUi(() =>
+            {
+                StatusMessage = string.Empty;
+                ErrorMessage = "거절 처리에 실패했습니다. 목록은 유지됩니다.";
+            });
         }
         finally
         {
@@ -268,7 +338,68 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         return item is not null
             && item.CanApproveOrReject
             && !IsBusy
-            && UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
+            && !IsConfirmingRequestAction
+            && Session.Permissions.CanManageDrawingAccess;
+    }
+
+    private void ShowApproveConfirmation(DrawingGrantRequestItemViewModel? item)
+    {
+        ShowRequestActionConfirmation(item, DrawingGrantRequestAction.Approve);
+    }
+
+    private void ShowRejectConfirmation(DrawingGrantRequestItemViewModel? item)
+    {
+        ShowRequestActionConfirmation(item, DrawingGrantRequestAction.Reject);
+    }
+
+    private void ShowRequestActionConfirmation(
+        DrawingGrantRequestItemViewModel? item,
+        DrawingGrantRequestAction action)
+    {
+        if (!CanActOnRequest(item))
+        {
+            return;
+        }
+
+        _pendingActionRequest = item;
+        _pendingAction = action;
+        ErrorMessage = string.Empty;
+        StatusMessage = "요청 내용을 확인한 뒤 처리해 주세요.";
+        RaisePendingActionProperties();
+        RaiseCommandCanExecute();
+    }
+
+    private async Task ConfirmRequestActionAsync()
+    {
+        DrawingGrantRequestItemViewModel? item = _pendingActionRequest;
+        DrawingGrantRequestAction action = _pendingAction;
+
+        ClearPendingAction();
+
+        if (action == DrawingGrantRequestAction.Approve)
+        {
+            await ApproveAsync(item);
+            return;
+        }
+
+        if (action == DrawingGrantRequestAction.Reject)
+        {
+            await RejectAsync(item);
+        }
+    }
+
+    private void CancelRequestAction()
+    {
+        ClearPendingAction();
+        StatusMessage = "요청 처리를 취소했습니다.";
+    }
+
+    private void ClearPendingAction()
+    {
+        _pendingActionRequest = null;
+        _pendingAction = DrawingGrantRequestAction.None;
+        RaisePendingActionProperties();
+        RaiseCommandCanExecute();
     }
 
     private static void ReplaceItems(
@@ -302,6 +433,17 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         (RefreshCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (ApproveCommand as RelayCommand<DrawingGrantRequestItemViewModel>)?.RaiseCanExecuteChanged();
         (RejectCommand as RelayCommand<DrawingGrantRequestItemViewModel>)?.RaiseCanExecuteChanged();
+        (ConfirmRequestActionCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (CancelRequestActionCommand as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private void RaisePendingActionProperties()
+    {
+        OnPropertyChanged(nameof(IsConfirmingRequestAction));
+        OnPropertyChanged(nameof(PendingRequestActionTitle));
+        OnPropertyChanged(nameof(PendingRequestActionMessage));
+        OnPropertyChanged(nameof(PendingRequestActionSummary));
+        OnPropertyChanged(nameof(PendingRequestActionPrimaryText));
     }
 
     private static string MapLoadError(ApiException exception)
@@ -348,6 +490,13 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
             app.Dispatcher.Invoke(action);
         }
     }
+
+    private enum DrawingGrantRequestAction
+    {
+        None,
+        Approve,
+        Reject
+    }
 }
 
 public sealed class DrawingGrantRequestItemViewModel
@@ -367,16 +516,16 @@ public sealed class DrawingGrantRequestItemViewModel
         IsIncoming = isIncoming;
 
         DrawingDisplay = string.IsNullOrWhiteSpace(DrawingId)
-            ? "도면 ID: 응답 필드 없음"
+            ? "도면 정보 없음"
             : $"도면 ID: {DrawingId}";
         GranteeDisplay = string.IsNullOrWhiteSpace(GranteeUserId)
-            ? "대상 사용자 ID: 응답 필드 없음"
+            ? "대상 사용자 정보 없음"
             : $"대상 사용자 ID: {GranteeUserId}";
         RequesterDisplay = string.IsNullOrWhiteSpace(RequestedBy)
-            ? "요청자 ID: 응답 필드 없음"
+            ? "요청자 정보 없음"
             : $"요청자 ID: {RequestedBy}";
         ApproverDisplay = string.IsNullOrWhiteSpace(ApproverUserId)
-            ? "처리자 ID: 응답 필드 없음"
+            ? "처리자 정보 없음"
             : $"처리자 ID: {ApproverUserId}";
 
         StatusLabel = ResolveStatusLabel(Status);
@@ -427,7 +576,7 @@ public sealed class DrawingGrantRequestItemViewModel
     public string ProcessedAtDisplay { get; }
 
     public string ActionHint => CanApproveOrReject
-        ? "승인 또는 거절할 수 있습니다."
+        ? "처리 대기 중인 요청입니다."
         : "이미 처리된 요청입니다.";
 
     private static string ResolveProcessedAt(DrawingAccessGrantItem item)

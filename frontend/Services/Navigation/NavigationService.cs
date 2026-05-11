@@ -9,14 +9,18 @@ public class NavigationService : ObservableObject, INavigationService
 {
     private readonly IViewModelFactory _viewModelFactory;
     private readonly AppSession _session;
+    private readonly IPostLoginRouter _postLoginRouter;
     private readonly Stack<ViewModelBase> _history = [];
     private readonly HashSet<Type> _unauthenticatedAllowedTypes = [];
+    private readonly HashSet<Type> _adminOnlyTypes = [];
+    private Type? _defaultAuthenticatedEntryType;
     private ViewModelBase? _currentViewModel;
 
-    public NavigationService(IViewModelFactory viewModelFactory, AppSession session)
+    public NavigationService(IViewModelFactory viewModelFactory, AppSession session, IPostLoginRouter postLoginRouter)
     {
         _viewModelFactory = viewModelFactory ?? throw new ArgumentNullException(nameof(viewModelFactory));
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _postLoginRouter = postLoginRouter ?? throw new ArgumentNullException(nameof(postLoginRouter));
     }
 
     public ViewModelBase? CurrentViewModel
@@ -32,18 +36,38 @@ public class NavigationService : ObservableObject, INavigationService
         _unauthenticatedAllowedTypes.Add(typeof(TViewModel));
     }
 
-    public void NavigateTo<TViewModel>(bool clearHistory = false) where TViewModel : ViewModelBase
+    public void RestrictToAdmin<TViewModel>() where TViewModel : ViewModelBase
     {
-        Type requestedType = typeof(TViewModel);
+        _adminOnlyTypes.Add(typeof(TViewModel));
+    }
+
+    public void SetDefaultAuthenticatedEntry<TViewModel>() where TViewModel : ViewModelBase
+    {
+        _defaultAuthenticatedEntryType = typeof(TViewModel);
+    }
+
+    public void NavigateToPostLoginEntry(UserPermissions permissions, bool clearHistory = true)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        Type entryType = _postLoginRouter.ResolveEntry(permissions);
+        NavigateTo(entryType, clearHistory);
+    }
+
+    public void NavigateTo<TViewModel>(bool clearHistory = false) where TViewModel : ViewModelBase
+        => NavigateTo(typeof(TViewModel), clearHistory);
+
+    public void NavigateTo(Type viewModelType, bool clearHistory = false)
+    {
+        ArgumentNullException.ThrowIfNull(viewModelType);
 
         // ===== 비인가 접근 가드 (S306-285) =====
         // 보호 화면으로 진입하려 하는데 세션이 미인증 상태면 Login 으로 강제 우회.
         // 공개 화이트리스트(Login/SignUp 등) 는 그대로 통과.
-        if (!_unauthenticatedAllowedTypes.Contains(requestedType) && !_session.IsAuthenticated)
+        if (!_unauthenticatedAllowedTypes.Contains(viewModelType) && !_session.IsAuthenticated)
         {
             Type? loginType = ResolveLoginTypeOrNull();
 
-            if (loginType is null || requestedType == loginType)
+            if (loginType is null || viewModelType == loginType)
             {
                 // Login 화이트리스트 설정이 누락되었거나, 이미 Login 으로 가는 중 → 무한 루프 방지.
                 return;
@@ -53,7 +77,29 @@ public class NavigationService : ObservableObject, INavigationService
             return;
         }
 
-        NavigateInternal(requestedType, clearHistory);
+        // ===== 관리자 전용 가드 =====
+        // RestrictToAdmin 으로 등록된 화면은 CanAccessAdminDashboard capability 를 가진 사용자만 진입한다.
+        // 그 외 권한은 가장 안전한 기본 진입점으로 우회한다.
+        //   • 인증된 사용자 → DefaultAuthenticatedEntry (보통 HomeViewModel, 도면 목록 대시보드)
+        //   • 미인증       → LoginViewModel
+        if (_adminOnlyTypes.Contains(viewModelType)
+            && !_session.Permissions.CanAccessAdminDashboard)
+        {
+            Type? fallbackType = _session.IsAuthenticated
+                ? _defaultAuthenticatedEntryType
+                : ResolveLoginTypeOrNull();
+
+            if (fallbackType is null || fallbackType == viewModelType)
+            {
+                // fallback 등록이 누락되었거나 자기 자신으로의 우회는 무한 루프 방지 차원에서 중단.
+                return;
+            }
+
+            NavigateInternal(fallbackType, clearHistory: true);
+            return;
+        }
+
+        NavigateInternal(viewModelType, clearHistory);
     }
 
     public void GoBack()
@@ -87,6 +133,7 @@ public class NavigationService : ObservableObject, INavigationService
 
         return null;
     }
+
 
     private void NavigateInternal(Type viewModelType, bool clearHistory)
     {

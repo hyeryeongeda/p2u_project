@@ -18,7 +18,8 @@
         </Grid.RenderTransform>
 
         <Image Source="{Binding AssetImageSource}"
-               Stretch="Fill">
+               Stretch="Fill"
+               RenderOptions.BitmapScalingMode="HighQuality">
             <Image.Style>
                 <Style TargetType="Image">
                     <Setter Property="Visibility" Value="Collapsed" />

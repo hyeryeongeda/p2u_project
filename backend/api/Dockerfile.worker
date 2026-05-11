@@ -104,18 +104,18 @@ ENV PYTHONPATH=/app:/app/inference_kits/pid_extract/src
 ENV MPLBACKEND=Agg
 
 # 6. uv (engine 별 venv 격리용) + entrypoint scripts.
-#    v7 engine 같은 별도 파이프라인이 자체 deps (transformers, qwen, ezdxf 등) 를 가질 때
+#    pid engine 같은 별도 파이프라인이 자체 deps (ultralytics, ezdxf 등) 를 가질 때
 #    worker 의 단일 venv 에 합치면 ultralytics 버전 충돌 등 위험 → 각 엔진이 자기 venv 보유.
 #    uv 는 hard-link 기반이라 디스크 거의 안 늘어남.
 RUN pip install --no-cache-dir uv
 
-# entrypoint script — 컨테이너 boot 시 EXEC_V1_DIR/.venv 셋업 (idempotent, requirements 해시 검사).
-COPY api/scripts/setup_exec_v1_venv.sh /usr/local/bin/setup_exec_v1_venv.sh
+# entrypoint script — 컨테이너 boot 시 AI venv (AI_ROOT/.venv) 셋업 (idempotent, requirements 해시 검사).
+COPY api/scripts/setup_ai_venv.sh /usr/local/bin/setup_ai_venv.sh
 COPY api/scripts/worker_entrypoint.sh /usr/local/bin/worker_entrypoint.sh
 # Windows 에서 git checkout 시 CRLF 로 변환된 .sh 가 들어오면 shebang 깨짐
 # (`/usr/bin/env: 'bash\r': No such file or directory`). 방어적으로 LF 강제.
-RUN sed -i 's/\r$//' /usr/local/bin/setup_exec_v1_venv.sh /usr/local/bin/worker_entrypoint.sh \
- && chmod +x /usr/local/bin/setup_exec_v1_venv.sh /usr/local/bin/worker_entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh \
+ && chmod +x /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/worker_entrypoint.sh"]
 CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]

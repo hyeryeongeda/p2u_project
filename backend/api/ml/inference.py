@@ -1,6 +1,6 @@
 """ML 추론 dispatcher — engine 플러그인으로 다중 모델 지원.
 
-이전엔 v21 (pp/pid_extract) 만 hard-code 였는데, v7 (exec_v1 DXF pipeline) 등 모델
+이전엔 v21 (pp/pid_extract) 만 hard-code 였는데, pid (AI pipeline DXF vector) 등 모델
 추가를 대비해 ml/engines/ 플러그인 구조로 분리. 본 모듈은 dispatcher 역할만.
 
 흐름:
@@ -46,7 +46,7 @@ def run_detection(
     Args:
         source: 업로드된 원본 파일 경로 (PDF/DXF/DWG/PNG/...).
         out_dir: 산출물 디렉터리 (engine 별 산출물 + 최종 backend.json).
-        engine: "v21"/"v7"/... None 이면 DEFAULT_ENGINE.
+        engine: "v21"/"pid"/... None 이면 DEFAULT_ENGINE.
         input_format: "PDF"/"DXF"/"DWG"/... — drawing.input_format 그대로.
         work_dir: 입력 변환 임시 디렉터리. None 이면 out_dir 사용.
         weights: engine override 용 weights path. None 이면 engine 자체 default.

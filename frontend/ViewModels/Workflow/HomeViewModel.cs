@@ -80,7 +80,7 @@ public class HomeViewModel : ViewModelBase
 
         _selectDepartmentScopeCommand = new RelayCommand(
             () => SelectedDrawingScope = DrawingScope.Department,
-            () => CanViewAccessibleDrawings);
+            () => Permissions.CanViewAccessibleDrawings);
         SelectDepartmentScopeCommand = _selectDepartmentScopeCommand;
 
         _openDrawingCommand = new RelayCommand<DrawingListItem>(
@@ -158,19 +158,14 @@ public class HomeViewModel : ViewModelBase
 
     public bool IsDepartmentScope => SelectedDrawingScope == DrawingScope.Department;
 
-    public bool IsAdmin => UserRolePolicy.IsAdmin(Session.CurrentUserRole);
+    /// <summary>
+    /// 현재 사용자의 권한 매트릭스. role 분기는 본 객체의 capability 플래그를 본다.
+    /// AppSession.Permissions 의 단순 프록시로, 새 인스턴스로 갱신될 때 PropertyChanged 가 전파된다.
+    /// </summary>
+    public UserPermissions Permissions => Session.Permissions;
 
-    public bool IsManager => UserRolePolicy.IsManager(Session.CurrentUserRole);
-
-    public bool IsEngineer => UserRolePolicy.IsEngineer(Session.CurrentUserRole);
-
-    public bool CanManageDrawingAccess => UserRolePolicy.CanManageDrawingAccess(Session.CurrentUserRole);
-
-    public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(Session.CurrentUserRole);
-
-    public bool CanViewAccessibleDrawings => UserRolePolicy.CanViewAccessibleDrawings(Session.CurrentUserRole);
-
-    public bool HasDrawingScopeSelector => CanViewAccessibleDrawings;
+    /// <summary>"내가 작성한" / "부서/접근 가능한" 도면 범위 토글을 노출할지 여부.</summary>
+    public bool HasDrawingScopeSelector => Permissions.CanViewAccessibleDrawings;
 
     public bool IsLoading
     {
@@ -301,7 +296,8 @@ public class HomeViewModel : ViewModelBase
             SyncProcessingStateFromSession();
         }
 
-        if (e.PropertyName == nameof(AppSession.CurrentUserRole))
+        if (e.PropertyName == nameof(AppSession.CurrentUserRole)
+            || e.PropertyName == nameof(AppSession.Permissions))
         {
             RefreshRoleState();
         }
@@ -443,17 +439,12 @@ public class HomeViewModel : ViewModelBase
 
     private void RefreshRoleState()
     {
-        if (!CanViewAccessibleDrawings && SelectedDrawingScope == DrawingScope.Department)
+        if (!Permissions.CanViewAccessibleDrawings && SelectedDrawingScope == DrawingScope.Department)
         {
             SelectedDrawingScope = DrawingScope.Mine;
         }
 
-        OnPropertyChanged(nameof(IsAdmin));
-        OnPropertyChanged(nameof(IsManager));
-        OnPropertyChanged(nameof(IsEngineer));
-        OnPropertyChanged(nameof(CanManageDrawingAccess));
-        OnPropertyChanged(nameof(CanViewDepartmentDrawings));
-        OnPropertyChanged(nameof(CanViewAccessibleDrawings));
+        OnPropertyChanged(nameof(Permissions));
         OnPropertyChanged(nameof(HasDrawingScopeSelector));
         _selectDepartmentScopeCommand.RaiseCanExecuteChanged();
     }

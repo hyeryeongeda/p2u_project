@@ -39,13 +39,15 @@ public sealed class UserApprovalViewModel : ViewModelBase
         INavigationService navigationService,
         AdminUserApiService adminUserApiService,
         AuthApiService authApiService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        bool isEmbedded = false)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _adminUserApiService = adminUserApiService ?? throw new ArgumentNullException(nameof(adminUserApiService));
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
 
+        IsEmbedded = isEmbedded;
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         PendingUsers = new ObservableCollection<PendingUserItemViewModel>();
@@ -53,6 +55,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
 
         ApproveCommand = new AsyncRelayCommand(ApproveAsync, CanActOnSelected);
         RejectCommand = new AsyncRelayCommand(RejectAsync, CanActOnSelected);
+        RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
 
         // 화면 진입 직후 두 가지를 병렬로 로드.
         _ = LoadDepartmentsAsync();
@@ -61,6 +64,17 @@ public sealed class UserApprovalViewModel : ViewModelBase
 
     /// <summary>상단 헤더의 사용자 메뉴 컨텍스트(공유).</summary>
     public UserMenuContext UserMenu { get; }
+
+    /// <summary>
+    /// 본 화면이 다른 화면(예: AdminDashboardView) 안에 탭으로 임베드되었는지 여부.
+    /// 생성 시점에 한 번 확정되며 이후 변하지 않는다.
+    /// true 이면 자체 AppHeaderView 와 화면 타이틀을 숨겨 부모 화면의 헤더/탭 strip 과 시각적으로 겹치지 않게 한다.
+    /// 기본값은 false(단독 화면) 이므로 기존 진입 경로의 동작은 변하지 않는다.
+    /// </summary>
+    public bool IsEmbedded { get; }
+
+    /// <summary>자체 헤더/타이틀을 화면에 노출할지 여부. XAML 바인딩 편의용(IsEmbedded 의 반대값).</summary>
+    public bool ShowOwnChrome => !IsEmbedded;
 
     /// <summary>좌측 목록.</summary>
     public ObservableCollection<PendingUserItemViewModel> PendingUsers { get; }
@@ -181,8 +195,38 @@ public sealed class UserApprovalViewModel : ViewModelBase
 
     public ICommand ApproveCommand { get; }
     public ICommand RejectCommand { get; }
+    public ICommand RefreshCommand { get; }
 
     // ---------------- 로딩 ----------------
+
+    /// <summary>
+    /// 사용자가 새로고침 버튼을 눌렀을 때 호출. 현재 선택된 사용자 Id 를 기억해 두고
+    /// 새 목록을 받은 뒤 동일 Id 가 있으면 다시 선택해, 갱신으로 선택이 사라지는 UX 를 줄인다.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        if (IsBusy) { return; }
+
+        string? previousSelectedId = SelectedUser?.Id;
+        await LoadPendingUsersAsync().ConfigureAwait(false);
+
+        if (string.IsNullOrEmpty(previousSelectedId))
+        {
+            return;
+        }
+
+        DispatchToUi(() =>
+        {
+            foreach (PendingUserItemViewModel item in PendingUsers)
+            {
+                if (string.Equals(item.Id, previousSelectedId, StringComparison.Ordinal))
+                {
+                    SelectedUser = item;
+                    return;
+                }
+            }
+        });
+    }
 
     private async Task LoadDepartmentsAsync()
     {
@@ -422,6 +466,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
     {
         (ApproveCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (RejectCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        (RefreshCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private static void DispatchToUi(Action action)

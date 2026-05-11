@@ -25,7 +25,8 @@ public partial class App : Application
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
         IUserPreferencesService userPreferencesService = new JsonFileUserPreferencesService();
-        INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
+        IPostLoginRouter postLoginRouter = new PostLoginRouter();
+        INavigationService navigationService = new NavigationService(viewModelFactory, appSession, postLoginRouter);
 
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
@@ -68,15 +69,36 @@ public partial class App : Application
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
-        viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
-        viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
         viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
+        viewModelFactory.Register(() =>
+        {
+            // 관리자 대시보드는 두 자식 화면(회원가입 승인 / 구성원 관리) 의 ViewModel 인스턴스를 직접 보유한다.
+            // 두 자식 VM 은 본 대시보드의 ContentControl 안에서만 렌더링되므로 standalone 팩토리 등록은 두지 않는다.
+            // 임베드 모드는 생성자 인자(isEmbedded: true) 로 한 번 확정되어 이후 변하지 않는다.
+            UserApprovalViewModel embeddedApproval =
+                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider, isEmbedded: true);
+            MemberManagementViewModel embeddedMembers =
+                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider, isEmbedded: true);
+            return new AdminDashboardViewModel(
+                appSession,
+                navigationService,
+                authTokenProvider,
+                embeddedApproval,
+                embeddedMembers);
+        });
         viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();
         navigationService.AllowUnauthenticated<SignUpViewModel>();
         navigationService.AllowUnauthenticated<SignUpCompleteViewModel>();
+
+        // 관리자 가드: ADMIN 권한이 아닌 사용자가 진입을 시도하면 NavigationService 가
+        // 인증된 경우 기본 진입(Home), 미인증인 경우 Login 으로 우회시킨다.
+        // UserApprovalViewModel / MemberManagementViewModel 은 standalone 으로 등록되지 않으며
+        // 본 대시보드의 ContentControl 안에서만 사용되므로 별도 RestrictToAdmin 등록을 하지 않는다.
+        navigationService.SetDefaultAuthenticatedEntry<HomeViewModel>();
+        navigationService.RestrictToAdmin<AdminDashboardViewModel>();
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

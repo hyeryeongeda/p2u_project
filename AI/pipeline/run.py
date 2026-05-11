@@ -1,17 +1,17 @@
-"""exec_v1 — DXF → graph 단일 entry point.
+"""AI pipeline — DXF → graph 단일 entry point.
 
 사용:
     python run.py --dxf path/to/foo.dxf
-    python run.py --dxf path/to/foo.dxf --name myrun --enable-vlm
+    python run.py --dxf path/to/foo.dxf --name myrun
     python run.py --dxf path/to/foo.dxf --from m05      # m01-m04 캐시된 거 있으면 skip 후 m05 부터
     python run.py --dxf path/to/foo.dxf --only m07      # m07 만 (이전 stage 산출물 필요)
 
 환경 설정:
-    .env 파일 또는 환경변수. 자세히는 .env.example, INSTALL.md 참조.
-    핵심: SEMES_GPU_DEVICE (=0/1/...).
+    .env 파일 또는 환경변수. 자세히는 AI/.env.example, AI/INSTALL.md 참조.
+    핵심: AI_GPU_DEVICE (=0/1/...).
 
 산출:
-    {SEMES_OUTPUT_DIR}/{name}/
+    {AI_OUTPUT_DIR}/{name}/
         01_render/  02_detect/  03_classify/  04_text_match/
         05_pipe/    06_assoc/   07_graph/
         run_meta.json   ← 모든 stage 상태/timing
@@ -27,7 +27,7 @@ from pathlib import Path
 
 # config 가 sys.path 부트스트랩 + .env 로드
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import CFG, EXEC_ROOT, print_env  # noqa: E402
+from config import CFG, print_env  # noqa: E402
 
 # CUDA 가시성 적용 (ultralytics import 전)
 CFG.apply_gpu_to_current_process()
@@ -79,12 +79,9 @@ def _load_existing_meta(run_dir: Path) -> dict:
             "essential_path": str(run_dir / "03_classify" / "essential.json"),
         }
     if (run_dir / "04_text_match" / "match_nn.json").exists():
-        match_path = run_dir / "04_text_match" / "match_vlm.json"
-        if not match_path.exists():
-            match_path = run_dir / "04_text_match" / "match_nn.json"
         out["text_match"] = {
             "texts_path": str(run_dir / "04_text_match" / "texts.json"),
-            "match_path": str(match_path),
+            "match_path": str(run_dir / "04_text_match" / "match_nn.json"),
         }
     if (run_dir / "05_pipe" / "chained.json").exists():
         out["pipe_filter"] = {
@@ -102,10 +99,9 @@ def _load_existing_meta(run_dir: Path) -> dict:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="exec_v1 — DXF → graph pipeline")
+    ap = argparse.ArgumentParser(description="AI pipeline — DXF → graph")
     ap.add_argument("--dxf", type=Path, required=True, help="입력 DXF 경로")
     ap.add_argument("--name", default=None, help="output 폴더 이름 (기본: <dxf basename>_<timestamp>)")
-    ap.add_argument("--enable-vlm", action="store_true", help="m04 에 Qwen VLM 보강 단계 추가")
     ap.add_argument("--from", dest="from_stage", default=None, choices=STAGE_ORDER,
                     help="이 stage 부터 (이전 stage 산출물 캐시 재사용)")
     ap.add_argument("--only", default=None, choices=STAGE_ORDER,
@@ -178,14 +174,11 @@ def main():
                 prev["render"], prev["detect"],
                 CFG.cls_weights, CFG.ess_weights, run_dir / "03_classify"))
 
-    # m04 text_match (Qwen device 는 GPU 0 in current process — CUDA_VISIBLE_DEVICES 필터 후)
+    # m04 text_match
     if _need("m04", args):
         prev["text_match"] = _tick("m04_text_match", lambda: m04_text_match.run(
             prev["render"], prev["detect"], run_dir / "04_text_match",
-            max_dist=args.text_max_dist,
-            enable_vlm=args.enable_vlm,
-            qwen_path=CFG.qwen_path,
-            qwen_device="cuda:0"))  # CUDA_VISIBLE_DEVICES 가 이미 SEMES_GPU_DEVICE 로 매핑
+            max_dist=args.text_max_dist))
 
     # m05 pipe_filter
     if _need("m05", args):
@@ -221,7 +214,6 @@ def main():
             "detect_weights": str(CFG.detect_weights),
             "cls_weights": str(CFG.cls_weights),
             "ess_weights": str(CFG.ess_weights),
-            "qwen_path": CFG.qwen_path if args.enable_vlm else None,
         },
     }, ensure_ascii=False, indent=2))
 

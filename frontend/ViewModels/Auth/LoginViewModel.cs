@@ -12,6 +12,7 @@ using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
 using frontend.State;
+using frontend.ViewModels.Admin;
 using frontend.ViewModels.Workflow;
 
 namespace frontend.ViewModels.Auth;
@@ -33,6 +34,12 @@ public class LoginViewModel : ViewModelBase
     private const string DevLocalUserId = "ssafy306@ssafy.com";
     private const string DevLocalPassword = "1234";
     private const string DevLocalUserName = "싸피";
+
+    // 관리자 분기(AdminDashboard) 동작을 서버 없이 로컬에서 확인할 수 있도록 추가한 dev 자격증명.
+    // 비밀번호는 일반 dev 계정과 동일하지만 role 을 ADMIN 으로 시뮬레이션한다.
+    private const string DevLocalAdminUserId = "admin@ssafy.com";
+    private const string DevLocalAdminPassword = "1234";
+    private const string DevLocalAdminUserName = "싸피 관리자";
 
     private readonly INavigationService _navigationService;
     private readonly AuthApiService _authApiService;
@@ -163,10 +170,29 @@ public class LoginViewModel : ViewModelBase
                 Session.CurrentUserIdentifier = identifier;
                 Session.CurrentUserId = identifier;
                 Session.CurrentUserName = DevLocalUserName;
+                Session.CurrentUserRole = UserRolePolicy.Engineer;
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
 
-                _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+                NavigateToPostLoginEntry();
+                return;
+            }
+
+            // === 개발용 ADMIN 로컬 자격증명 체크 ===
+            // 서버 연결 없이 관리자 대시보드 분기 동작을 확인하기 위한 별도 dev 계정.
+            if (string.Equals(identifier, DevLocalAdminUserId, StringComparison.Ordinal)
+                && string.Equals(Password, DevLocalAdminPassword, StringComparison.Ordinal))
+            {
+                _authTokenProvider.SetAccessToken("dev-local-admin-token");
+
+                Session.CurrentUserIdentifier = identifier;
+                Session.CurrentUserId = identifier;
+                Session.CurrentUserName = DevLocalAdminUserName;
+                Session.CurrentUserRole = UserRolePolicy.Admin;
+                PersistRememberEmail(identifier);
+                Password = string.Empty;
+
+                NavigateToPostLoginEntry();
                 return;
             }
 
@@ -215,7 +241,7 @@ public class LoginViewModel : ViewModelBase
             // 시크릿은 메모리에서 제거.
             Password = string.Empty;
 
-            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+            NavigateToPostLoginEntry();
         }
         catch (ApiException ex)
         {
@@ -262,6 +288,15 @@ public class LoginViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// 로그인 성공 직후 진입할 첫 화면을 NavigationService 의 PostLoginRouter 가 결정한다.
+    /// 분기 정책은 라우터 한 곳에서 관리되므로, 새 role/진입 화면이 추가될 때 이 메서드는 변경하지 않아도 된다.
+    /// </summary>
+    private void NavigateToPostLoginEntry()
+    {
+        _navigationService.NavigateToPostLoginEntry(Session.Permissions);
     }
 
     /// <summary>
