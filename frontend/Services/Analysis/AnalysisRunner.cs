@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using frontend.Models;
+using frontend.State;
+
+namespace frontend.Services.Analysis;
+
+/// <summary>
+/// <see cref="IAnalysisRunner"/> 의 기본 구현.
+///
+/// 책임
+///   1) 한 번에 한 건만 in-flight 분석. 추가 요청은 큐에 쌓이고, 현재 분석이 끝나면 자동으로 다음을 시작.
+///   2) 진행 콜백을 UI 스레드 위에서 AppSession 으로 그대로 흘려보냄(VM 의 생사와 무관).
+///   3) 분석이 성공으로 끝나면 AppSession.PendingCompletionToast 를 세팅하여 HomeView 가 토스트를 띄울 수 있게 함.
+///   4) 명시적 취소(CancelCurrent) 만 분석을 중단시키고, 화면 이동은 분석에 영향을 주지 않음.
+/// </summary>
+public sealed class AnalysisRunner : IAnalysisRunner
+{
+    private readonly IAnalysisService _analysisService;
+    private readonly AppSession _session;
+    private readonly Queue<QueuedRequest> _queue = new();
+    private readonly object _gate = new();
+
+    private CancellationTokenSource? _currentCts;
+    private bool _isRunning;
+
+    public AnalysisRunner(IAnalysisService analysisService, AppSession session)
+    {
+        _analysisService = analysisService ?? throw new ArgumentNullException(nameof(analysisService));
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+    }
+
+    public bool IsRunning => _isRunning;
+
+    public int QueuedCount
+    {
+        get
+        {
+            lock (_gate) { return _queue.Count; }
+        }
+    }
+
+    public bool EnqueueOrStart(DrawingFile drawingFile, DrawingListItem pendingItem)
+    {
+        ArgumentNullException.ThrowIfNull(drawingFile);
+        ArgumentNullException.ThrowIfNull(pendingItem);
+
+        QueuedRequest request = new(drawingFile, pendingItem);
+
+        lock (_gate)
+        {
+            if (_isRunning)
+            {
+                _queue.Enqueue(request);
+                // 큐잉된 항목의 카드 상태를 "대기 중" 으로 표시(처리 상태와 구분하기 위해).
+                Dispatch(() =>
+                {
+                    pendingItem.CurrentStepText = "대기 중...";
+                    pendingItem.Progress = 0;
+                });
+                return false;
+            }
+
+            _isRunning = true;
+        }
+
+        // 큐 잠금 밖에서 시작(시작 자체는 await 이 없는 동기 경로지만, 콜백/세션 변경은 UI 스레드에서 해야 함).
+        StartInternal(request);
+        return true;
+    }
+
+    public void CancelCurrent()
+    {
+        CancellationTokenSource? cts;
+        lock (_gate) { cts = _currentCts; }
+
+        if (cts is null) { return; }
+
+        try { cts.Cancel(); }
+        catch (ObjectDisposedException) { /* already disposed */ }
+    }
+
+    // ---------------- 내부 ----------------
+
+    private void StartInternal(QueuedRequest request)
+    {
+        CancellationTokenSource cts = new();
+        lock (_gate) { _currentCts = cts; }
+
+        // UI 스레드에서 세션 초기 상태 세팅(콜백 출처가 어디든 통일된 UI 갱신을 보장).
+        Dispatch(() =>
+        {
+            _session.SelectedDrawingFile = request.File;
+            _session.CurrentDrawingItem = request.PendingItem;
+            _session.ResetResults();
+            _session.IsAnalyzing = true;
+            _session.AnalysisProgress = 0;
+            _session.IsAnalysisProgressIndeterminate = true;
+            _session.AnalysisStage = AnalysisProgressStage.Uploading;
+            _session.StatusMessage = "도면 파일을 업로드하는 중입니다...";
+            _session.ErrorMessage = string.Empty;
+            _session.ConfirmationMessage = string.Empty;
+        });
+
+        // 진짜 백그라운드 실행. await 하지 않으므로 호출자(보통 UploadViewModel) 는 즉시 리턴된다.
+        _ = RunPipelineAsync(request, cts);
+    }
+
+    private async Task RunPipelineAsync(QueuedRequest request, CancellationTokenSource cts)
+    {
+        bool succeeded = false;
+        AnalysisResult? result = null;
+        Exception? error = null;
+
+        try
+        {
+            result = await _analysisService.AnalyzeAsync(
+                request.File,
+                OnProgress,
+                simulateFailure: _session.SimulateNextAnalysisFailure,
+                cancellationToken: cts.Token);
+
+            succeeded = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // 명시적 취소: 사용자가 Cancel 버튼을 눌렀거나, 외부에서 CancelCurrent() 호출.
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+
+        // 결과 적용은 UI 스레드.
+        Dispatch(() =>
+        {
+            // SimulateNextAnalysisFailure 는 1회용이라 사용 후 해제.
+            _session.SimulateNextAnalysisFailure = false;
+
+            if (succeeded && result is not null)
+            {
+                _session.AnalysisResult = result;
+                _session.AnalysisProgress = 100;
+                _session.IsAnalysisProgressIndeterminate = false;
+                _session.AnalysisStage = AnalysisProgressStage.Completed;
+                _session.StatusMessage = "분석이 완료되었습니다.";
+                _session.ErrorMessage = string.Empty;
+                _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
+                _session.HasUnsavedChanges = true;
+
+                // 카드 상태를 완료로 마무리(HomeViewModel.SyncProcessingStateFromSession 가 추가로 정리해도 안전).
+                request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
+                request.PendingItem.Progress = 100;
+                request.PendingItem.CurrentStepText = string.Empty;
+
+                // HomeView 가 활성/비활성 어디든 한 번만 토스트를 띄울 수 있도록 단일 신호로 박는다.
+                int symbolCount = result.Symbols?.Count ?? 0;
+                bool autoSaved = !string.IsNullOrWhiteSpace(result.DrawingId);
+                _session.PendingCompletionToast = new CompletionToastInfo(request.PendingItem, symbolCount, autoSaved);
+            }
+            else if (error is null)
+            {
+                // 취소: 진행 화면이 있다면 자체 메시지를 띄울 수 있도록 세션 상태를 잠잠하게 정리.
+                _session.AnalysisStage = AnalysisProgressStage.Preparing;
+                _session.StatusMessage = "분석이 취소되었습니다.";
+                _session.IsAnalysisProgressIndeterminate = false;
+
+                request.PendingItem.Status = string.Empty;
+                request.PendingItem.Progress = 0;
+                request.PendingItem.CurrentStepText = string.Empty;
+            }
+            else
+            {
+                _session.AnalysisStage = AnalysisProgressStage.Failed;
+                _session.IsAnalysisProgressIndeterminate = false;
+                _session.ErrorMessage = BuildFailureMessage(error);
+
+                request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
+                request.PendingItem.CurrentStepText = "처리 실패";
+            }
+
+            _session.IsAnalyzing = false;
+        });
+
+        // CTS 정리.
+        lock (_gate)
+        {
+            if (_currentCts == cts) { _currentCts = null; }
+        }
+        try { cts.Dispose(); } catch (ObjectDisposedException) { }
+
+        // 큐의 다음 항목 처리.
+        QueuedRequest? next = null;
+        lock (_gate)
+        {
+            if (_queue.Count > 0)
+            {
+                next = _queue.Dequeue();
+                _isRunning = true; // 이미 true 이지만 명시.
+            }
+            else
+            {
+                _isRunning = false;
+            }
+        }
+
+        if (next is not null)
+        {
+            StartInternal(next);
+        }
+    }
+
+    private void OnProgress(AnalysisProgressUpdate update)
+    {
+        Dispatch(() =>
+        {
+            _session.AnalysisProgress = update.Progress;
+            _session.AnalysisStage = update.Stage;
+            _session.IsAnalysisProgressIndeterminate = update.IsIndeterminate;
+            _session.StatusMessage = update.Message;
+        });
+    }
+
+    private static string BuildFailureMessage(Exception exception)
+    {
+        string message = exception.Message?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
+        }
+
+        if (message.Contains(" at ", StringComparison.Ordinal)
+            || message.Contains("Exception:", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Traceback", StringComparison.OrdinalIgnoreCase))
+        {
+            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
+        }
+
+        return message;
+    }
+
+    private static void Dispatch(Action action)
+    {
+        Application? app = Application.Current;
+        if (app is null) { action(); return; }
+        if (app.Dispatcher.CheckAccess()) { action(); }
+        else { app.Dispatcher.Invoke(action); }
+    }
+
+    private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem);
+}

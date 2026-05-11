@@ -66,9 +66,13 @@ public partial class App : Application
             : new MockDrawingAccessGrantService();
         IDrawingResultService? drawingResultService = analysisApiService;
 
+        // 분석 실행/큐잉은 세션 레벨 서비스(AnalysisRunner) 가 단독으로 소유한다.
+        // 화면(VM) 라이프사이클과 무관하게 백그라운드에서 진행되며, 추가 업로드는 큐에 쌓여 순차적으로 처리된다.
+        IAnalysisRunner analysisRunner = new AnalysisRunner(analysisService, appSession);
+
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
-        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider));
-        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisService, authTokenProvider));
+        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider, analysisRunner));
+        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisRunner, authTokenProvider));
         viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, drawingResultService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));

@@ -40,8 +40,6 @@ public class HomeViewModel : ViewModelBase
     private bool _isOpeningDrawing;
     private string _homeStatusMessage = string.Empty;
     private string _homeErrorMessage = string.Empty;
-    private string _resultReviewReturnStatusMessage = string.Empty;
-    private bool _shouldShowResultReviewReturnToast;
 
     // 처리 중인 도면 추적 / 완료 토스트 상태
     private DrawingListItem? _processingItem;
@@ -273,14 +271,14 @@ public class HomeViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        _resultReviewReturnStatusMessage = ResolveResultReviewReturnStatusMessage();
-        _shouldShowResultReviewReturnToast = !string.IsNullOrWhiteSpace(_resultReviewReturnStatusMessage);
-
         Session.CurrentStep = WorkflowStep.Home;
         UserMenu.Refresh();
         RefreshRoleState();
         SyncProcessingStateFromSession();
-        ApplyResultReviewReturnFeedback(allowToast: true);
+
+        // 백그라운드에서 분석이 완료되어 토스트가 큐잉돼 있으면 이번 진입에서 소비한다.
+        TryConsumePendingCompletionToast();
+
         _ = LoadAsync();
     }
 
@@ -300,6 +298,13 @@ public class HomeViewModel : ViewModelBase
             || e.PropertyName == nameof(AppSession.Permissions))
         {
             RefreshRoleState();
+        }
+
+        // 백그라운드 분석이 막 완료된 직후. HomeView 가 활성 상태라면 그 자리에서 토스트를 띄운다.
+        // 비활성 상태(다른 화면) 라면 다음 OnNavigatedTo 에서 소비된다.
+        if (e.PropertyName == nameof(AppSession.PendingCompletionToast))
+        {
+            TryConsumePendingCompletionToast();
         }
     }
 
@@ -348,12 +353,9 @@ public class HomeViewModel : ViewModelBase
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
-            if (!ApplyResultReviewReturnFeedback(allowToast: false))
-            {
-                HomeStatusMessage = _allItems.Count == 0
-                    ? "No drawings were found."
-                    : string.Empty;
-            }
+            HomeStatusMessage = _allItems.Count == 0
+                ? "No drawings were found."
+                : string.Empty;
 
             // 목록을 다시 로드한 직후에도 세션의 처리 중 상태가 있으면 즉시 반영.
             SyncProcessingStateFromSession();
@@ -613,7 +615,8 @@ public class HomeViewModel : ViewModelBase
         }
 
         // 2) 처리 완료: 직전까지 처리 중이던 아이템이 있고 결과가 도착한 경우.
-        //    완료 시각화는 카드 내 표시 없이 우측 하단 토스트로만 알린다.
+        //    카드 상태만 완료로 갱신한다. 토스트 노출은 AnalysisRunner 가 세팅하는
+        //    Session.PendingCompletionToast 를 통해 별도 경로(TryConsumePendingCompletionToast) 에서 처리한다.
         if (!isInProgress
             && _processingItem is not null
             && Session.AnalysisStage == AnalysisProgressStage.Completed
@@ -625,7 +628,6 @@ public class HomeViewModel : ViewModelBase
             completed.CurrentStepText = string.Empty;
 
             _processingItem = null;
-            ShowCompletionToast(completed);
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
             return;
         }
@@ -671,73 +673,32 @@ public class HomeViewModel : ViewModelBase
         };
     }
 
-    private void ShowCompletionToast(DrawingListItem item)
+    /// <summary>
+    /// AnalysisRunner 가 Session.PendingCompletionToast 에 박아 둔 완료 신호를 1회 소비해 토스트로 표시한다.
+    /// HomeView 가 활성/비활성 어디든 호출되도록 OnNavigatedTo 와 OnSessionPropertyChanged 양쪽에서 들어온다.
+    /// 이미 표시 중인 토스트가 있으면 새 신호로 교체한다.
+    /// </summary>
+    private void TryConsumePendingCompletionToast()
     {
-        _toastItem = item;
-        ToastTitle = $"{item.Title} 완료";
+        CompletionToastInfo? info = Session.PendingCompletionToast;
+        if (info is null) { return; }
 
-        int symbolCount = Session.AnalysisResult?.Symbols?.Count ?? 0;
-        string completionLabel = HasAutoSavedAnalysisResult()
+        _toastItem = info.Drawing;
+        ToastTitle = $"{info.Drawing.Title} 완료";
+
+        string completionLabel = info.AutoSaved
             ? "UI 자동 생성 및 자동 저장 완료"
             : "UI 자동 생성 완료";
 
-        ToastSubtitle = symbolCount > 0
-            ? $"정확도 100% · {symbolCount}개 심볼 · {completionLabel}"
+        ToastSubtitle = info.SymbolCount > 0
+            ? $"정확도 100% · {info.SymbolCount}개 심볼 · {completionLabel}"
             : completionLabel;
 
         IsToastVisible = true;
         _openUiFromToastCommand.RaiseCanExecuteChanged();
-    }
 
-    private string ResolveResultReviewReturnStatusMessage()
-    {
-        if (Session.CurrentStep != WorkflowStep.ResultReview
-            || !HasAutoSavedAnalysisResult()
-            || Session.SaveResult?.IsSuccess == false)
-        {
-            return string.Empty;
-        }
-
-        if (Session.SaveResult?.IsSuccess == true
-            && !string.IsNullOrWhiteSpace(Session.SaveResult.Message))
-        {
-            return Session.SaveResult.Message;
-        }
-
-        string title = FirstNotEmpty(
-                Session.CurrentDrawingItem?.Title,
-                Session.SelectedDrawingFile?.FileName,
-                Session.AnalysisResult?.DrawingId)
-            ?? "분석 결과";
-
-        return $"{title} 결과가 자동 저장되었습니다. 결과 목록에서 다시 열 수 있습니다.";
-    }
-
-    private bool ApplyResultReviewReturnFeedback(bool allowToast)
-    {
-        if (string.IsNullOrWhiteSpace(_resultReviewReturnStatusMessage))
-        {
-            return false;
-        }
-
-        HomeStatusMessage = _resultReviewReturnStatusMessage;
-        HomeErrorMessage = string.Empty;
-
-        if (allowToast
-            && _shouldShowResultReviewReturnToast
-            && Session.CurrentDrawingItem is { } toastItem)
-        {
-            ShowCompletionToast(toastItem);
-            _shouldShowResultReviewReturnToast = false;
-        }
-
-        return true;
-    }
-
-    private bool HasAutoSavedAnalysisResult()
-    {
-        return Session.AnalysisResult is not null
-            && !string.IsNullOrWhiteSpace(Session.AnalysisResult.DrawingId);
+        // 한 번만 소비. 이후 OnNavigatedTo 가 다시 와도 같은 토스트가 또 뜨지 않도록 비운다.
+        Session.PendingCompletionToast = null;
     }
 
     private void DismissToast()

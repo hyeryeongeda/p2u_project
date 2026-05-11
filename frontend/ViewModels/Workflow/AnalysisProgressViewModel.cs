@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using frontend.Core;
@@ -15,44 +13,43 @@ using frontend.ViewModels.Shell;
 
 namespace frontend.ViewModels.Workflow;
 
+/// <summary>
+/// 분석 진행 화면 ViewModel.
+///
+/// 책임은 "관전" 으로 좁혔다. 실제 분석 작업과 큐는 <see cref="IAnalysisRunner"/> 가 소유하며,
+/// 본 ViewModel 은
+///   • AppSession 의 진행 상태(IsAnalyzing/AnalysisProgress/AnalysisStage/...) 를 화면 바인딩으로 노출하고
+///   • "분석 취소" 버튼만 IAnalysisRunner.CancelCurrent 로 위임한다.
+/// 화면을 떠나도 분석은 백그라운드에서 계속 진행되므로 OnNavigatedFrom 에서 분석을 취소하지 않는다.
+/// </summary>
 public class AnalysisProgressViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
-    private readonly IAnalysisService _analysisService;
-    private readonly AsyncRelayCommand _retryCommand;
+    private readonly IAnalysisRunner _analysisRunner;
     private readonly RelayCommand _cancelCommand;
     private readonly RelayCommand _viewResultCommand;
-    private readonly RelayCommand _backgroundRunCommand;
     private readonly RelayCommand _dashboardCommand;
     private readonly RelayCommand _newDrawingCommand;
-    private CancellationTokenSource? _analysisCancellationTokenSource;
-    private bool _hasAttemptedInitialStart;
-    private bool _isLeavingProgressView;
-    private bool _isDisposed;
 
     public AnalysisProgressViewModel(
         AppSession session,
         INavigationService navigationService,
-        IAnalysisService analysisService,
+        IAnalysisRunner analysisRunner,
         IAuthTokenProvider authTokenProvider)
         : base(session)
     {
-        _navigationService = navigationService;
-        _analysisService = analysisService;
+        _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+        _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
-        _retryCommand = new AsyncRelayCommand(RunAnalysisAsync, () => Session.SelectedDrawingFile is not null && !Session.IsAnalyzing);
         _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.IsAnalyzing);
         _viewResultCommand = new RelayCommand(OpenResultReview, () => CanOpenResultReview);
-        _backgroundRunCommand = new RelayCommand(RunInBackground, () => Session.IsAnalyzing);
         _dashboardCommand = new RelayCommand(ReturnToDashboard);
         _newDrawingCommand = new RelayCommand(OpenNewDrawing);
 
-        RetryCommand = _retryCommand;
         CancelCommand = _cancelCommand;
         ViewResultCommand = _viewResultCommand;
-        BackgroundRunCommand = _backgroundRunCommand;
         DashboardCommand = _dashboardCommand;
         NewDrawingCommand = _newDrawingCommand;
     }
@@ -76,9 +73,25 @@ public class AnalysisProgressViewModel : ViewModelBase
     // HeaderDescription 은 화면에서 제거됨(중복 설명 정리). 호환을 위해 빈 문자열 반환.
     public string HeaderDescription => string.Empty;
 
-    public string DocumentDisplayName => Session.SelectedDrawingFile is null
-        ? "도면"
-        : Path.GetFileNameWithoutExtension(Session.SelectedDrawingFile.FileName);
+    /// <summary>화면 헤더에 노출할 도면명. 현재 분석 중인 항목 → 진행 중인 파일 → fallback 순으로 해석.</summary>
+    public string DocumentDisplayName
+    {
+        get
+        {
+            string? itemTitle = Session.CurrentDrawingItem?.Title;
+            if (!string.IsNullOrWhiteSpace(itemTitle))
+            {
+                return itemTitle;
+            }
+
+            if (Session.SelectedDrawingFile is not null)
+            {
+                return Path.GetFileNameWithoutExtension(Session.SelectedDrawingFile.FileName);
+            }
+
+            return "도면";
+        }
+    }
 
     public int AnalysisProgress => Session.AnalysisProgress;
 
@@ -129,13 +142,9 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
 
-    public ICommand RetryCommand { get; }
-
     public ICommand CancelCommand { get; }
 
     public ICommand ViewResultCommand { get; }
-
-    public ICommand BackgroundRunCommand { get; }
 
     public ICommand DashboardCommand { get; }
 
@@ -145,42 +154,23 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.AnalysisProgress;
 
-        if (Session.SelectedDrawingFile is null)
+        if (Session.SelectedDrawingFile is null && Session.CurrentDrawingItem is null)
         {
+            // 진행 화면으로 진입했는데 추적할 분석이 없는 경우(예: 사용자가 직접 URL 비슷한 경로로 들어옴).
             SetErrorState(
                 AnalysisProgressStage.Unknown,
-                "선택된 도면 파일이 없습니다. 업로드 화면으로 돌아가 주세요.",
-                "선택된 도면 파일이 없습니다.");
-            return;
-        }
-
-        if (Session.AnalysisResult is null)
-        {
-            Session.AutoOpenResultWhenReady = true;
-        }
-
-        if (!Session.IsAnalyzing && Session.AnalysisResult is null && !HasError)
-        {
-            SetProgressState(
-                AnalysisProgressStage.Preparing,
-                "분석 진행 화면을 준비하는 중입니다...",
-                0,
-                true);
+                "추적할 분석이 없습니다. 업로드 화면으로 돌아가 주세요.",
+                "선택된 도면이 없습니다.");
         }
     }
 
-    public async Task EnsureAnalysisStartedAsync()
+    /// <summary>
+    /// 진행 화면을 떠나도 백그라운드 분석은 계속 진행된다(이전 동작과 달리 본 메서드에서 분석을 취소하지 않는다).
+    /// 명시적 취소는 사용자가 화면 내 "분석 취소" 버튼을 눌렀을 때만 발생한다.
+    /// </summary>
+    public override void OnNavigatedFrom()
     {
-        if (_hasAttemptedInitialStart
-            || Session.SelectedDrawingFile is null
-            || Session.AnalysisResult is not null
-            || Session.IsAnalyzing)
-        {
-            return;
-        }
-
-        _hasAttemptedInitialStart = true;
-        await _retryCommand.ExecuteAsync();
+        // 의도적으로 비어 있음. 분석은 IAnalysisRunner 가 소유하므로 화면 라이프사이클과 무관하게 진행된다.
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -192,173 +182,17 @@ public class AnalysisProgressViewModel : ViewModelBase
             or nameof(AppSession.ErrorMessage)
             or nameof(AppSession.IsAnalyzing)
             or nameof(AppSession.AnalysisResult)
+            or nameof(AppSession.CurrentDrawingItem)
             or nameof(AppSession.SelectedDrawingFile))
         {
             RaiseViewState();
         }
     }
 
-    private async Task RunAnalysisAsync()
-    {
-        if (Session.SelectedDrawingFile is null || Session.IsAnalyzing)
-        {
-            return;
-        }
-
-        bool navigateToResult = false;
-
-        _isLeavingProgressView = false;
-        _analysisCancellationTokenSource?.Cancel();
-        _analysisCancellationTokenSource?.Dispose();
-        _analysisCancellationTokenSource = new CancellationTokenSource();
-
-        bool simulateFailure = Session.SimulateNextAnalysisFailure;
-        Session.SimulateNextAnalysisFailure = false;
-        Session.ResetResults();
-        Session.CurrentStep = WorkflowStep.AnalysisProgress;
-        Session.IsAnalyzing = true;
-        SetProgressState(
-            AnalysisProgressStage.Uploading,
-            "도면 파일을 업로드하는 중입니다...",
-            0,
-            true);
-        Session.ErrorMessage = string.Empty;
-        Session.ConfirmationMessage = string.Empty;
-
-        try
-        {
-            AnalysisResult analysisResult = await _analysisService.AnalyzeAsync(
-                Session.SelectedDrawingFile,
-                UpdateProgress,
-                simulateFailure,
-                _analysisCancellationTokenSource.Token);
-
-            if (_isDisposed || _isLeavingProgressView)
-            {
-                return;
-            }
-
-            Session.AnalysisResult = analysisResult;
-            ApplyProgressUpdate(new AnalysisProgressUpdate(
-                AnalysisProgressStage.Completed,
-                100,
-                "분석이 완료되었습니다.",
-                false));
-            Session.ConfirmationMessage = $"{analysisResult.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
-            Session.HasUnsavedChanges = true;
-            navigateToResult = Session.AutoOpenResultWhenReady && HasDisplayableResult(analysisResult);
-        }
-        catch (OperationCanceledException)
-        {
-            if (_isDisposed || _isLeavingProgressView)
-            {
-                Session.ErrorMessage = string.Empty;
-                return;
-            }
-
-            SetProgressState(
-                AnalysisProgressStage.Preparing,
-                "분석이 취소되었습니다. 업로드 화면으로 돌아갑니다.",
-                Session.AnalysisProgress,
-                false);
-            Session.ErrorMessage = string.Empty;
-            Session.CurrentStep = WorkflowStep.Upload;
-
-            if (_navigationService.CanGoBack)
-            {
-                _navigationService.GoBack();
-            }
-            else
-            {
-                _navigationService.NavigateTo<UploadViewModel>();
-            }
-        }
-        catch (Exception ex) when (IsResultAvailabilityFailure(ex))
-        {
-            SetErrorState(
-                AnalysisProgressStage.Unknown,
-                "분석 결과를 아직 확인하지 못했습니다. 잠시 후 다시 시도하거나 결과 목록에서 다시 열어 주세요.",
-                BuildAnalysisFailureMessage(ex),
-                Math.Max(Session.AnalysisProgress, 90));
-        }
-        catch (Exception ex) when (IsStatusCheckFailure(ex))
-        {
-            SetErrorState(
-                AnalysisProgressStage.Unknown,
-                "분석 상태 확인을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-                BuildAnalysisFailureMessage(ex),
-                Session.AnalysisProgress);
-        }
-        catch (Exception ex)
-        {
-            SetErrorState(
-                AnalysisProgressStage.Failed,
-                "분석에 실패했습니다. 다시 시도하거나 업로드 화면으로 돌아가 주세요.",
-                BuildAnalysisFailureMessage(ex));
-        }
-        finally
-        {
-            Session.IsAnalyzing = false;
-            _analysisCancellationTokenSource?.Dispose();
-            _analysisCancellationTokenSource = null;
-            RaiseCommandState();
-        }
-
-        if (navigateToResult && Session.AnalysisResult is not null)
-        {
-            OpenResultReview();
-        }
-    }
-
-    public override void OnNavigatedFrom()
-    {
-        if (Session.IsAnalyzing)
-        {
-            CancelAnalysisForNavigation();
-        }
-    }
-
-    private void UpdateProgress(AnalysisProgressUpdate update)
-    {
-        if (_isDisposed || _isLeavingProgressView)
-        {
-            return;
-        }
-
-        ApplyProgressUpdate(update);
-    }
-
-    private void ApplyProgressUpdate(AnalysisProgressUpdate update)
-    {
-        Session.AnalysisProgress = update.Progress;
-        Session.AnalysisStage = update.Stage;
-        Session.IsAnalysisProgressIndeterminate = update.IsIndeterminate;
-        Session.StatusMessage = update.Message;
-    }
-
-    private void SetProgressState(
-        AnalysisProgressStage stage,
-        string message,
-        int progress,
-        bool isIndeterminate)
-    {
-        ApplyProgressUpdate(new AnalysisProgressUpdate(stage, progress, message, isIndeterminate));
-    }
-
-    private void SetErrorState(
-        AnalysisProgressStage stage,
-        string statusMessage,
-        string errorMessage,
-        int progress = 0)
-    {
-        ApplyProgressUpdate(new AnalysisProgressUpdate(stage, progress, statusMessage, false));
-        Session.ErrorMessage = errorMessage;
-    }
-
     private void CancelAnalysis()
     {
         Session.AutoOpenResultWhenReady = false;
-        CancelActiveAnalysis();
+        _analysisRunner.CancelCurrent();
     }
 
     private void OpenResultReview()
@@ -372,61 +206,29 @@ public class AnalysisProgressViewModel : ViewModelBase
         _navigationService.NavigateTo<ResultReviewViewModel>();
     }
 
-    private void RunInBackground()
-    {
-        CancelAnalysisForNavigation();
-        Session.AutoOpenResultWhenReady = false;
-        Session.StatusMessage = "분석 진행 상태 확인을 중단하고 대시보드로 이동합니다.";
-        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
-    }
-
     private void ReturnToDashboard()
     {
-        if (Session.IsAnalyzing)
-        {
-            CancelAnalysisForNavigation();
-            Session.AutoOpenResultWhenReady = false;
-            Session.StatusMessage = "분석 진행 상태 확인을 중단하고 대시보드로 이동합니다.";
-        }
-
+        // 분석은 백그라운드에서 계속 실행된다. 단순히 대시보드로 이동.
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
     private void OpenNewDrawing()
     {
-        if (Session.IsAnalyzing)
-        {
-            CancelAnalysisForNavigation();
-            Session.AutoOpenResultWhenReady = false;
-            Session.StatusMessage = "분석 진행 상태 확인을 중단하고 새 도면 업로드로 이동합니다.";
-        }
-
+        // 분석 중에도 새 도면 업로드가 가능하며, 시작 시 자동으로 큐에 들어간다.
         _navigationService.NavigateTo<UploadViewModel>();
     }
 
-    protected override void DisposeCore()
+    private void SetErrorState(
+        AnalysisProgressStage stage,
+        string statusMessage,
+        string errorMessage,
+        int progress = 0)
     {
-        _isDisposed = true;
-        CancelAnalysisForNavigation();
-        base.DisposeCore();
-    }
-
-    private void CancelAnalysisForNavigation()
-    {
-        _isLeavingProgressView = true;
-        Session.AutoOpenResultWhenReady = false;
-        CancelActiveAnalysis();
-    }
-
-    private void CancelActiveAnalysis()
-    {
-        try
-        {
-            _analysisCancellationTokenSource?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        Session.AnalysisStage = stage;
+        Session.AnalysisProgress = progress;
+        Session.IsAnalysisProgressIndeterminate = false;
+        Session.StatusMessage = statusMessage;
+        Session.ErrorMessage = errorMessage;
     }
 
     private void RaiseViewState()
@@ -457,10 +259,8 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void RaiseCommandState()
     {
-        _retryCommand.RaiseCanExecuteChanged();
         _cancelCommand.RaiseCanExecuteChanged();
         _viewResultCommand.RaiseCanExecuteChanged();
-        _backgroundRunCommand.RaiseCanExecuteChanged();
         _dashboardCommand.RaiseCanExecuteChanged();
         _newDrawingCommand.RaiseCanExecuteChanged();
     }
@@ -479,50 +279,6 @@ public class AnalysisProgressViewModel : ViewModelBase
             AnalysisProgressStage.Failed => "분석 실패",
             _ => "처리 중"
         };
-    }
-
-    private static string BuildAnalysisFailureMessage(Exception exception)
-    {
-        string message = exception.Message?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
-        }
-
-        if (message.Contains(" at ", StringComparison.Ordinal)
-            || message.Contains("Exception:", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("Traceback", StringComparison.OrdinalIgnoreCase))
-        {
-            return "분석 처리 중 오류가 발생했습니다. 다시 시도해 주세요.";
-        }
-
-        return message;
-    }
-
-    private static bool IsResultAvailabilityFailure(Exception exception)
-    {
-        string message = exception.Message ?? string.Empty;
-
-        return message.Contains("RESULT_NOT_READY", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("ResultNotReady", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("result_not_ready", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("not ready", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("not_ready", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("분석 결과가 아직 준비", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("결과가 아직 준비", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsStatusCheckFailure(Exception exception)
-    {
-        if (exception is TimeoutException)
-        {
-            return true;
-        }
-
-        string message = exception.Message ?? string.Empty;
-        return message.Contains("분석 상태", StringComparison.OrdinalIgnoreCase)
-            && (message.Contains("확인할 수 없습니다", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("초과", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string ResolveStageTitle(AnalysisProgressStage stage)

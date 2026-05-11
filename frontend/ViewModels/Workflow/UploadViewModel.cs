@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
+using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Dialog;
 using frontend.Services.Navigation;
@@ -20,6 +21,7 @@ public class UploadViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly IFileDialogService _fileDialogService;
+    private readonly IAnalysisRunner _analysisRunner;
     private readonly RelayCommand _selectFileCommand;
     private readonly RelayCommand _replaceFileCommand;
     private readonly RelayCommand _removeFileCommand;
@@ -29,11 +31,13 @@ public class UploadViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IFileDialogService fileDialogService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        IAnalysisRunner analysisRunner)
         : base(session)
     {
         _navigationService = navigationService;
         _fileDialogService = fileDialogService;
+        _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
@@ -71,12 +75,19 @@ public class UploadViewModel : ViewModelBase
     public bool IsWithinSizeLimit => Session.SelectedDrawingFile is not null
         && Session.SelectedDrawingFile.FileSizeBytes <= UploadConstraints.MaxUploadSizeBytes;
 
-    public bool IsUploadLocked => Session.IsAnalyzing;
+    /// <summary>
+    /// 현재 다른 분석이 백그라운드에서 진행 중인지 여부. 진행 중이라도 신규 업로드가 막히지는 않으며,
+    /// "분석 시작" 시 큐의 뒤에 쌓여 자동으로 순서대로 처리된다(<see cref="IAnalysisRunner"/> 참고).
+    /// </summary>
+    public bool IsBackgroundAnalysisRunning => Session.IsAnalyzing;
+
+    /// <summary>업로드 폼을 조작 불가하게 만드는 경우는 없도록 항상 false. (예전 진행 중 lock 동작은 큐잉으로 대체.)</summary>
+    public bool IsUploadLocked => false;
 
     public string ValidationMessage => BuildValidationMessage();
 
-    public string UploadLockMessage => IsUploadLocked
-        ? "다른 도면이 처리 중이어서 새 업로드는 잠시 비활성화되었습니다."
+    public string UploadLockMessage => IsBackgroundAnalysisRunning
+        ? "다른 도면이 분석 중입니다. 시작하면 현재 분석이 끝난 뒤 자동으로 이 도면이 처리됩니다."
         : string.Empty;
 
     public string StatusMessage => Session.StatusMessage;
@@ -149,7 +160,7 @@ public class UploadViewModel : ViewModelBase
 
         if (e.PropertyName is nameof(AppSession.IsAnalyzing))
         {
-            OnPropertyChanged(nameof(IsUploadLocked));
+            OnPropertyChanged(nameof(IsBackgroundAnalysisRunning));
             OnPropertyChanged(nameof(ValidationMessage));
             OnPropertyChanged(nameof(UploadLockMessage));
             OnPropertyChanged(nameof(CanStartAnalysis));
@@ -159,12 +170,7 @@ public class UploadViewModel : ViewModelBase
 
     private void SelectFile()
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "현재 다른 도면이 처리 중입니다. 완료 후 다시 파일을 선택해 주세요.";
-            return;
-        }
-
+        // 백그라운드 큐잉을 지원하므로 분석 진행 여부와 무관하게 파일을 선택할 수 있다.
         string? filePath = _fileDialogService.OpenFile();
 
         if (string.IsNullOrWhiteSpace(filePath))
@@ -181,12 +187,6 @@ public class UploadViewModel : ViewModelBase
 
     private void RemoveFile()
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "처리 중에는 파일을 제거할 수 없습니다.";
-            return;
-        }
-
         Session.ClearDrawingSelection();
     }
 
@@ -199,23 +199,34 @@ public class UploadViewModel : ViewModelBase
             return;
         }
 
-        // 1) 대시보드에 즉시 "생성 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
-        //    (백엔드 도면 목록 응답이 오기 전이라도 사용자에게 진행 중 항목이 보이게 한다.)
+        // 1) 대시보드에 즉시 "생성 중/대기 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
         DrawingListItem pendingItem = CreatePendingDrawingItem(
             Session.SelectedDrawingFile!,
             Session.CurrentUserName,
             Session.CurrentUserId);
         Session.PendingDrawings.Insert(0, pendingItem);
-        Session.CurrentDrawingItem = pendingItem;
 
-        Session.ResetResults();
-        Session.CurrentStep = WorkflowStep.AnalysisProgress;
-        Session.AutoOpenResultWhenReady = true;
-        Session.StatusMessage = $"{Session.SelectedDrawingFile!.FileName} 분석을 시작합니다.";
+        // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
+        DrawingFile fileToAnalyze = Session.SelectedDrawingFile!;
+        bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem);
+
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
 
-        _navigationService.NavigateTo<AnalysisProgressViewModel>();
+        if (startedImmediately)
+        {
+            // 즉시 시작: 기존 동작 그대로 분석 진행 화면으로 이동.
+            Session.AutoOpenResultWhenReady = true;
+            Session.StatusMessage = $"{fileToAnalyze.FileName} 분석을 시작합니다.";
+            _navigationService.NavigateTo<AnalysisProgressViewModel>();
+        }
+        else
+        {
+            // 큐잉: 현재 분석이 끝나면 자동으로 시작되므로 사용자는 대시보드로 돌아가 대기 항목을 확인.
+            Session.AutoOpenResultWhenReady = false;
+            Session.StatusMessage = $"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.";
+            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
     }
 
     /// <summary>
@@ -266,12 +277,6 @@ public class UploadViewModel : ViewModelBase
 
     private void LoadFileFromPath(string filePath, bool startAnalysisAfterSelection)
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "다른 도면이 처리 중이어서 업로드를 바로 시작할 수 없습니다.";
-            return;
-        }
-
         if (string.IsNullOrWhiteSpace(filePath))
         {
             Session.StatusMessage = "업로드할 파일 경로를 확인해 주세요.";
@@ -310,9 +315,7 @@ public class UploadViewModel : ViewModelBase
     {
         if (Session.SelectedDrawingFile is null)
         {
-            return IsUploadLocked
-                ? "현재 다른 도면이 처리 중입니다. 완료 후 새 업로드가 가능합니다."
-                : $"{SupportedFormatsLabel} 파일만 업로드할 수 있으며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 허용됩니다.";
+            return $"{SupportedFormatsLabel} 파일만 업로드할 수 있으며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 허용됩니다.";
         }
 
         if (!IsSupportedFormat)

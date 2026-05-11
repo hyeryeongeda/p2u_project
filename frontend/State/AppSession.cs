@@ -30,6 +30,7 @@ public class AppSession : ObservableObject
     private UserPermissions _permissions = UserPermissions.None;
     private DrawingListItem? _currentDrawingItem;
     private SignUpCompletionInfo? _pendingSignUpInfo;
+    private CompletionToastInfo? _pendingCompletionToast;
 
     public DrawingFile? SelectedDrawingFile
     {
@@ -218,6 +219,17 @@ public class AppSession : ObservableObject
     {
         get => _pendingSignUpInfo;
         set => SetProperty(ref _pendingSignUpInfo, value);
+    }
+
+    /// <summary>
+    /// 백그라운드 분석이 완료된 직후 HomeView 가 띄워야 할 토스트 정보.
+    /// AnalysisRunner 가 작업 완료 시점에 세팅하고, HomeViewModel 이 활성화될 때 1회 소비한 뒤 null 로 비운다.
+    /// 사용자가 다른 화면에 있는 동안 분석이 끝나도, 추후 대시보드로 진입했을 때 토스트가 한 번 표시된다.
+    /// </summary>
+    public CompletionToastInfo? PendingCompletionToast
+    {
+        get => _pendingCompletionToast;
+        set => SetProperty(ref _pendingCompletionToast, value);
     }
 
     /// <summary>
