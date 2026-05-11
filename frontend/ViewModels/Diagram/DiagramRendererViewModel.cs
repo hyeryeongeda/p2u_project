@@ -20,6 +20,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double ZoomChangeEpsilon = 0.0001d;
     private const double ZoomedOutThreshold = 0.6d;
     private const double ZoomedInThreshold = 1.2d;
+    private const double NodeLabelVisibleZoomThreshold = ZoomedInThreshold;
 
     // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율(약 2%).
     // 너무 작은 컨테이너에서는 최소 패딩으로, 너무 큰 컨테이너에서는 최대 패딩으로 클램프한다.
@@ -52,6 +53,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private readonly IReadOnlyDictionary<string, DiagramEdgeViewModel> _edgesById;
     private readonly IReadOnlyDictionary<string, DiagramNodeViewModel> _nodesById;
     private string _hoveredEdgeId = string.Empty;
+    private string _hoveredNodeId = string.Empty;
     private string _selectedEdgeId = string.Empty;
     private string _selectedNodeId = string.Empty;
 
@@ -214,6 +216,18 @@ public sealed class DiagramRendererViewModel : ObservableObject
         private set
         {
             if (SetProperty(ref _hoveredEdgeId, value))
+            {
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string HoveredNodeId
+    {
+        get => _hoveredNodeId;
+        private set
+        {
+            if (SetProperty(ref _hoveredNodeId, value))
             {
                 OnPropertyChanged(nameof(DiagnosticsSummary));
             }
@@ -384,6 +398,23 @@ public sealed class DiagramRendererViewModel : ObservableObject
         RefreshInteractionState();
     }
 
+    public void SetHoveredNode(string? nodeId)
+    {
+        string normalizedNodeId = NormalizeSelectionId(nodeId);
+        if (!string.IsNullOrWhiteSpace(normalizedNodeId) && !_nodesById.ContainsKey(normalizedNodeId))
+        {
+            normalizedNodeId = string.Empty;
+        }
+
+        if (HoveredNodeId == normalizedNodeId)
+        {
+            return;
+        }
+
+        HoveredNodeId = normalizedNodeId;
+        RefreshInteractionState();
+    }
+
     public void SelectEdge(string? edgeId)
     {
         string normalizedEdgeId = NormalizeSelectionId(edgeId);
@@ -413,6 +444,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public void ClearSelection()
     {
         HoveredEdgeId = string.Empty;
+        HoveredNodeId = string.Empty;
         SelectedEdgeId = string.Empty;
         SelectedNodeId = string.Empty;
         RefreshInteractionState();
@@ -774,11 +806,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
         foreach (DiagramNodeViewModel node in Nodes)
         {
             bool isSelected = string.Equals(node.Id, SelectedNodeId, StringComparison.Ordinal);
+            bool isHovered = string.Equals(node.Id, HoveredNodeId, StringComparison.Ordinal);
             bool isConnected = !string.IsNullOrWhiteSpace(SelectedEdgeId)
                 && (string.Equals(node.Id, selectedFrom, StringComparison.Ordinal)
                     || string.Equals(node.Id, selectedTo, StringComparison.Ordinal));
 
-            node.SetInteractionState(isSelected, isConnected);
+            node.SetInteractionState(isSelected, isConnected, isHovered);
             node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
         }
 
@@ -820,7 +853,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return DiagramLabelDetailLevel.Overview;
         }
 
-        return zoom < ZoomedInThreshold
+        return zoom < NodeLabelVisibleZoomThreshold
             ? DiagramLabelDetailLevel.Normal
             : DiagramLabelDetailLevel.Detail;
     }
@@ -870,9 +903,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     {
         return labelDetailLevel switch
         {
-            DiagramLabelDetailLevel.Overview => "major-short-labels-only",
-            DiagramLabelDetailLevel.Detail => "expanded-labels-and-annotations",
-            _ => "standard-ellipsis-labels"
+            DiagramLabelDetailLevel.Detail => "zoom-threshold-labels-and-annotations",
+            _ => "interactive-labels-only"
         };
     }
 
@@ -948,6 +980,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private Visibility _minorLabelVisibility = Visibility.Visible;
     private bool _isLabelMinimized;
     private bool _isSelected;
+    private bool _isHovered;
     private bool _isConnectedHighlight;
 
     public DiagramNodeViewModel(DiagramNode node)
@@ -1176,6 +1209,12 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _isSelected, value);
     }
 
+    public bool IsHovered
+    {
+        get => _isHovered;
+        private set => SetProperty(ref _isHovered, value);
+    }
+
     public bool IsConnectedHighlight
     {
         get => _isConnectedHighlight;
@@ -1194,16 +1233,17 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     public string NodeToolTip { get; }
 
-    internal void SetInteractionState(bool isSelected, bool isConnectedHighlight)
+    internal void SetInteractionState(bool isSelected, bool isConnectedHighlight, bool isHovered)
     {
         IsSelected = isSelected;
         IsConnectedHighlight = isConnectedHighlight;
+        IsHovered = isHovered;
     }
 
     internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
-        bool isEmphasized = IsSelected || IsConnectedHighlight;
+        bool isEmphasized = IsSelected || IsConnectedHighlight || IsHovered;
         (double minScreenShortSide, double maxScreenLongSide) = ResolveSymbolDisplayBounds();
         double displayScale = ComputeSymbolDisplayScale(Width, Height, safeZoom, minScreenShortSide, maxScreenLongSide);
         double displayWidth = Math.Max(1d, Width * displayScale);
@@ -1220,7 +1260,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
         HighlightVisibility = isEmphasized ? Visibility.Visible : Visibility.Collapsed;
         SymbolDisplayScale = displayScale;
 
-        string displayLabel = BuildDisplayLabel(Label, displayWidth, labelDetailLevel, IsMajorSymbol, IsTextLikeNode, isEmphasized);
+        string displayLabel = BuildDisplayLabel(Label, labelDetailLevel, isEmphasized);
         DisplayLabel = displayLabel;
         IsLabelMinimized = IsMinimizedLabel(Label, displayLabel, labelDetailLevel);
         LabelVisibility = ResolveLabelVisibility(displayLabel, labelDetailLevel, isEmphasized);
@@ -1234,10 +1274,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private static string BuildDisplayLabel(
         string label,
-        double width,
         DiagramLabelDetailLevel labelDetailLevel,
-        bool isMajorSymbol,
-        bool isTextLikeNode,
         bool isEmphasized)
     {
         if (string.IsNullOrWhiteSpace(label))
@@ -1247,21 +1284,12 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
         string trimmed = label.Trim();
 
-        if (labelDetailLevel == DiagramLabelDetailLevel.Overview)
+        if (isEmphasized || labelDetailLevel == DiagramLabelDetailLevel.Detail)
         {
-            return isMajorSymbol || isEmphasized ? BuildShortTag(trimmed) : string.Empty;
+            return trimmed;
         }
 
-        int maxLength = labelDetailLevel == DiagramLabelDetailLevel.Detail
-            ? width < 48d ? 12 : width < 72d ? 20 : 32
-            : width < 48d ? 8 : width < 72d ? 12 : 20;
-
-        if (isTextLikeNode && labelDetailLevel == DiagramLabelDetailLevel.Normal)
-        {
-            maxLength = Math.Min(maxLength, 8);
-        }
-
-        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength] + "...";
+        return string.Empty;
     }
 
     private Visibility ResolveLabelVisibility(string displayLabel, DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
@@ -1276,7 +1304,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
             return Visibility.Collapsed;
         }
 
-        if (labelDetailLevel == DiagramLabelDetailLevel.Overview && !IsMajorSymbol && !isEmphasized)
+        if (!isEmphasized && labelDetailLevel != DiagramLabelDetailLevel.Detail)
         {
             return Visibility.Collapsed;
         }
@@ -1406,22 +1434,13 @@ public sealed class DiagramNodeViewModel : ObservableObject
         return screenSize / zoom;
     }
 
-    private static string BuildShortTag(string label)
-    {
-        string firstToken = label
-            .Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .FirstOrDefault() ?? label;
-
-        return firstToken.Length <= 8 ? firstToken : firstToken[..8] + "...";
-    }
-
     private static bool IsMinimizedLabel(
         string originalLabel,
         string displayLabel,
         DiagramLabelDetailLevel labelDetailLevel)
     {
         return !string.IsNullOrWhiteSpace(originalLabel)
-            && labelDetailLevel == DiagramLabelDetailLevel.Overview
+            && labelDetailLevel != DiagramLabelDetailLevel.Detail
             && !string.Equals(originalLabel.Trim(), displayLabel, StringComparison.Ordinal);
     }
 

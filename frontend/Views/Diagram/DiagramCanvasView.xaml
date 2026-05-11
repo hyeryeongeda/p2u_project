@@ -7,7 +7,9 @@
              xmlns:symbols="clr-namespace:frontend.Controls.Diagram.Symbols"
              mc:Ignorable="d"
              d:DesignHeight="600"
-             d:DesignWidth="900">
+             d:DesignWidth="900"
+             SnapsToDevicePixels="True"
+             UseLayoutRounding="True">
     <UserControl.Resources>
         <DataTemplate x:Key="TankTemplate">
             <symbols:TankSymbolControl />
@@ -33,7 +35,8 @@
                 </Grid.RenderTransform>
 
                 <Image Source="{Binding AssetImageSource}"
-                       Stretch="Fill" />
+                       Stretch="Fill"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
 
                 <Border BorderBrush="{Binding DisplayStrokeBrush}"
                         BorderThickness="{Binding DisplayStrokeThickness}"
@@ -180,9 +183,10 @@
                                                                   Stroke="{Binding DisplayStrokeBrush}"
                                                                   StrokeThickness="{Binding DisplayStrokeThickness}"
                                                                   Opacity="{Binding DisplayOpacity}"
-                                                                  StrokeStartLineCap="Square"
-                                                                  StrokeEndLineCap="Square"
-                                                                  StrokeLineJoin="Miter"
+                                                                  StrokeStartLineCap="Round"
+                                                                  StrokeEndLineCap="Round"
+                                                                  StrokeLineJoin="Round"
+                                                                  SnapsToDevicePixels="True"
                                                                   Cursor="Hand"
                                                                   HitStrokeThickness="14"
                                                                   IsHitTestVisible="True"
@@ -207,6 +211,8 @@
                                     <Setter Property="Canvas.Top" Value="{Binding DisplayY}" />
                                     <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
                                     <Setter Property="Visibility" Value="{Binding Visibility}" />
+                                    <EventSetter Event="MouseEnter" Handler="OnNodeMouseEnter" />
+                                    <EventSetter Event="MouseLeave" Handler="OnNodeMouseLeave" />
                                     <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnNodePreviewMouseLeftButtonDown" />
                                 </Style>
                             </ItemsControl.ItemContainerStyle>
