@@ -21,17 +21,17 @@ from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
 logger = logging.getLogger(__name__)
 
-# stage 가중치 — 진행률 5~95 구간을 7단계로 분배. 5% 시작 / 95% DB 저장 직전 / 100% 완료.
-# 실측 후 보정 (4/7 OCR 가 실제 30% 이상 차지하는 경향).
+# stage 가중치 — 합계 100 (퍼센트 단위). 진행률은 호출 측 progress_span 으로 normalize 되므로
+# 합이 정확히 100 이 아니어도 동작은 하지만, 100 단위로 맞춰두면 각 값이 곧 "전체 추론 시간 중 %" 로 읽힘.
+# 호출: tasks/inference.py 가 progress_offset=5, progress_span=90 으로 호출 → 5~95% 구간에 매핑.
 STAGE_WEIGHTS: dict[str, int] = {
     "render":            5,    # PDF → 300dpi PNG
     "detect_boundary":   3,    # ROI 검출
-    "detect_two_stage": 32,    # YOLO + SAHI
-    "ocr_paddle":       28,    # PaddleOCR 타일
+    "detect_two_stage": 34,    # YOLO + SAHI
+    "ocr_paddle":       30,    # PaddleOCR 타일 (실측 시 30% 이상)
     "associate_text":    5,    # symbol-text NN
     "extract_lines":     8,    # PDF vector 또는 Hough
-    "build_graph":      14,    # union-find + edges
-    # write 5% 는 stage_offset 끝에서 처리
+    "build_graph":      15,    # union-find + edges
 }
 
 
@@ -118,8 +118,10 @@ class V21Engine:
             ) from e
 
         elapsed = 0
-        total = sum(STAGE_WEIGHTS.values())  # 95
-        assert total <= progress_span, "STAGE_WEIGHTS 합이 progress_span 을 초과"
+        total = sum(STAGE_WEIGHTS.values())  # 100 (퍼센트 단위)
+        # progress 계산은 total 로 normalize 되므로 합이 progress_span 과 달라도 동작.
+        # total 이 0 이거나 음수면 division-by-zero / 음수 진행률 → 그건 진짜 버그.
+        assert total > 0, "STAGE_WEIGHTS 가 비어있거나 음수 합"
 
         def _emit(pct: int, stage: str) -> None:
             if progress_cb:

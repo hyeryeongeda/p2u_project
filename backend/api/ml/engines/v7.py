@@ -30,16 +30,17 @@ from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 logger = logging.getLogger(__name__)
 
 
-# exec_v1 의 stage 진행률 분배 (5~95 구간). m04 (text_match) 은 VLM off 면 짧음 — 작게.
-# m02 detect / m05 pipe_filter / m06 pipe_assoc 가 무거운 편.
+# exec_v1 의 stage 진행률 분배 — 합계 100 (퍼센트 단위).
+# m04 (text_match) 은 VLM off 면 짧음 — 작게. m02 detect / m05 pipe_filter / m06 pipe_assoc 가 무거운 편.
+# 진행률은 호출 측 progress_span 으로 normalize 되므로 합이 정확히 100 이 아니어도 동작.
 STAGE_WEIGHTS: dict[str, int] = {
-    "m01_render":       6,
-    "m02_detect":      22,
-    "m03_classify":    10,
-    "m04_text_match":   8,
-    "m05_pipe_filter": 18,
-    "m06_pipe_assoc":  18,
-    "m07_export":       8,
+    "m01_render":       7,
+    "m02_detect":      24,
+    "m03_classify":    11,
+    "m04_text_match":   9,
+    "m05_pipe_filter": 20,
+    "m06_pipe_assoc":  20,
+    "m07_export":       9,
 }
 
 # stdout marker — run.py 가 각 stage 시작 시 `--- m01_render ---`, 끝에 ` done (X.Xs)` 출력.
@@ -217,10 +218,11 @@ class V7Engine:
 
         logger.info("[v7] subprocess: %s", " ".join(cmd))
 
-        # 진행률 추적 — stage marker 파싱
+        # 진행률 추적 — stage marker 파싱.
+        # total 은 progress_span 으로 normalize 되므로 100 이든 다른 값이든 동작.
         elapsed = 0
         total = sum(STAGE_WEIGHTS.values())
-        assert total <= progress_span, "STAGE_WEIGHTS 합이 progress_span 을 초과"
+        assert total > 0, "STAGE_WEIGHTS 가 비어있거나 음수 합"
         seen_stages: set[str] = set()
 
         def _emit(stage: str) -> None:

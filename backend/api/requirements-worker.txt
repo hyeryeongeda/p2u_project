@@ -17,7 +17,8 @@ pymupdf>=1.24.0              # fitz: PDF 래스터 + vector lines
 numpy>=1.26.0,<2.0           # ultralytics 호환
 Pillow>=10.0.0
 paddleocr>=2.7.0,<3.0.0      # 한·영 OCR (pp 호환 시그니처)
-paddlepaddle>=2.6.0,<3.0.0   # GPU 프로덕션 빌드 시 paddlepaddle-gpu 로 override
+# paddlepaddle 본체는 Dockerfile.worker 의 별도 RUN 단계에서 baidu 미러로 직접 설치.
+# (여기 두면 baidu 미러가 numpy 등 일반 deps 까지 끌어가서 read timeout 빈발)
 
 # enrich (pipe / graph 보강)
 scikit-image>=0.22.0         # skeletonize
