@@ -1,282 +1,255 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using frontend.Core;
 using frontend.Models;
 using frontend.Services.Analysis;
 
 namespace frontend.State;
 
+/// <summary>
+/// 앱 전역 세션 상태의 facade.
+///
+/// 내부 구조
+///   • 다섯 개의 도메인 슬라이스(<see cref="Auth"/>, <see cref="Workflow"/>, <see cref="Analysis"/>,
+///     <see cref="Save"/>, <see cref="Notifications"/>) 가 실제 상태와 mutation 로직을 소유한다.
+///   • 본 facade 는 슬라이스의 PropertyChanged 를 자신의 PropertyChanged 로 fan-out 해서
+///     기존 <c>Session.PropertyChanged</c> 구독 코드가 마이그레이션 도중에도 그대로 동작하도록 한다.
+///   • 다중 슬라이스를 동시에 건드리는 atomic 전이(예: <see cref="BeginNewWorkflow"/>) 는 본 facade 에 둔다.
+///
+/// 점진적 마이그레이션
+///   • 1단계(현재): 기존 호출처와의 호환을 위해 옛 public 프로퍼티/메서드를 슬라이스로 delegating 한다.
+///     슬라이스의 setter 는 잠시 public 으로 유지되어, 옛 라인 단위 mutation 도 그대로 컴파일된다.
+///   • 2단계: 호출처를 하나씩 슬라이스 action(예: <c>Session.Analysis.BeginAnalysis()</c>) 로 옮긴다.
+///   • 3단계: 모든 호출처가 옮겨진 뒤 본 facade 의 옛 properties 를 제거하고, 슬라이스 setter 를 private 으로 닫는다.
+/// </summary>
 public class AppSession : ObservableObject
 {
-    private DrawingFile? _selectedDrawingFile;
-    private WorkflowStep _currentStep = WorkflowStep.Home;
-    private string _statusMessage = "작업을 시작할 준비가 되었습니다.";
-    private string _errorMessage = string.Empty;
-    private string _confirmationMessage = string.Empty;
-    private bool _isAnalyzing;
-    private bool _isSaving;
-    private int _analysisProgress;
-    private bool _isAnalysisProgressIndeterminate;
-    private AnalysisProgressStage _analysisStage = AnalysisProgressStage.Preparing;
-    private AnalysisResult? _analysisResult;
-    private SaveResult? _saveResult;
-    private bool _hasUnsavedChanges;
-    private bool _simulateNextAnalysisFailure;
-    private bool _simulateNextSaveFailure;
-    private string? _currentUserIdentifier;
-    private string? _currentUserId;
-    private string? _currentUserRole;
-    private string? _currentUserName;
-    private UserPermissions _permissions = UserPermissions.None;
-    private DrawingListItem? _currentDrawingItem;
-    private SignUpCompletionInfo? _pendingSignUpInfo;
-    private CompletionToastInfo? _pendingCompletionToast;
+    public AuthState Auth { get; }
+    public WorkflowState Workflow { get; }
+    public AnalysisState Analysis { get; }
+    public SaveState Save { get; }
+    public NotificationState Notifications { get; }
 
+    public AppSession()
+    {
+        Auth = new AuthState();
+        Workflow = new WorkflowState();
+        Analysis = new AnalysisState();
+        Save = new SaveState();
+        Notifications = new NotificationState();
+
+        // 슬라이스의 PropertyChanged 를 facade 의 PropertyChanged 로 fan-out.
+        // 기존 코드는 Session.PropertyChanged 한 군데서 모든 상태 변경을 받았는데,
+        // 본 fan-out 으로 그 동작이 마이그레이션 도중에도 유지된다.
+        // 옛 코드는 e.PropertyName == "IsAnalyzing" 같은 단순 이름 비교를 하므로 슬라이스 prefix 없이 그대로 전파한다.
+        Auth.PropertyChanged += RelaySliceChange;
+        Workflow.PropertyChanged += RelaySliceChange;
+        Analysis.PropertyChanged += RelaySliceChange;
+        Save.PropertyChanged += RelaySliceChange;
+        Notifications.PropertyChanged += RelaySliceChange;
+    }
+
+    private void RelaySliceChange(object? sender, PropertyChangedEventArgs e)
+    {
+        // 슬라이스 안의 프로퍼티 이름을 그대로 facade 의 변경 이벤트로 다시 발행한다.
+        // 옛 구독자들이 nameof(AppSession.IsAnalyzing) 등으로 비교하더라도 일관되게 동작한다.
+        OnPropertyChanged(e.PropertyName);
+    }
+
+    // =========================================================
+    //  옛 facade 호환 properties (1단계: delegating only)
+    //  새 코드는 슬라이스 멤버(Auth/Workflow/Analysis/Save/Notifications) 를 직접 사용한다.
+    // =========================================================
+
+    // ---- Workflow ----
     public DrawingFile? SelectedDrawingFile
     {
-        get => _selectedDrawingFile;
-        set
-        {
-            if (SetProperty(ref _selectedDrawingFile, value))
-            {
-                OnPropertyChanged(nameof(SelectedFileSummary));
-            }
-        }
+        get => Workflow.SelectedDrawingFile;
+        set => Workflow.SelectedDrawingFile = value;
     }
 
     public WorkflowStep CurrentStep
     {
-        get => _currentStep;
-        set
-        {
-            if (SetProperty(ref _currentStep, value))
-            {
-                OnPropertyChanged(nameof(CurrentStepLabel));
-            }
-        }
+        get => Workflow.CurrentStep;
+        set => Workflow.CurrentStep = value;
     }
 
-    public string CurrentStepLabel => CurrentStep switch
-    {
-        WorkflowStep.Home => "대시보드",
-        WorkflowStep.Upload => "새 도면",
-        WorkflowStep.AnalysisProgress => "처리 중",
-        WorkflowStep.ResultReview => "생성된 UI",
-        WorkflowStep.SaveResult => "저장",
-        _ => "알 수 없음"
-    };
+    public string CurrentStepLabel => Workflow.CurrentStepLabel;
 
+    public DrawingListItem? CurrentDrawingItem
+    {
+        get => Workflow.CurrentDrawingItem;
+        set => Workflow.CurrentDrawingItem = value;
+    }
+
+    public string SelectedFileSummary => Workflow.SelectedFileSummary;
+
+    // ---- Notifications ----
     public string StatusMessage
     {
-        get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
+        get => Notifications.StatusMessage;
+        set => Notifications.StatusMessage = value;
     }
 
     public string ErrorMessage
     {
-        get => _errorMessage;
-        set => SetProperty(ref _errorMessage, value);
+        get => Notifications.ErrorMessage;
+        set => Notifications.ErrorMessage = value;
     }
 
     public string ConfirmationMessage
     {
-        get => _confirmationMessage;
-        set => SetProperty(ref _confirmationMessage, value);
+        get => Notifications.ConfirmationMessage;
+        set => Notifications.ConfirmationMessage = value;
     }
 
+    public CompletionToastInfo? PendingCompletionToast
+    {
+        get => Notifications.PendingCompletionToast;
+        set => Notifications.PendingCompletionToast = value;
+    }
+
+    // ---- Analysis ----
     public bool IsAnalyzing
     {
-        get => _isAnalyzing;
-        set => SetProperty(ref _isAnalyzing, value);
-    }
-
-    public bool IsSaving
-    {
-        get => _isSaving;
-        set => SetProperty(ref _isSaving, value);
+        get => Analysis.IsAnalyzing;
+        set => Analysis.IsAnalyzing = value;
     }
 
     public int AnalysisProgress
     {
-        get => _analysisProgress;
-        set => SetProperty(ref _analysisProgress, value);
+        get => Analysis.AnalysisProgress;
+        set => Analysis.AnalysisProgress = value;
     }
 
     public bool IsAnalysisProgressIndeterminate
     {
-        get => _isAnalysisProgressIndeterminate;
-        set => SetProperty(ref _isAnalysisProgressIndeterminate, value);
+        get => Analysis.IsAnalysisProgressIndeterminate;
+        set => Analysis.IsAnalysisProgressIndeterminate = value;
     }
 
     public AnalysisProgressStage AnalysisStage
     {
-        get => _analysisStage;
-        set => SetProperty(ref _analysisStage, value);
+        get => Analysis.AnalysisStage;
+        set => Analysis.AnalysisStage = value;
     }
 
     public AnalysisResult? AnalysisResult
     {
-        get => _analysisResult;
-        set => SetProperty(ref _analysisResult, value);
+        get => Analysis.AnalysisResult;
+        set => Analysis.AnalysisResult = value;
+    }
+
+    public ObservableCollection<DrawingListItem> PendingDrawings => Analysis.PendingDrawings;
+
+    public bool SimulateNextAnalysisFailure
+    {
+        get => Analysis.SimulateNextAnalysisFailure;
+        set => Analysis.SimulateNextAnalysisFailure = value;
+    }
+
+    // ---- Save ----
+    public bool IsSaving
+    {
+        get => Save.IsSaving;
+        set => Save.IsSaving = value;
     }
 
     public SaveResult? SaveResult
     {
-        get => _saveResult;
-        set => SetProperty(ref _saveResult, value);
+        get => Save.SaveResult;
+        set => Save.SaveResult = value;
     }
 
     public bool HasUnsavedChanges
     {
-        get => _hasUnsavedChanges;
-        set => SetProperty(ref _hasUnsavedChanges, value);
-    }
-
-    public bool SimulateNextAnalysisFailure
-    {
-        get => _simulateNextAnalysisFailure;
-        set => SetProperty(ref _simulateNextAnalysisFailure, value);
+        get => Save.HasUnsavedChanges;
+        set => Save.HasUnsavedChanges = value;
     }
 
     public bool SimulateNextSaveFailure
     {
-        get => _simulateNextSaveFailure;
-        set => SetProperty(ref _simulateNextSaveFailure, value);
+        get => Save.SimulateNextSaveFailure;
+        set => Save.SimulateNextSaveFailure = value;
     }
 
+    // ---- Auth ----
     public string? CurrentUserIdentifier
     {
-        get => _currentUserIdentifier;
-        set
-        {
-            if (SetProperty(ref _currentUserIdentifier, value))
-            {
-                OnPropertyChanged(nameof(IsAuthenticated));
-            }
-        }
+        get => Auth.CurrentUserIdentifier;
+        set => Auth.CurrentUserIdentifier = value;
     }
 
     public string? CurrentUserId
     {
-        get => _currentUserId;
-        set => SetProperty(ref _currentUserId, value);
+        get => Auth.CurrentUserId;
+        set => Auth.CurrentUserId = value;
     }
 
     public string? CurrentUserRole
     {
-        get => _currentUserRole;
-        set
-        {
-            if (SetProperty(ref _currentUserRole, value))
-            {
-                // role 변경 시 capability 매트릭스(UserPermissions) 가 자동으로 새 인스턴스로 갱신된다.
-                Permissions = UserPermissions.FromRole(value);
-            }
-        }
-    }
-
-    /// <summary>
-    /// 현재 사용자의 권한 집합. <see cref="CurrentUserRole"/> 가 바뀔 때마다 새 인스턴스로 갱신되며,
-    /// UI/라우팅 코드는 role 문자열 대신 본 객체의 capability 플래그를 본다.
-    /// </summary>
-    public UserPermissions Permissions
-    {
-        get => _permissions;
-        private set => SetProperty(ref _permissions, value);
+        get => Auth.CurrentUserRole;
+        set => Auth.CurrentUserRole = value;
     }
 
     public string? CurrentUserName
     {
-        get => _currentUserName;
-        set => SetProperty(ref _currentUserName, value);
+        get => Auth.CurrentUserName;
+        set => Auth.CurrentUserName = value;
     }
 
-    public DrawingListItem? CurrentDrawingItem
-    {
-        get => _currentDrawingItem;
-        set => SetProperty(ref _currentDrawingItem, value);
-    }
+    public UserPermissions Permissions => Auth.Permissions;
 
-    /// <summary>
-    /// 업로드 직후 ~ 분석 중인 "로컬" 도면들. 백엔드 도면 목록에 아직 반영되기 전에도
-    /// 대시보드에 즉시 "생성 중" 행으로 노출되도록 별도로 추적한다.
-    /// HomeViewModel 이 CollectionChanged 를 구독해 실시간 반영한다.
-    /// </summary>
-    public ObservableCollection<DrawingListItem> PendingDrawings { get; } = new();
-
-    /// <summary>
-    /// 회원가입 신청 직후 "계정 생성 신청 완료" 화면이 표시할 정보.
-    /// SignUpViewModel 이 가입 성공 시 세팅하고, SignUpCompleteViewModel 이 진입 시 1회 읽고 비운다.
-    /// 미세팅 상태로 완료 화면이 진입할 경우 화면이 안전한 fallback 표시를 한다.
-    /// </summary>
     public SignUpCompletionInfo? PendingSignUpInfo
     {
-        get => _pendingSignUpInfo;
-        set => SetProperty(ref _pendingSignUpInfo, value);
+        get => Auth.PendingSignUpInfo;
+        set => Auth.PendingSignUpInfo = value;
     }
 
-    /// <summary>
-    /// 백그라운드 분석이 완료된 직후 HomeView 가 띄워야 할 토스트 정보.
-    /// AnalysisRunner 가 작업 완료 시점에 세팅하고, HomeViewModel 이 활성화될 때 1회 소비한 뒤 null 로 비운다.
-    /// 사용자가 다른 화면에 있는 동안 분석이 끝나도, 추후 대시보드로 진입했을 때 토스트가 한 번 표시된다.
-    /// </summary>
-    public CompletionToastInfo? PendingCompletionToast
-    {
-        get => _pendingCompletionToast;
-        set => SetProperty(ref _pendingCompletionToast, value);
-    }
+    public bool IsAuthenticated => Auth.IsAuthenticated;
 
-    /// <summary>
-    /// 사용자가 로그인된 상태인지 여부. CurrentUserIdentifier 가 비어있지 않으면 true.
-    /// </summary>
-    public bool IsAuthenticated => !string.IsNullOrWhiteSpace(_currentUserIdentifier);
-
-    public string SelectedFileSummary =>
-        SelectedDrawingFile is null
-            ? "선택된 도면이 없습니다."
-            : $"{SelectedDrawingFile.FileName} ({SelectedDrawingFile.DisplaySize})";
+    // =========================================================
+    //  다중 슬라이스 atomic 전이 (facade 책임)
+    //  여러 슬라이스를 함께 건드려야 하는 흐름은 본 facade 에 모아 둔다.
+    // =========================================================
 
     public void BeginNewWorkflow()
     {
-        CurrentDrawingItem = null;
-        SelectedDrawingFile = null;
-        ResetResults();
-        CurrentStep = WorkflowStep.Upload;
-        StatusMessage = "도면 파일을 업로드해 주세요.";
-        ErrorMessage = string.Empty;
-        ConfirmationMessage = string.Empty;
+        Workflow.ClearDrawingItem();
+        Workflow.ClearFile();
+        Analysis.Reset();
+        Save.Reset();
+        Workflow.NavigateTo(WorkflowStep.Upload);
+        Notifications.SetStatus("도면 파일을 업로드해 주세요.");
+        Notifications.ClearTransient();
     }
 
     public void PrepareForDrawing(DrawingFile drawingFile)
     {
-        CurrentDrawingItem = null;
-        SelectedDrawingFile = drawingFile;
-        ResetResults();
-        CurrentStep = WorkflowStep.Upload;
-        StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다.";
-        ErrorMessage = string.Empty;
-        ConfirmationMessage = string.Empty;
+        Workflow.ClearDrawingItem();
+        Workflow.SelectFile(drawingFile);
+        Analysis.Reset();
+        Save.Reset();
+        Workflow.NavigateTo(WorkflowStep.Upload);
+        Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다.");
+        Notifications.ClearTransient();
     }
 
     public void ClearDrawingSelection()
     {
-        CurrentDrawingItem = null;
-        SelectedDrawingFile = null;
-        ResetResults();
-        CurrentStep = WorkflowStep.Upload;
-        StatusMessage = "선택된 파일을 제거했습니다.";
-        ErrorMessage = string.Empty;
-        ConfirmationMessage = string.Empty;
+        Workflow.ClearDrawingItem();
+        Workflow.ClearFile();
+        Analysis.Reset();
+        Save.Reset();
+        Workflow.NavigateTo(WorkflowStep.Upload);
+        Notifications.SetStatus("선택된 파일을 제거했습니다.");
+        Notifications.ClearTransient();
     }
 
+    /// <summary>새 분석/저장을 시작하기 직전 결과 상태만 초기화(워크플로우 단계는 건드리지 않는다).</summary>
     public void ResetResults()
     {
-        IsAnalyzing = false;
-        IsSaving = false;
-        AnalysisProgress = 0;
-        IsAnalysisProgressIndeterminate = false;
-        AnalysisStage = AnalysisProgressStage.Preparing;
-        AnalysisResult = null;
-        SaveResult = null;
-        HasUnsavedChanges = false;
+        Analysis.Reset();
+        Save.Reset();
     }
 }
