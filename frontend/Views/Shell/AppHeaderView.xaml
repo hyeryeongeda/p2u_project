@@ -256,7 +256,7 @@
 
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
                                         Command="{Binding GoToDepartmentDrawingsCommand}"
-                                        Visibility="{Binding CanViewAccessibleDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        Visibility="{Binding Permissions.CanViewAccessibleDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Width="20"
                                                    Text="&#xE8A5;"
@@ -272,7 +272,7 @@
 
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
                                         Command="{Binding GoToShareManagementCommand}"
-                                        Visibility="{Binding CanReviewDrawingShareApprovals, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        Visibility="{Binding Permissions.CanReviewDrawingShareRequests, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Width="20"
                                                    Text="&#xE72D;"

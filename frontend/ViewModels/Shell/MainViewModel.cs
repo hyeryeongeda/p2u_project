@@ -30,21 +30,12 @@ public class MainViewModel : ObservableObject
         _session.PropertyChanged += OnSessionPropertyChanged;
 
         // 앱 첫 진입 라우팅 (S306-285).
-        // - 세션이 이미 인증된 상태(사전 토큰 주입 등) 면 권한(role) 에 따라 분기 진입한다.
-        //     • ADMIN → 관리자 대시보드(회원가입 승인/구성원 관리 탭)
-        //     • 그 외 → 기본 대시보드(도면 목록, HomeViewModel)
-        // - 아니면 Login 으로. 이후 임의 경로에서 보호 화면 진입을 시도하더라도
-        //   NavigationService 의 가드가 Login 으로 돌려보낸다.
+        // - 인증 상태  → NavigationService 의 PostLoginRouter 가 권한 매트릭스를 보고 진입 화면을 결정.
+        // - 미인증     → Login 으로. 이후 임의 경로에서 보호 화면 진입을 시도하더라도
+        //                NavigationService 의 가드가 Login 으로 돌려보낸다.
         if (_session.IsAuthenticated)
         {
-            if (UserRolePolicy.IsAdmin(_session.CurrentUserRole))
-            {
-                _navigationService.NavigateTo<AdminDashboardViewModel>(clearHistory: true);
-            }
-            else
-            {
-                _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
-            }
+            _navigationService.NavigateToPostLoginEntry(_session.Permissions);
         }
         else
         {

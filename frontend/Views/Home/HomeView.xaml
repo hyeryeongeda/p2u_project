@@ -461,7 +461,7 @@
                         </Button>
                         <Button Content="부서/공유 도면"
                                 Command="{Binding SelectDepartmentScopeCommand}"
-                                IsEnabled="{Binding CanViewAccessibleDrawings}"
+                                IsEnabled="{Binding Permissions.CanViewAccessibleDrawings}"
                                 ToolTip="백엔드 visible 범위: 내 소유, 부서장 가시 범위, 공유 권한이 부여된 도면입니다.">
                             <Button.Style>
                                 <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">

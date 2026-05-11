@@ -27,6 +27,7 @@ public class AppSession : ObservableObject
     private string? _currentUserId;
     private string? _currentUserRole;
     private string? _currentUserName;
+    private UserPermissions _permissions = UserPermissions.None;
     private DrawingListItem? _currentDrawingItem;
     private SignUpCompletionInfo? _pendingSignUpInfo;
 
@@ -169,7 +170,24 @@ public class AppSession : ObservableObject
     public string? CurrentUserRole
     {
         get => _currentUserRole;
-        set => SetProperty(ref _currentUserRole, value);
+        set
+        {
+            if (SetProperty(ref _currentUserRole, value))
+            {
+                // role 변경 시 capability 매트릭스(UserPermissions) 가 자동으로 새 인스턴스로 갱신된다.
+                Permissions = UserPermissions.FromRole(value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 현재 사용자의 권한 집합. <see cref="CurrentUserRole"/> 가 바뀔 때마다 새 인스턴스로 갱신되며,
+    /// UI/라우팅 코드는 role 문자열 대신 본 객체의 capability 플래그를 본다.
+    /// </summary>
+    public UserPermissions Permissions
+    {
+        get => _permissions;
+        private set => SetProperty(ref _permissions, value);
     }
 
     public string? CurrentUserName

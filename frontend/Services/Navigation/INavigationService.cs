@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using frontend.Core;
 
@@ -10,6 +11,18 @@ public interface INavigationService : INotifyPropertyChanged
     bool CanGoBack { get; }
 
     void NavigateTo<TViewModel>(bool clearHistory = false) where TViewModel : ViewModelBase;
+
+    /// <summary>
+    /// 런타임 Type 으로 ViewModel 을 진입. PostLoginRouter 처럼 role 별 분기 결과 Type 을 그대로 받아 호출할 때 사용한다.
+    /// 가드(미인증/관리자 전용) 동작은 generic 오버로드와 동일하게 적용된다.
+    /// </summary>
+    void NavigateTo(Type viewModelType, bool clearHistory = false);
+
+    /// <summary>
+    /// 로그인 직후/앱 부팅/로고 클릭 등에서 사용자의 권한 매트릭스에 맞는 기본 진입 화면으로 이동.
+    /// 분기 정책은 내부 <see cref="IPostLoginRouter"/> 한 곳에서 관리되어 호출처는 일관된 결과를 얻는다.
+    /// </summary>
+    void NavigateToPostLoginEntry(frontend.State.UserPermissions permissions, bool clearHistory = true);
 
     void GoBack();
 
