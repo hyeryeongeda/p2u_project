@@ -188,6 +188,7 @@
                                                                   StrokeLineJoin="Round"
                                                                   SnapsToDevicePixels="True"
                                                                   Cursor="Hand"
+                                                                  ToolTip="{Binding EdgeToolTip}"
                                                                   HitStrokeThickness="14"
                                                                   IsHitTestVisible="True"
                                                                   MouseEnter="OnEdgeMouseEnter"
@@ -272,6 +273,45 @@
                     </Canvas>
                 </Canvas>
             </Grid>
+
+            <Border HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Margin="16"
+                    MaxWidth="420"
+                    Padding="14,12"
+                    Background="#E60B1F2F"
+                    BorderBrush="#668FD8F5"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Visibility="{Binding SelectionInfoVisibility}"
+                    IsHitTestVisible="False"
+                    Panel.ZIndex="100">
+                <StackPanel>
+                    <TextBlock Text="{Binding SelectionInfoTitle}"
+                               Foreground="#9BE7FF"
+                               FontSize="12"
+                               FontWeight="SemiBold" />
+                    <TextBlock Margin="0,5,0,0"
+                               Text="{Binding SelectionInfoPrimary}"
+                               Foreground="#F4FBFF"
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                    <TextBlock Margin="0,4,0,0"
+                               Text="{Binding SelectionInfoSecondary}"
+                               Foreground="#D6EAF7"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                    <TextBlock Margin="0,4,0,0"
+                               Text="{Binding SelectionInfoTertiary}"
+                               Foreground="#B7CBD8"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" />
+                </StackPanel>
+            </Border>
         </Grid>
     </Border>
 </UserControl>

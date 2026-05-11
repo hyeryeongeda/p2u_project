@@ -242,6 +242,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedEdgeId, value))
             {
+                NotifySelectionInfoChanged();
                 OnPropertyChanged(nameof(DiagnosticsSummary));
             }
         }
@@ -254,8 +255,94 @@ public sealed class DiagramRendererViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedNodeId, value))
             {
+                NotifySelectionInfoChanged();
                 OnPropertyChanged(nameof(DiagnosticsSummary));
             }
+        }
+    }
+
+    public Visibility SelectionInfoVisibility => string.IsNullOrWhiteSpace(SelectedEdgeId)
+        && string.IsNullOrWhiteSpace(SelectedNodeId)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+    public string SelectionInfoTitle
+    {
+        get
+        {
+            if (TryGetSelectedEdge(out _))
+            {
+                return "선택한 연결";
+            }
+
+            return TryGetSelectedNode(out _) ? "선택한 심볼" : string.Empty;
+        }
+    }
+
+    public string SelectionInfoPrimary
+    {
+        get
+        {
+            if (TryGetSelectedEdge(out DiagramEdgeViewModel? edge) && edge is not null)
+            {
+                return $"{ResolveNodeDisplayName(edge.From)} -> {ResolveNodeDisplayName(edge.To)}";
+            }
+
+            if (TryGetSelectedNode(out DiagramNodeViewModel? node) && node is not null)
+            {
+                return FirstNotEmpty(node.Label, node.Id, "이름 없는 심볼");
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public string SelectionInfoSecondary
+    {
+        get
+        {
+            if (TryGetSelectedEdge(out DiagramEdgeViewModel? edge) && edge is not null)
+            {
+                string routeType = FirstNotEmpty(edge.RouteType, "연결 라인");
+                return string.IsNullOrWhiteSpace(edge.Id)
+                    ? routeType
+                    : $"{routeType} · 태그 {edge.Id}";
+            }
+
+            if (TryGetSelectedNode(out DiagramNodeViewModel? node) && node is not null)
+            {
+                string nodeType = FirstNotEmpty(node.NodeType, "유형 정보 없음");
+                return string.IsNullOrWhiteSpace(node.Id)
+                    ? nodeType
+                    : $"{nodeType} · 태그 {node.Id}";
+            }
+
+            return string.Empty;
+        }
+    }
+
+    public string SelectionInfoTertiary
+    {
+        get
+        {
+            if (TryGetSelectedEdge(out DiagramEdgeViewModel? edge) && edge is not null)
+            {
+                bool hasSource = !string.IsNullOrWhiteSpace(edge.From) && _nodesById.ContainsKey(edge.From);
+                bool hasTarget = !string.IsNullOrWhiteSpace(edge.To) && _nodesById.ContainsKey(edge.To);
+                return hasSource && hasTarget
+                    ? "양 끝 심볼을 함께 강조 중"
+                    : "연결 심볼 정보가 부족해 확인 가능한 항목만 표시 중";
+            }
+
+            if (TryGetSelectedNode(out DiagramNodeViewModel? node) && node is not null)
+            {
+                int connectedEdgeCount = Edges.Count(edge => IsEdgeConnectedToNode(edge, node.Id));
+                return connectedEdgeCount > 0
+                    ? $"연결 라인 {connectedEdgeCount.ToString(CultureInfo.InvariantCulture)}개 강조 중"
+                    : "연결 라인 정보 없음";
+            }
+
+            return string.Empty;
         }
     }
 
@@ -828,9 +915,13 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         foreach (DiagramEdgeViewModel edge in Edges)
         {
+            bool isConnectedToSelectedNode = !string.IsNullOrWhiteSpace(SelectedNodeId)
+                && IsEdgeConnectedToNode(edge, SelectedNodeId);
+
             edge.SetInteractionState(
                 string.Equals(edge.Id, HoveredEdgeId, StringComparison.Ordinal),
-                string.Equals(edge.Id, SelectedEdgeId, StringComparison.Ordinal));
+                string.Equals(edge.Id, SelectedEdgeId, StringComparison.Ordinal),
+                isConnectedToSelectedNode);
             edge.ApplyAdaptiveRendering(Zoom);
         }
 
@@ -849,7 +940,63 @@ public sealed class DiagramRendererViewModel : ObservableObject
         OnPropertyChanged(nameof(ShouldShowNodeLabel));
         OnPropertyChanged(nameof(ShouldShowMinorLabel));
         OnPropertyChanged(nameof(SymbolDisplayScale));
+        NotifySelectionInfoChanged();
         OnPropertyChanged(nameof(DiagnosticsSummary));
+    }
+
+    private bool TryGetSelectedEdge(out DiagramEdgeViewModel? selectedEdge)
+    {
+        selectedEdge = null;
+        return !string.IsNullOrWhiteSpace(SelectedEdgeId)
+            && _edgesById.TryGetValue(SelectedEdgeId, out selectedEdge);
+    }
+
+    private bool TryGetSelectedNode(out DiagramNodeViewModel? selectedNode)
+    {
+        selectedNode = null;
+        return !string.IsNullOrWhiteSpace(SelectedNodeId)
+            && _nodesById.TryGetValue(SelectedNodeId, out selectedNode);
+    }
+
+    private static bool IsEdgeConnectedToNode(DiagramEdgeViewModel edge, string nodeId)
+    {
+        return !string.IsNullOrWhiteSpace(nodeId)
+            && (string.Equals(edge.From, nodeId, StringComparison.Ordinal)
+                || string.Equals(edge.To, nodeId, StringComparison.Ordinal));
+    }
+
+    private string ResolveNodeDisplayName(string nodeId)
+    {
+        if (string.IsNullOrWhiteSpace(nodeId))
+        {
+            return "연결 심볼 정보 없음";
+        }
+
+        return _nodesById.TryGetValue(nodeId, out DiagramNodeViewModel? node)
+            ? FirstNotEmpty(node.Label, node.Id, "이름 없는 심볼")
+            : $"화면에 없는 심볼 {nodeId}";
+    }
+
+    private void NotifySelectionInfoChanged()
+    {
+        OnPropertyChanged(nameof(SelectionInfoVisibility));
+        OnPropertyChanged(nameof(SelectionInfoTitle));
+        OnPropertyChanged(nameof(SelectionInfoPrimary));
+        OnPropertyChanged(nameof(SelectionInfoSecondary));
+        OnPropertyChanged(nameof(SelectionInfoTertiary));
+    }
+
+    private static string FirstNotEmpty(params string[] values)
+    {
+        foreach (string value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return string.Empty;
     }
 
     private static string NormalizeSelectionId(string? value)
@@ -1477,13 +1624,39 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private string BuildNodeToolTip()
     {
-        return string.Join(
-            Environment.NewLine,
-            $"Id: {Id}",
-            $"Label: {Label}",
-            $"Type: {NodeType}",
-            $"Template: {TemplateKey}",
-            $"Asset: {SymbolAssetKey}");
+        List<string> lines =
+        [
+            $"심볼: {FirstNotEmpty(Label, Id, "이름 없는 심볼")}",
+            $"유형: {FirstNotEmpty(NodeType, "유형 정보 없음")}"
+        ];
+
+        if (!string.IsNullOrWhiteSpace(Id))
+        {
+            lines.Add($"태그: {Id}");
+        }
+
+        string valueText = FirstNotEmpty(
+            string.IsNullOrWhiteSpace(Unit) ? Value : $"{Value} {Unit}",
+            State);
+        if (!string.IsNullOrWhiteSpace(valueText))
+        {
+            lines.Add($"상태: {valueText}");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static string FirstNotEmpty(params string[] values)
+    {
+        foreach (string value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return string.Empty;
     }
 
     private static bool ResolveIsMajorSymbol(string templateKind)
@@ -1601,6 +1774,7 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     private int _displayZIndex;
     private bool _isHovered;
     private bool _isSelected;
+    private bool _isConnectedHighlight;
 
     public DiagramEdgeViewModel(DiagramEdge edge)
     {
@@ -1608,12 +1782,14 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         Id = Source.Id;
         From = Source.From;
         To = Source.To;
+        RouteType = Source.RouteType;
         Segments = Source.Segments;
         StrokeThickness = Source.StrokeWidth > 0 ? Source.StrokeWidth : 2d;
         StrokeBrush = DiagramVisualHelper.ToBrush(Source.Color, "#36D6FF");
         ZIndex = Source.ZIndex;
         DisplayZIndex = Source.ZIndex;
         Visibility = Source.IsVisible ? Visibility.Visible : Visibility.Collapsed;
+        EdgeToolTip = BuildEdgeToolTip();
         ApplyAdaptiveRendering(1d);
     }
 
@@ -1624,6 +1800,8 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     public string From { get; }
 
     public string To { get; }
+
+    public string RouteType { get; }
 
     public IReadOnlyList<DiagramSegment> Segments { get; }
 
@@ -1671,35 +1849,78 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         private set => SetProperty(ref _isSelected, value);
     }
 
-    internal void SetInteractionState(bool isHovered, bool isSelected)
+    public bool IsConnectedHighlight
+    {
+        get => _isConnectedHighlight;
+        private set => SetProperty(ref _isConnectedHighlight, value);
+    }
+
+    public string EdgeToolTip { get; }
+
+    internal void SetInteractionState(bool isHovered, bool isSelected, bool isConnectedHighlight)
     {
         IsHovered = isHovered;
         IsSelected = isSelected;
+        IsConnectedHighlight = isConnectedHighlight;
     }
 
     internal void ApplyAdaptiveRendering(double zoom)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
-        double emphasisThickness = IsSelected ? StrokeThickness + 2d : IsHovered ? StrokeThickness + 1.2d : StrokeThickness;
+        bool isSelectionRelated = IsSelected || IsConnectedHighlight;
+        double emphasisThickness = IsSelected
+            ? StrokeThickness + 2d
+            : IsConnectedHighlight
+                ? StrokeThickness + 1.4d
+                : IsHovered ? StrokeThickness + 1.2d : StrokeThickness;
         double screenThickness = Math.Clamp(
             emphasisThickness * safeZoom,
             MinimumScreenStrokeThickness,
-            IsSelected || IsHovered ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
+            isSelectionRelated || IsHovered ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
 
         DisplayStrokeThickness = screenThickness / safeZoom;
         DisplayStrokeBrush = ResolveDisplayStrokeBrush();
-        DisplayOpacity = IsSelected ? 1d : IsHovered ? 0.92d : 0.72d;
-        DisplayZIndex = IsSelected ? ZIndex + 100 : IsHovered ? ZIndex + 80 : ZIndex;
+        DisplayOpacity = isSelectionRelated ? 1d : IsHovered ? 0.92d : 0.72d;
+        DisplayZIndex = IsSelected ? ZIndex + 100 : IsConnectedHighlight ? ZIndex + 90 : IsHovered ? ZIndex + 80 : ZIndex;
     }
 
     private Brush ResolveDisplayStrokeBrush()
     {
-        if (IsSelected)
+        if (IsSelected || IsConnectedHighlight)
         {
             return Brushes.Gold;
         }
 
         return IsHovered ? Brushes.White : StrokeBrush;
+    }
+
+    private string BuildEdgeToolTip()
+    {
+        List<string> lines =
+        [
+            $"연결: {FirstNotEmpty(From, "시작 심볼 정보 없음")} -> {FirstNotEmpty(To, "끝 심볼 정보 없음")}",
+            $"종류: {FirstNotEmpty(RouteType, "연결 라인")}"
+        ];
+
+        if (!string.IsNullOrWhiteSpace(Id))
+        {
+            lines.Add($"태그: {Id}");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static string FirstNotEmpty(params string[] values)
+    {
+        foreach (string value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return string.Empty;
     }
 }
 
