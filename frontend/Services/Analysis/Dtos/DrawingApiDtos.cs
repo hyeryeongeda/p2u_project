@@ -189,6 +189,9 @@ public sealed class DrawingSummaryDto
     [JsonPropertyName("id")]
     public string? Id { get; init; }
 
+    [JsonPropertyName("uuid")]
+    public string? Uuid { get; init; }
+
     [JsonPropertyName("drawingId")]
     public string? DrawingId { get; init; }
 
