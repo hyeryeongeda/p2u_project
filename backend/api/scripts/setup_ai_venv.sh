@@ -53,6 +53,13 @@ if [[ -f "${MARKER}" ]]; then
   rm -rf "${VENV_DIR}"
 fi
 
+# 이전 boot 에서 venv 만들고 install 도중 끊긴 경우 — venv 디렉터리는 있는데 marker 없음.
+# uv venv 가 "already exists" 로 거부하므로 먼저 깨끗이 청소.
+if [[ -d "${VENV_DIR}" ]]; then
+  echo "[setup_ai_venv] stale venv detected (no marker) — clearing ${VENV_DIR}"
+  rm -rf "${VENV_DIR}"
+fi
+
 echo "[setup_ai_venv] creating venv at ${VENV_DIR}"
 uv venv "${VENV_DIR}"
 

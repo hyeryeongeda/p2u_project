@@ -18,7 +18,7 @@ REGISTRY: dict[str, InferenceEngine] = {
     PIDEngine.name: PIDEngine(),
 }
 
-DEFAULT_ENGINE = V21Engine.name
+DEFAULT_ENGINE = PIDEngine.name
 
 
 def get_engine(name: str | None) -> InferenceEngine:
