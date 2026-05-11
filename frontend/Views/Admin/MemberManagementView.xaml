@@ -889,6 +889,7 @@
                 <!-- ===== 우측: 부서 헤더 + 멤버 테이블 ===== -->
                 <Grid Grid.Column="2">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" /> <!-- 부서 헤더 -->
                         <RowDefinition Height="Auto" /> <!-- 삭제 확인 오버레이 -->
                         <RowDefinition Height="*" />    <!-- 멤버 테이블 -->
@@ -947,6 +948,132 @@
                     <!-- 부서 삭제 확인 오버레이 (좌측 '부서 삭제' 버튼에서 진입) -->
                     <Border Grid.Row="1"
                             Margin="0,12,0,0"
+                            Background="{StaticResource WhiteBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="16,14">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock FontSize="15"
+                                               FontWeight="Bold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="부서 규칙 설정" />
+                                    <TextBlock Margin="0,4,0,0"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               Text="현재 백엔드 정책 기준으로 같은 부서/다른 부서 공유 요청의 자동 승인과 공유 기간 기본값을 관리합니다. 조직 계층 기준은 정책 확정 후 달라질 수 있습니다." />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Margin="16,0,0,0"
+                                           VerticalAlignment="Top"
+                                           FontSize="11"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="{Binding DepartmentPolicyUpdatedAtLabel}"
+                                           Visibility="{Binding IsDepartmentPolicyEditorVisible, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </Grid>
+
+                            <TextBlock Margin="0,12,0,0"
+                                       FontSize="12"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="왼쪽에서 개별 부서를 선택하면 규칙을 조회하고 수정할 수 있습니다."
+                                       Visibility="{Binding IsDepartmentPolicyGuideVisible, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <Grid Margin="0,14,0,0"
+                                  Visibility="{Binding IsDepartmentPolicyEditorVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="12" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="12" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <CheckBox Grid.Row="0"
+                                          Grid.Column="0"
+                                          VerticalAlignment="Center"
+                                          Content="같은 부서 공유 자동 승인"
+                                          FontSize="13"
+                                          Foreground="{StaticResource PrimaryTextBrush}"
+                                          IsChecked="{Binding PolicyAutoApproveIntraTeam, Mode=TwoWay}" />
+
+                                <CheckBox Grid.Row="0"
+                                          Grid.Column="2"
+                                          VerticalAlignment="Center"
+                                          Content="다른 부서 공유 자동 승인"
+                                          FontSize="13"
+                                          Foreground="{StaticResource PrimaryTextBrush}"
+                                          IsChecked="{Binding PolicyAutoApproveCrossTeam, Mode=TwoWay}" />
+
+                                <StackPanel Grid.Row="2" Grid.Column="0">
+                                    <TextBlock Style="{StaticResource SectionLabelStyle}"
+                                               Text="기본 공유 기간(일)" />
+                                    <TextBox Margin="0,6,0,0"
+                                             Height="34"
+                                             Padding="10,6"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Text="{Binding PolicyDefaultGrantDurationDaysText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="1~36500 사이의 일수를 입력합니다. 비워두면 기존 서버 설정을 유지합니다." />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Grid.Column="2">
+                                    <TextBlock Style="{StaticResource SectionLabelStyle}"
+                                               Text="최대 공유 기간(일)" />
+                                    <TextBox Margin="0,6,0,0"
+                                             Height="34"
+                                             Padding="10,6"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Text="{Binding PolicyMaxGrantDurationDaysText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="1~36500 사이의 일수를 입력합니다. 비워두면 기존 서버 설정을 유지합니다." />
+                                </StackPanel>
+
+                                <Button Grid.Row="2"
+                                        Grid.Column="3"
+                                        Margin="16,20,0,0"
+                                        MinWidth="96"
+                                        VerticalAlignment="Top"
+                                        Style="{StaticResource NewDepartmentButtonStyle}"
+                                        Padding="16,9"
+                                        Command="{Binding SaveDepartmentPolicyCommand}"
+                                        Content="규칙 저장" />
+
+                                <TextBlock Grid.Row="4"
+                                           Grid.ColumnSpan="4"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="기간은 1~36500일 사이로 입력합니다. 비어 있는 기간 값은 삭제로 처리하지 않고 기존 정책을 유지합니다." />
+                            </Grid>
+
+                            <TextBlock Margin="0,10,0,0"
+                                       FontSize="12"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="{Binding DepartmentPolicyStatusMessage}"
+                                       Visibility="{Binding HasDepartmentPolicyStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock Margin="0,10,0,0"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{StaticResource AccentFillDarkBrush}"
+                                       Text="{Binding DepartmentPolicyErrorMessage}"
+                                       Visibility="{Binding HasDepartmentPolicyErrorMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Row="2"
+                            Margin="0,12,0,0"
                             Background="{StaticResource AccentSoftBrush}"
                             BorderBrush="{StaticResource AccentFillDarkBrush}"
                             BorderThickness="1"
@@ -983,7 +1110,7 @@
                     </Border>
 
                     <!-- 멤버 테이블 -->
-                    <Border Grid.Row="2"
+                    <Border Grid.Row="3"
                             Margin="0,16,0,0"
                             Background="{StaticResource WhiteBrush}"
                             BorderBrush="{StaticResource CardBorderBrush}"

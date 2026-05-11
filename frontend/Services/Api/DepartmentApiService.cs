@@ -35,6 +35,62 @@ public sealed class DepartmentApiService
         return response.Data?.Items ?? new List<DepartmentTreeNodeDto>();
     }
 
+    public async Task<DepartmentPolicyDto> GetDepartmentPolicyAsync(
+        string departmentId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+
+        string trimmedDepartmentId = departmentId.Trim();
+        DepartmentPolicyResponseDto response =
+            await _apiClient.GetAsync<DepartmentPolicyResponseDto>(
+                $"/api/v1/departments/{Uri.EscapeDataString(trimmedDepartmentId)}/policy",
+                cancellationToken);
+
+        return response.Data ?? new DepartmentPolicyDto { DepartmentId = trimmedDepartmentId };
+    }
+
+    public async Task<DepartmentPolicyDto> UpdateDepartmentPolicyAsync(
+        string departmentId,
+        bool autoApproveIntraTeam,
+        bool autoApproveCrossTeam,
+        int? defaultGrantDurationDays,
+        int? maxGrantDurationDays,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(departmentId))
+        {
+            throw new ArgumentException("departmentId is required.", nameof(departmentId));
+        }
+
+        string trimmedDepartmentId = departmentId.Trim();
+        UpdateDepartmentPolicyRequestDto body = new()
+        {
+            AutoApproveIntraTeam = autoApproveIntraTeam,
+            AutoApproveCrossTeam = autoApproveCrossTeam,
+            DefaultGrantDurationDays = defaultGrantDurationDays,
+            MaxGrantDurationDays = maxGrantDurationDays
+        };
+
+        DepartmentPolicyResponseDto response =
+            await _apiClient.PutJsonAsync<UpdateDepartmentPolicyRequestDto, DepartmentPolicyResponseDto>(
+                $"/api/v1/departments/{Uri.EscapeDataString(trimmedDepartmentId)}/policy",
+                body,
+                cancellationToken);
+
+        return response.Data ?? new DepartmentPolicyDto
+        {
+            DepartmentId = trimmedDepartmentId,
+            AutoApproveIntraTeam = autoApproveIntraTeam,
+            AutoApproveCrossTeam = autoApproveCrossTeam,
+            DefaultGrantDurationDays = defaultGrantDurationDays,
+            MaxGrantDurationDays = maxGrantDurationDays
+        };
+    }
+
     /// <summary>
     /// 새 부서 추가. POST /api/v1/departments
     /// 응답으로 새로 생성된 부서가 그대로 돌아오므로, 호출자는 받은 DepartmentDto 를

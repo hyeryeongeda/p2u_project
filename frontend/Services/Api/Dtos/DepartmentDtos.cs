@@ -182,3 +182,58 @@ public sealed class DepartmentManagerResponseDto
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 }
+
+public sealed class DepartmentPolicyDto
+{
+    [JsonPropertyName("department_id")]
+    public string DepartmentId { get; init; } = string.Empty;
+
+    [JsonPropertyName("share_mode")]
+    public string? ShareMode { get; init; }
+
+    [JsonPropertyName("auto_approve_intra_team")]
+    public bool AutoApproveIntraTeam { get; init; }
+
+    [JsonPropertyName("auto_approve_cross_team")]
+    public bool AutoApproveCrossTeam { get; init; }
+
+    [JsonPropertyName("default_grant_duration_days")]
+    public int? DefaultGrantDurationDays { get; init; }
+
+    [JsonPropertyName("max_grant_duration_days")]
+    public int? MaxGrantDurationDays { get; init; }
+
+    [JsonPropertyName("updated_by")]
+    public string? UpdatedBy { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public DateTimeOffset? UpdatedAt { get; init; }
+}
+
+public sealed class DepartmentPolicyResponseDto
+{
+    [JsonPropertyName("data")]
+    public DepartmentPolicyDto? Data { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+}
+
+public sealed class UpdateDepartmentPolicyRequestDto
+{
+    [JsonPropertyName("auto_approve_intra_team")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoApproveIntraTeam { get; init; }
+
+    [JsonPropertyName("auto_approve_cross_team")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoApproveCrossTeam { get; init; }
+
+    [JsonPropertyName("default_grant_duration_days")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DefaultGrantDurationDays { get; init; }
+
+    [JsonPropertyName("max_grant_duration_days")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxGrantDurationDays { get; init; }
+}
