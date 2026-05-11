@@ -43,6 +43,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private string _globalSearchText = string.Empty;
     private string _newDepartmentName = string.Empty;
     private string _newDepartmentParentId = string.Empty;
+    private bool _isEmbedded;
     private bool _isEditingDepartments;
     private bool _isAddingDepartment;
     private bool _isConfirmingDelete;
@@ -184,6 +185,26 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     /// <summary>상단 헤더 사용자 메뉴 컨텍스트.</summary>
     public UserMenuContext UserMenu { get; }
+
+    /// <summary>
+    /// 본 화면이 다른 화면(예: AdminDashboardView) 안에 탭으로 임베드되었는지 여부.
+    /// true 이면 자체 AppHeaderView 와 화면 타이틀을 숨겨 부모 화면의 헤더/탭 strip 과 시각적으로 겹치지 않게 한다.
+    /// 기본값은 false(단독 화면) 이므로 기존 진입 경로의 동작은 변하지 않는다.
+    /// </summary>
+    public bool IsEmbedded
+    {
+        get => _isEmbedded;
+        set
+        {
+            if (SetProperty(ref _isEmbedded, value))
+            {
+                OnPropertyChanged(nameof(ShowOwnChrome));
+            }
+        }
+    }
+
+    /// <summary>자체 헤더/타이틀을 화면에 노출할지 여부. XAML 바인딩 편의용(IsEmbedded 의 반대값).</summary>
+    public bool ShowOwnChrome => !_isEmbedded;
 
     /// <summary>좌측 패널의 부서 목록(0번 인덱스는 항상 "전체 사용자" 합성 항목).</summary>
     public ObservableCollection<DepartmentNodeViewModel> DepartmentNodes { get; }
