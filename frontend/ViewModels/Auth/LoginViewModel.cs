@@ -291,20 +291,12 @@ public class LoginViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// 로그인 성공 직후 진입할 첫 화면을 사용자 권한(role) 에 따라 분기.
-    ///  • ADMIN: 관리자 대시보드(AdminDashboardViewModel) — 회원가입 승인/구성원 관리 탭 노출.
-    ///  • 그 외(매니저/엔지니어/미식별): 기본 대시보드(HomeViewModel, 도면 목록).
+    /// 로그인 성공 직후 진입할 첫 화면을 NavigationService 의 PostLoginRouter 가 결정한다.
+    /// 분기 정책은 라우터 한 곳에서 관리되므로, 새 role/진입 화면이 추가될 때 이 메서드는 변경하지 않아도 된다.
     /// </summary>
     private void NavigateToPostLoginEntry()
     {
-        if (UserRolePolicy.IsAdmin(Session.CurrentUserRole))
-        {
-            _navigationService.NavigateTo<AdminDashboardViewModel>(clearHistory: true);
-        }
-        else
-        {
-            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
-        }
+        _navigationService.NavigateToPostLoginEntry(Session.Permissions);
     }
 
     /// <summary>

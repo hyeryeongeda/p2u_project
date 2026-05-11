@@ -13,6 +13,9 @@ namespace frontend.ViewModels.Shell;
 /// <summary>
 /// 상단 헤더에 노출되는 사용자 메뉴(아바타 + 이름 + 드롭다운) 의 공유 로직.
 /// 페이지 ViewModel(Home, Upload, ...) 가 각자 인스턴스를 보유하고 헤더 UserControl 의 DataContext 로 전달한다.
+///
+/// 권한 분기는 role 문자열이 아니라 <see cref="AppSession.Permissions"/> 의 capability 플래그를 본다.
+/// UI 정책(예: "관리자에게는 마이페이지를 숨긴다") 은 본 클래스의 ShowXxx helper 가 capability 위에서 합성한다.
 /// </summary>
 public class UserMenuContext : ObservableObject, IDisposable
 {
@@ -39,11 +42,20 @@ public class UserMenuContext : ObservableObject, IDisposable
         LogoutCommand = new RelayCommand(Logout);
         GoHomeCommand = new RelayCommand(GoHome);
 
-        // 관리자 전용 화면(회원가입 승인/구성원 관리) 은 AdminDashboardView 의 탭으로 이동했으며
-        // 드롭다운에서 직접 진입하는 메뉴는 제거했다. 도면 권한 섹션은 엔지니어/매니저용 진입 경로로 유지.
-        GoToDepartmentDrawingsCommand = new RelayCommand(GoToDepartmentDrawings, () => CanViewAccessibleDrawings);
-        GoToShareManagementCommand = new RelayCommand(GoToShareManagement, () => CanReviewDrawingShareApprovals);
+        // 도면 권한 섹션은 매니저/엔지니어용 진입 경로. 관리자는 드롭다운에서 노출하지 않는다(대시보드 사용).
+        GoToDepartmentDrawingsCommand = new RelayCommand(
+            GoToDepartmentDrawings,
+            () => Permissions.CanViewAccessibleDrawings);
+        GoToShareManagementCommand = new RelayCommand(
+            GoToShareManagement,
+            () => Permissions.CanReviewDrawingShareRequests);
     }
+
+    /// <summary>
+    /// 현재 사용자의 권한 매트릭스. XAML 은 <c>Permissions.CanXxx</c> 에 직접 바인딩한다.
+    /// AppSession.CurrentUserRole 이 바뀌면 새 인스턴스로 갱신되며, 본 프록시도 알림된다.
+    /// </summary>
+    public UserPermissions Permissions => _session.Permissions;
 
     /// <summary>
     /// 상단 우측 표시용 사용자명. 회원가입 시 저장된 이름이 우선, 없으면 이메일 로컬파트.
@@ -103,45 +115,39 @@ public class UserMenuContext : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>현재 사용자가 관리자인지 여부. role 이 "ADMIN" 일 때만 true.</summary>
-    public bool IsAdmin => UserRolePolicy.IsAdmin(_session.CurrentUserRole);
+    // ===== UI 정책 helper =====
+    //   capability(Permissions.*) 만으로는 표현하기 어려운 "메뉴 노출 정책" 을 합성한다.
+    //   "관리자는 별도 관리자 대시보드를 사용하므로 드롭다운은 관리자 정보 + 로그아웃만 노출" 이라는 정책을
+    //   capability 가 아니라 본 helper 들에 묶어 둔다(권한 자체가 아니라 UI 표현 규칙).
 
-    public bool IsManager => UserRolePolicy.IsManager(_session.CurrentUserRole);
+    /// <summary>드롭다운에서 "마이페이지" 항목을 노출할지 여부.</summary>
+    public bool ShowMyPageMenuItem => !Permissions.CanAccessAdminDashboard;
 
-    public bool IsEngineer => UserRolePolicy.IsEngineer(_session.CurrentUserRole);
-
-    public bool CanManageDrawingAccess => UserRolePolicy.CanManageDrawingAccess(_session.CurrentUserRole);
-
-    public bool CanViewDepartmentDrawings => UserRolePolicy.CanViewDepartmentDrawings(_session.CurrentUserRole);
-
-    public bool CanViewAccessibleDrawings => UserRolePolicy.CanViewAccessibleDrawings(_session.CurrentUserRole);
-
-    public bool CanReviewDrawingShareApprovals => UserRolePolicy.CanManageDrawingAccess(_session.CurrentUserRole);
-
-    public bool CanViewDrawingAccessSection => CanViewAccessibleDrawings || CanReviewDrawingShareApprovals;
-
-    /// <summary>
-    /// 드롭다운에서 "마이페이지" 항목을 노출할지 여부.
-    /// 관리자는 별도 관리자 대시보드를 사용하며 드롭다운은 관리자 정보 + 로그아웃만 노출하도록 한다.
-    /// </summary>
-    public bool ShowMyPageMenuItem => !IsAdmin;
-
-    /// <summary>
-    /// 드롭다운에서 "도면 권한" 섹션(접근 가능한 도면 / 공유 관리) 을 노출할지 여부.
-    /// 관리자는 드롭다운에서 노출하지 않는다(관리자 대시보드/별도 화면에서 접근).
-    /// </summary>
-    public bool ShowDrawingAccessSection => CanViewDrawingAccessSection && !IsAdmin;
+    /// <summary>드롭다운에서 "도면 권한" 섹션(접근 가능한 도면 / 공유 관리) 을 노출할지 여부.</summary>
+    public bool ShowDrawingAccessSection =>
+        (Permissions.CanViewAccessibleDrawings || Permissions.CanReviewDrawingShareRequests)
+        && !Permissions.CanAccessAdminDashboard;
 
     /// <summary>
     /// 로그아웃 버튼 바로 앞 구분선의 노출 여부.
     /// 헤더 뒤 구분선과 로그아웃 앞 구분선 사이에 표시될 메뉴 항목이 하나라도 있을 때만 보여 두 줄이 겹쳐 보이지 않게 한다.
-    /// 관리자처럼 사이 항목이 모두 숨겨진 경우엔 false 가 되어 헤더 뒤 구분선 하나만 노출된다.
     /// </summary>
     public bool ShowLogoutSeparator => ShowMyPageMenuItem || ShowDrawingAccessSection;
 
-    public bool HasRoleBadge => IsAdmin || IsManager;
+    // ===== 역할(role) 배지 표시용 =====
+    //   "어떤 role 라벨을 보여줄지" 는 권한이 아니라 표시 정책이라 role 문자열을 직접 본다.
 
-    public string RoleBadgeText => IsAdmin ? UserRolePolicy.Admin : IsManager ? UserRolePolicy.Manager : string.Empty;
+    /// <summary>헤더/드롭다운에 role 배지를 보여줄지 여부(현재는 ADMIN/MANAGER 만 배지를 가진다).</summary>
+    public bool HasRoleBadge =>
+        UserRolePolicy.IsAdmin(_session.CurrentUserRole)
+        || UserRolePolicy.IsManager(_session.CurrentUserRole);
+
+    /// <summary>role 배지에 노출되는 라벨 텍스트.</summary>
+    public string RoleBadgeText => UserRolePolicy.IsAdmin(_session.CurrentUserRole)
+        ? UserRolePolicy.Admin
+        : UserRolePolicy.IsManager(_session.CurrentUserRole)
+            ? UserRolePolicy.Manager
+            : string.Empty;
 
     /// <summary>아바타 원에 표시할 한 글자.</summary>
     public string UserAvatarInitial
@@ -193,14 +199,7 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UserAvatarInitial));
         OnPropertyChanged(nameof(UserName));
         OnPropertyChanged(nameof(UserEmail));
-        OnPropertyChanged(nameof(IsAdmin));
-        OnPropertyChanged(nameof(IsManager));
-        OnPropertyChanged(nameof(IsEngineer));
-        OnPropertyChanged(nameof(CanManageDrawingAccess));
-        OnPropertyChanged(nameof(CanViewDepartmentDrawings));
-        OnPropertyChanged(nameof(CanViewAccessibleDrawings));
-        OnPropertyChanged(nameof(CanReviewDrawingShareApprovals));
-        OnPropertyChanged(nameof(CanViewDrawingAccessSection));
+        OnPropertyChanged(nameof(Permissions));
         OnPropertyChanged(nameof(ShowMyPageMenuItem));
         OnPropertyChanged(nameof(ShowDrawingAccessSection));
         OnPropertyChanged(nameof(ShowLogoutSeparator));
@@ -221,7 +220,8 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         if (e.PropertyName is nameof(AppSession.CurrentUserIdentifier)
             or nameof(AppSession.CurrentUserName)
-            or nameof(AppSession.CurrentUserRole))
+            or nameof(AppSession.CurrentUserRole)
+            or nameof(AppSession.Permissions))
         {
             Refresh();
         }
@@ -237,7 +237,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     private void GoToDepartmentDrawings()
     {
         IsOpen = false;
-        if (!CanViewAccessibleDrawings)
+        if (!Permissions.CanViewAccessibleDrawings)
         {
             return;
         }
@@ -249,7 +249,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     private void GoToShareManagement()
     {
         IsOpen = false;
-        if (!CanReviewDrawingShareApprovals)
+        if (!Permissions.CanReviewDrawingShareRequests)
         {
             return;
         }
@@ -259,18 +259,9 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void GoHome()
     {
-        // 로고 클릭 시 사용자 권한에 따라 진입 화면을 분기한다.
-        //  • ADMIN  → 관리자 대시보드(AdminDashboardViewModel)
-        //  • 그 외  → 기본 대시보드(HomeViewModel, 도면 목록)
-        // 이미 동일 화면이더라도 NavigationService 가 동일 화면 진입을 안전하게 처리한다.
-        if (IsAdmin)
-        {
-            _navigationService.NavigateTo<frontend.ViewModels.Admin.AdminDashboardViewModel>(clearHistory: true);
-        }
-        else
-        {
-            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
-        }
+        // 로고 클릭 시 진입 화면을 NavigationService 의 PostLoginRouter 가 결정한다.
+        // 로그인 직후/앱 부팅/로고 클릭 세 경로가 동일한 정책을 사용하므로, 새 role/진입 화면이 추가되어도 본 메서드는 변경하지 않아도 된다.
+        _navigationService.NavigateToPostLoginEntry(_session.Permissions);
     }
 
     private void Logout()

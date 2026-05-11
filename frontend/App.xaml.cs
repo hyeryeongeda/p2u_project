@@ -25,7 +25,8 @@ public partial class App : Application
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
         IUserPreferencesService userPreferencesService = new JsonFileUserPreferencesService();
-        INavigationService navigationService = new NavigationService(viewModelFactory, appSession);
+        IPostLoginRouter postLoginRouter = new PostLoginRouter();
+        INavigationService navigationService = new NavigationService(viewModelFactory, appSession, postLoginRouter);
 
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
