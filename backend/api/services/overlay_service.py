@@ -336,6 +336,94 @@ async def _load_overlay_bytes(db: AsyncSession, drawing_id: uuid.UUID) -> bytes 
     )
 
 
+async def _request_worker_overlay(
+    drawing_id: uuid.UUID,
+    *,
+    line_width: int,
+    font_size: int,
+    draw_labels: bool,
+    force: bool,
+    timeout: float = 60.0,
+) -> None:
+    """DXF/DWG 등 web 컨테이너 deps 부재 포맷을 worker 에 위임해 생성.
+
+    Celery 가 DB+파일 dual-write 까지 완료한 뒤 리턴. 호출자는 cache/DB 재조회로
+    bytes 를 얻는다. broker/worker 부재 또는 timeout 시 OverlayUnavailable.
+    """
+    from celery.exceptions import TimeoutError as CeleryTimeoutError
+    from kombu.exceptions import OperationalError
+
+    from celery_app import celery_app
+
+    def _call() -> None:
+        async_result = celery_app.send_task(
+            "tasks.overlay.build",
+            args=[str(drawing_id)],
+            kwargs={
+                "line_width": line_width,
+                "font_size": font_size,
+                "draw_labels": draw_labels,
+                "force": force,
+            },
+        )
+        try:
+            async_result.get(timeout=timeout, disable_sync_subtasks=False)
+        finally:
+            async_result.forget()
+
+    try:
+        await asyncio.to_thread(_call)
+    except OperationalError as e:
+        raise OverlayUnavailable(
+            f"worker dispatch failed (broker unreachable): {e}"
+        ) from e
+    except CeleryTimeoutError as e:
+        raise OverlayUnavailable(
+            f"worker overlay build timed out after {timeout}s"
+        ) from e
+
+
+def build_overlay_for_drawing_sync(
+    drawing: Drawing,
+    db,
+    *,
+    line_width: int = 3,
+    font_size: int = 14,
+    draw_labels: bool = True,
+    force: bool = False,
+) -> bytes:
+    """worker 측 on-demand 오버레이 생성 (raise). DB+파일 dual-write.
+
+    `build_and_persist_overlay_sync` 와 달리 예외를 삼키지 않음 — Celery dispatcher
+    가 실패를 감지할 수 있어야 하므로. force=True 면 기존 캐시/DB BYTEA 무효화 후 재생성.
+    """
+    if drawing.result is None:
+        raise NotFound("Drawing has no result to render overlay from")
+    source_path = Path(drawing.source_file)
+    if not source_path.exists():
+        raise NotFound("Source file no longer exists on disk")
+
+    out_path = overlay_file_path(drawing.id)
+    if force:
+        out_path.unlink(missing_ok=True)
+        drawing.overlay_image = None
+        db.commit()
+
+    data = _build_overlay_bytes(
+        source_path,
+        drawing.input_format,
+        drawing.engine,
+        drawing.result,
+        line_width=line_width,
+        font_size=font_size,
+        draw_labels=draw_labels,
+    )
+    drawing.overlay_image = data
+    db.commit()
+    _write_cache(out_path, data)
+    return data
+
+
 async def generate_overlay(
     db: AsyncSession,
     drawing_id: uuid.UUID,
@@ -355,9 +443,15 @@ async def generate_overlay(
 
     force=True 면 캐시/DB 무시하고 재생성 후 dual-write.
 
+    포맷별 생성 경로:
+        raster (PDF/PNG/JPG/JPEG/TIF/TIFF) → web 컨테이너에서 직접 (fitz/Pillow).
+        vector (DXF/DWG)                    → ezdxf/LibreDWG 가 worker 전용이므로
+                                              Celery `tasks.overlay.build` 로 위임,
+                                              완료 후 worker 가 채운 캐시 재조회.
+
     Raises:
         ResultNotReady     : 분석 미완료
-        OverlayUnavailable : DXF/DWG 등 raster 불가 포맷
+        OverlayUnavailable : worker 위임 실패 / 미지원 포맷
         NotFound           : 원본/결과 누락
     """
     drawing = await get_drawing_or_404(db, drawing_id)
@@ -385,6 +479,29 @@ async def generate_overlay(
     if drawing.result is None:
         raise NotFound("Drawing has no result to render overlay from")
 
+    fmt = (drawing.input_format or "").upper()
+    if fmt in _VECTOR_FORMATS:
+        # web 컨테이너에 ezdxf/LibreDWG 가 없음 — worker 에 위임
+        await _request_worker_overlay(
+            drawing.id,
+            line_width=line_width,
+            font_size=font_size,
+            draw_labels=labels,
+            force=force,
+        )
+        # worker 가 DB+파일 dual-write 완료. 파일 → DB 순으로 재조회.
+        if out_path.exists():
+            return drawing, out_path
+        cached_bytes = await _load_overlay_bytes(db, drawing.id)
+        if cached_bytes:
+            await asyncio.to_thread(_write_cache, out_path, cached_bytes)
+            return drawing, out_path
+        # 워커가 성공이라 했는데 산출물이 없음 — 정합성 깨짐.
+        raise OverlayUnavailable(
+            "worker reported success but no overlay bytes were persisted"
+        )
+
+    # raster — web 컨테이너에서 직접 생성
     data = await asyncio.to_thread(
         _build_overlay_bytes,
         source_path,

@@ -160,9 +160,14 @@ async def result_overlay(
 ):
     """원본 도면 위에 분석 결과(nodes/edges) 를 오버레이한 JPG 를 반환.
 
-    - 원본이 PDF/PNG/JPG/TIFF 인 경우만 지원. DXF/DWG 는 415 (OVERLAY_UNAVAILABLE).
+    - 지원 포맷: PDF (벡터/이미지) / PNG / JPG / JPEG / TIF / TIFF / DXF / DWG.
+      raster 포맷은 web 컨테이너가 직접 렌더 (fitz/Pillow).
+      DXF/DWG 는 분석 직후 worker 가 미리 캐시; 캐시 미스/force 시 Celery
+      `tasks.overlay.build` 로 worker 에 위임해 생성.
     - 분석 미완료(COMPLETED 아님) 면 404 (RESULT_NOT_READY).
-    - 결과는 디스크에 캐시 (`{drawing_id}_overlay.jpg`); `force=true` 로 재생성.
+    - 결과는 DB(BYTEA) + 디스크에 dual-write 캐시 (`{drawing_id}_overlay.jpg`);
+      `force=true` 로 재생성.
+    - worker 부재/타임아웃 등으로 DXF/DWG 생성을 못 하면 415 (OVERLAY_UNAVAILABLE).
     """
     drawing, path = await overlay_service.generate_overlay(
         db,
