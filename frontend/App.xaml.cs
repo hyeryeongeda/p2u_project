@@ -71,12 +71,35 @@ public partial class App : Application
         viewModelFactory.Register(() => new UserApprovalViewModel(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider));
         viewModelFactory.Register(() => new MemberManagementViewModel(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider));
         viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
+        viewModelFactory.Register(() =>
+        {
+            // 관리자 대시보드는 두 자식 화면(회원가입 승인 / 구성원 관리) 의 ViewModel 인스턴스를 직접 보유한다.
+            // 자체 진입 경로(예: UserMenu → 회원가입 승인) 에서 단독 진입할 때와 동일한 동작을 보장하기 위해
+            // 동일한 ctor 인자로 신규 인스턴스를 만들어 주입한다(IsEmbedded 는 대시보드 VM 내부에서 true 로 설정).
+            UserApprovalViewModel embeddedApproval =
+                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider);
+            MemberManagementViewModel embeddedMembers =
+                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider);
+            return new AdminDashboardViewModel(
+                appSession,
+                navigationService,
+                authTokenProvider,
+                embeddedApproval,
+                embeddedMembers);
+        });
         viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();
         navigationService.AllowUnauthenticated<SignUpViewModel>();
         navigationService.AllowUnauthenticated<SignUpCompleteViewModel>();
+
+        // 관리자 가드: ADMIN 권한이 아닌 사용자가 진입을 시도하면 NavigationService 가
+        // 인증된 경우 기본 진입(Home), 미인증인 경우 Login 으로 우회시킨다.
+        navigationService.SetDefaultAuthenticatedEntry<HomeViewModel>();
+        navigationService.RestrictToAdmin<AdminDashboardViewModel>();
+        navigationService.RestrictToAdmin<UserApprovalViewModel>();
+        navigationService.RestrictToAdmin<MemberManagementViewModel>();
 
         MainViewModel mainViewModel = new(navigationService, appSession);
 

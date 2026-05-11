@@ -22,7 +22,6 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private bool _isOpen;
     private bool _disposed;
-    private int _pendingApprovalCount;
 
     public UserMenuContext(
         AppSession session,
@@ -40,10 +39,8 @@ public class UserMenuContext : ObservableObject, IDisposable
         LogoutCommand = new RelayCommand(Logout);
         GoHomeCommand = new RelayCommand(GoHome);
 
-        // 관리자 메뉴 항목들. 대상 화면이 아직 없어 현재는 안내 메시지만 표시한다.
-        // 화면이 추가되면 본문에서 NavigationService.NavigateTo<...> 한 줄로 교체.
-        GoToApprovalsCommand = new RelayCommand(GoToApprovals, () => IsAdmin);
-        GoToMembersCommand = new RelayCommand(GoToMembers, () => IsAdmin);
+        // 관리자 전용 화면(회원가입 승인/구성원 관리) 은 AdminDashboardView 의 탭으로 이동했으며
+        // 드롭다운에서 직접 진입하는 메뉴는 제거했다. 도면 권한 섹션은 엔지니어/매니저용 진입 경로로 유지.
         GoToDepartmentDrawingsCommand = new RelayCommand(GoToDepartmentDrawings, () => CanViewAccessibleDrawings);
         GoToShareManagementCommand = new RelayCommand(GoToShareManagement, () => CanReviewDrawingShareApprovals);
     }
@@ -123,24 +120,28 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     public bool CanViewDrawingAccessSection => CanViewAccessibleDrawings || CanReviewDrawingShareApprovals;
 
+    /// <summary>
+    /// 드롭다운에서 "마이페이지" 항목을 노출할지 여부.
+    /// 관리자는 별도 관리자 대시보드를 사용하며 드롭다운은 관리자 정보 + 로그아웃만 노출하도록 한다.
+    /// </summary>
+    public bool ShowMyPageMenuItem => !IsAdmin;
+
+    /// <summary>
+    /// 드롭다운에서 "도면 권한" 섹션(접근 가능한 도면 / 공유 관리) 을 노출할지 여부.
+    /// 관리자는 드롭다운에서 노출하지 않는다(관리자 대시보드/별도 화면에서 접근).
+    /// </summary>
+    public bool ShowDrawingAccessSection => CanViewDrawingAccessSection && !IsAdmin;
+
+    /// <summary>
+    /// 로그아웃 버튼 바로 앞 구분선의 노출 여부.
+    /// 헤더 뒤 구분선과 로그아웃 앞 구분선 사이에 표시될 메뉴 항목이 하나라도 있을 때만 보여 두 줄이 겹쳐 보이지 않게 한다.
+    /// 관리자처럼 사이 항목이 모두 숨겨진 경우엔 false 가 되어 헤더 뒤 구분선 하나만 노출된다.
+    /// </summary>
+    public bool ShowLogoutSeparator => ShowMyPageMenuItem || ShowDrawingAccessSection;
+
     public bool HasRoleBadge => IsAdmin || IsManager;
 
     public string RoleBadgeText => IsAdmin ? UserRolePolicy.Admin : IsManager ? UserRolePolicy.Manager : string.Empty;
-
-    /// <summary>회원가입 승인 대기 건수. 0 이면 카운트 배지를 숨길 수 있도록 HasPendingApprovals 도 같이 노출.</summary>
-    public int PendingApprovalCount
-    {
-        get => _pendingApprovalCount;
-        set
-        {
-            if (SetProperty(ref _pendingApprovalCount, value))
-            {
-                OnPropertyChanged(nameof(HasPendingApprovals));
-            }
-        }
-    }
-
-    public bool HasPendingApprovals => _pendingApprovalCount > 0;
 
     /// <summary>아바타 원에 표시할 한 글자.</summary>
     public string UserAvatarInitial
@@ -179,12 +180,6 @@ public class UserMenuContext : ObservableObject, IDisposable
     /// <summary>상단 로고 클릭 시 대시보드로 이동.</summary>
     public ICommand GoHomeCommand { get; }
 
-    /// <summary>관리자 메뉴: 회원가입 승인 화면으로. (아직 화면 없음 → 자리표시)</summary>
-    public ICommand GoToApprovalsCommand { get; }
-
-    /// <summary>관리자 메뉴: 구성원 관리 화면으로. (구성원/부서를 하나의 화면에서 통합 관리)</summary>
-    public ICommand GoToMembersCommand { get; }
-
     public ICommand GoToDepartmentDrawingsCommand { get; }
 
     public ICommand GoToShareManagementCommand { get; }
@@ -206,10 +201,11 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanViewAccessibleDrawings));
         OnPropertyChanged(nameof(CanReviewDrawingShareApprovals));
         OnPropertyChanged(nameof(CanViewDrawingAccessSection));
+        OnPropertyChanged(nameof(ShowMyPageMenuItem));
+        OnPropertyChanged(nameof(ShowDrawingAccessSection));
+        OnPropertyChanged(nameof(ShowLogoutSeparator));
         OnPropertyChanged(nameof(HasRoleBadge));
         OnPropertyChanged(nameof(RoleBadgeText));
-        (GoToApprovalsCommand as RelayCommand)?.RaiseCanExecuteChanged();
-        (GoToMembersCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (GoToDepartmentDrawingsCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (GoToShareManagementCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
@@ -238,30 +234,6 @@ public class UserMenuContext : ObservableObject, IDisposable
         _navigationService.NavigateTo<frontend.ViewModels.Profile.MyPageViewModel>();
     }
 
-    private void GoToApprovals()
-    {
-        if (!IsAdmin)
-        {
-            IsOpen = false;
-            return;
-        }
-
-        IsOpen = false;
-        _navigationService.NavigateTo<frontend.ViewModels.Admin.UserApprovalViewModel>();
-    }
-
-    private void GoToMembers()
-    {
-        // 구성원/부서를 하나의 화면(탭 또는 섹션)에서 함께 관리한다.
-        IsOpen = false;
-        if (!IsAdmin)
-        {
-            return;
-        }
-
-        _navigationService.NavigateTo<frontend.ViewModels.Admin.MemberManagementViewModel>();
-    }
-
     private void GoToDepartmentDrawings()
     {
         IsOpen = false;
@@ -287,9 +259,18 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void GoHome()
     {
-        // 이미 대시보드라도 NavigationService 가 동일 화면 진입을 처리하므로 안전.
-        // 추후 동일 VM 재진입을 막고 싶다면 NavigationService 측에서 가드.
-        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        // 로고 클릭 시 사용자 권한에 따라 진입 화면을 분기한다.
+        //  • ADMIN  → 관리자 대시보드(AdminDashboardViewModel)
+        //  • 그 외  → 기본 대시보드(HomeViewModel, 도면 목록)
+        // 이미 동일 화면이더라도 NavigationService 가 동일 화면 진입을 안전하게 처리한다.
+        if (IsAdmin)
+        {
+            _navigationService.NavigateTo<frontend.ViewModels.Admin.AdminDashboardViewModel>(clearHistory: true);
+        }
+        else
+        {
+            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
     }
 
     private void Logout()

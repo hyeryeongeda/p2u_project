@@ -133,8 +133,12 @@
         </Grid.RowDefinitions>
 
         <!-- ================ 공유 헤더 ================ -->
+        <!-- IsEmbedded(=대시보드 탭 안에 들어있는 모드) 일 때는 부모가 헤더를 그리므로 자체 헤더를 숨긴다.
+             Visibility 바인딩은 자식 컨트롤의 DataContext(=UserMenu) 가 아니라 본 UserControl 의 DataContext(ViewModel) 의
+             ShowOwnChrome 을 참조해야 하므로 RelativeSource 로 끌어온다. -->
         <shell:AppHeaderView Grid.Row="0"
-                             DataContext="{Binding UserMenu}" />
+                             DataContext="{Binding UserMenu}"
+                             Visibility="{Binding DataContext.ShowOwnChrome, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource BoolToVisibilityConverter}}" />
 
         <!-- ================ 본문 ================ -->
         <Grid Grid.Row="1" Margin="32,24,32,24">
@@ -145,8 +149,11 @@
                 <RowDefinition Height="*" />    <!-- 좌우 분할 본문 -->
             </Grid.RowDefinitions>
 
-            <!-- 타이틀 영역 -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- 타이틀 영역.
+                 IsEmbedded(=대시보드 탭 안) 일 때는 부모가 동일한 타이틀("ADMIN | 관리자 대시보드") 과
+                 탭 strip("회원가입 승인") 을 이미 그리므로 자체 타이틀은 숨긴다. -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center"
+                        Visibility="{Binding ShowOwnChrome, Converter={StaticResource BoolToVisibilityConverter}}">
                 <Border Background="{StaticResource AccentSoftBrush}"
                         CornerRadius="4"
                         Padding="10,5"
@@ -169,11 +176,12 @@
                            Text="회원가입 승인" />
             </StackPanel>
 
-            <!-- 탭 strip: 단일 탭 + 카운트 -->
+            <!-- 탭 strip: 단일 탭 + 카운트. 임베드 모드에서는 부모 대시보드의 탭 strip 으로 대체되므로 숨긴다. -->
             <Border Grid.Row="1"
                     Margin="0,18,0,0"
                     BorderBrush="{StaticResource CardBorderBrush}"
-                    BorderThickness="0,0,0,1">
+                    BorderThickness="0,0,0,1"
+                    Visibility="{Binding ShowOwnChrome, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Orientation="Horizontal">
                     <Border Padding="0,0,4,8"
                             BorderBrush="{StaticResource BrandPrimaryBrush}"

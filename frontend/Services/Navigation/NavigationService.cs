@@ -11,6 +11,8 @@ public class NavigationService : ObservableObject, INavigationService
     private readonly AppSession _session;
     private readonly Stack<ViewModelBase> _history = [];
     private readonly HashSet<Type> _unauthenticatedAllowedTypes = [];
+    private readonly HashSet<Type> _adminOnlyTypes = [];
+    private Type? _defaultAuthenticatedEntryType;
     private ViewModelBase? _currentViewModel;
 
     public NavigationService(IViewModelFactory viewModelFactory, AppSession session)
@@ -32,6 +34,16 @@ public class NavigationService : ObservableObject, INavigationService
         _unauthenticatedAllowedTypes.Add(typeof(TViewModel));
     }
 
+    public void RestrictToAdmin<TViewModel>() where TViewModel : ViewModelBase
+    {
+        _adminOnlyTypes.Add(typeof(TViewModel));
+    }
+
+    public void SetDefaultAuthenticatedEntry<TViewModel>() where TViewModel : ViewModelBase
+    {
+        _defaultAuthenticatedEntryType = typeof(TViewModel);
+    }
+
     public void NavigateTo<TViewModel>(bool clearHistory = false) where TViewModel : ViewModelBase
     {
         Type requestedType = typeof(TViewModel);
@@ -50,6 +62,28 @@ public class NavigationService : ObservableObject, INavigationService
             }
 
             NavigateInternal(loginType, clearHistory: true);
+            return;
+        }
+
+        // ===== 관리자 전용 가드 =====
+        // RestrictToAdmin 으로 등록된 화면은 ADMIN role 사용자만 진입할 수 있다.
+        // 그 외 권한(엔지니어/매니저/미식별) 은 가장 안전한 기본 진입점으로 우회한다.
+        //   • 인증된 사용자 → DefaultAuthenticatedEntry (보통 HomeViewModel, 도면 목록 대시보드)
+        //   • 미인증       → LoginViewModel
+        if (_adminOnlyTypes.Contains(requestedType)
+            && !UserRolePolicy.IsAdmin(_session.CurrentUserRole))
+        {
+            Type? fallbackType = _session.IsAuthenticated
+                ? _defaultAuthenticatedEntryType
+                : ResolveLoginTypeOrNull();
+
+            if (fallbackType is null || fallbackType == requestedType)
+            {
+                // fallback 등록이 누락되었거나 자기 자신으로의 우회는 무한 루프 방지 차원에서 중단.
+                return;
+            }
+
+            NavigateInternal(fallbackType, clearHistory: true);
             return;
         }
 
@@ -87,6 +121,7 @@ public class NavigationService : ObservableObject, INavigationService
 
         return null;
     }
+
 
     private void NavigateInternal(Type viewModelType, bool clearHistory)
     {

@@ -224,8 +224,10 @@
                                     Background="{StaticResource CardBorderBrush}" />
 
                             <!-- ===== 마이페이지 ===== -->
+                            <!-- 관리자(IsAdmin) 는 드롭다운에서 노출하지 않음 — 관리자 대시보드/로그아웃만 표시 -->
                             <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                    Command="{Binding EditProfileCommand}">
+                                    Command="{Binding EditProfileCommand}"
+                                    Visibility="{Binding ShowMyPageMenuItem, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Width="20"
                                                Text="&#xE77B;"
@@ -239,76 +241,9 @@
                                 </StackPanel>
                             </Button>
 
-                            <!-- ===== 관리자 섹션: IsAdmin 일 때만 노출 ===== -->
-                            <StackPanel Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibilityConverter}}">
-
-                                <!-- 분리선 -->
-                                <Border Height="1"
-                                        Margin="10,4"
-                                        Background="{StaticResource CardBorderBrush}" />
-
-                                <!-- 섹션 라벨 -->
-                                <TextBlock Margin="14,4,14,4"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="관리자" />
-
-                                <!-- 회원가입 승인 (카운트 배지 포함) -->
-                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToApprovalsCommand}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                            <TextBlock Width="20"
-                                                       Text="&#xE73E;"
-                                                       FontFamily="Segoe MDL2 Assets"
-                                                       FontSize="13"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{StaticResource SecondaryTextBrush}" />
-                                            <TextBlock Margin="6,0,0,0"
-                                                       VerticalAlignment="Center"
-                                                       Text="회원가입 승인" />
-                                        </StackPanel>
-                                        <Border Grid.Column="1"
-                                                MinWidth="22"
-                                                Height="22"
-                                                Padding="6,0"
-                                                VerticalAlignment="Center"
-                                                Background="{StaticResource AccentFillDarkBrush}"
-                                                CornerRadius="11"
-                                                Visibility="{Binding HasPendingApprovals, Converter={StaticResource BoolToVisibilityConverter}}">
-                                            <TextBlock HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="11"
-                                                       FontWeight="Bold"
-                                                       Foreground="White"
-                                                       Text="{Binding PendingApprovalCount}" />
-                                        </Border>
-                                    </Grid>
-                                </Button>
-
-                                <!-- 구성원 관리 (구성원/부서 통합) -->
-                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToMembersCommand}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Width="20"
-                                                   Text="&#xE716;"
-                                                   FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="13"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{StaticResource SecondaryTextBrush}" />
-                                        <TextBlock Margin="6,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   Text="구성원 관리" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-
-                            <StackPanel Visibility="{Binding CanViewDrawingAccessSection, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <!-- ===== 도면 권한 섹션 =====
+                                 관리자에게는 노출하지 않는다(드롭다운은 관리자 정보 + 로그아웃만). -->
+                            <StackPanel Visibility="{Binding ShowDrawingAccessSection, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <Border Height="1"
                                         Margin="10,4"
                                         Background="{StaticResource CardBorderBrush}" />
@@ -352,10 +287,13 @@
                                 </Button>
                             </StackPanel>
 
-                            <!-- 분리선 -->
+                            <!-- 분리선 (로그아웃 직전).
+                                 헤더 뒤 분리선과 겹쳐 두 줄이 보이지 않도록, 사이에 메뉴 항목이 하나라도 있을 때만 노출.
+                                 관리자처럼 사이 항목이 모두 숨겨진 경우에는 본 구분선을 숨겨 한 줄만 남게 한다. -->
                             <Border Height="1"
                                     Margin="10,4"
-                                    Background="{StaticResource CardBorderBrush}" />
+                                    Background="{StaticResource CardBorderBrush}"
+                                    Visibility="{Binding ShowLogoutSeparator, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                             <!-- ===== 로그아웃 ===== -->
                             <Button Style="{StaticResource UserMenuItemButtonStyle}"
