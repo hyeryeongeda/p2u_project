@@ -12,7 +12,7 @@ public class MockResultStorageService : IResultStorageService
     public async Task<SaveResult> SaveAsync(AppSession session, bool simulateFailure, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
-        AnalysisResult analysisResult = session.AnalysisResult!;
+        AnalysisResult analysisResult = session.Analysis.AnalysisResult!;
 
         await Task.Delay(900, cancellationToken);
 
