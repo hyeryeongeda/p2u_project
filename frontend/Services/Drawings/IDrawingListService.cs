@@ -13,5 +13,7 @@ public interface IDrawingListService
 {
     Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(DrawingScope scope, CancellationToken cancellationToken);
 
+    Task<DrawingStatusSnapshot?> GetDrawingStatusAsync(string drawingId, CancellationToken cancellationToken);
+
     Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken);
 }

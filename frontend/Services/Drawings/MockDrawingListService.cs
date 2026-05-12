@@ -119,4 +119,10 @@ public sealed class MockDrawingListService : IDrawingListService
 
         return Task.CompletedTask;
     }
+
+    public Task<DrawingStatusSnapshot?> GetDrawingStatusAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<DrawingStatusSnapshot?>(null);
+    }
 }

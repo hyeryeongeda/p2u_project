@@ -91,13 +91,7 @@ public class DrawingListItem : ObservableObject
                 return OwnerName.Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(OwnerId))
-            {
-                string ownerId = OwnerId.Trim();
-                return ownerId.Length <= 8 ? ownerId : $"{ownerId[..8]}...";
-            }
-
-            return "작성자 미확인";
+            return "\uC54C \uC218 \uC5C6\uC74C";
         }
     }
 

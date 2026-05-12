@@ -53,10 +53,10 @@ internal sealed class DrawingRunResponseDto
     public string? Status { get; init; }
 
     [JsonPropertyName("progress")]
-    public int? Progress { get; init; }
+    public JsonElement? Progress { get; init; }
 
     [JsonPropertyName("progress_percent")]
-    public int? ProgressPercentSnake { get; init; }
+    public JsonElement? ProgressPercentSnake { get; init; }
 
     [JsonPropertyName("message")]
     public string? Message { get; init; }
@@ -83,7 +83,7 @@ internal sealed class DrawingStatusResponseDto
     public string? AnalysisStatusSnake { get; init; }
 
     [JsonPropertyName("progress")]
-    public int? Progress { get; init; }
+    public JsonElement? Progress { get; init; }
 
     [JsonPropertyName("message")]
     public string? Message { get; init; }
@@ -232,6 +232,18 @@ public sealed class DrawingSummaryDto
     [JsonPropertyName("user_id")]
     public string? UserIdSnake { get; init; }
 
+    [JsonPropertyName("ownerId")]
+    public string? OwnerId { get; init; }
+
+    [JsonPropertyName("owner_id")]
+    public string? OwnerIdSnake { get; init; }
+
+    [JsonPropertyName("createdBy")]
+    public string? CreatedBy { get; init; }
+
+    [JsonPropertyName("created_by")]
+    public string? CreatedBySnake { get; init; }
+
     [JsonPropertyName("fileName")]
     public string? FileName { get; init; }
 
@@ -252,6 +264,12 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("name")]
     public string? Name { get; init; }
+
+    [JsonPropertyName("drawingName")]
+    public string? DrawingName { get; init; }
+
+    [JsonPropertyName("drawing_name")]
+    public string? DrawingNameSnake { get; init; }
 
     [JsonPropertyName("title")]
     public string? Title { get; init; }
@@ -278,10 +296,10 @@ public sealed class DrawingSummaryDto
     public string? Status { get; init; }
 
     [JsonPropertyName("progress")]
-    public int? Progress { get; init; }
+    public JsonElement? Progress { get; init; }
 
     [JsonPropertyName("progress_percent")]
-    public int? ProgressPercentSnake { get; init; }
+    public JsonElement? ProgressPercentSnake { get; init; }
 
     [JsonPropertyName("ownerName")]
     public string? OwnerName { get; init; }
@@ -300,6 +318,24 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("created_by_name")]
     public string? CreatedByNameSnake { get; init; }
+
+    [JsonPropertyName("userName")]
+    public string? UserName { get; init; }
+
+    [JsonPropertyName("user_name")]
+    public string? UserNameSnake { get; init; }
+
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; init; }
+
+    [JsonPropertyName("display_name")]
+    public string? DisplayNameSnake { get; init; }
+
+    [JsonPropertyName("nickname")]
+    public string? Nickname { get; init; }
+
+    [JsonPropertyName("email")]
+    public string? Email { get; init; }
 
     [JsonPropertyName("departmentName")]
     public string? DepartmentName { get; init; }

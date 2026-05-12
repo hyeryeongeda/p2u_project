@@ -77,8 +77,8 @@ internal static class DrawingApiResultMapper
     {
         JsonElement? payload = FindPayload(response.Data, response.Result, response.Extra);
 
-        return response.Progress
-            ?? FindInt(payload, "progress", "percent", "percentage", "progressPercent", "progress_percent");
+        return DrawingProgressNormalizer.Normalize(response.Progress)
+            ?? FindProgress(payload, "progress", "percent", "percentage", "progressPercent", "progress_percent");
     }
 
     public static string? GetStatusMessage(DrawingStatusResponseDto response)
@@ -1118,6 +1118,12 @@ internal static class DrawingApiResultMapper
         }
 
         return null;
+    }
+
+    private static int? FindProgress(JsonElement? element, params string[] names)
+    {
+        JsonElement? value = FindElement(element, names);
+        return value is null ? null : DrawingProgressNormalizer.Normalize(value.Value);
     }
 
     private static double? FindDouble(JsonElement? element, params string[] names)
