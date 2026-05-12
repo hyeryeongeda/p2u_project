@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi import UploadFile
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from config import settings
 from models.drawing import Drawing, DrawingStatus
@@ -236,7 +237,10 @@ async def list_my_drawings(
         base = base.where(and_(*conds))
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
-        base.order_by(Drawing.created_at.desc()).offset(skip).limit(limit)
+        base.options(selectinload(Drawing.owner))
+        .order_by(Drawing.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     items = list(result)
     return items, total

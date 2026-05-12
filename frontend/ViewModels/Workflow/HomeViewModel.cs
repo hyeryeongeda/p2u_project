@@ -127,8 +127,10 @@ public class HomeViewModel : ViewModelBase
             {
                 DrawingsView.Refresh();
                 OnPropertyChanged(nameof(ItemCountLabel));
+                OnPropertyChanged(nameof(VisibleDrawingCount));
                 OnPropertyChanged(nameof(IsDrawingListEmpty));
                 OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+                OnPropertyChanged(nameof(BulkSelectionState));
                 LogFilterTrace();
             }
         }
@@ -287,6 +289,47 @@ public class HomeViewModel : ViewModelBase
         }
     }
 
+    public bool? BulkSelectionState
+    {
+        get
+        {
+            List<DrawingListItem> visibleItems = GetVisibleDrawingItems().ToList();
+            if (visibleItems.Count == 0)
+            {
+                return false;
+            }
+
+            int selectedCount = visibleItems.Count(item => item.IsSelectedForDeletion);
+            if (selectedCount == 0)
+            {
+                return false;
+            }
+
+            return selectedCount == visibleItems.Count ? true : null;
+        }
+        set
+        {
+            bool shouldSelectAll = value == true;
+
+            _isUpdatingBulkSelection = true;
+            try
+            {
+                foreach (DrawingListItem item in GetVisibleDrawingItems())
+                {
+                    item.IsSelectedForDeletion = shouldSelectAll;
+                }
+            }
+            finally
+            {
+                _isUpdatingBulkSelection = false;
+            }
+
+            RebuildSelectedDrawingIds();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+        }
+    }
+
     public string HomeStatusMessage
     {
         get => _homeStatusMessage;
@@ -316,6 +359,8 @@ public class HomeViewModel : ViewModelBase
     public bool HasHomeErrorMessage => !string.IsNullOrWhiteSpace(HomeErrorMessage);
 
     public bool IsDrawingListEmpty => DrawingsView.Cast<object>().Count() == 0;
+
+    public int VisibleDrawingCount => DrawingsView.Cast<object>().Count();
 
     public string ItemCountLabel
     {
@@ -463,7 +508,9 @@ public class HomeViewModel : ViewModelBase
 
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(VisibleDrawingCount));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+            OnPropertyChanged(nameof(BulkSelectionState));
             LogFilterTrace();
             HomeStatusMessage = _allItems.Count == 0
                 ? "No drawings were found."
@@ -510,8 +557,10 @@ public class HomeViewModel : ViewModelBase
 
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(VisibleDrawingCount));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
             OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+            OnPropertyChanged(nameof(BulkSelectionState));
 
             // 새로 들어온 pending 항목이 처리 중일 가능성이 높으므로 세션 동기화 재실행.
             SyncProcessingStateFromSession();
@@ -525,8 +574,10 @@ public class HomeViewModel : ViewModelBase
 
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(VisibleDrawingCount));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
             OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+            OnPropertyChanged(nameof(BulkSelectionState));
         }
     }
 
@@ -613,6 +664,7 @@ public class HomeViewModel : ViewModelBase
         if (!_isUpdatingBulkSelection)
         {
             OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+            OnPropertyChanged(nameof(BulkSelectionState));
         }
     }
 
@@ -684,6 +736,7 @@ public class HomeViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelectedDrawings));
         OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+        OnPropertyChanged(nameof(BulkSelectionState));
         _deleteSelectedDrawingsCommand.RaiseCanExecuteChanged();
     }
 
@@ -761,8 +814,10 @@ public class HomeViewModel : ViewModelBase
 
         DrawingsView.Refresh();
         OnPropertyChanged(nameof(ItemCountLabel));
+        OnPropertyChanged(nameof(VisibleDrawingCount));
         OnPropertyChanged(nameof(IsDrawingListEmpty));
         OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+        OnPropertyChanged(nameof(BulkSelectionState));
     }
 
     private void StartNewDrawing()
@@ -840,9 +895,11 @@ public class HomeViewModel : ViewModelBase
 
             HomeStatusMessage = $"{selectedIds.Length}개 도면을 삭제했습니다.";
             OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(VisibleDrawingCount));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+            OnPropertyChanged(nameof(BulkSelectionState));
             EndDrawingEditMode();
         }
         catch (OperationCanceledException)

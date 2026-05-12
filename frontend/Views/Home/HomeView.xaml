@@ -32,6 +32,14 @@
                                     Background="#2F3F58"
                                     CornerRadius="2"
                                     Opacity="0" />
+                            <Border x:Name="IndeterminateMark"
+                                    Width="10"
+                                    Height="2"
+                                    Background="{StaticResource WhiteBrush}"
+                                    CornerRadius="1"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Opacity="0" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -40,6 +48,11 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Box" Property="BorderBrush" Value="#2F3F58" />
                                 <Setter TargetName="Fill" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="{x:Null}">
+                                <Setter TargetName="Box" Property="Background" Value="#2F3F58" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#2F3F58" />
+                                <Setter TargetName="IndeterminateMark" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Box" Property="Opacity" Value="0.45" />
@@ -688,12 +701,6 @@
                                     Orientation="Horizontal"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
-                            <CheckBox Margin="0,0,8,0"
-                                      VerticalAlignment="Center"
-                                      Style="{StaticResource MailListCheckBoxStyle}"
-                                      IsChecked="{Binding IsAllVisibleDrawingsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibilityConverter}}" />
-
                             <ToggleButton Content="{Binding EditModeButtonText}"
                                           IsChecked="{Binding IsEditMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Style="{StaticResource SortTabToggleButtonStyle}" />
@@ -744,6 +751,36 @@
                             Background="{StaticResource WhiteBrush}"
                             CornerRadius="8">
                         <StackPanel>
+                            <Border Padding="20,12"
+                                    Background="{StaticResource WhiteBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <CheckBox Margin="0,0,16,0"
+                                              VerticalAlignment="Center"
+                                              IsThreeState="True"
+                                              Style="{StaticResource MailListCheckBoxStyle}"
+                                              IsChecked="{Binding BulkSelectionState, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock VerticalAlignment="Center"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="전체 선택" />
+                                    <TextBlock Margin="12,0,0,0"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{StaticResource MutedTextBrush}">
+                                        <Run Text="· " />
+                                        <Run Text="{Binding VisibleDrawingCount, Mode=OneWay}" />
+                                        <Run Text="개 중 " />
+                                        <Run Text="{Binding SelectedCount, Mode=OneWay}" />
+                                        <Run Text="개 선택" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+
                             <ItemsControl ItemsSource="{Binding DrawingsView}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
