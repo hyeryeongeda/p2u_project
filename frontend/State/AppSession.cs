@@ -5,20 +5,16 @@ using frontend.Models;
 namespace frontend.State;
 
 /// <summary>
-/// 앱 전역 세션 상태의 facade.
+/// 앱 전역 세션 상태의 컨테이너.
 ///
 /// 내부 구조
 ///   • 다섯 개의 도메인 슬라이스(<see cref="Auth"/>, <see cref="Workflow"/>, <see cref="Analysis"/>,
 ///     <see cref="Save"/>, <see cref="Notifications"/>) 가 실제 상태와 mutation 로직을 소유한다.
-///   • 본 facade 는 슬라이스의 PropertyChanged 를 자신의 PropertyChanged 로 fan-out 해서
-///     기존 <c>Session.PropertyChanged</c> 구독 코드가 마이그레이션 도중에도 그대로 동작하도록 한다.
-///   • 다중 슬라이스를 동시에 건드리는 atomic 전이(예: <see cref="BeginNewWorkflow"/>) 는 본 facade 에 둔다.
-///
-/// 점진적 마이그레이션
-///   • 1단계(현재): 기존 호출처와의 호환을 위해 옛 public 프로퍼티/메서드를 슬라이스로 delegating 한다.
-///     슬라이스의 setter 는 잠시 public 으로 유지되어, 옛 라인 단위 mutation 도 그대로 컴파일된다.
-///   • 2단계: 호출처를 하나씩 슬라이스 action(예: <c>Session.Analysis.BeginAnalysis()</c>) 로 옮긴다.
-///   • 3단계: 모든 호출처가 옮겨진 뒤 본 facade 의 옛 properties 를 제거하고, 슬라이스 setter 를 private 으로 닫는다.
+///   • 각 슬라이스의 필드는 외부에서 직접 set 할 수 없도록 private setter 로 닫혀 있고,
+///     상태 변경은 슬라이스가 노출하는 action 메서드(예: <c>Session.Analysis.BeginAnalysis()</c>) 로만 일어난다.
+///   • 본 객체는 슬라이스의 PropertyChanged 를 자신의 PropertyChanged 로 fan-out 해서
+///     단일 구독자가 여러 슬라이스의 변경을 한 번에 받을 수 있도록 한다.
+///   • 여러 슬라이스를 동시에 건드려야 하는 atomic 전이(예: <see cref="BeginNewWorkflow"/>) 는 본 클래스에 둔다.
 /// </summary>
 public class AppSession : ObservableObject
 {
@@ -55,50 +51,9 @@ public class AppSession : ObservableObject
     }
 
     // =========================================================
-    //  옛 facade 호환 properties (1단계: delegating only)
-    //  새 코드는 슬라이스 멤버(Auth/Workflow/Analysis/Save/Notifications) 를 직접 사용한다.
-    // =========================================================
-
-    // ---- Workflow ----
-    // (Workflow 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Workflow 슬라이스를 직접 사용한다.)
-
-    // ---- Notifications ----
-    // (Notifications 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Notifications 슬라이스를 직접 사용한다.)
-
-    // ---- Analysis ----
-    // (Analysis 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Analysis 슬라이스를 직접 사용한다.)
-
-    // ---- Save ----
-    public bool IsSaving
-    {
-        get => Save.IsSaving;
-        set => Save.IsSaving = value;
-    }
-
-    public SaveResult? SaveResult
-    {
-        get => Save.SaveResult;
-        set => Save.SaveResult = value;
-    }
-
-    public bool HasUnsavedChanges
-    {
-        get => Save.HasUnsavedChanges;
-        set => Save.HasUnsavedChanges = value;
-    }
-
-    public bool SimulateNextSaveFailure
-    {
-        get => Save.SimulateNextSaveFailure;
-        set => Save.SimulateNextSaveFailure = value;
-    }
-
-    // ---- Auth ----
-    // (Auth 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Auth 슬라이스를 직접 사용한다.)
-
-    // =========================================================
-    //  다중 슬라이스 atomic 전이 (facade 책임)
-    //  여러 슬라이스를 함께 건드려야 하는 흐름은 본 facade 에 모아 둔다.
+    //  다중 슬라이스 atomic 전이
+    //  여러 슬라이스를 함께 건드려야 하는 흐름은 본 클래스에 모아 둔다.
+    //  (단일 슬라이스의 mutation 은 슬라이스 멤버의 action 메서드를 직접 호출.)
     // =========================================================
 
     public void BeginNewWorkflow()
