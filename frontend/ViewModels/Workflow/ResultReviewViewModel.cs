@@ -458,9 +458,9 @@ public class ResultReviewViewModel : ViewModelBase
     public string AccessDeniedMessage => _accessDenialReason switch
     {
         AccessDenialReason.NoPermission =>
-            "이 도면을 조회할 수 있는 권한이 없습니다.\n도면 소유자에게 공유 요청을 보내거나, 대시보드에서 다른 도면을 선택해 주세요.",
+            "이 도면을 조회할 수 있는 권한이 없습니다.\n도면 소유자에게 공유 요청을 보내거나,\n대시보드에서 다른 도면을 선택해 주세요.",
         AccessDenialReason.Expired =>
-            "도면에 대한 접근 권한이 만료되었거나 로그인 세션이 유효하지 않습니다.\n대시보드로 이동해 다시 확인해 주세요.",
+            "도면에 대한 접근 권한이 만료되었거나\n로그인 세션이 유효하지 않습니다.\n대시보드로 이동해 다시 확인해 주세요.",
         _ => string.Empty
     };
 
