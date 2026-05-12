@@ -260,7 +260,9 @@ def detect_two_stage(img_bgr: np.ndarray, weights: Path, large_imgsz: int,
 # 3. OCR (PaddleOCR tiled)  -- copy from v9
 # --------------------------------------------------------------------------- #
 def run_ocr(img_bgr: np.ndarray, lang: str = "en",
-            tile: int = 1024, overlap: int = 128) -> list[dict]:
+            tile: int = 1024, overlap: int = 128,
+            progress_cb=None) -> list[dict]:
+    """타일 OCR. `progress_cb(fraction)` 으로 stage 내 진행률(0.0~1.0) 보고."""
     from paddleocr import PaddleOCR
     try:
         ocr = PaddleOCR(use_angle_cls=True, lang=lang, show_log=False, use_gpu=True,
@@ -280,15 +282,26 @@ def run_ocr(img_bgr: np.ndarray, lang: str = "en",
     xx = list(range(0, max(1, W - tile + 1), stride))
     if not xx or xx[-1] + tile < W:
         xx.append(max(0, W - tile))
+    total_tiles = max(1, len(yy) * len(xx))
+    done_tiles = 0
     for y0 in yy:
         for x0 in xx:
             sub = img_bgr[y0:y0 + tile, x0:x0 + tile]
             if sub.size == 0:
+                done_tiles += 1
+                if progress_cb:
+                    progress_cb(done_tiles / total_tiles)
                 continue
             try:
                 res = ocr.ocr(sub, cls=True)
             except Exception:
+                done_tiles += 1
+                if progress_cb:
+                    progress_cb(done_tiles / total_tiles)
                 continue
+            done_tiles += 1
+            if progress_cb:
+                progress_cb(done_tiles / total_tiles)
             if not res or res[0] is None:
                 continue
             for item in res[0]:

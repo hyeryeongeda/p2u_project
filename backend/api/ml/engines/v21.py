@@ -136,6 +136,21 @@ class V21Engine:
             elapsed += STAGE_WEIGHTS[name]
             return result
 
+        def _inner_cb(name: str) -> Callable[[float], None]:
+            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit.
+
+            base_pct = stage 시작 시점의 global pct (현재 elapsed 기준)
+            width    = stage 가 차지하는 global pct 폭
+            """
+            base_pct = progress_offset + int(elapsed * progress_span / total)
+            width = STAGE_WEIGHTS[name] * progress_span / total
+
+            def _cb(fraction: float) -> None:
+                f = max(0.0, min(1.0, fraction))
+                cur = base_pct + int(f * width)
+                _emit(cur, name)
+            return _cb
+
         # 1. render
         img, (W, H) = _stage("render", lambda: render_pdf(pdf, dpi=300))
 
@@ -158,9 +173,10 @@ class V21Engine:
             return syms
         syms = _stage("detect_two_stage", _detect)
 
-        # 4. OCR
+        # 4. OCR — 타일 단위 진행률 (inner_cb 로 매 타일 fraction emit)
+        ocr_inner = _inner_cb("ocr_paddle")
         def _ocr():
-            texts = run_ocr(img, lang="korean")
+            texts = run_ocr(img, lang="korean", progress_cb=ocr_inner)
             return filter_by_roi(texts, roi)
         texts = _stage("ocr_paddle", _ocr)
 
