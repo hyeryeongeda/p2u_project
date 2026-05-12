@@ -20,22 +20,27 @@ class SceneSize(BaseModel):
 
 
 class SymbolNode(BaseModel):
-    """검출된 도면 심볼(노드). backend.json `nodes[]` 한 항목."""
+    """검출된 도면 심볼(노드).
+
+    v21 (옛 backend.json) 은 id/x/y/width/height 직접 노출. exec_v3 (pid 엔진) 은
+    box_id/bbox_px/category 형식. 둘 다 통과시키기 위해 모든 필드 optional.
+    extra='allow' 로 추가 키 (bbox_px, fine_class 등) 그대로 전달.
+    """
     model_config = ConfigDict(extra="allow")
-    id: str
+    id: str | None = None
     type: str | None = None
-    x: float
-    y: float
-    width: float
-    height: float
+    x: float | None = None
+    y: float | None = None
+    width: float | None = None
+    height: float | None = None
     rotation: float | None = None
     label: str | None = None
 
 
 class ConnectionEdge(BaseModel):
-    """심볼 간 배관/연결선. backend.json `edges[]` 한 항목.
+    """심볼 간 배관/연결선. v21/exec_v3 둘 다 통과시키기 위해 모든 필드 optional.
 
-    pp 가 방향 추정 미구현 → direction 은 모두 'undirected'.
+    exec_v3 는 edge_id/from_node/to_node/polyline_px 사용 — extra='allow' 로 통과.
     """
     model_config = ConfigDict(extra="allow")
     id: str | None = None
@@ -55,10 +60,15 @@ class InferenceMeta(BaseModel):
 
 
 class AnalysisResult(BaseModel):
-    """drawings.result JSONB 의 표준 구조."""
+    """drawings.result JSONB 의 표준 구조.
+
+    v21 (옛 backend.json) 과 exec_v3 graph.json 둘 다 통과. 핵심 필드 nodes/edges
+    만 검증하고 그 외 (schema_version, scene, image_size_px, groups, stats 등) 는
+    extra='allow' 로 통과.
+    """
     model_config = ConfigDict(extra="allow", populate_by_name=True)
-    schema_version: str
-    scene: SceneSize
+    schema_version: str | None = None
+    scene: SceneSize | None = None
     nodes: list[SymbolNode] = Field(default_factory=list)
     edges: list[ConnectionEdge] = Field(default_factory=list)
     meta: InferenceMeta | None = Field(default=None, alias="_meta")
