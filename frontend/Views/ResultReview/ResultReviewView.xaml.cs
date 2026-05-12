@@ -175,6 +175,26 @@ public partial class ResultReviewView : UserControl
             && target.ActualHeight > 0;
     }
 
+    // -----------------------------------------------------------------------
+    // [DEBUG] 권한 안내 팝업 임시 테스트 핸들러.
+    // UI 동작 확인 후 이 두 메서드와 XAML 의 임시 WrapPanel 을 함께 삭제해 주세요.
+    // -----------------------------------------------------------------------
+    private void OnDebugTriggerForbiddenClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ResultReviewViewModel viewModel)
+        {
+            viewModel.NotifyAccessDenied(System.Net.HttpStatusCode.Forbidden);
+        }
+    }
+
+    private void OnDebugTriggerUnauthorizedClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ResultReviewViewModel viewModel)
+        {
+            viewModel.NotifyAccessDenied(System.Net.HttpStatusCode.Unauthorized);
+        }
+    }
+
     private static void SaveFrameworkElementAsPng(FrameworkElement target, string filePath)
     {
         target.UpdateLayout();
