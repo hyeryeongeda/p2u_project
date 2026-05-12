@@ -1,6 +1,6 @@
 # build context 가 backend/ 로 올라옴 — Dockerfile 들이 backend/api/ 안에서
-# `COPY api/...` 형태로 참조하기 위함. 그래야 backend/models, backend/api/inference_kits
-# 모두 빌드/마운트 컨텍스트에서 보임.
+# `COPY api/...` 형태로 참조하기 위함. backend/api/inference_kits 등이 빌드 컨텍스트에 포함됨.
+# ML weight 는 backend/ 밖의 ../AI/models 에서 mount (이 파일 services.* volumes 참조).
 #
 # 컨테이너 분리:
 #   api       — FastAPI HTTP, 가벼움 (Dockerfile.web)
@@ -32,7 +32,9 @@ services:
     environment: *app_env
     volumes:
       - ./api:/app                          # 코드 수정 시 재빌드 없이 반영
-      - ./models:/opt/models:ro             # weight 메타 조회 (/health/ready 용 read-only)
+      # weight 디렉터리 read-only mount — /health/ready 가 stat 만 함.
+      # 모든 엔진의 .pt 는 host AI/models/ 에 통합. AI/ 전체가 아니라 models 만 노출해 격리.
+      - ../AI/models:/opt/ai/models:ro
 
   flower:
     build:
@@ -65,8 +67,8 @@ services:
     env_file: .env
     environment:
       <<: *app_env
-      # v21 (pp) 가 사용할 weight (read-only mount). weight 교체는 backend/models/ 갱신 + worker restart.
-      PP_WEIGHTS: /opt/models/v21_best.pt
+      # v21 (pp) 가 사용할 weight. 모든 엔진 .pt 가 AI/models/ 에 통합 — weight 교체는 AI/models/ 갱신 + worker restart.
+      PP_WEIGHTS: /opt/ai/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
       # Dockerfile.worker 의 ENV 가 이미지에 누락된 케이스 보강.
@@ -92,8 +94,8 @@ services:
       # AI_TORCH_INDEX: ""
     volumes:
       - ./api:/app                          # 코드 핫리로드
-      - ./models:/opt/models:ro             # v21 (pp) weight 마운트 (read-only)
-      # pid engine — AI/ 폴더 통째 mount (host monorepo). pipeline/lib/models/ 모두 노출.
+      # AI/ 폴더 통째 mount (host monorepo). pipeline/ + lib/ + models/ 모두 노출.
+      # 모든 엔진의 weight (v21_best.pt, symbol_detect_v7.pt …) 도 이 안의 models/ 에 통합.
       # context: . (=backend/) 밖이라 build 에선 못 보지만 mount 로 런타임에 노출.
       # prod 에선 별도 노드에 AI 배치 후 같은 경로로 mount.
       - ../AI:/opt/ai

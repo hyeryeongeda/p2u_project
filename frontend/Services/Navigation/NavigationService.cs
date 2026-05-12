@@ -65,7 +65,7 @@ public class NavigationService : ObservableObject, INavigationService
         // ===== 비인가 접근 가드 (S306-285) =====
         // 보호 화면으로 진입하려 하는데 세션이 미인증 상태면 Login 으로 강제 우회.
         // 공개 화이트리스트(Login/SignUp 등) 는 그대로 통과.
-        if (!_unauthenticatedAllowedTypes.Contains(viewModelType) && !_session.IsAuthenticated)
+        if (!_unauthenticatedAllowedTypes.Contains(viewModelType) && !_session.Auth.IsAuthenticated)
         {
             Type? loginType = ResolveLoginTypeOrNull();
 
@@ -84,9 +84,9 @@ public class NavigationService : ObservableObject, INavigationService
         //   • 인증된 사용자 → DefaultAuthenticatedEntry (보통 HomeViewModel, 도면 목록 대시보드)
         //   • 미인증       → LoginViewModel
         if (_typeRequirements.TryGetValue(viewModelType, out Func<UserPermissions, bool>? requirement)
-            && !requirement(_session.Permissions))
+            && !requirement(_session.Auth.Permissions))
         {
-            Type? fallbackType = _session.IsAuthenticated
+            Type? fallbackType = _session.Auth.IsAuthenticated
                 ? _defaultAuthenticatedEntryType
                 : ResolveLoginTypeOrNull();
 

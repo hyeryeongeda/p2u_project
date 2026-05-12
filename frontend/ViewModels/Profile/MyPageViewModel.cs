@@ -307,8 +307,8 @@ public sealed class MyPageViewModel : ViewModelBase
     {
         // 세션에 이미 들어 있는 사용자명/이메일로 우선 표기.
         // 부서명은 /users/me 응답에서 채워진다.
-        _userName = string.IsNullOrWhiteSpace(Session.CurrentUserName) ? string.Empty : Session.CurrentUserName!;
-        _userEmail = string.IsNullOrWhiteSpace(Session.CurrentUserIdentifier) ? string.Empty : Session.CurrentUserIdentifier!;
+        _userName = string.IsNullOrWhiteSpace(Session.Auth.CurrentUserName) ? string.Empty : Session.Auth.CurrentUserName!;
+        _userEmail = string.IsNullOrWhiteSpace(Session.Auth.CurrentUserIdentifier) ? string.Empty : Session.Auth.CurrentUserIdentifier!;
         // 알림 없이 초기값만 채움; 변경 알림은 LoadProfileAsync 가 응답을 받은 뒤 발행한다.
         OnPropertyChanged(nameof(UserName));
         OnPropertyChanged(nameof(UserEmail));
@@ -331,14 +331,13 @@ public sealed class MyPageViewModel : ViewModelBase
                 // INotifyPropertyChanged + Session 변경(헤더 사용자 메뉴 갱신 트리거)은 UI 스레드에서 수행한다.
                 DispatchToUi(() =>
                 {
-                    Session.CurrentUserId = string.IsNullOrWhiteSpace(data.Id)
-                        ? null
-                        : data.Id!.Trim();
+                    Session.Auth.UpdateUserId(
+                        string.IsNullOrWhiteSpace(data.Id) ? null : data.Id!.Trim());
 
                     if (!string.IsNullOrWhiteSpace(data.Name))
                     {
                         UserName = data.Name!.Trim();
-                        Session.CurrentUserName = UserName;
+                        Session.Auth.UpdateUserName(UserName);
                     }
 
                     if (!string.IsNullOrWhiteSpace(data.LoginId))
@@ -571,11 +570,11 @@ public sealed class MyPageViewModel : ViewModelBase
     private void ForceLogoutToLogin()
     {
         _authTokenProvider.Clear();
-        Session.CurrentUserIdentifier = null;
-        Session.CurrentUserRole = null;
-        Session.CurrentUserName = null;
+        // SignOut() 은 식별자/Id/Role/Name + Permissions 까지 일관되게 비운다.
+        // 옛 코드는 Id 를 빠뜨려 잠재 버그가 있었으나 본 action 으로 동기화된다.
+        Session.Auth.SignOut();
         Session.ResetResults();
-        Session.SelectedDrawingFile = null;
+        Session.Workflow.ClearFile();
 
         _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }

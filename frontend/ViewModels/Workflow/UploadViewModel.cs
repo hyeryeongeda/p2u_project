@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
+using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Dialog;
 using frontend.Services.Navigation;
@@ -20,6 +21,7 @@ public class UploadViewModel : ViewModelBase
 
     private readonly INavigationService _navigationService;
     private readonly IFileDialogService _fileDialogService;
+    private readonly IAnalysisRunner _analysisRunner;
     private readonly RelayCommand _selectFileCommand;
     private readonly RelayCommand _replaceFileCommand;
     private readonly RelayCommand _removeFileCommand;
@@ -29,17 +31,19 @@ public class UploadViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IFileDialogService fileDialogService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        IAnalysisRunner analysisRunner)
         : base(session)
     {
         _navigationService = navigationService;
         _fileDialogService = fileDialogService;
+        _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
-        _selectFileCommand = new RelayCommand(SelectFile, () => !IsUploadLocked);
-        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsUploadLocked);
-        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile && !IsUploadLocked);
+        _selectFileCommand = new RelayCommand(SelectFile);
+        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile);
+        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile);
         _startAnalysisCommand = new RelayCommand(StartAnalysis, () => CanStartAnalysis);
 
         SelectFileCommand = _selectFileCommand;
@@ -55,41 +59,45 @@ public class UploadViewModel : ViewModelBase
 
     public string Description => "파일을 선택하면 바로 분석 단계로 이동합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
 
-    public string SelectedFileName => Session.SelectedDrawingFile?.FileName ?? "-";
+    public string SelectedFileName => Session.Workflow.SelectedDrawingFile?.FileName ?? "-";
 
-    public string SelectedFileExtension => Session.SelectedDrawingFile?.Extension ?? "-";
+    public string SelectedFileExtension => Session.Workflow.SelectedDrawingFile?.Extension ?? "-";
 
-    public string SelectedFileSize => Session.SelectedDrawingFile?.DisplaySize ?? "-";
+    public string SelectedFileSize => Session.Workflow.SelectedDrawingFile?.DisplaySize ?? "-";
 
-    public string SelectedFilePath => Session.SelectedDrawingFile?.FilePath ?? "선택된 파일이 없습니다.";
+    public string SelectedFilePath => Session.Workflow.SelectedDrawingFile?.FilePath ?? "선택된 파일이 없습니다.";
 
-    public bool HasSelectedFile => Session.SelectedDrawingFile is not null;
+    public bool HasSelectedFile => Session.Workflow.SelectedDrawingFile is not null;
 
-    public bool IsSupportedFormat => Session.SelectedDrawingFile is not null
-        && IsSupportedExtension(Session.SelectedDrawingFile.Extension);
+    public bool IsSupportedFormat => Session.Workflow.SelectedDrawingFile is not null
+        && IsSupportedExtension(Session.Workflow.SelectedDrawingFile.Extension);
 
-    public bool IsWithinSizeLimit => Session.SelectedDrawingFile is not null
-        && Session.SelectedDrawingFile.FileSizeBytes <= UploadConstraints.MaxUploadSizeBytes;
+    public bool IsWithinSizeLimit => Session.Workflow.SelectedDrawingFile is not null
+        && Session.Workflow.SelectedDrawingFile.FileSizeBytes <= UploadConstraints.MaxUploadSizeBytes;
 
-    public bool IsUploadLocked => Session.IsAnalyzing;
+    /// <summary>
+    /// 현재 다른 분석이 백그라운드에서 진행 중인지 여부. 진행 중이라도 신규 업로드가 막히지는 않으며,
+    /// "분석 시작" 시 큐의 뒤에 쌓여 자동으로 순서대로 처리된다(<see cref="IAnalysisRunner"/> 참고).
+    /// </summary>
+    public bool IsBackgroundAnalysisRunning => Session.Analysis.IsAnalyzing;
 
     public string ValidationMessage => BuildValidationMessage();
 
-    public string UploadLockMessage => IsUploadLocked
-        ? "다른 도면이 처리 중이어서 새 업로드는 잠시 비활성화되었습니다."
+    public string UploadLockMessage => IsBackgroundAnalysisRunning
+        ? "다른 도면이 분석 중입니다. 시작하면 현재 분석이 끝난 뒤 자동으로 이 도면이 처리됩니다."
         : string.Empty;
 
-    public string StatusMessage => Session.StatusMessage;
+    public string StatusMessage => Session.Notifications.StatusMessage;
 
-    public string ErrorMessage => Session.ErrorMessage;
+    public string ErrorMessage => Session.Notifications.ErrorMessage;
 
     public bool SimulateNextAnalysisFailure
     {
-        get => Session.SimulateNextAnalysisFailure;
-        set => Session.SimulateNextAnalysisFailure = value;
+        get => Session.Analysis.SimulateNextAnalysisFailure;
+        set => Session.Analysis.SimulateNextAnalysisFailure = value;
     }
 
-    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit && !IsUploadLocked;
+    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit;
 
     public ICommand SelectFileCommand { get; }
 
@@ -103,11 +111,11 @@ public class UploadViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.Upload;
+        Session.Workflow.NavigateTo(WorkflowStep.Upload);
 
-        if (Session.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.StatusMessage))
+        if (Session.Workflow.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.Notifications.StatusMessage))
         {
-            Session.StatusMessage = "도면 파일을 선택해 주세요.";
+            Session.Notifications.SetStatus("도면 파일을 선택해 주세요.");
         }
     }
 
@@ -118,7 +126,7 @@ public class UploadViewModel : ViewModelBase
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.SelectedDrawingFile) or nameof(AppSession.SelectedFileSummary))
+        if (e.PropertyName is nameof(WorkflowState.SelectedDrawingFile) or nameof(WorkflowState.SelectedFileSummary))
         {
             OnPropertyChanged(nameof(SelectedFileName));
             OnPropertyChanged(nameof(SelectedFileExtension));
@@ -132,24 +140,24 @@ public class UploadViewModel : ViewModelBase
             RaiseCommandState();
         }
 
-        if (e.PropertyName is nameof(AppSession.StatusMessage))
+        if (e.PropertyName is nameof(NotificationState.StatusMessage))
         {
             OnPropertyChanged(nameof(StatusMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ErrorMessage))
+        if (e.PropertyName is nameof(NotificationState.ErrorMessage))
         {
             OnPropertyChanged(nameof(ErrorMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.SimulateNextAnalysisFailure))
+        if (e.PropertyName is nameof(AnalysisState.SimulateNextAnalysisFailure))
         {
             OnPropertyChanged(nameof(SimulateNextAnalysisFailure));
         }
 
-        if (e.PropertyName is nameof(AppSession.IsAnalyzing))
+        if (e.PropertyName is nameof(AnalysisState.IsAnalyzing))
         {
-            OnPropertyChanged(nameof(IsUploadLocked));
+            OnPropertyChanged(nameof(IsBackgroundAnalysisRunning));
             OnPropertyChanged(nameof(ValidationMessage));
             OnPropertyChanged(nameof(UploadLockMessage));
             OnPropertyChanged(nameof(CanStartAnalysis));
@@ -159,20 +167,15 @@ public class UploadViewModel : ViewModelBase
 
     private void SelectFile()
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "현재 다른 도면이 처리 중입니다. 완료 후 다시 파일을 선택해 주세요.";
-            return;
-        }
-
+        // 백그라운드 큐잉을 지원하므로 분석 진행 여부와 무관하게 파일을 선택할 수 있다.
         string? filePath = _fileDialogService.OpenFile();
 
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            Session.StatusMessage = Session.SelectedDrawingFile is null
+            Session.Notifications.SetStatus(Session.Workflow.SelectedDrawingFile is null
                 ? "파일 선택이 취소되었습니다. 다시 선택해 주세요."
-                : "파일 선택이 취소되었습니다. 기존 선택 파일은 유지됩니다.";
-            Session.ErrorMessage = string.Empty;
+                : "파일 선택이 취소되었습니다. 기존 선택 파일은 유지됩니다.");
+            Session.Notifications.ClearError();
             return;
         }
 
@@ -181,12 +184,6 @@ public class UploadViewModel : ViewModelBase
 
     private void RemoveFile()
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "처리 중에는 파일을 제거할 수 없습니다.";
-            return;
-        }
-
         Session.ClearDrawingSelection();
     }
 
@@ -194,28 +191,46 @@ public class UploadViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
         {
-            Session.StatusMessage = "분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.";
-            Session.ErrorMessage = BuildValidationErrorMessage(Session.SelectedDrawingFile);
+            Session.Notifications.SetStatus("분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.");
+            Session.Notifications.SetError(BuildValidationErrorMessage(Session.Workflow.SelectedDrawingFile));
             return;
         }
 
-        // 1) 대시보드에 즉시 "생성 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
-        //    (백엔드 도면 목록 응답이 오기 전이라도 사용자에게 진행 중 항목이 보이게 한다.)
+        // 1) 대시보드에 즉시 "생성 중/대기 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
         DrawingListItem pendingItem = CreatePendingDrawingItem(
-            Session.SelectedDrawingFile!,
-            Session.CurrentUserName,
-            Session.CurrentUserId);
-        Session.PendingDrawings.Insert(0, pendingItem);
-        Session.CurrentDrawingItem = pendingItem;
+            Session.Workflow.SelectedDrawingFile!,
+            Session.Auth.CurrentUserName,
+            Session.Auth.CurrentUserId);
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            "upload-new",
+            pendingItem,
+            "POST /api/v1/drawings/upload -> POST /api/v1/drawings/{id}/run",
+            willCallUpload: true,
+            willCallRun: true,
+            willPollStatus: true,
+            willFetchResult: true,
+            navigationTarget: nameof(AnalysisProgressViewModel),
+            reason: "explicit-file-upload");
+        Session.Analysis.PendingDrawings.Insert(0, pendingItem);
 
-        Session.ResetResults();
-        Session.CurrentStep = WorkflowStep.AnalysisProgress;
-        Session.AutoOpenResultWhenReady = true;
-        Session.StatusMessage = $"{Session.SelectedDrawingFile!.FileName} 분석을 시작합니다.";
-        Session.ErrorMessage = string.Empty;
-        Session.ConfirmationMessage = string.Empty;
+        // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
+        DrawingFile fileToAnalyze = Session.Workflow.SelectedDrawingFile!;
+        bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem);
 
-        _navigationService.NavigateTo<AnalysisProgressViewModel>();
+        Session.Notifications.ClearTransient();
+
+        if (startedImmediately)
+        {
+            // 즉시 시작: 기존 동작 그대로 분석 진행 화면으로 이동.
+            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 분석을 시작합니다.");
+            _navigationService.NavigateTo<AnalysisProgressViewModel>();
+        }
+        else
+        {
+            // 큐잉: 현재 분석이 끝나면 자동으로 시작되므로 사용자는 대시보드로 돌아가 대기 항목을 확인.
+            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.");
+            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
     }
 
     /// <summary>
@@ -266,15 +281,9 @@ public class UploadViewModel : ViewModelBase
 
     private void LoadFileFromPath(string filePath, bool startAnalysisAfterSelection)
     {
-        if (IsUploadLocked)
-        {
-            Session.StatusMessage = "다른 도면이 처리 중이어서 업로드를 바로 시작할 수 없습니다.";
-            return;
-        }
-
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            Session.StatusMessage = "업로드할 파일 경로를 확인해 주세요.";
+            Session.Notifications.SetStatus("업로드할 파일 경로를 확인해 주세요.");
             return;
         }
 
@@ -283,22 +292,22 @@ public class UploadViewModel : ViewModelBase
         if (!IsSupportedExtension(drawingFile.Extension))
         {
             Session.ClearDrawingSelection();
-            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 다시 선택해 주세요.";
-            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.";
+            Session.Notifications.SetStatus("지원하지 않는 파일 형식입니다. 다시 선택해 주세요.");
+            Session.Notifications.SetError($"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.");
             return;
         }
 
         if (drawingFile.FileSizeBytes > UploadConstraints.MaxUploadSizeBytes)
         {
             Session.ClearDrawingSelection();
-            Session.StatusMessage = "파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.";
-            Session.ErrorMessage = $"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.";
+            Session.Notifications.SetStatus("파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.");
+            Session.Notifications.SetError($"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.");
             return;
         }
 
         Session.PrepareForDrawing(drawingFile);
-        Session.ErrorMessage = string.Empty;
-        Session.StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.";
+        Session.Notifications.ClearError();
+        Session.Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.");
 
         if (startAnalysisAfterSelection)
         {
@@ -308,11 +317,9 @@ public class UploadViewModel : ViewModelBase
 
     private string BuildValidationMessage()
     {
-        if (Session.SelectedDrawingFile is null)
+        if (Session.Workflow.SelectedDrawingFile is null)
         {
-            return IsUploadLocked
-                ? "현재 다른 도면이 처리 중입니다. 완료 후 새 업로드가 가능합니다."
-                : $"{SupportedFormatsLabel} 파일만 업로드할 수 있으며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 허용됩니다.";
+            return $"{SupportedFormatsLabel} 파일만 업로드할 수 있으며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 허용됩니다.";
         }
 
         if (!IsSupportedFormat)

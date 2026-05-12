@@ -151,7 +151,7 @@
                                        Style="{StaticResource ErrorTextStyle}"
                                        Text="{Binding UploadLockMessage}"
                                        TextAlignment="Center"
-                                       Visibility="{Binding IsUploadLocked, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                       Visibility="{Binding IsBackgroundAnalysisRunning, Converter={StaticResource BoolToVisibilityConverter}}" />
                         </Grid>
                     </Grid>
                 </Grid>

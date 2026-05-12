@@ -27,25 +27,28 @@ public sealed class ApiDrawingListService : IDrawingListService
         IReadOnlyList<DrawingSummaryDto> summaries = await _analysisApiService.GetDrawingsAsync(backendScope, cancellationToken);
 
         return summaries
-            .Select(value => Map(value, scope))
+            .Select(value => Map(value, scope, backendScope))
             .Where(item => !string.IsNullOrWhiteSpace(item.Id))
             .ToArray();
     }
 
-    private static DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope)
+    private static DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope, string backendScope)
     {
-        string id = FirstNotEmpty(
-            value.Id,
-            value.DrawingId,
-            value.DrawingIdSnake,
-            FindString(value.Extra, "id", "drawingId", "drawing_id"))
+        string? rawId = FirstNotEmpty(value.Id, FindString(value.Extra, "id"));
+        string? rawUuid = FirstNotEmpty(value.Uuid, FindString(value.Extra, "uuid"));
+        string? rawDrawingId = FirstNotEmpty(value.DrawingId, FindString(value.Extra, "drawingId"));
+        string? rawDrawingIdSnake = FirstNotEmpty(value.DrawingIdSnake, FindString(value.Extra, "drawing_id"));
+        string? rawDrawingNo = FirstNotEmpty(value.DrawingNo, value.DrawingNoSnake, FindString(value.Extra, "drawingNo", "drawing_no"));
+        string? rawTitle = FirstNotEmpty(value.Title, value.Name, FindString(value.Extra, "title", "name"));
+        string? rawStatus = FirstNotEmpty(value.Status, FindString(value.Extra, "status"));
+
+        string id = FirstGuid(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
+            ?? FirstNotEmpty(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
             ?? string.Empty;
 
         string title = FirstNotEmpty(
-            value.Title,
-            value.Name,
-            value.DrawingNo,
-            value.DrawingNoSnake,
+            rawTitle,
+            rawDrawingNo,
             value.FileName,
             value.FileNameSnake,
             FindString(value.Extra, "title", "name", "drawingNo", "drawing_no", "fileName", "file_name"),
@@ -104,7 +107,7 @@ public sealed class ApiDrawingListService : IDrawingListService
 
         DrawingScope scope = ParseScope(FindScopeValue(value)) ?? requestedScope;
 
-        return new DrawingListItem
+        DrawingListItem item = new()
         {
             Id = id,
             Title = title,
@@ -119,7 +122,7 @@ public sealed class ApiDrawingListService : IDrawingListService
                 title) ?? title,
             InputFormat = inputFormat,
             Status = DrawingStatusMapper.NormalizeStatusValue(
-                FirstNotEmpty(value.Status, FindString(value.Extra, "status"))),
+                rawStatus),
             OwnerId = ownerId,
             OwnerName = ownerName,
             DepartmentName = departmentName,
@@ -128,11 +131,37 @@ public sealed class ApiDrawingListService : IDrawingListService
                 value.PipelineRoute,
                 value.PipelineRouteSnake,
                 FindString(value.Extra, "pipelineRoute", "pipeline_route")) ?? string.Empty,
+            Progress = Math.Clamp(
+                value.Progress
+                    ?? value.ProgressPercentSnake
+                    ?? FindInt(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent")
+                    ?? 0,
+                0,
+                100),
             FileSizeBytes = value.SizeBytes
                 ?? value.SizeBytesSnake
                 ?? FindLong(value.Extra, "sizeBytes", "size_bytes")
                 ?? 0
         };
+
+        RenderDiagnosticsLogger.LogDrawingListItemTrace(
+            apiMode: "real-api",
+            scope: backendScope,
+            sourceServiceType: typeof(ApiDrawingListService).FullName ?? nameof(ApiDrawingListService),
+            rawId: rawId,
+            rawUuid: rawUuid,
+            rawDrawingIdSnake: rawDrawingIdSnake,
+            rawDrawingId: rawDrawingId,
+            rawDrawingNo: rawDrawingNo,
+            rawTitleOrName: rawTitle,
+            rawStatus: rawStatus,
+            rawUserId: ownerId,
+            mappedId: item.Id,
+            mappedTitle: item.Title,
+            mappedStatus: item.Status,
+            isVisibleCandidate: !string.IsNullOrWhiteSpace(item.Id));
+
+        return item;
     }
 
     private static string ToBackendScope(DrawingScope scope)
@@ -218,6 +247,28 @@ public sealed class ApiDrawingListService : IDrawingListService
         return null;
     }
 
+    private static int? FindInt(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        JsonElement? value = FindElement(extra, names);
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.Number && value.Value.TryGetInt32(out int number))
+        {
+            return number;
+        }
+
+        if (value.Value.ValueKind == JsonValueKind.String
+            && int.TryParse(value.Value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+        {
+            return number;
+        }
+
+        return null;
+    }
+
     private static JsonElement? FindElement(Dictionary<string, JsonElement>? extra, params string[] names)
     {
         if (extra is null)
@@ -252,5 +303,19 @@ public sealed class ApiDrawingListService : IDrawingListService
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
+    }
+
+    private static string? FirstGuid(params string?[] values)
+    {
+        foreach (string? value in values)
+        {
+            string? normalized = FirstNotEmpty(value);
+            if (normalized is not null && Guid.TryParse(normalized, out _))
+            {
+                return normalized;
+            }
+        }
+
+        return null;
     }
 }

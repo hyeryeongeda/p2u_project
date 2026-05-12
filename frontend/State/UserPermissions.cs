@@ -3,7 +3,7 @@ namespace frontend.State;
 /// <summary>
 /// 현재 사용자(role) 에서 파생되는 capability 모음. UI 와 라우팅은 role 문자열이 아닌 본 객체의 플래그를 본다.
 /// 새로운 role 이 추가되면 <see cref="FromRole"/> 의 매핑만 수정하고, 새로운 권한이 추가되면 본 클래스에 플래그를 추가한다.
-/// 불변(immutable) 객체이며, AppSession.CurrentUserRole 가 바뀔 때마다 새 인스턴스가 만들어진다.
+/// 불변(immutable) 객체이며, AuthState.CurrentUserRole 가 바뀔 때마다 새 인스턴스가 만들어진다.
 /// </summary>
 public sealed class UserPermissions
 {

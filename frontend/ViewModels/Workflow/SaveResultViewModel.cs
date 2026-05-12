@@ -24,33 +24,33 @@ public class SaveResultViewModel : ViewModelBase
         _navigationService = navigationService;
         _resultStorageService = resultStorageService;
 
-        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.IsSaving);
+        _saveCommand = new AsyncRelayCommand(SaveAsync, () => !Session.Save.IsSaving);
         SaveCommand = _saveCommand;
         GoHomeCommand = new RelayCommand(GoHome);
         BackToReviewCommand = new RelayCommand(BackToReview);
     }
 
-    public string AnalysisSummary => Session.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
+    public string AnalysisSummary => Session.Analysis.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
 
-    public string StatusMessage => Session.StatusMessage;
+    public string StatusMessage => Session.Notifications.StatusMessage;
 
-    public string ErrorMessage => Session.ErrorMessage;
+    public string ErrorMessage => Session.Notifications.ErrorMessage;
 
-    public string ConfirmationMessage => Session.ConfirmationMessage;
+    public string ConfirmationMessage => Session.Notifications.ConfirmationMessage;
 
-    public string SaveMessage => Session.SaveResult?.Message ?? "아직 서버 자동 저장 상태를 확인하지 않았습니다.";
+    public string SaveMessage => Session.Save.SaveResult?.Message ?? "아직 서버 자동 저장 상태를 확인하지 않았습니다.";
 
-    public string SavedAt => Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
+    public string SavedAt => Session.Save.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "-";
 
-    public string StorageReference => Session.SaveResult?.StorageReference ?? "-";
+    public string StorageReference => Session.Save.SaveResult?.StorageReference ?? "-";
 
     public bool SimulateNextSaveFailure
     {
-        get => Session.SimulateNextSaveFailure;
-        set => Session.SimulateNextSaveFailure = value;
+        get => Session.Save.SimulateNextSaveFailure;
+        set => Session.Save.SimulateNextSaveFailure = value;
     }
 
-    public bool HasSaveResult => Session.SaveResult is not null;
+    public bool HasSaveResult => Session.Save.SaveResult is not null;
 
     public ICommand SaveCommand { get; }
 
@@ -60,44 +60,44 @@ public class SaveResultViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.SaveResult;
+        Session.Workflow.NavigateTo(WorkflowStep.SaveResult);
 
-        if (Session.AnalysisResult is null)
+        if (Session.Analysis.AnalysisResult is null)
         {
-            Session.StatusMessage = "확인할 결과가 없습니다. 검수 단계로 돌아가주세요.";
-            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+            Session.Notifications.SetStatus("확인할 결과가 없습니다. 검수 단계로 돌아가주세요.");
+            Session.Notifications.SetError("분석 결과가 준비되지 않았습니다.");
         }
-        else if (Session.SaveResult is null)
+        else if (Session.Save.SaveResult is null)
         {
-            Session.StatusMessage = "검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.";
-            Session.ErrorMessage = string.Empty;
+            Session.Notifications.SetStatus("검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.");
+            Session.Notifications.ClearError();
         }
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.AnalysisResult))
+        if (e.PropertyName is nameof(AnalysisState.AnalysisResult))
         {
             OnPropertyChanged(nameof(AnalysisSummary));
             _saveCommand.RaiseCanExecuteChanged();
         }
 
-        if (e.PropertyName is nameof(AppSession.StatusMessage))
+        if (e.PropertyName is nameof(NotificationState.StatusMessage))
         {
             OnPropertyChanged(nameof(StatusMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ErrorMessage))
+        if (e.PropertyName is nameof(NotificationState.ErrorMessage))
         {
             OnPropertyChanged(nameof(ErrorMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ConfirmationMessage))
+        if (e.PropertyName is nameof(NotificationState.ConfirmationMessage))
         {
             OnPropertyChanged(nameof(ConfirmationMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.SaveResult))
+        if (e.PropertyName is nameof(SaveState.SaveResult))
         {
             OnPropertyChanged(nameof(SaveMessage));
             OnPropertyChanged(nameof(SavedAt));
@@ -105,12 +105,12 @@ public class SaveResultViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasSaveResult));
         }
 
-        if (e.PropertyName is nameof(AppSession.SimulateNextSaveFailure))
+        if (e.PropertyName is nameof(SaveState.SimulateNextSaveFailure))
         {
             OnPropertyChanged(nameof(SimulateNextSaveFailure));
         }
 
-        if (e.PropertyName is nameof(AppSession.IsSaving))
+        if (e.PropertyName is nameof(SaveState.IsSaving))
         {
             _saveCommand.RaiseCanExecuteChanged();
         }
@@ -123,7 +123,7 @@ public class SaveResultViewModel : ViewModelBase
 
     private void GoHome()
     {
-        Session.CurrentStep = WorkflowStep.Home;
+        Session.Workflow.NavigateTo(WorkflowStep.Home);
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 

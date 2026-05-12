@@ -18,6 +18,7 @@ from utils.exceptions import (
     AnalysisInProgressConflict,
     DrawingNoAlreadyExists,
     FileTooLarge,
+    NotCancellable,
     NotFound,
     ResourceForbidden,
     UnsupportedFormat,
@@ -245,13 +246,29 @@ async def get_drawing_detail(
 
 
 async def delete_drawing(
-    db: AsyncSession, drawing_id: uuid.UUID, user: User
+    db: AsyncSession,
+    drawing_id: uuid.UUID,
+    user: User,
+    *,
+    force: bool = False,
 ) -> None:
+    """도면 hard delete.
+
+    - force=False(기본): PROCESSING 이면 409 (`AnalysisInProgressConflict`).
+    - force=True       : PROCESSING 이어도 worker 작업을 revoke 한 뒤 삭제.
+
+    CANCELED/COMPLETED/FAILED/UPLOADED 는 force 여부와 무관하게 삭제 가능.
+    """
     drawing = await get_drawing_or_404(db, drawing_id)
     ensure_owner(drawing, user, action="delete")
 
     if drawing.status == DrawingStatus.PROCESSING:
-        raise AnalysisInProgressConflict()
+        if not force:
+            raise AnalysisInProgressConflict()
+        # force=True 경로: worker 작업을 먼저 끊는다. revoke 가 실패해도 진행 —
+        # row 삭제 후 worker 가 뒤늦게 commit 을 시도하면 SQLAlchemy 가 not-found 로
+        # 무시한다 (worker 측 `db.get` 가드 참고).
+        _revoke_celery_task(drawing.celery_task_id)
 
     # 파일 먼저 삭제 시도 (blocking I/O는 threadpool로)
     # 1) 원본 도면 파일
@@ -269,3 +286,63 @@ async def delete_drawing(
 
     await db.delete(drawing)
     await db.commit()
+
+
+# ---------- Cancel ----------
+# UPLOADED 는 아직 worker 에 안 들어갔지만, FE 가 "큐 직전" 상태에서도 취소하고 싶을 수 있어
+# 함께 허용한다. COMPLETED/FAILED/CANCELED 는 종료 상태이므로 거부.
+_CANCELLABLE_STATUSES = {DrawingStatus.UPLOADED, DrawingStatus.PROCESSING}
+
+
+def _revoke_celery_task(task_id: str | None) -> None:
+    """Celery 작업 revoke. broker 미가용/실패해도 호출자 흐름은 계속 진행.
+
+    task_id 가 없으면 (구버전 row, dispatch 실패 등) no-op.
+    SIGTERM 으로 강제 종료 — 우리 worker 는 sync 함수라 graceful 취소 신호를
+    체크하는 지점이 없기 때문.
+    """
+    if not task_id:
+        return
+    try:
+        from celery_app import celery_app
+        celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
+    except Exception:  # pragma: no cover - broker 일시 장애
+        import logging
+        logging.getLogger(__name__).exception(
+            "celery revoke failed for task_id=%s", task_id
+        )
+
+
+async def cancel_drawing(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> Drawing:
+    """분석 작업 취소. row 는 남기고 status 를 CANCELED 로 전이.
+
+    - UPLOADED/PROCESSING 만 취소 가능 (그 외 409 NOT_CANCELLABLE).
+    - PROCESSING 이면 Celery task revoke 시도 (실패해도 status 전이는 진행).
+    - 진행률(progress) 키도 정리 — UI 잔존 표시 방지.
+    """
+    drawing = await get_drawing_or_404(db, drawing_id)
+    ensure_owner(drawing, user, action="delete")  # 취소는 owner 전용
+
+    if drawing.status not in _CANCELLABLE_STATUSES:
+        raise NotCancellable(drawing.status.value)
+
+    if drawing.status == DrawingStatus.PROCESSING:
+        _revoke_celery_task(drawing.celery_task_id)
+
+    drawing.status = DrawingStatus.CANCELED
+    await db.commit()
+    await db.refresh(drawing)
+
+    # 진행률 잔존 방지 (best-effort)
+    try:
+        from utils.progress import clear_progress
+        await clear_progress(drawing.id)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception(
+            "clear_progress failed for %s", drawing.id
+        )
+
+    return drawing

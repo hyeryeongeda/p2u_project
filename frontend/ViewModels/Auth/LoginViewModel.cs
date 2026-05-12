@@ -167,10 +167,7 @@ public class LoginViewModel : ViewModelBase
                 // 토큰 저장(빈 문자열이 아닌 더미 토큰으로 로그인 상태 표시).
                 _authTokenProvider.SetAccessToken("dev-local-token");
 
-                Session.CurrentUserIdentifier = identifier;
-                Session.CurrentUserId = identifier;
-                Session.CurrentUserName = DevLocalUserName;
-                Session.CurrentUserRole = UserRolePolicy.Engineer;
+                Session.Auth.SignIn(identifier, identifier, UserRolePolicy.Engineer, DevLocalUserName);
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
 
@@ -185,10 +182,7 @@ public class LoginViewModel : ViewModelBase
             {
                 _authTokenProvider.SetAccessToken("dev-local-admin-token");
 
-                Session.CurrentUserIdentifier = identifier;
-                Session.CurrentUserId = identifier;
-                Session.CurrentUserName = DevLocalAdminUserName;
-                Session.CurrentUserRole = UserRolePolicy.Admin;
+                Session.Auth.SignIn(identifier, identifier, UserRolePolicy.Admin, DevLocalAdminUserName);
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
 
@@ -211,8 +205,8 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken(accessToken);
             }
 
-            // 세션 컨텍스트에 최소 식별자 기록.
-            Session.CurrentUserIdentifier = identifier;
+            // 세션 컨텍스트에 최소 식별자 기록. role 은 /users/me 호출 후 보강한다.
+            Session.Auth.SignIn(identifier, userId: null, role: null, userName: null);
 
             // 회원가입 시 저장된 이름을 가져오기 위해 /users/me 호출.
             // 실패하더라도 로그인 자체는 성공한 상태이므로 dashboard 진입은 막지 않는다.
@@ -221,19 +215,19 @@ public class LoginViewModel : ViewModelBase
                 UserMeResponseDto me = await _authApiService.GetCurrentUserAsync(cts.Token);
                 // 응답은 { data: {...}, message: "OK" } 표준 래퍼. 사용자 정보는 me.Data 에 들어 있다.
                 UserMeDataDto? data = me.Data;
-                Session.CurrentUserId = string.IsNullOrWhiteSpace(data?.Id)
-                    ? null
-                    : data.Id.Trim();
-                Session.CurrentUserName = data?.Name;
+                Session.Auth.UpdateUserId(
+                    string.IsNullOrWhiteSpace(data?.Id) ? null : data!.Id.Trim());
+                Session.Auth.UpdateUserName(data?.Name);
                 if (!string.IsNullOrWhiteSpace(data?.Role))
                 {
-                    Session.CurrentUserRole = data.Role;
+                    // ApplyRole 은 Permissions 매트릭스까지 함께 갱신한다.
+                    Session.Auth.ApplyRole(data.Role);
                 }
             }
             catch (Exception)
             {
                 // 사용자 정보 조회 실패는 조용히 무시 — 대시보드에서 이메일 로컬파트로 fallback.
-                Session.CurrentUserName = null;
+                Session.Auth.UpdateUserName(null);
             }
 
             PersistRememberEmail(identifier);
@@ -296,7 +290,7 @@ public class LoginViewModel : ViewModelBase
     /// </summary>
     private void NavigateToPostLoginEntry()
     {
-        _navigationService.NavigateToPostLoginEntry(Session.Permissions);
+        _navigationService.NavigateToPostLoginEntry(Session.Auth.Permissions);
     }
 
     /// <summary>

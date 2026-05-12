@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, String, func
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, LargeBinary, String, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,6 +21,7 @@ class DrawingStatus(str, PyEnum):
     PROCESSING = "PROCESSING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+    CANCELED = "CANCELED"
 
 
 class Drawing(Base):
@@ -62,8 +63,20 @@ class Drawing(Base):
     # 자세한 필드 정의는 schemas/drawing.py 의 AnalysisResult 참고.
     result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
+    # 분석 결과를 원본 위에 합성한 오버레이 JPG (BYTEA).
+    # services/overlay_service.py 가 첫 요청 시 lazy 생성 → DB + 파일캐시 dual-write.
+    # NULL = 아직 생성 안 됨. 디스크 캐시가 사라져도 DB 에서 복원 가능.
+    # `deferred=True` — 일반 조회(목록/상세/상태)에서는 가져오지 않고 명시적 load 시에만 fetch.
+    overlay_image: Mapped[bytes | None] = mapped_column(
+        LargeBinary, nullable=True, deferred=True
+    )
+
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Celery task id of the currently/lastly enqueued analysis run.
+    # cancel API 가 worker 작업을 revoke 할 때 사용. 새 run 시작 시 갱신.
+    celery_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True

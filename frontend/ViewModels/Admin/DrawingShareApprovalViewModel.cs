@@ -189,7 +189,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
     private async Task LoadRequestsAsync(bool clearMessages)
     {
-        if (!Session.Permissions.CanManageDrawingAccess)
+        if (!Session.Auth.Permissions.CanManageDrawingAccess)
         {
             ErrorMessage = "승인 요청을 조회할 권한이 없습니다.";
             return;
@@ -339,7 +339,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
             && item.CanApproveOrReject
             && !IsBusy
             && !IsConfirmingRequestAction
-            && Session.Permissions.CanManageDrawingAccess;
+            && Session.Auth.Permissions.CanManageDrawingAccess;
     }
 
     private void ShowApproveConfirmation(DrawingGrantRequestItemViewModel? item)

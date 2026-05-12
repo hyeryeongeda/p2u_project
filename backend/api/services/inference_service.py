@@ -71,15 +71,30 @@ async def enqueue_analysis(
             )
         drawing.engine = payload.engine
 
+    # task_id 를 먼저 만들어 DB 에 commit 한 뒤 같은 id 로 dispatch.
+    # 이렇게 하면 dispatch 가 성공한 task 는 반드시 celery_task_id 가 DB 에 있고,
+    # 이후 cancel API 가 항상 revoke 대상을 식별할 수 있다.
+    task_id = str(uuid.uuid4())
+
     drawing.status = DrawingStatus.PROCESSING
     drawing.queued_at = datetime.now(timezone.utc)
     drawing.parsed_at = None
+    drawing.celery_task_id = task_id
     await db.commit()
     await db.refresh(drawing)
 
-    # Celery worker에 분석 task dispatch
+    # Celery worker 에 분석 task dispatch — 위에서 만든 task_id 사용.
+    # broker 일시 장애 등으로 dispatch 가 실패하면 PROCESSING 상태로 방치되지 않도록
+    # FAILED 로 되돌리고 사용자에게 503 을 돌려준다.
     from tasks.inference import run_analysis as run_analysis_task
-    run_analysis_task.delay(str(drawing.id))
+    try:
+        run_analysis_task.apply_async(args=[str(drawing.id)], task_id=task_id)
+    except Exception:
+        logger.exception("celery dispatch failed for %s", drawing.id)
+        drawing.status = DrawingStatus.FAILED
+        drawing.celery_task_id = None
+        await db.commit()
+        raise ServiceUnavailable()
     return drawing
 
 

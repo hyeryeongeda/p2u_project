@@ -21,6 +21,15 @@ public class MockAnalysisService : IAnalysisService
         bool simulateFailure,
         CancellationToken cancellationToken)
     {
+        return await UploadAndAnalyzeAsync(drawingFile, progressCallback, simulateFailure, cancellationToken);
+    }
+
+    public async Task<AnalysisResult> UploadAndAnalyzeAsync(
+        DrawingFile drawingFile,
+        Action<AnalysisProgressUpdate> progressCallback,
+        bool simulateFailure,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);
 
@@ -51,6 +60,58 @@ public class MockAnalysisService : IAnalysisService
         }
 
         return CreateMockResult(drawingFile);
+    }
+
+    public async Task<AnalysisResult> ResumeAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        ArgumentNullException.ThrowIfNull(progressCallback);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Analyzing,
+            AnalyzingProgress,
+            "기존 mock 도면의 분석 상태를 확인하는 중입니다...",
+            true));
+        await Task.Delay(IntermediateStepDelayMilliseconds, cancellationToken);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Completed,
+            CompletedProgress,
+            "분석이 완료되었습니다.",
+            false));
+
+        return CreateMockResult(new DrawingFile
+        {
+            FileName = $"{drawingId}.dwg",
+            FilePath = drawingId,
+            Extension = ".dwg",
+            FileSizeBytes = 0
+        });
+    }
+
+    public Task<AnalysisResult> RunExistingAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken)
+    {
+        return ResumeAnalysisAsync(drawingId, progressCallback, cancellationToken);
+    }
+
+    public Task<AnalysisResult> OpenExistingDrawingAsync(
+        string drawingId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        return Task.FromResult(CreateMockResult(new DrawingFile
+        {
+            FileName = $"{drawingId}.dwg",
+            FilePath = drawingId,
+            Extension = ".dwg",
+            FileSizeBytes = 0
+        }));
     }
 
     public static AnalysisResult CreateMockResult(DrawingFile drawingFile, string? requestedSceneName = null)

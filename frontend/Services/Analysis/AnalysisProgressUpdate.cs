@@ -14,6 +14,16 @@ public enum AnalysisProgressStage
     Failed
 }
 
+public enum AnalysisCancellationReason
+{
+    None,
+    UserRequest,
+    UserNavigation,
+    Retry,
+    Dispose,
+    Timeout
+}
+
 public sealed class AnalysisProgressUpdate
 {
     public AnalysisProgressUpdate(

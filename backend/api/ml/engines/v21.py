@@ -3,7 +3,7 @@
 입력 포맷:
     PDF 직통, DWG/DXF/PNG/JPG/JPEG/TIFF 는 prepare_input 단계에서 PDF 로 변환 후 처리.
 
-모델: $PP_WEIGHTS (default: /opt/models/v21_best.pt). 13-class fine-grained
+모델: $PP_WEIGHTS (default: /opt/ai/models/v21_best.pt). 13-class fine-grained
 (gate_valve, control_valve, pump, vessel, flange, ...). 후처리에서 backend type
 (valve/instrument/equipment/annotation/rotating/fitting) 으로 mapping.
 
@@ -136,6 +136,21 @@ class V21Engine:
             elapsed += STAGE_WEIGHTS[name]
             return result
 
+        def _inner_cb(name: str) -> Callable[[float], None]:
+            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit.
+
+            base_pct = stage 시작 시점의 global pct (현재 elapsed 기준)
+            width    = stage 가 차지하는 global pct 폭
+            """
+            base_pct = progress_offset + int(elapsed * progress_span / total)
+            width = STAGE_WEIGHTS[name] * progress_span / total
+
+            def _cb(fraction: float) -> None:
+                f = max(0.0, min(1.0, fraction))
+                cur = base_pct + int(f * width)
+                _emit(cur, name)
+            return _cb
+
         # 1. render
         img, (W, H) = _stage("render", lambda: render_pdf(pdf, dpi=300))
 
@@ -158,9 +173,10 @@ class V21Engine:
             return syms
         syms = _stage("detect_two_stage", _detect)
 
-        # 4. OCR
+        # 4. OCR — 타일 단위 진행률 (inner_cb 로 매 타일 fraction emit)
+        ocr_inner = _inner_cb("ocr_paddle")
         def _ocr():
-            texts = run_ocr(img, lang="korean")
+            texts = run_ocr(img, lang="korean", progress_cb=ocr_inner)
             return filter_by_roi(texts, roi)
         texts = _stage("ocr_paddle", _ocr)
 

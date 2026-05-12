@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using frontend.Models;
 using frontend.Services.Analysis.Dtos;
 using frontend.Services.Api;
+using frontend.State;
 
 namespace frontend.Services.Analysis;
 
@@ -16,28 +17,43 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int UploadingProgress = 0;
     private const int RunRequestProgress = 15;
     private const int PollingStartedProgress = 30;
-    private const int UnknownStatusProgress = 45;
-    private const int RunningAnalysisProgress = 60;
     private const int LoadingResultProgress = 90;
     private const int StatusCompletedProgress = 95;
     private const int CompletedProgress = 100;
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
 
     private readonly ApiClient _apiClient;
+    private readonly IAuthTokenProvider? _authTokenProvider;
+    private readonly AppSession? _session;
     private readonly TimeSpan _pollingInterval;
     private readonly int _maxPollingAttempts;
 
+    private bool HasAccessToken => !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken);
+
     public AnalysisApiService(
         ApiClient apiClient,
+        IAuthTokenProvider? authTokenProvider = null,
+        AppSession? session = null,
         TimeSpan? pollingInterval = null,
         int maxPollingAttempts = 300)
     {
         _apiClient = apiClient;
+        _authTokenProvider = authTokenProvider;
+        _session = session;
         _pollingInterval = pollingInterval ?? TimeSpan.FromSeconds(2);
         _maxPollingAttempts = maxPollingAttempts;
     }
 
     public async Task<AnalysisResult> AnalyzeAsync(
+        DrawingFile drawingFile,
+        Action<AnalysisProgressUpdate> progressCallback,
+        bool simulateFailure,
+        CancellationToken cancellationToken)
+    {
+        return await UploadAndAnalyzeAsync(drawingFile, progressCallback, simulateFailure, cancellationToken);
+    }
+
+    public async Task<AnalysisResult> UploadAndAnalyzeAsync(
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
@@ -59,12 +75,28 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
         DrawingUploadResponseDto uploadResponse = await ExecuteAsync(
             DrawingApiOperation.Upload,
-            () => _apiClient.PostMultipartAsync<DrawingUploadResponseDto>(
-                $"{DrawingsPath}/upload",
-                drawingFile.FilePath,
-                cancellationToken));
+            () =>
+            {
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "POST",
+                    $"{DrawingsPath}/upload",
+                    "upload-new",
+                    tokenExists: HasAccessToken);
+                return _apiClient.PostMultipartAsync<DrawingUploadResponseDto>(
+                    $"{DrawingsPath}/upload",
+                    drawingFile.FilePath,
+                    cancellationToken);
+            });
 
         string drawingId = DrawingApiResultMapper.GetDrawingId(uploadResponse);
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(AnalysisApiService),
+            "upload-response",
+            ("uploadResponse.id", uploadResponse.Id),
+            ("uploadResponse.drawingId", uploadResponse.DrawingId),
+            ("uploadResponse.drawing_id", uploadResponse.DrawingIdSnake),
+            ("resolvedDrawingId", drawingId));
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.RequestingAnalysis,
@@ -72,11 +104,27 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             "분석을 요청하는 중입니다...",
             true));
 
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(AnalysisApiService),
+            "run-request",
+            ("drawing_id", drawingId));
+
         await ExecuteAsync(
             DrawingApiOperation.Run,
-            () => _apiClient.PostAsync<DrawingRunResponseDto>(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run",
-                cancellationToken));
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "POST",
+                    path,
+                    "upload-new-run",
+                    drawingId,
+                    tokenExists: HasAccessToken);
+                return _apiClient.PostAsync<DrawingRunResponseDto>(
+                    path,
+                    cancellationToken);
+            });
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.Analyzing,
@@ -103,6 +151,104 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return analysisResult;
     }
 
+    public async Task<AnalysisResult> ResumeAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        ArgumentNullException.ThrowIfNull(progressCallback);
+
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(AnalysisApiService),
+            "resume-existing",
+            ("drawing_id", drawingId));
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Analyzing,
+            0,
+            "기존 도면의 분석 상태를 확인하는 중입니다...",
+            true));
+
+        await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.LoadingResult,
+            LoadingResultProgress,
+            "분석 결과를 불러오는 중입니다...",
+            true));
+
+        AnalysisResult analysisResult = await GetAnalysisResultAsync(drawingId, cancellationToken);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Completed,
+            CompletedProgress,
+            "분석이 완료되었습니다.",
+            false));
+
+        return analysisResult;
+    }
+
+    public async Task<AnalysisResult> RunExistingAnalysisAsync(
+        string drawingId,
+        Action<AnalysisProgressUpdate> progressCallback,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        ArgumentNullException.ThrowIfNull(progressCallback);
+
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(AnalysisApiService),
+            "run-existing",
+            ("drawing_id", drawingId));
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.RequestingAnalysis,
+            RunRequestProgress,
+            "기존 도면의 분석을 다시 요청하는 중입니다...",
+            true));
+
+        await ExecuteAsync(
+            DrawingApiOperation.Run,
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/run";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "POST",
+                    path,
+                    "retry-existing-run",
+                    drawingId,
+                    tokenExists: HasAccessToken);
+                return _apiClient.PostAsync<DrawingRunResponseDto>(
+                    path,
+                    cancellationToken);
+            });
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.Analyzing,
+            PollingStartedProgress,
+            "AI가 도면을 분석하는 중입니다...",
+            true));
+
+        await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken, requestRun: true);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.LoadingResult,
+            LoadingResultProgress,
+            "분석 결과를 불러오는 중입니다...",
+            true));
+
+        return await GetAnalysisResultAsync(drawingId, cancellationToken);
+    }
+
+    public Task<AnalysisResult> OpenExistingDrawingAsync(
+        string drawingId,
+        CancellationToken cancellationToken)
+    {
+        return GetAnalysisResultAsync(drawingId, cancellationToken);
+    }
+
     public Task<IReadOnlyList<DrawingSummaryDto>> GetDrawingsAsync(CancellationToken cancellationToken)
     {
         return GetDrawingsAsync(scope: null, cancellationToken);
@@ -116,11 +262,47 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             ? DrawingsPath
             : $"{DrawingsPath}?scope={Uri.EscapeDataString(scope.Trim())}";
 
-        DrawingsListResponseDto response = await ExecuteAsync(
-            DrawingApiOperation.List,
-            () => _apiClient.GetAsync<DrawingsListResponseDto>(path, cancellationToken));
+        ApiResponse<DrawingsListResponseDto> response;
+        try
+        {
+            RenderDiagnosticsLogger.LogEndpointCallTrace(
+                nameof(AnalysisApiService),
+                "GET",
+                path,
+                "list-drawings",
+                tokenExists: HasAccessToken);
+            response = await _apiClient.GetWithStatusAsync<DrawingsListResponseDto>(path, cancellationToken);
+        }
+        catch (ApiException exception)
+        {
+            RenderDiagnosticsLogger.LogDrawingListHttpErrorTrace(
+                endpoint: $"GET {path}",
+                scope: scope,
+                httpStatusCode: ((int)exception.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                errorBody: exception.ResponseBody,
+                tokenExists: HasAccessToken,
+                currentUserId: _session?.Auth.CurrentUserId,
+                currentRole: _session?.Auth.CurrentUserRole,
+                probableLayer: ResolveDrawingListErrorLayer(exception.StatusCode));
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(DrawingApiOperation.List, exception), exception);
+        }
 
-        return DrawingApiResultMapper.ToDrawingSummaries(response);
+        DrawingSummaryParseResult parseResult = DrawingApiResultMapper.ToDrawingSummaryParseResult(response.Body);
+        RenderDiagnosticsLogger.LogDrawingListFetchTrace(
+            apiMode: "real-api",
+            baseUrl: _apiClient.BaseUrl,
+            endpoint: $"GET {path}",
+            scope: scope,
+            queryParameters: string.IsNullOrWhiteSpace(scope) ? "none" : $"scope={scope.Trim()}",
+            httpStatusCode: ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            wrapperPathDetected: parseResult.WrapperPath,
+            rawItemCount: parseResult.RawItemCount,
+            mappedItemCount: parseResult.Items.Count,
+            currentUserId: _session?.Auth.CurrentUserId,
+            currentRole: _session?.Auth.CurrentUserRole,
+            tokenExists: !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken));
+
+        return parseResult.Items;
     }
 
     public async Task<AnalysisResult> GetAnalysisResultAsync(
@@ -131,9 +313,22 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
         string resultJson = await ExecuteAsync(
             DrawingApiOperation.Result,
-            () => _apiClient.GetAsync<string>(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result",
-                cancellationToken));
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result";
+                RenderDiagnosticsLogger.LogDrawingIdTrace(
+                    nameof(AnalysisApiService),
+                    "result-request",
+                    ("drawing_id", drawingId));
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "GET",
+                    path,
+                    "result-fetch");
+                return _apiClient.GetAsync<string>(
+                    path,
+                    cancellationToken);
+            });
 
         return DrawingApiResultMapper.ToAnalysisResult(drawingId, resultJson);
     }
@@ -144,45 +339,126 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
 
+        RenderDiagnosticsLogger.LogDrawingIdTrace(
+            nameof(AnalysisApiService),
+            "result-download-request",
+            ("drawing_id", drawingId));
+
         return ExecuteAsync(
             DrawingApiOperation.Result,
-            () => _apiClient.GetAsync<string>(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download",
-                cancellationToken));
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "GET",
+                    path,
+                    "result-download");
+                return _apiClient.GetAsync<string>(
+                    path,
+                    cancellationToken);
+            });
     }
 
     public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
         return ExecuteAsync(
             DrawingApiOperation.Detail,
-            () => _apiClient.GetAsync<DrawingSummaryDto>(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}",
-                cancellationToken));
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "GET",
+                    path,
+                    "drawing-detail");
+                return _apiClient.GetAsync<DrawingSummaryDto>(
+                    path,
+                    cancellationToken);
+            });
     }
 
-    public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    public async Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
-        return ExecuteAsync(
-            DrawingApiOperation.Delete,
-            () => _apiClient.DeleteAsync(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}",
-                cancellationToken));
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}";
+        RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+            drawingId,
+            drawingNo: null,
+            status: null,
+            currentRole: _session?.Auth.CurrentUserRole,
+            currentUserId: _session?.Auth.CurrentUserId,
+            canDelete: "unknown-service-call",
+            deleteEndpoint: $"DELETE {path}",
+            httpStatus: "pending",
+            errorBodyPreview: null,
+            tokenExists: HasAccessToken);
+
+        try
+        {
+            await _apiClient.DeleteAsync(path, cancellationToken);
+            RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+                drawingId,
+                drawingNo: null,
+                status: null,
+                currentRole: _session?.Auth.CurrentUserRole,
+                currentUserId: _session?.Auth.CurrentUserId,
+                canDelete: "unknown-service-call",
+                deleteEndpoint: $"DELETE {path}",
+                httpStatus: "success",
+                errorBodyPreview: null,
+                tokenExists: HasAccessToken);
+        }
+        catch (ApiException exception)
+        {
+            RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+                drawingId,
+                drawingNo: null,
+                status: null,
+                currentRole: _session?.Auth.CurrentUserRole,
+                currentUserId: _session?.Auth.CurrentUserId,
+                canDelete: "unknown-service-call",
+                deleteEndpoint: $"DELETE {path}",
+                httpStatus: ((int)exception.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                errorBodyPreview: exception.ResponseBody,
+                tokenExists: HasAccessToken);
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(DrawingApiOperation.Delete, exception), exception);
+        }
     }
 
     private async Task PollUntilCompletedAsync(
         string drawingId,
         Action<AnalysisProgressUpdate> progressCallback,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool requestRun = false)
     {
         int consecutiveUnknownStatusAttempts = 0;
 
         for (int attempt = 1; attempt <= _maxPollingAttempts; attempt++)
         {
+            RenderDiagnosticsLogger.LogDrawingIdTrace(
+                nameof(AnalysisApiService),
+                "status-request",
+                ("drawing_id", drawingId),
+                ("attempt", attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
             DrawingStatusResponseDto statusResponse = await ExecuteAsync(
                 DrawingApiOperation.Status,
-                () => _apiClient.GetAsync<DrawingStatusResponseDto>(
-                    $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/status",
-                    cancellationToken));
+                () =>
+                {
+                    string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/status";
+                    RenderDiagnosticsLogger.LogEndpointCallTrace(
+                        nameof(AnalysisApiService),
+                        "GET",
+                        path,
+                        "status-poll",
+                        drawingId,
+                        tokenExists: HasAccessToken);
+                    return _apiClient.GetAsync<DrawingStatusResponseDto>(
+                        path,
+                        cancellationToken);
+                });
 
             string status = DrawingApiResultMapper.GetStatus(statusResponse);
             AnalysisStatusState state = ParseStatus(status);
@@ -199,6 +475,15 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 progress,
                 ResolveStatusMessage(state, consecutiveUnknownStatusAttempts),
                 isIndeterminate));
+
+            RenderDiagnosticsLogger.LogAnalysisPollingTrace(
+                "polling-start",
+                drawingId,
+                status,
+                apiProgress,
+                progress,
+                stage.ToString(),
+                requestRun: requestRun);
 
             if (consecutiveUnknownStatusAttempts >= MaxConsecutiveUnknownStatusAttempts)
             {
@@ -249,6 +534,27 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         }
     }
 
+    private static string ResolveDrawingListErrorLayer(System.Net.HttpStatusCode statusCode)
+    {
+        int code = (int)statusCode;
+        if (statusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+        {
+            return "auth";
+        }
+
+        if (statusCode == System.Net.HttpStatusCode.BadRequest || code == 422)
+        {
+            return "FE request";
+        }
+
+        if (code >= 500)
+        {
+            return "BE server";
+        }
+
+        return "unknown";
+    }
+
     private static AnalysisStatusState ParseStatus(string status)
     {
         return DrawingStatusMapper.Parse(status) switch
@@ -281,16 +587,16 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 ? StatusCompletedProgress
                 : LoadingResultProgress;
 
-            return Math.Clamp(apiProgress.Value, PollingStartedProgress, maxProgress);
+            return Math.Clamp(apiProgress.Value, 0, maxProgress);
         }
 
         return state switch
         {
-            AnalysisStatusState.Pending => PollingStartedProgress,
-            AnalysisStatusState.Running => RunningAnalysisProgress,
+            AnalysisStatusState.Pending => 0,
+            AnalysisStatusState.Running => 0,
             AnalysisStatusState.Completed => StatusCompletedProgress,
             AnalysisStatusState.Failed => FailedProgress,
-            _ => UnknownStatusProgress
+            _ => 0
         };
     }
 

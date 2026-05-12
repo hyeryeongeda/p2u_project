@@ -34,7 +34,12 @@ from schemas.drawing import (
 from schemas.grant import GrantCreateRequest, GrantListItem, GrantResponse
 from schemas.department import DepartmentBriefResponse
 from schemas.user import UserSearchItem
-from services import access_grant_service, drawing_service, inference_service
+from services import (
+    access_grant_service,
+    drawing_service,
+    inference_service,
+    overlay_service,
+)
 from utils.exceptions import NotFound
 from utils.responses import no_content, ok
 
@@ -139,6 +144,47 @@ async def analysis_result_meta(
     return ok(payload)
 
 
+# ---------- 결과 오버레이 이미지 ----------
+@router.get(
+    "/{drawing_id}/result/overlay",
+    summary="분석 결과 오버레이 이미지 (원본 + nodes/edges JPG)",
+)
+async def result_overlay(
+    drawing_id: uuid.UUID,
+    line_width: int = Query(3, ge=1, le=20, description="박스/라인 두께(px)"),
+    font_size: int = Query(14, ge=6, le=64, description="라벨 폰트 크기(px)"),
+    labels: bool = Query(True, description="심볼 라벨 텍스트 표시 여부"),
+    force: bool = Query(False, description="캐시 무시 재생성"),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """원본 도면 위에 분석 결과(nodes/edges) 를 오버레이한 JPG 를 반환.
+
+    - 지원 포맷: PDF (벡터/이미지) / PNG / JPG / JPEG / TIF / TIFF / DXF / DWG.
+      raster 포맷은 web 컨테이너가 직접 렌더 (fitz/Pillow).
+      DXF/DWG 는 분석 직후 worker 가 미리 캐시; 캐시 미스/force 시 Celery
+      `tasks.overlay.build` 로 worker 에 위임해 생성.
+    - 분석 미완료(COMPLETED 아님) 면 404 (RESULT_NOT_READY).
+    - 결과는 DB(BYTEA) + 디스크에 dual-write 캐시 (`{drawing_id}_overlay.jpg`);
+      `force=true` 로 재생성.
+    - worker 부재/타임아웃 등으로 DXF/DWG 생성을 못 하면 415 (OVERLAY_UNAVAILABLE).
+    """
+    drawing, path = await overlay_service.generate_overlay(
+        db,
+        drawing_id,
+        current_user,
+        line_width=line_width,
+        font_size=font_size,
+        labels=labels,
+        force=force,
+    )
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        filename=f"{drawing.drawing_no}_overlay.jpg",
+    )
+
+
 # ---------- 결과 JSON 파일 다운로드 ----------
 @router.get("/{drawing_id}/result/download", summary="분석 결과 JSON 파일 다운로드")
 async def download_result(
@@ -232,14 +278,40 @@ async def download_file(
     )
 
 
-# ---------- 삭제 ----------
-@router.delete("/{drawing_id}", summary="도면 삭제 (hard delete)")
-async def delete_drawing(
+# ---------- 취소 ----------
+@router.post(
+    "/{drawing_id}/cancel",
+    summary="분석 취소 (status=CANCELED 로 전이, row 유지)",
+)
+async def cancel_analysis(
     drawing_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await drawing_service.delete_drawing(db, drawing_id, current_user)
+    """진행 중 분석 작업을 취소.
+
+    - UPLOADED/PROCESSING 만 취소 가능. 그 외 상태는 409 (`NOT_CANCELLABLE`).
+    - PROCESSING 인 경우 Celery worker 작업을 revoke(SIGTERM) 한 뒤 status 전이.
+    - row 는 남기므로 이후 별도로 `DELETE /drawings/{id}` 로 정리하거나 그대로 둘 수 있음.
+    """
+    drawing = await drawing_service.cancel_drawing(db, drawing_id, current_user)
+    data = DrawingStatusResponse.model_validate(drawing).model_dump(mode="json")
+    data["progress"] = 0
+    return ok(data, message="Analysis canceled")
+
+
+# ---------- 삭제 ----------
+@router.delete("/{drawing_id}", summary="도면 삭제 (hard delete)")
+async def delete_drawing(
+    drawing_id: uuid.UUID,
+    force: bool = Query(
+        False,
+        description="True 이면 PROCESSING 도면도 worker 작업을 revoke 한 뒤 삭제",
+    ),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await drawing_service.delete_drawing(db, drawing_id, current_user, force=force)
     return no_content()
 
 

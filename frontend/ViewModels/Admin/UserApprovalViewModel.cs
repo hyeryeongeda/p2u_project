@@ -68,13 +68,10 @@ public sealed class UserApprovalViewModel : ViewModelBase
     /// <summary>
     /// 본 화면이 다른 화면(예: AdminDashboardView) 안에 탭으로 임베드되었는지 여부.
     /// 생성 시점에 한 번 확정되며 이후 변하지 않는다.
-    /// true 이면 자체 AppHeaderView 와 화면 타이틀을 숨겨 부모 화면의 헤더/탭 strip 과 시각적으로 겹치지 않게 한다.
-    /// 기본값은 false(단독 화면) 이므로 기존 진입 경로의 동작은 변하지 않는다.
+    /// 현재 본 화면은 AdminDashboardView 안에서만 사용되므로 자체 헤더/타이틀 분기 바인딩은 모두 정리되어 있고,
+    /// 본 플래그는 AdminDashboardViewModel 의 Debug 계약(자식 VM 이 embedded 모드로 주입되었는지) 검증에 사용된다.
     /// </summary>
     public bool IsEmbedded { get; }
-
-    /// <summary>자체 헤더/타이틀을 화면에 노출할지 여부. XAML 바인딩 편의용(IsEmbedded 의 반대값).</summary>
-    public bool ShowOwnChrome => !IsEmbedded;
 
     /// <summary>좌측 목록.</summary>
     public ObservableCollection<PendingUserItemViewModel> PendingUsers { get; }
