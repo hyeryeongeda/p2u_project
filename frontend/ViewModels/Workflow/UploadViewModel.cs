@@ -79,7 +79,7 @@ public class UploadViewModel : ViewModelBase
     /// 현재 다른 분석이 백그라운드에서 진행 중인지 여부. 진행 중이라도 신규 업로드가 막히지는 않으며,
     /// "분석 시작" 시 큐의 뒤에 쌓여 자동으로 순서대로 처리된다(<see cref="IAnalysisRunner"/> 참고).
     /// </summary>
-    public bool IsBackgroundAnalysisRunning => Session.IsAnalyzing;
+    public bool IsBackgroundAnalysisRunning => Session.Analysis.IsAnalyzing;
 
     public string ValidationMessage => BuildValidationMessage();
 
@@ -93,8 +93,8 @@ public class UploadViewModel : ViewModelBase
 
     public bool SimulateNextAnalysisFailure
     {
-        get => Session.SimulateNextAnalysisFailure;
-        set => Session.SimulateNextAnalysisFailure = value;
+        get => Session.Analysis.SimulateNextAnalysisFailure;
+        set => Session.Analysis.SimulateNextAnalysisFailure = value;
     }
 
     public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit;
@@ -150,12 +150,12 @@ public class UploadViewModel : ViewModelBase
             OnPropertyChanged(nameof(ErrorMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.SimulateNextAnalysisFailure))
+        if (e.PropertyName is nameof(AnalysisState.SimulateNextAnalysisFailure))
         {
             OnPropertyChanged(nameof(SimulateNextAnalysisFailure));
         }
 
-        if (e.PropertyName is nameof(AppSession.IsAnalyzing))
+        if (e.PropertyName is nameof(AnalysisState.IsAnalyzing))
         {
             OnPropertyChanged(nameof(IsBackgroundAnalysisRunning));
             OnPropertyChanged(nameof(ValidationMessage));
@@ -211,7 +211,7 @@ public class UploadViewModel : ViewModelBase
             willFetchResult: true,
             navigationTarget: nameof(AnalysisProgressViewModel),
             reason: "explicit-file-upload");
-        Session.PendingDrawings.Insert(0, pendingItem);
+        Session.Analysis.PendingDrawings.Insert(0, pendingItem);
 
         // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
         DrawingFile fileToAnalyze = Session.SelectedDrawingFile!;

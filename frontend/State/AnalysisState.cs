@@ -29,31 +29,31 @@ public sealed class AnalysisState : ObservableObject
     public bool IsAnalyzing
     {
         get => _isAnalyzing;
-        set => SetProperty(ref _isAnalyzing, value);
+        private set => SetProperty(ref _isAnalyzing, value);
     }
 
     public bool IsAnalysisProgressIndeterminate
     {
         get => _isAnalysisProgressIndeterminate;
-        set => SetProperty(ref _isAnalysisProgressIndeterminate, value);
+        private set => SetProperty(ref _isAnalysisProgressIndeterminate, value);
     }
 
     public int AnalysisProgress
     {
         get => _analysisProgress;
-        set => SetProperty(ref _analysisProgress, value);
+        private set => SetProperty(ref _analysisProgress, value);
     }
 
     public AnalysisProgressStage AnalysisStage
     {
         get => _analysisStage;
-        set => SetProperty(ref _analysisStage, value);
+        private set => SetProperty(ref _analysisStage, value);
     }
 
     public AnalysisResult? AnalysisResult
     {
         get => _analysisResult;
-        set => SetProperty(ref _analysisResult, value);
+        private set => SetProperty(ref _analysisResult, value);
     }
 
     /// <summary>
@@ -73,12 +73,13 @@ public sealed class AnalysisState : ObservableObject
     // ============ Actions ============
 
     /// <summary>분석 시작 atomic 전이. Progress/Stage/Indeterminate/Result/Analyzing 을 일관된 시작 상태로 세팅.</summary>
-    public void BeginAnalysis()
+    /// <param name="initialStage">시작 단계. 새 업로드는 Uploading(기본), 기존 도면 재요청은 RequestingAnalysis, 기존 도면 폴링 재개는 Analyzing.</param>
+    public void BeginAnalysis(AnalysisProgressStage initialStage = AnalysisProgressStage.Uploading)
     {
         IsAnalyzing = true;
         IsAnalysisProgressIndeterminate = true;
         AnalysisProgress = 0;
-        AnalysisStage = AnalysisProgressStage.Uploading;
+        AnalysisStage = initialStage;
         AnalysisResult = null;
     }
 
@@ -114,6 +115,35 @@ public sealed class AnalysisState : ObservableObject
         IsAnalyzing = false;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Preparing;
+    }
+
+    /// <summary>
+    /// 클라이언트 폴링은 중단하지만 서버는 분석을 계속 진행 중인 상태로 표시.
+    /// AnalysisRunner 가 ResumeExisting 진행 중 UserNavigation 으로 취소된 경우 사용된다.
+    /// (IsAnalyzing=false 로 두어 in-flight 가드를 해제하면서, Stage=Analyzing 으로 카드의 "처리 중" 표시는 유지.)
+    /// </summary>
+    public void LeaveAsBackgroundProcessing()
+    {
+        IsAnalyzing = false;
+        IsAnalysisProgressIndeterminate = false;
+        AnalysisStage = AnalysisProgressStage.Analyzing;
+    }
+
+    /// <summary>
+    /// 진행 중과 무관한 stage 만의 강제 갱신(예: HomeViewModel 의 기존 도면 진입 흐름 일부).
+    /// 일반적인 분석 라이프사이클 전이는 BeginAnalysis / CompleteAnalysis / FailAnalysis / CancelAnalysis 를 사용한다.
+    /// </summary>
+    public void SetStage(AnalysisProgressStage stage) => AnalysisStage = stage;
+
+    /// <summary>
+    /// 분석 라이프사이클(IsAnalyzing) 은 건드리지 않고 표시 상태(stage/progress/indeterminate) 만 한 번에 갱신.
+    /// 진행 화면이 비정상 진입(예: 추적할 분석이 없음) 같이 안내성 표시가 필요한 경우 사용.
+    /// </summary>
+    public void ApplyDisplayState(AnalysisProgressStage stage, int progress, bool indeterminate)
+    {
+        AnalysisStage = stage;
+        AnalysisProgress = progress;
+        IsAnalysisProgressIndeterminate = indeterminate;
     }
 
     /// <summary>모든 분석 상태를 초기값으로(새 워크플로우 진입 시 사용).</summary>
