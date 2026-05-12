@@ -67,6 +67,7 @@ public class DrawingListItem : ObservableObject
                 OnPropertyChanged(nameof(IsCompleted));
                 OnPropertyChanged(nameof(IsUploaded));
                 OnPropertyChanged(nameof(IsCancelled));
+                OnPropertyChanged(nameof(AnalysisStatus));
             }
         }
     }
@@ -113,6 +114,8 @@ public class DrawingListItem : ObservableObject
     }
 
     /// <summary>분석/UI 생성 처리가 진행 중인 상태.</summary>
+    public DrawingStatus AnalysisStatus => DrawingStatusMapper.Parse(_status);
+
     public bool IsProcessing => DrawingStatusMapper.IsProcessing(_status);
 
     /// <summary>처리가 완료되어 결과를 열 수 있는 상태(빈 문자열도 ready 로 간주).</summary>
