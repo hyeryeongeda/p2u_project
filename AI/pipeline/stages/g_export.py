@@ -187,6 +187,8 @@ def run(render_out: dict, pipe_out: dict, classify_out: dict, out_dir: Path) -> 
 
         out_json = out_dir / "graph.json"
         save_json(out_json, {
+            # frontend 판별 (LooksLikeAiGraphResult) 에 필요 — 누락 시 legacy 경로로 빠짐
+            "image_size_px": render_out["image_size_px"],
             **graph,
             "stats": {
                 "node_types": dict(node_types),
