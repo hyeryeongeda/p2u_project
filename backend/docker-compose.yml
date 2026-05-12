@@ -20,7 +20,7 @@ services:
       dockerfile: api/Dockerfile.web
     command: sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      - "${API_HOST_PORT:-8000}:8000"
+      - "${API_HOST_PORT:-18000}:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +42,7 @@ services:
       dockerfile: api/Dockerfile.web
     command: celery -A celery_app flower --port=5555
     ports:
-      - "${FLOWER_HOST_PORT:-5555}:5555"
+      - "${FLOWER_HOST_PORT:-15555}:5555"
     depends_on:
       redis:
         condition: service_started

@@ -80,8 +80,9 @@ P2U는 P&ID 도면 파일을 업로드하면 백엔드 분석 파이프라인과
 
 ### Mock/Real API 전환
 
-- 기본 실행은 mock 분석 데이터로 UI 확인 가능
-- `PID_USE_REAL_API=true` 설정 시 실제 백엔드 API 연동
+- 기본 실행은 real API mode이며, 실제 백엔드 API와 연동
+- `PID_USE_REAL_API=false` 설정 시 mock 분석 데이터로 UI 확인 가능
+- `PID_API_BASE_URL` 미설정 시 FE 기본값은 `http://localhost:18000`
 - `PID_MOCK_SCENE`으로 특정 mock scene 수동 선택 가능
 - 로컬 UI 개발과 통합 API 검증을 분리하기 쉬운 구조
 
@@ -300,9 +301,9 @@ docker compose up --build
 
 | Service | URL / Port |
 | :-- | :-- |
-| FastAPI | `http://localhost:8000` |
-| Swagger | `http://localhost:8000/docs` |
-| Flower | `http://localhost:5555` |
+| FastAPI | `http://localhost:18000` |
+| Swagger | `http://localhost:18000/docs` |
+| Flower | `http://localhost:15555` |
 | RabbitMQ Management | `http://localhost:15672` |
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
@@ -333,19 +334,46 @@ python run.py --dxf path\to\sample.dxf
 
 | 변수명 | 예시 | 설명 |
 | :-- | :-- | :-- |
-| `PID_USE_REAL_API` | `true` | 실제 백엔드 API 사용 여부. 미설정 또는 `false`면 mock 분석 사용 |
-| `PID_API_BASE_URL` | `http://localhost:8000` | FastAPI base URL |
-| `PID_API_ACCESS_TOKEN` | `eyJ...` | QA용 초기 bearer token 주입 |
-| `PID_API_USER_IDENTIFIER` | `qa@example.com` | 초기 token 사용 시 표시용 사용자 식별자 |
+| `PID_USE_REAL_API` | `true` | `false`일 때만 mock mode. 미설정 또는 `true`는 real API mode |
+| `PID_API_BASE_URL` | `http://localhost:18000` | real API mode에서 사용할 FastAPI base URL. 미설정 시 FE 코드 기본값도 `http://localhost:18000` |
+| `PID_API_ACCESS_TOKEN` | `확정 토큰 값 입력 금지` | QA용 초기 bearer token 주입. README에는 실제 토큰을 기록하지 않음 |
+| `PID_API_USER_IDENTIFIER` | `demo-user` | 초기 token 사용 시 표시용 사용자 식별자 |
 | `PID_MOCK_SCENE` | `Fixtures/empty-result` | 사용할 mock scene 지정 |
 
-PowerShell 예시:
+Mock mode PowerShell 예시:
+
+```powershell
+$env:PID_USE_REAL_API = "false"
+Remove-Item Env:PID_API_BASE_URL -ErrorAction SilentlyContinue
+dotnet run --project frontend/frontend.csproj
+```
+
+Real API mode PowerShell 예시:
 
 ```powershell
 $env:PID_USE_REAL_API = "true"
-$env:PID_API_BASE_URL = "http://localhost:8000"
+$env:PID_API_BASE_URL = "http://localhost:18000"
 dotnet run --project frontend/frontend.csproj
 ```
+
+발표 서버를 사용할 때는 실제 주소를 문서에 남기지 말고, 발표 PC의 PowerShell 세션에서만 placeholder 위치에 값을 넣습니다.
+
+```powershell
+$env:PID_USE_REAL_API = "true"
+$env:PID_API_BASE_URL = "https://<presentation-api-host>"
+dotnet run --project frontend/frontend.csproj
+```
+
+환경 변수를 바꾼 뒤에는 이미 실행 중인 WPF 앱을 종료하고 다시 실행해야 새 값이 적용됩니다.
+
+### 발표 전 Frontend 체크리스트
+
+- mock demo: `PID_USE_REAL_API=false`인지 확인하고, `PID_API_BASE_URL`은 비우거나 기본값 그대로 둡니다.
+- real API demo: `PID_USE_REAL_API=true`인지 확인하고, `PID_API_BASE_URL`이 `http://localhost:18000` 또는 발표 서버 URL인지 확인합니다.
+- backend demo: Docker Desktop 실행 여부와 `docker compose -f backend/docker-compose.yml ps` 상태를 확인합니다.
+- local backend: Swagger `http://localhost:18000/docs` 또는 health `http://localhost:18000/api/v1/health` 응답을 확인합니다.
+- 통합 실행: `.\start-all.ps1`은 frontend를 real API mode로 띄우며, 기본 API host port는 `18000`입니다.
+- 실제 토큰, 계정, 비밀번호, 서버 확정 주소는 README에 기록하지 않고 발표 환경 변수 또는 보안 채널로만 전달합니다.
 
 ### Backend
 
@@ -400,7 +428,7 @@ RABBITMQ_PASSWORD=change_me
 - [Frontend 개발 환경 문서](./frontend/README.md)
 - [AI exec_v1 README](./AI/exec_v1/README.md)
 - [AI exec_v1 설치 문서](./AI/exec_v1/INSTALL.md)
-- Swagger UI: 백엔드 실행 후 `http://localhost:8000/docs`
+- Swagger UI: 백엔드 실행 후 `http://localhost:18000/docs`
 
 ## 팀원
 
