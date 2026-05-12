@@ -27,8 +27,8 @@ public class MockResultStorageService : IResultStorageService
 
         string reference = $"mock:{analysisResult.DrawingId}";
         string targetName = FirstNotEmpty(
-                session.CurrentDrawingItem?.Title,
-                session.SelectedDrawingFile?.FileName,
+                session.Workflow.CurrentDrawingItem?.Title,
+                session.Workflow.SelectedDrawingFile?.FileName,
                 analysisResult.DrawingId)
             ?? analysisResult.DrawingId;
 

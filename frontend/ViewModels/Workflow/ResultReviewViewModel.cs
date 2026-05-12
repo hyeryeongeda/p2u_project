@@ -63,6 +63,7 @@ public class ResultReviewViewModel : ViewModelBase
     private bool _isLoadingSharedUsers;
     private SharedUserListItem? _pendingRevokeShareItem;
     private double _zoomLevel = 1.0;
+    private AccessDenialReason _accessDenialReason = AccessDenialReason.None;
 
     public ResultReviewViewModel(
         AppSession session,
@@ -85,6 +86,7 @@ public class ResultReviewViewModel : ViewModelBase
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
         GoToUploadCommand = new RelayCommand(() => _navigationService.NavigateTo<UploadViewModel>());
+        ConfirmAccessDeniedCommand = new RelayCommand(ConfirmAccessDenied);
         _saveCommand = new RelayCommand(ShowReviewProceedConfirmation, () => CanCheckAutoSaveStatus);
         SaveCommand = _saveCommand;
         _confirmReviewProceedCommand = new AsyncRelayCommand(SaveAsync, () => CanCheckAutoSaveStatus);
@@ -392,6 +394,51 @@ public class ResultReviewViewModel : ViewModelBase
         private set => SetProperty(ref _isReviewProceedConfirmationVisible, value);
     }
 
+    /// <summary>
+    /// 도면 접근 거부 사유. <see cref="NotifyAccessDenied(System.Net.HttpStatusCode)"/> 또는
+    /// <see cref="NotifyAccessDenied(AccessDenialReason)"/>를 통해 설정되며, None 이 아닌 동안
+    /// 중앙 안내 팝업이 노출되고 도면 캔버스는 숨겨진다.
+    /// </summary>
+    public AccessDenialReason AccessDenialReason
+    {
+        get => _accessDenialReason;
+        private set
+        {
+            if (SetProperty(ref _accessDenialReason, value))
+            {
+                OnPropertyChanged(nameof(IsAccessDeniedDialogVisible));
+                OnPropertyChanged(nameof(IsDiagramHostVisible));
+                OnPropertyChanged(nameof(AccessDeniedTitle));
+                OnPropertyChanged(nameof(AccessDeniedMessage));
+            }
+        }
+    }
+
+    public bool IsAccessDeniedDialogVisible => _accessDenialReason != AccessDenialReason.None;
+
+    /// <summary>
+    /// 도면 캔버스 영역을 화면에 노출해도 되는지 여부. 권한 거부 상태에서는 캔버스를 즉시 숨긴다.
+    /// </summary>
+    public bool IsDiagramHostVisible => !IsAccessDeniedDialogVisible;
+
+    public string AccessDeniedTitle => _accessDenialReason switch
+    {
+        AccessDenialReason.NoPermission => "접근 권한이 없습니다",
+        AccessDenialReason.Expired => "권한이 만료되었습니다",
+        _ => string.Empty
+    };
+
+    public string AccessDeniedMessage => _accessDenialReason switch
+    {
+        AccessDenialReason.NoPermission =>
+            "이 도면을 조회할 수 있는 권한이 없습니다.\n도면 소유자에게 공유 요청을 보내거나, 대시보드에서 다른 도면을 선택해 주세요.",
+        AccessDenialReason.Expired =>
+            "도면에 대한 접근 권한이 만료되었거나 로그인 세션이 유효하지 않습니다.\n대시보드로 이동해 다시 확인해 주세요.",
+        _ => string.Empty
+    };
+
+    public string AccessDeniedPrimaryButtonLabel => "확인";
+
     public string DrawingImageSaveStatusMessage
     {
         get => _drawingImageSaveStatusMessage;
@@ -603,6 +650,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     public ICommand GoToDashboardCommand { get; }
     public ICommand GoToUploadCommand { get; }
+    public ICommand ConfirmAccessDeniedCommand { get; }
     public ICommand SaveCommand { get; }
     public ICommand ConfirmReviewProceedCommand { get; }
     public ICommand CancelReviewProceedCommand { get; }
@@ -628,6 +676,9 @@ public class ResultReviewViewModel : ViewModelBase
         ClearDrawingImageSaveFeedback();
         IsReviewProceedConfirmationVisible = false;
         ClearRevokeShareConfirmation();
+        // 권한 거부 안내는 진입 시점에는 초기화한다. 호출 측에서 진입 직후
+        // NotifyAccessDenied(...) 를 호출해 401/403 결과를 다시 설정할 수 있다.
+        ClearAccessDenied();
 
         if (Session.Analysis.AnalysisResult is null)
         {
@@ -742,6 +793,51 @@ public class ResultReviewViewModel : ViewModelBase
     private void Export()
     {
         Session.Notifications.SetStatus("내보내기 기능은 추후 제공될 예정입니다.");
+    }
+
+    /// <summary>
+    /// 도면 로딩/조회 호출이 401/403 으로 실패했을 때 호출. 사유에 따라 중앙 안내 팝업을 띄우고
+    /// 도면 캔버스를 숨긴다. <see cref="ConfirmAccessDeniedCommand"/> 가 눌리면 대시보드로 이동한다.
+    /// </summary>
+    public void NotifyAccessDenied(System.Net.HttpStatusCode statusCode)
+    {
+        AccessDenialReason reason = statusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => AccessDenialReason.Expired,
+            System.Net.HttpStatusCode.Forbidden => AccessDenialReason.NoPermission,
+            _ => AccessDenialReason.None
+        };
+
+        NotifyAccessDenied(reason);
+    }
+
+    /// <summary>
+    /// 명시적인 사유로 권한 거부 팝업을 노출한다. <see cref="AccessDenialReason.None"/> 을 전달하면
+    /// 팝업을 닫고 캔버스를 다시 노출시킨다.
+    /// </summary>
+    public void NotifyAccessDenied(AccessDenialReason reason)
+    {
+        AccessDenialReason = reason;
+
+        if (reason != AccessDenialReason.None)
+        {
+            // 도면 렌더러를 즉시 정리해 캔버스를 숨기고, 사용자에게는 안내 팝업만 노출한다.
+            DiagramRenderer = null;
+        }
+    }
+
+    /// <summary>
+    /// 권한 거부 팝업을 닫고 정상 상태로 되돌린다.
+    /// </summary>
+    public void ClearAccessDenied()
+    {
+        AccessDenialReason = AccessDenialReason.None;
+    }
+
+    private void ConfirmAccessDenied()
+    {
+        AccessDenialReason = AccessDenialReason.None;
+        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
     public string GetDefaultDrawingImageFileName()
@@ -1015,6 +1111,15 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void RefreshDiagramRenderer()
     {
+        if (IsAccessDeniedDialogVisible)
+        {
+            // 접근 권한 안내 팝업이 표시되는 동안에는 어떤 경우에도 도면을 그리지 않는다.
+            DiagramRenderer = null;
+            OnPropertyChanged(nameof(HasDiagramRenderer));
+            RaiseResultStateChanged();
+            return;
+        }
+
         if (Session.Analysis.AnalysisResult?.DiagramScene is { } scene
             && HasDisplayableDiagramScene(scene))
         {

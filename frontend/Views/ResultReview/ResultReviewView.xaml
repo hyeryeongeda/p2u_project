@@ -311,7 +311,8 @@
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
-                                SizeChanged="OnDiagramHostSizeChanged">
+                                SizeChanged="OnDiagramHostSizeChanged"
+                                Visibility="{Binding IsDiagramHostVisible, Converter={StaticResource BoolToVisibilityConverter}}">
                             <Grid ClipToBounds="True">
                                 <ContentControl x:Name="DiagramImageCaptureTarget"
                                                 Content="{Binding DiagramRenderer}"
@@ -476,6 +477,20 @@
                                     Command="{Binding LoadRawResultJsonCommand}"
                                     Content="{Binding RawResultJsonButtonLabel}" />
                         </Grid>
+
+                        <!--
+                            [DEBUG] 권한 안내 팝업 임시 테스트 버튼.
+                            UI 동작 확인 후 이 WrapPanel + code-behind 의 두 Click 핸들러를 삭제해 주세요.
+                        -->
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Margin="0,0,8,0"
+                                    Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    Click="OnDebugTriggerForbiddenClick"
+                                    Content="[DEBUG] 권한 없음(403)" />
+                            <Button Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    Click="OnDebugTriggerUnauthorizedClick"
+                                    Content="[DEBUG] 권한 만료(401)" />
+                        </WrapPanel>
 
                         <Border Margin="0,14,0,0"
                                 Padding="14,12"
@@ -846,6 +861,62 @@
                         <Button Style="{StaticResource ExportButtonStyle}"
                                 Command="{Binding ConfirmRevokeShareCommand}"
                                 Content="{Binding PendingRevokeSharePrimaryText}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!--
+            도면 접근 권한 안내 팝업
+            - AccessDenialReason = NoPermission(403) 또는 Expired(401) 인 동안 노출된다.
+            - 도면 캔버스(DiagramHostBorder)는 IsDiagramHostVisible 바인딩으로 동시에 숨겨진다.
+            - 확인 버튼을 누르면 ConfirmAccessDeniedCommand → HomeViewModel 로 이동.
+        -->
+        <Grid Grid.RowSpan="2"
+              Panel.ZIndex="30"
+              Background="#80000000"
+              Visibility="{Binding IsAccessDeniedDialogVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Width="440"
+                    MaxWidth="520"
+                    Padding="28"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{StaticResource WhiteBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10">
+                <StackPanel>
+                    <Border Width="44"
+                            Height="44"
+                            HorizontalAlignment="Left"
+                            CornerRadius="22"
+                            Background="{StaticResource SoftSurfaceBrush}">
+                        <TextBlock Text="&#xE72E;"
+                                   FontFamily="Segoe MDL2 Assets"
+                                   FontSize="20"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="{StaticResource PrimaryTextBrush}" />
+                    </Border>
+
+                    <TextBlock Margin="0,18,0,0"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryTextBrush}"
+                               Text="{Binding AccessDeniedTitle}" />
+
+                    <TextBlock Margin="0,12,0,0"
+                               FontSize="13"
+                               LineHeight="20"
+                               Foreground="{StaticResource SecondaryTextBrush}"
+                               TextWrapping="Wrap"
+                               Text="{Binding AccessDeniedMessage}" />
+
+                    <WrapPanel Margin="0,24,0,0"
+                               HorizontalAlignment="Right">
+                        <Button Style="{StaticResource ExportButtonStyle}"
+                                Command="{Binding ConfirmAccessDeniedCommand}"
+                                Content="{Binding AccessDeniedPrimaryButtonLabel}" />
                     </WrapPanel>
                 </StackPanel>
             </Border>
