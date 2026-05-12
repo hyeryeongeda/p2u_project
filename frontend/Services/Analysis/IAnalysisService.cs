@@ -33,4 +33,8 @@ public interface IAnalysisService
     Task<AnalysisResult> OpenExistingDrawingAsync(
         string drawingId,
         CancellationToken cancellationToken);
+
+    Task DeleteDrawingAsync(
+        string drawingId,
+        CancellationToken cancellationToken);
 }

@@ -634,9 +634,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     {
         return pipelineRoute switch
         {
-            "dwg" or "dxf" => "v21",
-            "pdf" => "pid",
-            _ => "pid"
+            "dwg" or "dxf" => "pid",
+            "pdf" => "v21",
+            _ => "v21"
         };
     }
 

@@ -215,14 +215,17 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void CancelAnalysis()
     {
+        bool hasServerDrawingId = TryGetExistingServerDrawingId(out string drawingId);
         RenderDiagnosticsLogger.LogAnalysisCancelTrace(
             "user-cancel",
             Session.Workflow.CurrentDrawingItem,
             AnalysisCancellationReason.UserRequest.ToString(),
-            willCallServerCancel: false,
-            serverCancelEndpoint: "none",
-            willDeleteRow: false,
-            note: "CancelCommand cancels the client-side analysis/polling CancellationToken only.");
+            willCallServerCancel: hasServerDrawingId,
+            serverCancelEndpoint: hasServerDrawingId ? $"DELETE /api/v1/drawings/{drawingId}" : "pending-server-id",
+            willDeleteRow: hasServerDrawingId,
+            note: hasServerDrawingId
+                ? "CancelCommand cancels polling and the runner deletes the server drawing row."
+                : "CancelCommand cancels polling; deletion will run if the upload response has already produced a server drawing id.");
         _analysisRunner.CancelCurrent();
     }
 
