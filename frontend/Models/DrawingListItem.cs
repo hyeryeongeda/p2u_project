@@ -14,6 +14,7 @@ public class DrawingListItem : ObservableObject
     private int _progress;
     private string _currentStepText = string.Empty;
     private string _completedAtText = string.Empty;
+    private bool _isSelectedForDeletion;
 
     /// <summary>도면 식별자(예: "DR-2026-001"). 백엔드 연동 후엔 서버에서 부여.</summary>
     public string Id { get; init; } = string.Empty;
@@ -174,4 +175,10 @@ public class DrawingListItem : ObservableObject
     }
 
     public bool HasCompletedAtText => !string.IsNullOrWhiteSpace(_completedAtText);
+
+    public bool IsSelectedForDeletion
+    {
+        get => _isSelectedForDeletion;
+        set => SetProperty(ref _isSelectedForDeletion, value);
+    }
 }

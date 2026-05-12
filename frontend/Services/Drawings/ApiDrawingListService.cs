@@ -32,6 +32,11 @@ public sealed class ApiDrawingListService : IDrawingListService
             .ToArray();
     }
 
+    public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        return _analysisApiService.DeleteDrawingAsync(drawingId, cancellationToken);
+    }
+
     private static DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope, string backendScope)
     {
         string? rawId = FirstNotEmpty(value.Id, FindString(value.Extra, "id"));
