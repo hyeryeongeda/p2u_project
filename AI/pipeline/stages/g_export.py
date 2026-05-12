@@ -181,7 +181,16 @@ def _abstract_essentials(graph: dict) -> dict:
     raw_nodes = graph.get("nodes") or []
     raw_edges = graph.get("edges") or []
 
-    nodes_keep = [n for n in raw_nodes if n.get("essential") is True]
+    # essential 정의: exec_v3 graph 에는 explicit essential 필드가 없으므로
+    #   - v3_is_valve == true  OR
+    #   - fe_category ∈ {VALVE, INSTRUMENT, EQUIPMENT, PUMP, TANK, FITTING}
+    # 텍스트라벨 / OTHER / dangling 등은 제외.
+    _ESSENTIAL_CATEGORIES = {"VALVE", "INSTRUMENT", "EQUIPMENT", "PUMP", "TANK", "FITTING"}
+    nodes_keep = [
+        n for n in raw_nodes
+        if n.get("v3_is_valve") is True
+        or n.get("fe_category") in _ESSENTIAL_CATEGORIES
+    ]
 
     def _node_key(n: dict) -> str | None:
         nid = n.get("node_id")
