@@ -62,7 +62,13 @@ internal static class AiGraphSceneMapper
 
             string id = FirstNotEmpty(node.NodeId, node.Tag, $"node-{fallbackIndex}") ?? $"node-{fallbackIndex}";
             AiGraphNodeMapping mapping = ResolveNodeMapping(node);
-            string label = FirstNotEmpty(node.Tag, TryGetExtraString(node, "name", "label", "class_final", "class_text"), node.NodeId, id) ?? id;
+            string label = FirstNotEmpty(
+                    TryGetExtraString(node, "class_final", "class_text", "class", "class_hint", "class_image"),
+                    node.Tag,
+                    TryGetExtraString(node, "name", "label"),
+                    node.NodeId,
+                    id)
+                ?? id;
 
             mappedNodes.Add(new DiagramNode
             {
@@ -480,6 +486,11 @@ internal static class AiGraphSceneMapper
 
     private static AiGraphNodeMapping ResolveNodeMapping(AiGraphNodeDto node)
     {
+        if (DiagramSymbolAliasMapper.TryResolve(GetNodeMappingCandidates(node), out DiagramSymbolAliasResolution alias))
+        {
+            return new AiGraphNodeMapping(alias.TemplateKey, alias.SymbolAssetKey, alias.NodeType);
+        }
+
         string category = NormalizeLookupToken(node.Category);
         string type = NormalizeLookupToken(node.Type);
         string tag = NormalizeLookupToken(node.Tag);
@@ -508,14 +519,14 @@ internal static class AiGraphSceneMapper
             return new AiGraphNodeMapping("instrument", ResolveInstrumentAssetKey(tagPrefix, typePrefix, namePrefix), "instrument");
         }
 
-        if (IsEquipment(category, type, name))
-        {
-            return new AiGraphNodeMapping("equipment", ExternalUnitAssetKey, "equipment");
-        }
-
         if (IsAlarm(category, type, name))
         {
             return new AiGraphNodeMapping("alarm", CommonSensorAssetKey, "alarm");
+        }
+
+        if (IsEquipment(category, type, name))
+        {
+            return new AiGraphNodeMapping("equipment", ExternalUnitAssetKey, "equipment");
         }
 
         if (IsDrainLike(tag))
@@ -529,6 +540,20 @@ internal static class AiGraphSceneMapper
         }
 
         return new AiGraphNodeMapping("unknown", string.Empty, "unknown");
+    }
+
+    private static IEnumerable<string?> GetNodeMappingCandidates(AiGraphNodeDto node)
+    {
+        yield return TryGetExtraString(node, "class_final");
+        yield return TryGetExtraString(node, "class_text");
+        yield return TryGetExtraString(node, "class");
+        yield return TryGetExtraString(node, "class_hint");
+        yield return TryGetExtraString(node, "class_image");
+        yield return node.Category;
+        yield return node.Type;
+        yield return TryGetExtraString(node, "name");
+        yield return TryGetExtraString(node, "label");
+        yield return node.Tag;
     }
 
     private static bool IsTank(string category, string type, string name, string tagPrefix, string namePrefix)
@@ -802,7 +827,12 @@ internal static class AiGraphSceneMapper
             return string.Empty;
         }
 
-        return new string(value
+        string normalized = value.Trim().Replace("value", "valve", StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("[similar]", string.Empty, StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("(similar)", string.Empty, StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("similar", string.Empty, StringComparison.OrdinalIgnoreCase);
+
+        return new string(normalized
             .Trim()
             .Where(char.IsLetterOrDigit)
             .Select(char.ToUpperInvariant)
