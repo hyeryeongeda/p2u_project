@@ -632,8 +632,8 @@
                                            Text="현재 이 도면에 공유된 사용자를 표시합니다." />
                                 <Button Margin="12,0,0,0"
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                        Command="{Binding CreateDrawingShareCommand}"
-                                        Content="도면 공유 요청"
+                                        Command="{Binding ToggleShareRequestPanelCommand}"
+                                        Content="{Binding ShareRequestPanelButtonText}"
                                         Visibility="{Binding CanCreateDrawingShare, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
                         </Grid>
@@ -644,53 +644,151 @@
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="6"
-                                Visibility="{Binding CanCreateDrawingShare, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="10" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" />
-                                    <ColumnDefinition Width="130" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                                Visibility="{Binding IsShareRequestPanelOpen, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0"
+                                             Height="34"
+                                             Padding="10,6"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Text="{Binding ShareCandidateSearchKeyword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="이름 또는 이메일로 검색" />
+                                    <Button Grid.Column="1"
+                                            Margin="10,0,0,0"
+                                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding SearchShareCandidatesCommand}"
+                                            Content="검색" />
+                                </Grid>
 
-                                <TextBlock Grid.Row="0"
-                                           Grid.ColumnSpan="3"
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               Text="같은 부서 직원 중 공유 요청 대상을 선택하세요." />
+                                    <TextBlock Grid.Column="1"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryTextBrush}"
+                                               Text="{Binding SelectedShareCandidateCountText}" />
+                                </Grid>
+
+                                <TextBlock Margin="0,10,0,0"
                                            FontSize="12"
                                            Foreground="{StaticResource SecondaryTextBrush}"
-                                           Text="공유 대상 사용자 ID와 기간을 입력해 요청을 보낼 수 있습니다." />
+                                           Text="공유 후보를 불러오는 중입니다."
+                                           Visibility="{Binding IsLoadingShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                <TextBox Grid.Row="2"
-                                         Grid.Column="0"
-                                         Height="34"
-                                         Padding="10,6"
-                                         VerticalContentAlignment="Center"
-                                         FontSize="13"
-                                         Text="{Binding ShareGranteeUserId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="공유 대상 사용자 UUID를 입력해 주세요." />
+                                <TextBlock Margin="0,10,0,0"
+                                           FontSize="12"
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           Text="공유 요청 가능한 직원이 없습니다."
+                                           Visibility="{Binding HasNoShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
 
-                                <TextBox Grid.Row="2"
-                                         Grid.Column="1"
-                                         Height="34"
-                                         Margin="10,0,0,0"
-                                         Padding="10,6"
-                                         VerticalContentAlignment="Center"
-                                         FontSize="13"
-                                         Text="{Binding ShareDurationDaysText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="선택 입력: 공유 기간(일). 비워두면 부서 정책 기본값을 사용합니다." />
+                                <ScrollViewer Margin="0,10,0,0"
+                                              MaxHeight="220"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding ShareCandidates}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Padding="10,9"
+                                                        Margin="0,0,0,6"
+                                                        Background="{StaticResource WhiteBrush}"
+                                                        BorderBrush="{StaticResource CardBorderBrush}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Opacity" Value="1" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                                                    <Setter Property="Opacity" Value="0.56" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox Grid.Column="0"
+                                                                  Margin="0,2,10,0"
+                                                                  VerticalAlignment="Top"
+                                                                  IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                            <CheckBox.Style>
+                                                                <Style TargetType="{x:Type CheckBox}">
+                                                                    <Setter Property="IsEnabled" Value="True" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                                                            <Setter Property="IsEnabled" Value="False" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </CheckBox.Style>
+                                                        </CheckBox>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                                                       Text="{Binding DisplayName}" />
+                                                            <TextBlock Margin="0,3,0,0"
+                                                                       FontSize="12"
+                                                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                                                       Text="{Binding DisplayText}" />
+                                                            <TextBlock Margin="0,3,0,0"
+                                                                       FontSize="12"
+                                                                       Foreground="{StaticResource ErrorBrush}"
+                                                                       Text="{Binding DisabledReason}"
+                                                                       Visibility="{Binding HasDisabledReason, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
 
-                                <Button Grid.Row="2"
-                                        Grid.Column="2"
-                                        Margin="10,0,0,0"
-                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                        Command="{Binding CreateDrawingShareCommand}"
-                                        Content="공유 요청" />
-                            </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBox Grid.Column="0"
+                                             Height="34"
+                                             Padding="10,6"
+                                             VerticalContentAlignment="Center"
+                                             FontSize="13"
+                                             Text="{Binding ShareDurationDaysText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="선택 입력: 공유 기간(일). 비워두면 부서 정책 기본값을 사용합니다." />
+
+                                    <TextBlock Grid.Column="1"
+                                               Margin="10,0,0,0"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               Text="공유 기간(일)" />
+
+                                    <Button Grid.Column="2"
+                                            Margin="10,0,0,0"
+                                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding SubmitSelectedShareRequestsCommand}"
+                                            Content="공유 요청" />
+                                </Grid>
+                            </StackPanel>
                         </Border>
-
                         <TextBlock Margin="0,12,0,0"
                                    FontSize="12"
                                    Foreground="{StaticResource SecondaryTextBrush}"

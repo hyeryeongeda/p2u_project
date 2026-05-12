@@ -169,6 +169,7 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken("dev-local-token");
 
                 Session.Auth.SignIn(identifier, identifier, UserRolePolicy.Engineer, DevLocalUserName);
+                Session.Auth.UpdateDepartment("mock-dept-fe", "FE팀");
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
 
@@ -185,6 +186,7 @@ public class LoginViewModel : ViewModelBase
                 _authTokenProvider.SetAccessToken("dev-local-admin-token");
 
                 Session.Auth.SignIn(identifier, identifier, UserRolePolicy.Admin, DevLocalAdminUserName);
+                Session.Auth.UpdateDepartment("mock-dept-admin", "관리팀");
                 PersistRememberEmail(identifier);
                 Password = string.Empty;
 
@@ -220,6 +222,7 @@ public class LoginViewModel : ViewModelBase
                 Session.Auth.UpdateUserId(
                     string.IsNullOrWhiteSpace(data?.Id) ? null : data!.Id.Trim());
                 Session.Auth.UpdateUserName(data?.Name);
+                Session.Auth.UpdateDepartment(data?.Department?.Id, data?.Department?.Name);
                 if (!string.IsNullOrWhiteSpace(data?.Role))
                 {
                     // ApplyRole 은 Permissions 매트릭스까지 함께 갱신한다.
