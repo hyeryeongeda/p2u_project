@@ -44,7 +44,10 @@ STAGE_WEIGHTS: dict[str, int] = {
 }
 
 # stdout marker — run.py 가 각 stage 시작 시 `--- m01_render ---`, 끝에 ` done (X.Xs)` 출력.
-_STAGE_START_RE = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
+_STAGE_START_RE    = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
+_STAGE_DONE_RE     = re.compile(r"^---\s*(m0\d_\w+)\s+done\s*\(([^)]+)\)")
+# 스테이지 내부 세부 진행: `[m02_detect] tile 3/12`, `[m05_pipe_filter] masking 6/60`, `[m06_pipe_assoc] pipe_status 3/30`
+_SUB_PROGRESS_RE   = re.compile(r"^\[(m0\d_\w+)\]\s+(?:tile|masking|pipe_status)\s+(\d+)/(\d+)$")
 
 
 # ---------- graph.json → backend.json 변환 ----------
@@ -144,6 +147,7 @@ class PIDEngine:
     def run(self, prepared_input: Path, out_dir: Path, *,
             device: str | None = None,
             progress_cb: ProgressCb = None,
+            detail_cb: Any = None,
             progress_offset: int = 5,
             progress_span: int = 90,
             weights: Path | None = None,
@@ -226,6 +230,7 @@ class PIDEngine:
         total = sum(STAGE_WEIGHTS.values())
         assert total > 0, "STAGE_WEIGHTS 가 비어있거나 음수 합"
         seen_stages: set[str] = set()
+        current_stage: dict = {"name": None, "elapsed_before": 0}
 
         def _emit(stage: str) -> None:
             nonlocal elapsed
@@ -235,6 +240,8 @@ class PIDEngine:
             if progress_cb:
                 progress_cb(pct, stage)
             logger.info("[%s] start (progress=%d%%)", stage, pct)
+            current_stage["name"] = stage
+            current_stage["elapsed_before"] = elapsed
             elapsed += STAGE_WEIGHTS.get(stage, 0)
             seen_stages.add(stage)
 
@@ -249,10 +256,35 @@ class PIDEngine:
         log_lines: list[str] = []
         assert proc.stdout is not None
         for line in proc.stdout:
-            log_lines.append(line.rstrip())
+            line_stripped = line.rstrip()
+            log_lines.append(line_stripped)
+
+            if line_stripped:
+                logger.debug("[pid] %s", line_stripped)
+
             m = _STAGE_START_RE.match(line.strip())
             if m:
                 _emit(m.group(1))
+                continue
+
+            md = _STAGE_DONE_RE.match(line.strip())
+            if md:
+                logger.info("[pid] %s done (%s)", md.group(1), md.group(2))
+                continue
+
+            ms = _SUB_PROGRESS_RE.match(line.strip())
+            if ms:
+                sname, cur, tot = ms.group(1), int(ms.group(2)), int(ms.group(3))
+                logger.info("[pid] %s %d/%d", sname, cur, tot)
+                if detail_cb:
+                    detail_cb(sname, cur, tot)
+                if progress_cb and tot > 0 and sname == current_stage["name"]:
+                    eb = current_stage["elapsed_before"]
+                    sw = STAGE_WEIGHTS.get(sname, 0)
+                    sub_pct = progress_offset + int(
+                        (eb + cur / tot * sw) * progress_span / total
+                    )
+                    progress_cb(sub_pct, sname)
 
         rc = proc.wait()
         if rc != 0:
@@ -277,6 +309,7 @@ class PIDEngine:
             "model": Path(self.weights_filename).stem,   # "symbol_detect_v7"
             "device": device,
             "line_source": "dxf_vector",                  # AI pipeline 은 항상 vector
+            "dxf_bbox": graph.get("dxf_bbox"),           # overlay 뷰포트 정합용
             "totals": {
                 "symbols": n_nodes,
                 "edges_input": n_edges_in,

@@ -195,7 +195,10 @@ def _pipe_union(prev_pipe_meta: dict, assoc: dict, out_dir: Path,
     n_pipes = len(polylines)
     poly_status = []
     n_full = n_partial = n_orphan = 0
+    _step_pipes = max(1, n_pipes // 10)
     for i in range(n_pipes):
+        if i % _step_pipes == 0 or i == n_pipes - 1:
+            print(f"[m06_pipe_assoc] pipe_status {i + 1}/{n_pipes}")
         g = poly_group[i]
         ns = len(group_syms.get(g, set()))
         if ns >= 2:

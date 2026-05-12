@@ -102,9 +102,10 @@ async def analysis_status(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    drawing, progress = await inference_service.get_status(db, drawing_id, current_user)
+    drawing, progress, detail = await inference_service.get_status(db, drawing_id, current_user)
     data = DrawingStatusResponse.model_validate(drawing).model_dump(mode="json")
     data["progress"] = progress
+    data["progress_detail"] = detail
     return ok(data)
 
 

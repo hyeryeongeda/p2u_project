@@ -118,7 +118,11 @@ def _filter(raw: dict, sym_boxes: list, text_boxes: list, out_dir: Path,
     print(f"[m05] mask boxes: symbols={len(sym_boxes)}  texts={len(text_boxes)}")
 
     masked: list[dict] = []
-    for r in kept:
+    _total_mask = len(kept)
+    _step_mask = max(1, _total_mask // 10)
+    for _idx, r in enumerate(kept):
+        if _idx % _step_mask == 0 or _idx == _total_mask - 1:
+            print(f"[m05_pipe_filter] masking {_idx + 1}/{_total_mask}")
         sub = mask_record(r, all_boxes)
         masked.extend(sub)
 

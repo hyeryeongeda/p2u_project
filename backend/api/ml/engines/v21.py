@@ -80,6 +80,7 @@ class V21Engine:
     def run(self, prepared_input: Path, out_dir: Path, *,
             device: str | None = None,
             progress_cb: ProgressCb = None,
+            detail_cb: Any = None,
             progress_offset: int = 5,
             progress_span: int = 90,
             weights: Path | None = None,
@@ -131,17 +132,15 @@ class V21Engine:
             nonlocal elapsed
             pct = progress_offset + int(elapsed * progress_span / total)
             _emit(pct, name)
+            if detail_cb:
+                detail_cb(name, 0, 1)  # stage 시작 신호 — within-stage 세부 진행 없음
             logger.info("[%s] start (progress=%d%%)", name, pct)
             result = fn()
             elapsed += STAGE_WEIGHTS[name]
             return result
 
         def _inner_cb(name: str) -> Callable[[float], None]:
-            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit.
-
-            base_pct = stage 시작 시점의 global pct (현재 elapsed 기준)
-            width    = stage 가 차지하는 global pct 폭
-            """
+            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit."""
             base_pct = progress_offset + int(elapsed * progress_span / total)
             width = STAGE_WEIGHTS[name] * progress_span / total
 
@@ -149,6 +148,8 @@ class V21Engine:
                 f = max(0.0, min(1.0, fraction))
                 cur = base_pct + int(f * width)
                 _emit(cur, name)
+                if detail_cb:
+                    detail_cb(name, int(f * 100), 100)  # within-stage 0~100
             return _cb
 
         # 1. render
@@ -220,6 +221,10 @@ class V21Engine:
             "model": Path(str(weights)).stem,           # "v21_best"
             "device": device,
             "line_source": line_src,                    # "pdf_vector" | "hough"
+            # overlay 좌표 정합용: 검출에 사용된 PDF 경로.
+            # 원본이 DXF/DWG/이미지인 경우 이 PDF 로 재렌더해야 좌표계가 일치.
+            # work_dir 정리 전에 overlay 가 생성되면 정상 동작; 이후 force 재생성 시 fallback.
+            "source_pdf": str(pdf),
             "totals": {
                 "symbols": len(syms),
                 "texts": len(texts),
