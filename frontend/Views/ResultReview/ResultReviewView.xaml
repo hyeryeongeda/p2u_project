@@ -494,20 +494,6 @@
                                     Content="{Binding RawResultJsonButtonLabel}" />
                         </Grid>
 
-                        <!--
-                            [DEBUG] 권한 안내 팝업 임시 테스트 버튼.
-                            UI 동작 확인 후 이 WrapPanel + code-behind 의 두 Click 핸들러를 삭제해 주세요.
-                        -->
-                        <WrapPanel Margin="0,12,0,0">
-                            <Button Margin="0,0,8,0"
-                                    Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                    Click="OnDebugTriggerForbiddenClick"
-                                    Content="[DEBUG] 권한 없음(403)" />
-                            <Button Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                    Click="OnDebugTriggerUnauthorizedClick"
-                                    Content="[DEBUG] 권한 만료(401)" />
-                        </WrapPanel>
-
                         <Border Margin="0,14,0,0"
                                 Padding="14,12"
                                 Background="{StaticResource SoftSurfaceBrush}"
