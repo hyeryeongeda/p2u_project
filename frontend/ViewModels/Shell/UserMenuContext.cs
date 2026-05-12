@@ -242,7 +242,7 @@ public class UserMenuContext : ObservableObject, IDisposable
             return;
         }
 
-        _session.StatusMessage = "접근 가능한 도면 목록은 대시보드의 접근 가능한 도면 탭에서 확인해 주세요.";
+        _session.Notifications.SetStatus("접근 가능한 도면 목록은 대시보드의 접근 가능한 도면 탭에서 확인해 주세요.");
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 

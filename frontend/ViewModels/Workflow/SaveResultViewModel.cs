@@ -32,11 +32,11 @@ public class SaveResultViewModel : ViewModelBase
 
     public string AnalysisSummary => Session.Analysis.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
 
-    public string StatusMessage => Session.StatusMessage;
+    public string StatusMessage => Session.Notifications.StatusMessage;
 
-    public string ErrorMessage => Session.ErrorMessage;
+    public string ErrorMessage => Session.Notifications.ErrorMessage;
 
-    public string ConfirmationMessage => Session.ConfirmationMessage;
+    public string ConfirmationMessage => Session.Notifications.ConfirmationMessage;
 
     public string SaveMessage => Session.SaveResult?.Message ?? "아직 서버 자동 저장 상태를 확인하지 않았습니다.";
 
@@ -64,13 +64,13 @@ public class SaveResultViewModel : ViewModelBase
 
         if (Session.Analysis.AnalysisResult is null)
         {
-            Session.StatusMessage = "확인할 결과가 없습니다. 검수 단계로 돌아가주세요.";
-            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+            Session.Notifications.SetStatus("확인할 결과가 없습니다. 검수 단계로 돌아가주세요.");
+            Session.Notifications.SetError("분석 결과가 준비되지 않았습니다.");
         }
         else if (Session.SaveResult is null)
         {
-            Session.StatusMessage = "검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.";
-            Session.ErrorMessage = string.Empty;
+            Session.Notifications.SetStatus("검토가 끝난 결과의 서버 자동 저장 상태를 확인할 수 있습니다.");
+            Session.Notifications.ClearError();
         }
     }
 
@@ -82,17 +82,17 @@ public class SaveResultViewModel : ViewModelBase
             _saveCommand.RaiseCanExecuteChanged();
         }
 
-        if (e.PropertyName is nameof(AppSession.StatusMessage))
+        if (e.PropertyName is nameof(NotificationState.StatusMessage))
         {
             OnPropertyChanged(nameof(StatusMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ErrorMessage))
+        if (e.PropertyName is nameof(NotificationState.ErrorMessage))
         {
             OnPropertyChanged(nameof(ErrorMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ConfirmationMessage))
+        if (e.PropertyName is nameof(NotificationState.ConfirmationMessage))
         {
             OnPropertyChanged(nameof(ConfirmationMessage));
         }

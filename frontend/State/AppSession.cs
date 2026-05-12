@@ -83,29 +83,7 @@ public class AppSession : ObservableObject
     public string SelectedFileSummary => Workflow.SelectedFileSummary;
 
     // ---- Notifications ----
-    public string StatusMessage
-    {
-        get => Notifications.StatusMessage;
-        set => Notifications.StatusMessage = value;
-    }
-
-    public string ErrorMessage
-    {
-        get => Notifications.ErrorMessage;
-        set => Notifications.ErrorMessage = value;
-    }
-
-    public string ConfirmationMessage
-    {
-        get => Notifications.ConfirmationMessage;
-        set => Notifications.ConfirmationMessage = value;
-    }
-
-    public CompletionToastInfo? PendingCompletionToast
-    {
-        get => Notifications.PendingCompletionToast;
-        set => Notifications.PendingCompletionToast = value;
-    }
+    // (Notifications 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Notifications 슬라이스를 직접 사용한다.)
 
     // ---- Analysis ----
     // (Analysis 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Analysis 슬라이스를 직접 사용한다.)

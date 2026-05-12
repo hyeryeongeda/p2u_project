@@ -290,7 +290,7 @@ public class HomeViewModel : ViewModelBase
             or nameof(AnalysisState.AnalysisResult)
             or nameof(AppSession.CurrentDrawingItem)
             or nameof(AnalysisState.AnalysisProgress)
-            or nameof(AppSession.StatusMessage))
+            or nameof(NotificationState.StatusMessage))
         {
             SyncProcessingStateFromSession();
         }
@@ -303,7 +303,7 @@ public class HomeViewModel : ViewModelBase
 
         // 백그라운드 분석이 막 완료된 직후. HomeView 가 활성 상태라면 그 자리에서 토스트를 띄운다.
         // 비활성 상태(다른 화면) 라면 다음 OnNavigatedTo 에서 소비된다.
-        if (e.PropertyName == nameof(AppSession.PendingCompletionToast))
+        if (e.PropertyName == nameof(NotificationState.PendingCompletionToast))
         {
             TryConsumePendingCompletionToast();
         }
@@ -598,9 +598,8 @@ public class HomeViewModel : ViewModelBase
             Session.ResetResults();
             // 이미 완료된 도면 결과를 로드해 결과 화면으로 직행하는 케이스 — 완료 상태로 atomic 전이.
             Session.Analysis.CompleteAnalysis(analysisResult);
-            Session.StatusMessage = $"{item.Title} analysis result loaded.";
-            Session.ErrorMessage = string.Empty;
-            Session.ConfirmationMessage = string.Empty;
+            Session.Notifications.SetStatus($"{item.Title} analysis result loaded.");
+            Session.Notifications.ClearTransient();
             Session.CurrentStep = WorkflowStep.ResultReview;
 
             HomeStatusMessage = string.Empty;
@@ -633,9 +632,8 @@ public class HomeViewModel : ViewModelBase
         Session.Analysis.CompleteAnalysis(MockAnalysisService.CreateMockResult(
             drawingFile,
             requestedSceneName: item.SceneFileName));
-        Session.StatusMessage = $"{item.Title} mock analysis result loaded.";
-        Session.ErrorMessage = string.Empty;
-        Session.ConfirmationMessage = string.Empty;
+        Session.Notifications.SetStatus($"{item.Title} mock analysis result loaded.");
+        Session.Notifications.ClearTransient();
         Session.CurrentStep = WorkflowStep.ResultReview;
 
         _navigationService.NavigateTo<ResultReviewViewModel>();
@@ -679,7 +677,7 @@ public class HomeViewModel : ViewModelBase
 
         // 2) 처리 완료: 직전까지 처리 중이던 아이템이 있고 결과가 도착한 경우.
         //    카드 상태만 완료로 갱신한다. 토스트 노출은 AnalysisRunner 가 세팅하는
-        //    Session.PendingCompletionToast 를 통해 별도 경로(TryConsumePendingCompletionToast) 에서 처리한다.
+        //    Notifications.PendingCompletionToast 를 통해 별도 경로(TryConsumePendingCompletionToast) 에서 처리한다.
         if (!isInProgress
             && _processingItem is not null
             && Session.Analysis.AnalysisStage == AnalysisProgressStage.Completed
@@ -737,13 +735,14 @@ public class HomeViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// AnalysisRunner 가 Session.PendingCompletionToast 에 박아 둔 완료 신호를 1회 소비해 토스트로 표시한다.
+    /// AnalysisRunner 가 NotificationState.PendingCompletionToast 에 박아 둔 완료 신호를 1회 소비해 토스트로 표시한다.
     /// HomeView 가 활성/비활성 어디든 호출되도록 OnNavigatedTo 와 OnSessionPropertyChanged 양쪽에서 들어온다.
     /// 이미 표시 중인 토스트가 있으면 새 신호로 교체한다.
     /// </summary>
     private void TryConsumePendingCompletionToast()
     {
-        CompletionToastInfo? info = Session.PendingCompletionToast;
+        // ConsumeCompletionToast 는 읽으면서 동시에 슬롯을 비운다 — 한 번만 노출되도록 보장.
+        CompletionToastInfo? info = Session.Notifications.ConsumeCompletionToast();
         if (info is null) { return; }
 
         _toastItem = info.Drawing;
@@ -759,9 +758,6 @@ public class HomeViewModel : ViewModelBase
 
         IsToastVisible = true;
         _openUiFromToastCommand.RaiseCanExecuteChanged();
-
-        // 한 번만 소비. 이후 OnNavigatedTo 가 다시 와도 같은 토스트가 또 뜨지 않도록 비운다.
-        Session.PendingCompletionToast = null;
     }
 
     private void DismissToast()
@@ -847,9 +843,8 @@ public class HomeViewModel : ViewModelBase
             Session.ResetResults();
             // 기존 처리 중인 도면을 다시 열어 폴링하는 흐름 — 카드의 "처리 중" 표시와 일관되도록 stage 를 Analyzing 으로 강제.
             Session.Analysis.SetStage(AnalysisProgressStage.Analyzing);
-            Session.StatusMessage = $"{item.Title} analysis status is being checked.";
-            Session.ErrorMessage = string.Empty;
-            Session.ConfirmationMessage = string.Empty;
+            Session.Notifications.SetStatus($"{item.Title} analysis status is being checked.");
+            Session.Notifications.ClearTransient();
         }
         _navigationService.NavigateTo<AnalysisProgressViewModel>();
     }
@@ -872,9 +867,9 @@ public class HomeViewModel : ViewModelBase
         Session.ResetResults();
         // 실패 상태로 진입(이미 처리 중이 아니므로 BeginAnalysis 가 아닌 SetStage 로 stage 만 표기).
         Session.Analysis.SetStage(AnalysisProgressStage.Failed);
-        Session.StatusMessage = $"{item.Title} analysis failed.";
-        Session.ErrorMessage = "This drawing is marked as failed. Retry will request analysis for the existing drawing id.";
-        Session.ConfirmationMessage = string.Empty;
+        Session.Notifications.SetStatus($"{item.Title} analysis failed.");
+        Session.Notifications.SetError("This drawing is marked as failed. Retry will request analysis for the existing drawing id.");
+        Session.Notifications.ClearConfirmation();
         _navigationService.NavigateTo<AnalysisProgressViewModel>();
     }
 

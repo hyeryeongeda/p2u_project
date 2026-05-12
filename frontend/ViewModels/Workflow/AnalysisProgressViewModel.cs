@@ -125,11 +125,11 @@ public class AnalysisProgressViewModel : ViewModelBase
             ? "오류 내용을 확인한 뒤 다시 시도해 주세요."
             : StatusMessage;
 
-    public string StatusMessage => Session.StatusMessage;
+    public string StatusMessage => Session.Notifications.StatusMessage;
 
-    public string ErrorMessage => Session.ErrorMessage;
+    public string ErrorMessage => Session.Notifications.ErrorMessage;
 
-    public bool HasError => !string.IsNullOrWhiteSpace(Session.ErrorMessage);
+    public bool HasError => !string.IsNullOrWhiteSpace(Session.Notifications.ErrorMessage);
 
     public bool IsAnalyzing => Session.Analysis.IsAnalyzing;
 
@@ -183,7 +183,7 @@ public class AnalysisProgressViewModel : ViewModelBase
             bool started = _analysisRunner.ResumeExisting(item, requestRun: false);
             if (!started)
             {
-                Session.StatusMessage = "다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 확인해 주세요.";
+                Session.Notifications.SetStatus("다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 확인해 주세요.");
             }
         }
     }
@@ -202,8 +202,8 @@ public class AnalysisProgressViewModel : ViewModelBase
         if (e.PropertyName is nameof(AnalysisState.AnalysisProgress)
             or nameof(AnalysisState.IsAnalysisProgressIndeterminate)
             or nameof(AnalysisState.AnalysisStage)
-            or nameof(AppSession.StatusMessage)
-            or nameof(AppSession.ErrorMessage)
+            or nameof(NotificationState.StatusMessage)
+            or nameof(NotificationState.ErrorMessage)
             or nameof(AnalysisState.IsAnalyzing)
             or nameof(AnalysisState.AnalysisResult)
             or nameof(AppSession.CurrentDrawingItem)
@@ -232,7 +232,7 @@ public class AnalysisProgressViewModel : ViewModelBase
             bool started = _analysisRunner.ResumeExisting(item, requestRun: true);
             if (!started)
             {
-                Session.StatusMessage = "다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 시도해 주세요.";
+                Session.Notifications.SetStatus("다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 시도해 주세요.");
             }
         }
     }
@@ -289,8 +289,8 @@ public class AnalysisProgressViewModel : ViewModelBase
         int progress = 0)
     {
         Session.Analysis.ApplyDisplayState(stage, progress, indeterminate: false);
-        Session.StatusMessage = statusMessage;
-        Session.ErrorMessage = errorMessage;
+        Session.Notifications.SetStatus(statusMessage);
+        Session.Notifications.SetError(errorMessage);
     }
 
     private void RaiseViewState()

@@ -316,7 +316,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSavingStatus => Session.IsSaving && !string.IsNullOrWhiteSpace(SaveStatusMessage);
 
-    public string SaveErrorMessage => Session.ErrorMessage;
+    public string SaveErrorMessage => Session.Notifications.ErrorMessage;
 
     public bool HasSaveErrorMessage => !string.IsNullOrWhiteSpace(SaveErrorMessage);
 
@@ -631,8 +631,8 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (Session.Analysis.AnalysisResult is null)
         {
-            Session.StatusMessage = "표시할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
-            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+            Session.Notifications.SetStatus("표시할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.");
+            Session.Notifications.SetError("분석 결과가 준비되지 않았습니다.");
             RefreshDiagramRenderer();
             RefreshResultCollections();
             _ = RefreshSharedUsersAsync();
@@ -643,8 +643,8 @@ public class ResultReviewViewModel : ViewModelBase
         RefreshDiagramRenderer();
         RefreshResultCollections();
         _ = RefreshSharedUsersAsync();
-        Session.StatusMessage = "화면 상세 화면을 불러왔습니다.";
-        Session.ErrorMessage = string.Empty;
+        Session.Notifications.SetStatus("화면 상세 화면을 불러왔습니다.");
+        Session.Notifications.ClearError();
 
         RaiseResultMetadataChanged();
         RaiseResultStateChanged();
@@ -691,8 +691,8 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingStatusLabel));
         }
 
-        if (e.PropertyName is nameof(AppSession.StatusMessage)
-            or nameof(AppSession.ErrorMessage)
+        if (e.PropertyName is nameof(NotificationState.StatusMessage)
+            or nameof(NotificationState.ErrorMessage)
             or nameof(AppSession.SaveResult)
             or nameof(AppSession.IsSaving))
         {
@@ -730,7 +730,7 @@ public class ResultReviewViewModel : ViewModelBase
         IsEditingTitle = false;
         OnPropertyChanged(nameof(DrawingTitle));
         OnPropertyChanged(nameof(DiagramHeadline));
-        Session.StatusMessage = "화면 이름을 변경했습니다. (로컬 표시)";
+        Session.Notifications.SetStatus("화면 이름을 변경했습니다. (로컬 표시)");
     }
 
     private void CancelEditTitle()
@@ -741,7 +741,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void Export()
     {
-        Session.StatusMessage = "내보내기 기능은 추후 제공될 예정입니다.";
+        Session.Notifications.SetStatus("내보내기 기능은 추후 제공될 예정입니다.");
     }
 
     public string GetDefaultDrawingImageFileName()
@@ -901,21 +901,21 @@ public class ResultReviewViewModel : ViewModelBase
     {
         if (Session.Analysis.AnalysisResult is null)
         {
-            Session.StatusMessage = "확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
-            Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
+            Session.Notifications.SetStatus("확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.");
+            Session.Notifications.SetError("분석 결과가 준비되지 않았습니다.");
             RaiseSaveStateChanged();
             return;
         }
 
         IsReviewProceedConfirmationVisible = true;
-        Session.StatusMessage = "결과를 확인한 뒤 자동 저장 상태 확인을 진행해 주세요.";
-        Session.ErrorMessage = string.Empty;
+        Session.Notifications.SetStatus("결과를 확인한 뒤 자동 저장 상태 확인을 진행해 주세요.");
+        Session.Notifications.ClearError();
     }
 
     private void CancelReviewProceedConfirmation()
     {
         IsReviewProceedConfirmationVisible = false;
-        Session.StatusMessage = "자동 저장 상태 확인을 취소했습니다.";
+        Session.Notifications.SetStatus("자동 저장 상태 확인을 취소했습니다.");
     }
 
     private void RaiseResultMetadataChanged()
@@ -1125,7 +1125,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         if (!CanCreateDrawingShare)
         {
-            Session.StatusMessage = "이 도면의 공유 요청을 만들 수 없습니다.";
+            Session.Notifications.SetStatus("이 도면의 공유 요청을 만들 수 없습니다.");
             return;
         }
 
@@ -1172,23 +1172,23 @@ public class ResultReviewViewModel : ViewModelBase
 
             ShareGranteeUserId = string.Empty;
             ShareDurationDaysText = string.Empty;
-            Session.StatusMessage = createdGrants.Count switch
+            Session.Notifications.SetStatus(createdGrants.Count switch
             {
                 0 => "공유 가능한 대상자가 없어 새 공유 요청이 생성되지 않았습니다.",
                 1 => "공유 요청을 생성했습니다.",
                 _ => $"{createdGrants.Count}건의 공유 요청을 생성했습니다."
-            };
+            });
             await RefreshSharedUsersAsync();
         }
         catch (OperationCanceledException)
         {
             SharePanelErrorMessage = "공유 요청 생성 시간이 초과되었습니다.";
-            Session.StatusMessage = "공유 요청 생성에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 요청 생성에 실패했습니다.");
         }
         catch (Exception ex)
         {
             SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 생성하지 못했습니다.", ex);
-            Session.StatusMessage = "공유 요청 생성에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 요청 생성에 실패했습니다.");
         }
         finally
         {
@@ -1210,7 +1210,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         if (!CanStartRevokeShare(item))
         {
-            Session.StatusMessage = "공유 권한을 회수할 수 없습니다.";
+            Session.Notifications.SetStatus("공유 권한을 회수할 수 없습니다.");
             return;
         }
 
@@ -1252,14 +1252,14 @@ public class ResultReviewViewModel : ViewModelBase
         if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
         {
             SharePanelErrorMessage = "공유 권한을 회수할 수 없습니다.";
-            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(item.GrantId))
         {
             SharePanelErrorMessage = "공유 권한 정보가 부족해 회수할 수 없습니다.";
-            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
             return;
         }
 
@@ -1272,19 +1272,19 @@ public class ResultReviewViewModel : ViewModelBase
             await _drawingAccessGrantService.RevokeGrantAsync(item.GrantId, cts.Token);
             await RefreshSharedUsersAsync();
             SharePanelStatusMessage = $"{item.DisplayUserName}님의 공유 권한을 회수했습니다.";
-            Session.StatusMessage = SharePanelStatusMessage;
+            Session.Notifications.SetStatus(SharePanelStatusMessage);
         }
         catch (OperationCanceledException)
         {
             SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = "공유 권한 회수 요청 시간이 초과되었습니다.";
-            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
         }
         catch (Exception ex)
         {
             SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 권한을 회수하지 못했습니다.", ex);
-            Session.StatusMessage = "공유 권한 회수에 실패했습니다.";
+            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
         }
         finally
         {
