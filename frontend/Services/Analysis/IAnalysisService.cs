@@ -26,6 +26,7 @@ public interface IAnalysisService
 
     Task<AnalysisResult> RunExistingAnalysisAsync(
         string drawingId,
+        string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
         CancellationToken cancellationToken);
 

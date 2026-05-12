@@ -30,6 +30,36 @@ internal static class DrawingApiResultMapper
                 "Upload response did not contain a drawing id.");
     }
 
+    public static string? GetUploadDrawingNo(DrawingUploadResponseDto response)
+    {
+        return FirstNotEmpty(
+            response.DrawingNo,
+            response.DrawingNoSnake,
+            FindString(response.Data, "drawingNo", "drawing_no"),
+            FindString(response.Drawing, "drawingNo", "drawing_no"),
+            FindString(response.Extra, "drawingNo", "drawing_no"));
+    }
+
+    public static string? GetUploadOriginalFileName(DrawingUploadResponseDto response)
+    {
+        return FirstNotEmpty(
+            response.OriginalFilename,
+            response.OriginalFilenameSnake,
+            FindString(response.Data, "originalFilename", "original_filename", "fileName", "file_name"),
+            FindString(response.Drawing, "originalFilename", "original_filename", "fileName", "file_name"),
+            FindString(response.Extra, "originalFilename", "original_filename", "fileName", "file_name"));
+    }
+
+    public static string? GetUploadTitle(DrawingUploadResponseDto response)
+    {
+        return FirstNotEmpty(
+            response.Title,
+            response.Name,
+            FindString(response.Data, "title", "name"),
+            FindString(response.Drawing, "title", "name"),
+            FindString(response.Extra, "title", "name"));
+    }
+
     public static string GetStatus(DrawingStatusResponseDto response)
     {
         JsonElement? payload = FindPayload(response.Data, response.Result, response.Extra);

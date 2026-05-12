@@ -70,6 +70,7 @@ class DrawingUploadResponse(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     user_id: uuid.UUID
     source_file: str
     input_format: str
@@ -109,6 +110,7 @@ class RunAnalysisResponse(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     pipeline_route: str | None
     engine: str | None
     status: DrawingStatus
@@ -125,6 +127,7 @@ class DrawingStatusResponse(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     status: DrawingStatus
     pipeline_route: str | None
     engine: str | None
@@ -139,6 +142,7 @@ class DrawingResultResponse(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     pipeline_route: str | None
     engine: str | None
     status: DrawingStatus
@@ -152,6 +156,7 @@ class DrawingDetailResponse(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     user_id: uuid.UUID
     source_file: str
     input_format: str
@@ -169,6 +174,7 @@ class DrawingListItem(BaseModel):
 
     id: uuid.UUID
     drawing_no: str
+    original_filename: str | None
     user_id: uuid.UUID
     input_format: str
     pipeline_route: str | None

@@ -77,6 +77,20 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             DrawingApiOperation.Upload,
             () =>
             {
+                string originalFileName = Path.GetFileName(drawingFile.FileName);
+                string title = Path.GetFileNameWithoutExtension(originalFileName);
+                Dictionary<string, string?> formFields = new()
+                {
+                    ["original_filename"] = originalFileName,
+                    ["title"] = string.IsNullOrWhiteSpace(title) ? originalFileName : title
+                };
+                RenderDiagnosticsLogger.LogDrawingIdTrace(
+                    nameof(AnalysisApiService),
+                    "upload-request-fields",
+                    ("localFileName", originalFileName),
+                    ("multipart.file", originalFileName),
+                    ("multipart.original_filename", originalFileName),
+                    ("multipart.title", formFields["title"]));
                 RenderDiagnosticsLogger.LogEndpointCallTrace(
                     nameof(AnalysisApiService),
                     "POST",
@@ -86,17 +100,34 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 return _apiClient.PostMultipartAsync<DrawingUploadResponseDto>(
                     $"{DrawingsPath}/upload",
                     drawingFile.FilePath,
+                    formFields,
                     cancellationToken);
             });
 
         string drawingId = DrawingApiResultMapper.GetDrawingId(uploadResponse);
+        string? drawingNo = DrawingApiResultMapper.GetUploadDrawingNo(uploadResponse);
+        string? originalFilename = DrawingApiResultMapper.GetUploadOriginalFileName(uploadResponse);
+        string? uploadTitle = DrawingApiResultMapper.GetUploadTitle(uploadResponse);
         RenderDiagnosticsLogger.LogDrawingIdTrace(
             nameof(AnalysisApiService),
             "upload-response",
             ("uploadResponse.id", uploadResponse.Id),
             ("uploadResponse.drawingId", uploadResponse.DrawingId),
             ("uploadResponse.drawing_id", uploadResponse.DrawingIdSnake),
+            ("uploadResponse.drawing_no", drawingNo),
+            ("uploadResponse.original_filename", originalFilename),
+            ("uploadResponse.title", uploadTitle),
             ("resolvedDrawingId", drawingId));
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.RequestingAnalysis,
+            RunRequestProgress,
+            "Requesting analysis...",
+            true,
+            serverDrawingId: drawingId,
+            serverDrawingNo: drawingNo,
+            serverOriginalFileName: originalFilename,
+            serverTitle: uploadTitle));
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.RequestingAnalysis,
@@ -108,6 +139,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             nameof(AnalysisApiService),
             "run-request",
             ("drawing_id", drawingId));
+
+        DrawingRunRequestDto runRequest = CreateRunRequest(drawingFile.Extension);
 
         await ExecuteAsync(
             DrawingApiOperation.Run,
@@ -121,8 +154,15 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     "upload-new-run",
                     drawingId,
                     tokenExists: HasAccessToken);
-                return _apiClient.PostAsync<DrawingRunResponseDto>(
+                RenderDiagnosticsLogger.LogDrawingIdTrace(
+                    nameof(AnalysisApiService),
+                    "run-request-body",
+                    ("drawing_id", drawingId),
+                    ("pipeline_route", runRequest.PipelineRoute),
+                    ("engine", runRequest.Engine));
+                return _apiClient.PostJsonAsync<DrawingRunRequestDto, DrawingRunResponseDto>(
                     path,
+                    runRequest,
                     cancellationToken);
             });
 
@@ -191,16 +231,21 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
     public async Task<AnalysisResult> RunExistingAnalysisAsync(
         string drawingId,
+        string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
         ArgumentNullException.ThrowIfNull(progressCallback);
+        inputFormat = inputFormat?.Trim() ?? string.Empty;
 
         RenderDiagnosticsLogger.LogDrawingIdTrace(
             nameof(AnalysisApiService),
             "run-existing",
-            ("drawing_id", drawingId));
+            ("drawing_id", drawingId),
+            ("input_format", inputFormat));
+
+        DrawingRunRequestDto runRequest = CreateRunRequest(inputFormat);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.RequestingAnalysis,
@@ -220,8 +265,15 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     "retry-existing-run",
                     drawingId,
                     tokenExists: HasAccessToken);
-                return _apiClient.PostAsync<DrawingRunResponseDto>(
+                RenderDiagnosticsLogger.LogDrawingIdTrace(
+                    nameof(AnalysisApiService),
+                    "run-request-body",
+                    ("drawing_id", drawingId),
+                    ("pipeline_route", runRequest.PipelineRoute),
+                    ("engine", runRequest.Engine));
+                return _apiClient.PostJsonAsync<DrawingRunRequestDto, DrawingRunResponseDto>(
                     path,
+                    runRequest,
                     cancellationToken);
             });
 
@@ -553,6 +605,39 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         }
 
         return "unknown";
+    }
+
+    private static DrawingRunRequestDto CreateRunRequest(string inputFormatOrExtension)
+    {
+        string pipelineRoute = NormalizeInputFormat(inputFormatOrExtension);
+        if (string.IsNullOrWhiteSpace(pipelineRoute))
+        {
+            throw new ArgumentException("Drawing input format is required to choose an analysis engine.", nameof(inputFormatOrExtension));
+        }
+
+        return new DrawingRunRequestDto(
+            pipelineRoute,
+            ResolveEngine(pipelineRoute));
+    }
+
+    private static string NormalizeInputFormat(string? inputFormatOrExtension)
+    {
+        if (string.IsNullOrWhiteSpace(inputFormatOrExtension))
+        {
+            return string.Empty;
+        }
+
+        return inputFormatOrExtension.Trim().TrimStart('.').ToLowerInvariant();
+    }
+
+    private static string ResolveEngine(string pipelineRoute)
+    {
+        return pipelineRoute switch
+        {
+            "dwg" or "dxf" => "v21",
+            "pdf" => "pid",
+            _ => "pid"
+        };
     }
 
     private static AnalysisStatusState ParseStatus(string status)

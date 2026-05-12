@@ -15,6 +15,24 @@ internal sealed class DrawingUploadResponseDto
     [JsonPropertyName("drawing_id")]
     public string? DrawingIdSnake { get; init; }
 
+    [JsonPropertyName("drawing_no")]
+    public string? DrawingNoSnake { get; init; }
+
+    [JsonPropertyName("drawingNo")]
+    public string? DrawingNo { get; init; }
+
+    [JsonPropertyName("original_filename")]
+    public string? OriginalFilenameSnake { get; init; }
+
+    [JsonPropertyName("originalFilename")]
+    public string? OriginalFilename { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
     [JsonPropertyName("data")]
     public JsonElement? Data { get; init; }
 
@@ -24,6 +42,10 @@ internal sealed class DrawingUploadResponseDto
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
+
+internal sealed record DrawingRunRequestDto(
+    [property: JsonPropertyName("pipeline_route")] string PipelineRoute,
+    [property: JsonPropertyName("engine")] string Engine);
 
 internal sealed class DrawingRunResponseDto
 {
@@ -215,6 +237,12 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("file_name")]
     public string? FileNameSnake { get; init; }
+
+    [JsonPropertyName("originalFilename")]
+    public string? OriginalFilename { get; init; }
+
+    [JsonPropertyName("original_filename")]
+    public string? OriginalFilenameSnake { get; init; }
 
     [JsonPropertyName("drawingNo")]
     public string? DrawingNo { get; init; }

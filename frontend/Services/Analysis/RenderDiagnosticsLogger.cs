@@ -159,6 +159,22 @@ internal static class RenderDiagnosticsLogger
             + $"visibleFinalCount={visibleFinalCount}");
     }
 
+    public static void LogDrawingListMergeTrace(
+        int serverItemCount,
+        int pendingItemCount,
+        int mergedItemCount,
+        int localItemCount,
+        string selectedScope)
+    {
+        Log(
+            "DrawingListMergeTrace",
+            $"serverItemCount={serverItemCount}, "
+            + $"pendingItemCount={pendingItemCount}, "
+            + $"mergedItemCount={mergedItemCount}, "
+            + $"localItemCount={localItemCount}, "
+            + $"selectedScope={FormatRaw(selectedScope)}");
+    }
+
     public static void LogDrawingIdTrace(
         string source,
         string operation,

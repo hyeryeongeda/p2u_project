@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -192,7 +193,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         {
             result = await _analysisService.AnalyzeAsync(
                 request.File,
-                OnProgress,
+                update => OnProgress(request.PendingItem, update),
                 simulateFailure: _session.Analysis.SimulateNextAnalysisFailure,
                 cancellationToken: cts.Token);
 
@@ -306,6 +307,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             result = request.RequestRun
                 ? await _analysisService.RunExistingAnalysisAsync(
                     request.Item.Id,
+                    FirstNotEmpty(request.Item.InputFormat, Path.GetExtension(request.Item.FileName)) ?? string.Empty,
                     OnProgress,
                     cts.Token)
                 : await _analysisService.ResumeAnalysisAsync(
@@ -409,6 +411,20 @@ public sealed class AnalysisRunner : IAnalysisRunner
         });
     }
 
+    private void OnProgress(DrawingListItem pendingItem, AnalysisProgressUpdate update)
+    {
+        Dispatch(() =>
+        {
+            if (!string.IsNullOrWhiteSpace(update.ServerDrawingId))
+            {
+                ResolveUploadedPendingDrawing(pendingItem, update);
+            }
+
+            _session.Analysis.UpdateProgress(update);
+            _session.Notifications.SetStatus(update.Message);
+        });
+    }
+
     private static string BuildFailureMessage(Exception exception)
     {
         string message = exception.Message?.Trim() ?? string.Empty;
@@ -445,6 +461,36 @@ public sealed class AnalysisRunner : IAnalysisRunner
         }
     }
 
+    private void ResolveUploadedPendingDrawing(DrawingListItem pendingItem, AnalysisProgressUpdate update)
+    {
+        string serverDrawingId = update.ServerDrawingId?.Trim() ?? string.Empty;
+        if (!Guid.TryParse(serverDrawingId, out _))
+        {
+            return;
+        }
+
+        DrawingListItem serverItem = CreateUploadedServerItem(pendingItem, update, serverDrawingId);
+        _session.Workflow.AttachDrawingItem(serverItem);
+
+        ObservableCollection<DrawingListItem> pendingDrawings = _session.Analysis.PendingDrawings;
+        int index = pendingDrawings.IndexOf(pendingItem);
+        if (index >= 0)
+        {
+            pendingDrawings.RemoveAt(index);
+        }
+
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            "upload-success-pending-resolved",
+            serverItem,
+            "server row is source of truth after POST /api/v1/drawings/upload",
+            willCallUpload: false,
+            willCallRun: true,
+            willPollStatus: true,
+            willFetchResult: true,
+            navigationTarget: "AnalysisRunner",
+            reason: $"removed-local-pending-id:{pendingItem.Id}");
+    }
+
     private void ReplacePendingDrawing(DrawingListItem previousItem, DrawingListItem nextItem)
     {
         ObservableCollection<DrawingListItem> pendingDrawings = _session.Analysis.PendingDrawings;
@@ -459,11 +505,39 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
             return;
         }
+    }
 
-        if (!pendingDrawings.Any(item => string.Equals(item.Id, nextItem.Id, StringComparison.OrdinalIgnoreCase)))
+    private static DrawingListItem CreateUploadedServerItem(
+        DrawingListItem pendingItem,
+        AnalysisProgressUpdate update,
+        string serverDrawingId)
+    {
+        string displayName = FirstNotEmpty(
+            update.ServerTitle,
+            Path.GetFileNameWithoutExtension(update.ServerOriginalFileName ?? string.Empty),
+            update.ServerOriginalFileName,
+            pendingItem.Title,
+            update.ServerDrawingNo,
+            serverDrawingId) ?? serverDrawingId;
+
+        return new DrawingListItem
         {
-            pendingDrawings.Insert(0, nextItem);
-        }
+            Id = serverDrawingId,
+            Title = displayName,
+            CreatedAt = pendingItem.CreatedAt,
+            ModifiedAt = DateTime.Now,
+            SceneFileName = pendingItem.SceneFileName,
+            FileName = FirstNotEmpty(update.ServerOriginalFileName, pendingItem.FileName, displayName) ?? displayName,
+            SourceFile = pendingItem.SourceFile,
+            InputFormat = pendingItem.InputFormat,
+            OwnerId = pendingItem.OwnerId,
+            OwnerName = pendingItem.OwnerName,
+            DepartmentName = pendingItem.DepartmentName,
+            Scope = pendingItem.Scope,
+            Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Uploaded),
+            PipelineRoute = pendingItem.PipelineRoute,
+            FileSizeBytes = pendingItem.FileSizeBytes
+        };
     }
 
     private static DrawingListItem ResolveCompletedDrawingItem(DrawingListItem pendingItem, AnalysisResult result)
@@ -492,6 +566,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
             PipelineRoute = pendingItem.PipelineRoute,
             FileSizeBytes = pendingItem.FileSizeBytes
         };
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
     }
 
     private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem);

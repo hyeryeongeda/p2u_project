@@ -104,9 +104,13 @@ async def upload_drawing(
     drawing_no: str | None,
     pipeline_route: str | None,
     engine: str | None = None,
+    original_filename: str | None = None,
 ) -> Drawing:
     # 1) 확장자 검증
     original = file.filename or ""
+    display_filename = (original_filename or original or "").strip()
+    if display_filename:
+        display_filename = Path(display_filename).name[:255]
     ext = Path(original).suffix.lower()
     if ext not in _EXT_TO_FORMAT:
         raise UnsupportedFormat(ext or "(none)")
@@ -158,6 +162,7 @@ async def upload_drawing(
         user_id=user.id,
         drawing_no=drawing_no,
         source_file=str(file_path),
+        original_filename=display_filename or None,
         input_format=input_format,
         size_bytes=len(content),
         pipeline_route=pipeline_route,

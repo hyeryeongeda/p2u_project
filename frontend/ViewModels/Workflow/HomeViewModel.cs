@@ -331,7 +331,7 @@ public class HomeViewModel : ViewModelBase
             //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
             foreach (DrawingListItem pending in Session.Analysis.PendingDrawings)
             {
-                if (pending.Scope == SelectedDrawingScope)
+                if (pending.Scope == SelectedDrawingScope && IsMergeablePendingDrawing(pending))
                 {
                     _allItems.Add(pending);
                 }
@@ -351,6 +351,13 @@ public class HomeViewModel : ViewModelBase
                 }
                 _allItems.Add(item);
             }
+
+            RenderDiagnosticsLogger.LogDrawingListMergeTrace(
+                serverItemCount: items.Count,
+                pendingItemCount: Session.Analysis.PendingDrawings.Count,
+                mergedItemCount: _allItems.Count,
+                localItemCount: _allItems.Count(IsLocalDrawing),
+                selectedScope: SelectedDrawingScope.ToString());
 
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
@@ -384,7 +391,7 @@ public class HomeViewModel : ViewModelBase
         {
             foreach (DrawingListItem newItem in e.NewItems.OfType<DrawingListItem>())
             {
-                if (newItem.Scope != SelectedDrawingScope)
+                if (newItem.Scope != SelectedDrawingScope || !IsMergeablePendingDrawing(newItem))
                 {
                     continue;
                 }
@@ -428,7 +435,7 @@ public class HomeViewModel : ViewModelBase
 
         List<DrawingListItem> resolvedItems = Session.Analysis.PendingDrawings
             .Where(item =>
-                (IsLocalId(item.Id) && DrawingStatusMapper.IsCompleted(item.Status))
+                (IsLocalId(item.Id) && (DrawingStatusMapper.IsCompleted(item.Status) || DrawingStatusMapper.IsUploaded(item.Status)))
                 || (!item.IsProcessing
                     && !string.IsNullOrWhiteSpace(item.Id)
                     && Guid.TryParse(item.Id, out _)
@@ -928,6 +935,21 @@ public class HomeViewModel : ViewModelBase
     private static bool IsLocalId(string? value)
     {
         return value?.StartsWith("local-", StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static bool IsLocalDrawing(DrawingListItem item)
+    {
+        return IsLocalId(item.Id);
+    }
+
+    private static bool IsMergeablePendingDrawing(DrawingListItem item)
+    {
+        if (!IsLocalId(item.Id))
+        {
+            return false;
+        }
+
+        return item.IsProcessing || item.IsFailed;
     }
 
     private static string BuildOpenErrorMessage(Exception exception)

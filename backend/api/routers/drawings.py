@@ -63,6 +63,7 @@ async def list_inference_engines():
 async def upload(
     file: UploadFile = File(...),
     drawing_no: str | None = Form(default=None, max_length=50),
+    original_filename: str | None = Form(default=None, max_length=255),
     pipeline_route: str | None = Form(default=None, max_length=10),
     engine: str | None = Form(default=None, max_length=20,
                               description="추론 엔진 id (e.g. v21/pid). 미지정 시 dispatcher default."),
@@ -70,7 +71,7 @@ async def upload(
     db: AsyncSession = Depends(get_db),
 ):
     drawing = await drawing_service.upload_drawing(
-        db, current_user, file, drawing_no, pipeline_route, engine,
+        db, current_user, file, drawing_no, pipeline_route, engine, original_filename,
     )
     data = DrawingUploadResponse.model_validate(drawing).model_dump(mode="json")
     return ok(data, message="File uploaded", status_code=status.HTTP_201_CREATED)

@@ -42,6 +42,7 @@ class Drawing(Base):
 
     # 저장된 파일 경로
     source_file: Mapped[str] = mapped_column(String(500), nullable=False)
+    original_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
     input_format: Mapped[str] = mapped_column(String(10), nullable=False)  # PDF/PNG/JPG/TIFF/DWG
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
 

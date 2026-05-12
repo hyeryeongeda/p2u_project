@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -104,6 +105,7 @@ public sealed class ApiClient
     public async Task<TResponse> PostMultipartAsync<TResponse>(
         string path,
         string filePath,
+        IReadOnlyDictionary<string, string?>? formFields,
         CancellationToken cancellationToken)
     {
         using FileStream fileStream = File.OpenRead(filePath);
@@ -111,12 +113,27 @@ public sealed class ApiClient
         fileContent.Headers.ContentType = new MediaTypeHeaderValue(GetContentType(filePath));
 
         using MultipartFormDataContent form = new();
+        foreach ((string name, string? value) in formFields ?? new Dictionary<string, string?>())
+        {
+            if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(value))
+            {
+                form.Add(new StringContent(value), name);
+            }
+        }
         form.Add(fileContent, "file", Path.GetFileName(filePath));
 
         using HttpRequestMessage request = CreateRequest(HttpMethod.Post, path);
         request.Content = form;
 
         return await SendAsync<TResponse>(request, path, cancellationToken);
+    }
+
+    public Task<TResponse> PostMultipartAsync<TResponse>(
+        string path,
+        string filePath,
+        CancellationToken cancellationToken)
+    {
+        return PostMultipartAsync<TResponse>(path, filePath, formFields: null, cancellationToken);
     }
 
     public async Task DeleteAsync(string path, CancellationToken cancellationToken)

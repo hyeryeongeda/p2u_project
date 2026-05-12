@@ -94,6 +94,7 @@ public class MockAnalysisService : IAnalysisService
 
     public Task<AnalysisResult> RunExistingAnalysisAsync(
         string drawingId,
+        string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
         CancellationToken cancellationToken)
     {

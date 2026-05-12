@@ -39,6 +39,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         string? rawDrawingId = FirstNotEmpty(value.DrawingId, FindString(value.Extra, "drawingId"));
         string? rawDrawingIdSnake = FirstNotEmpty(value.DrawingIdSnake, FindString(value.Extra, "drawing_id"));
         string? rawDrawingNo = FirstNotEmpty(value.DrawingNo, value.DrawingNoSnake, FindString(value.Extra, "drawingNo", "drawing_no"));
+        string? rawOriginalFilename = FirstNotEmpty(value.OriginalFilename, value.OriginalFilenameSnake, FindString(value.Extra, "originalFilename", "original_filename"));
         string? rawTitle = FirstNotEmpty(value.Title, value.Name, FindString(value.Extra, "title", "name"));
         string? rawStatus = FirstNotEmpty(value.Status, FindString(value.Extra, "status"));
 
@@ -48,10 +49,12 @@ public sealed class ApiDrawingListService : IDrawingListService
 
         string title = FirstNotEmpty(
             rawTitle,
-            rawDrawingNo,
+            Path.GetFileNameWithoutExtension(rawOriginalFilename ?? string.Empty),
+            rawOriginalFilename,
             value.FileName,
             value.FileNameSnake,
-            FindString(value.Extra, "title", "name", "drawingNo", "drawing_no", "fileName", "file_name"),
+            FindString(value.Extra, "title", "name", "originalFilename", "original_filename", "fileName", "file_name"),
+            rawDrawingNo,
             id)
             ?? id;
 
@@ -116,6 +119,7 @@ public sealed class ApiDrawingListService : IDrawingListService
             SceneFileName = string.Empty,
             SourceFile = sourceFile,
             FileName = FirstNotEmpty(
+                rawOriginalFilename,
                 value.FileName,
                 value.FileNameSnake,
                 Path.GetFileName(sourceFile),
@@ -153,7 +157,7 @@ public sealed class ApiDrawingListService : IDrawingListService
             rawDrawingIdSnake: rawDrawingIdSnake,
             rawDrawingId: rawDrawingId,
             rawDrawingNo: rawDrawingNo,
-            rawTitleOrName: rawTitle,
+            rawTitleOrName: FirstNotEmpty(rawTitle, rawOriginalFilename),
             rawStatus: rawStatus,
             rawUserId: ownerId,
             mappedId: item.Id,
