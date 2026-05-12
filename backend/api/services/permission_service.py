@@ -52,18 +52,29 @@ async def get_ancestor_chain(
 ) -> list[uuid.UUID]:
     """dept_id 부터 root 까지 순서대로의 ID 리스트.
 
-    트리 깊이가 보통 작아 단순 루프로 충분. visited 로 사이클 안전망.
+    재귀 CTE 한 쿼리로 처리 — 루프별 쿼리(N번) 제거.
+    depth 기준 정렬로 LCA 계산에서 child→root 순서를 보장.
     """
-    chain: list[uuid.UUID] = []
-    visited: set[uuid.UUID] = set()
-    cur: uuid.UUID | None = dept_id
-    while cur is not None and cur not in visited:
-        visited.add(cur)
-        chain.append(cur)
-        cur = await db.scalar(
-            select(Department.parent_id).where(Department.id == cur)
+    from sqlalchemy import literal
+
+    anchor = (
+        select(
+            Department.id.label("id"),
+            Department.parent_id.label("parent_id"),
+            literal(0).label("depth"),
         )
-    return chain
+        .where(Department.id == dept_id)
+        .cte("ancestors", recursive=True)
+    )
+    recursive_part = select(
+        Department.id,
+        Department.parent_id,
+        (anchor.c.depth + 1).label("depth"),
+    ).where(Department.id == anchor.c.parent_id)
+
+    ancestors = anchor.union_all(recursive_part)
+    rows = await db.execute(select(ancestors.c.id).order_by(ancestors.c.depth))
+    return [row[0] for row in rows]
 
 
 async def get_ancestor_department_ids(

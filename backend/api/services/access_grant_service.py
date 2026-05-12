@@ -168,25 +168,53 @@ async def _list_team_grant_targets(
       - 거절 후 재요청 cooldown / disabled 정책에 걸리는 사용자 제외
 
     request_grant TEAM 분기와 preview 엔드포인트에서 공유.
+    N+1 제거: 멤버 조회 1회 + active grant 일괄 조회 1회 + 거절 이력 일괄 조회 1회.
     """
-    member_ids = await db.scalars(
-        select(User.id).where(
+    candidates: list[User] = list(await db.scalars(
+        select(User).where(
             User.status == UserStatus.ACTIVE,
             User.department_id == owner_dept_id,
             User.id != owner_id,
         )
+    ))
+    if not candidates:
+        return []
+
+    candidate_ids = [u.id for u in candidates]
+
+    # active grant 보유자 일괄 조회
+    active_grantees: set[uuid.UUID] = set(await db.scalars(
+        select(DrawingAccessGrant.grantee_user_id).where(
+            DrawingAccessGrant.drawing_id == drawing_id,
+            DrawingAccessGrant.grantee_user_id.in_(candidate_ids),
+            DrawingAccessGrant.status.in_(ACTIVE_GRANT_STATUSES),
+        )
+    ))
+
+    # 거절 이력 일괄 조회 (cooldown 계산용)
+    rejected_rows = await db.execute(
+        select(
+            DrawingAccessGrant.grantee_user_id,
+            func.max(DrawingAccessGrant.rejected_at).label("last_rejected_at"),
+        ).where(
+            DrawingAccessGrant.drawing_id == drawing_id,
+            DrawingAccessGrant.grantee_user_id.in_(candidate_ids),
+            DrawingAccessGrant.status == DrawingGrantStatus.REJECTED,
+        ).group_by(DrawingAccessGrant.grantee_user_id)
     )
+    last_rejected: dict[uuid.UUID, datetime] = {row[0]: row[1] for row in rejected_rows}
+
     targets: list[User] = []
-    for uid in member_ids:
-        user = await db.get(User, uid)
-        if user is None:
+    for user in candidates:
+        if user.id in active_grantees:
             continue
-        if await _has_active_grant(db, drawing_id, user.id):
-            continue
-        try:
-            await _check_re_request_policy(db, drawing_id, user.id, policy, now)
-        except (ReRequestDisabled, ReRequestCooldown):
-            continue
+        rejected_at = last_rejected.get(user.id)
+        if rejected_at is not None:
+            if not policy.allow_re_request_after_reject:
+                continue
+            cooldown = policy.re_request_cooldown_hours or 0
+            if cooldown > 0 and now < rejected_at + timedelta(hours=cooldown):
+                continue
         targets.append(user)
     return targets
 
@@ -614,13 +642,12 @@ async def list_incoming(
     visible_dept_ids = await permission_service.get_user_visible_department_ids(
         db, user.id
     )
-    owners_in_visible = (
-        select(User.id).where(User.department_id.in_(visible_dept_ids))
-    )
     lead_cond = and_(
         DrawingAccessGrant.status == DrawingGrantStatus.PENDING_LEAD,
         DrawingAccessGrant.drawing_id.in_(
-            select(Drawing.id).where(Drawing.user_id.in_(owners_in_visible))
+            select(Drawing.id)
+            .join(User, Drawing.user_id == User.id)
+            .where(User.department_id.in_(visible_dept_ids))
         ),
     )
     chief_cond = and_(
