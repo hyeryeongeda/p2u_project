@@ -31,7 +31,7 @@ from utils.exceptions import (
     DwgConversionFailed,
     DwgConverterUnavailable,
 )
-from utils.progress import clear_progress_sync, set_progress_sync
+from utils.progress import ProgressThrottler, clear_progress_sync, set_progress_sync
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +90,19 @@ def run_analysis(drawing_id: str) -> None:
             out_dir = settings.RESULT_DIR / str(drawing_uuid)
             out_dir.mkdir(parents=True, exist_ok=True)
 
+            # OCR/SAHI 등 stage 내부 fine-grained emit 이 들어와도 Redis 쓰기는
+            # 같은 % 중복 / 200ms 미만 간격을 throttler 가 흡수한다.
+            throttler = ProgressThrottler(min_interval=0.2)
+            _last_logged_stage = {"name": None, "pct": -1}
+
             def _set(pct: int, stage: str) -> None:
-                set_progress_sync(drawing_uuid, pct)
-                logger.info("[%s] %d%% %s", drawing_id, pct, stage)
+                throttler.emit_sync(drawing_uuid, pct)
+                # 로그는 stage 전환 시점 또는 10% 단위로만 — fine-grained tile 로그 폭주 방지.
+                if (stage != _last_logged_stage["name"]
+                        or pct - _last_logged_stage["pct"] >= 10):
+                    logger.info("[%s] %d%% %s", drawing_id, pct, stage)
+                    _last_logged_stage["name"] = stage
+                    _last_logged_stage["pct"] = pct
 
             # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
             #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.

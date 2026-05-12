@@ -3,7 +3,11 @@
 drawing_id 별로 0~100 정수 진행률을 Redis에 저장.
 - Celery worker(sync)가 분석 단계마다 `set_progress_sync`로 갱신
 - FastAPI status API(async)가 `get_progress`로 조회해 응답에 포함
+
+긴 stage(SAHI, OCR 등) 내부에서 매 iteration emit 하면 Redis 호출이 폭주하므로
+`ProgressThrottler` 를 끼워 같은 %·짧은 간격 호출을 흡수한다.
 """
+import time
 import uuid
 from typing import Any
 
@@ -53,3 +57,58 @@ def set_progress_sync(drawing_id: DrawingId, percent: int) -> None:
 def clear_progress_sync(drawing_id: DrawingId) -> None:
     """진행률 키 정리 (sync, Celery worker용)."""
     _sync_redis.delete(f"{PROGRESS_PREFIX}{drawing_id}")
+
+
+# ---------- Throttler ----------
+class ProgressThrottler:
+    """긴 stage 내부 fine-grained emit 흡수용.
+
+    같은 percent 또는 `min_interval` 미만 간격의 emit 은 skip.
+    경계 percent(0, 100) 는 항상 통과 — 시작/완료 시점을 빠뜨리지 않기 위해.
+
+    사용 예:
+        throttler = ProgressThrottler(min_interval=0.2)
+        for i, tile in enumerate(tiles):
+            ...
+            throttler.emit_sync(drawing_id, int(i / total * 100))
+    """
+
+    __slots__ = ("min_interval", "_last_pct", "_last_ts")
+
+    def __init__(self, min_interval: float = 0.2) -> None:
+        # 200ms 기본 — 사용자 polling 주기(보통 1~2초)에 비해 충분히 자주 갱신되면서
+        # 추론 1회당 추가 부하는 사실상 0.
+        self.min_interval = min_interval
+        self._last_pct: int = -1
+        self._last_ts: float = 0.0
+
+    def _should_emit(self, percent: int) -> bool:
+        if percent == self._last_pct:
+            return False
+        # 경계값은 throttle skip 금지
+        if percent in (0, 100):
+            return True
+        now = time.monotonic()
+        if now - self._last_ts < self.min_interval:
+            return False
+        return True
+
+    def _record(self, percent: int) -> None:
+        self._last_pct = percent
+        self._last_ts = time.monotonic()
+
+    def emit_sync(self, drawing_id: DrawingId, percent: int) -> None:
+        """sync emit (Celery worker 내부). clamp + throttle 후 Redis 갱신."""
+        percent = max(0, min(100, percent))
+        if not self._should_emit(percent):
+            return
+        set_progress_sync(drawing_id, percent)
+        self._record(percent)
+
+    async def emit(self, drawing_id: DrawingId, percent: int) -> None:
+        """async emit (FastAPI/async 컨텍스트용). clamp + throttle 후 Redis 갱신."""
+        percent = max(0, min(100, percent))
+        if not self._should_emit(percent):
+            return
+        await set_progress(drawing_id, percent)
+        self._record(percent)
