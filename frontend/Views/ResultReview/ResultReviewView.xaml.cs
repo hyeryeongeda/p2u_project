@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -19,12 +20,19 @@ public partial class ResultReviewView : UserControl
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
 
     private INotifyPropertyChanged? _observedViewModel;
+    private Window? _hostWindow;
 
     public ResultReviewView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AttachWindowPreviewKeyDown();
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -46,6 +54,8 @@ public partial class ResultReviewView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        DetachWindowPreviewKeyDown();
+
         if (_observedViewModel is not null)
         {
             _observedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -60,6 +70,47 @@ public partial class ResultReviewView : UserControl
             or nameof(ResultReviewViewModel.HasDiagramRenderer))
         {
             ScheduleDiagramHostHeightUpdate();
+        }
+    }
+
+    private void AttachWindowPreviewKeyDown()
+    {
+        Window? window = Window.GetWindow(this);
+        if (ReferenceEquals(_hostWindow, window))
+        {
+            return;
+        }
+
+        DetachWindowPreviewKeyDown();
+        _hostWindow = window;
+
+        if (_hostWindow is not null)
+        {
+            _hostWindow.PreviewKeyDown += OnHostWindowPreviewKeyDown;
+        }
+    }
+
+    private void DetachWindowPreviewKeyDown()
+    {
+        if (_hostWindow is not null)
+        {
+            _hostWindow.PreviewKeyDown -= OnHostWindowPreviewKeyDown;
+            _hostWindow = null;
+        }
+    }
+
+    private void OnHostWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
+        if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: true } viewModel
+            && viewModel.ExitDiagramFullScreenCommand.CanExecute(null))
+        {
+            viewModel.ExitDiagramFullScreenCommand.Execute(null);
+            e.Handled = true;
         }
     }
 

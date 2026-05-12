@@ -130,6 +130,16 @@
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="32,20,32,32">
+            <ScrollViewer.Style>
+                <Style TargetType="{x:Type ScrollViewer}">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDiagramFullScreen}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
             <StackPanel HorizontalAlignment="Stretch">
 
                 <Border Background="{StaticResource WhiteBrush}"
@@ -243,6 +253,12 @@
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource PrimaryTextBrush}"
                                                    Text="{Binding ZoomLevelLabel}" />
+                                        <Button Margin="14,0,0,0"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding EnterDiagramFullScreenCommand}"
+                                                Content="전체화면"
+                                                IsEnabled="{Binding HasDiagramRenderer}"
+                                                ToolTip="도면을 크게 봅니다. 전체화면에서는 ESC로 종료할 수 있습니다." />
                                     </StackPanel>
 
                                     <Button Margin="14,0,0,0"
@@ -780,6 +796,113 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+
+        <Grid x:Name="DiagramFullScreenOverlay"
+              Grid.RowSpan="2"
+              Panel.ZIndex="15"
+              Background="#F5091B2A"
+              Focusable="True"
+              Visibility="{Binding IsDiagramFullScreen, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Padding="20,14"
+                    Background="#F20B1F2F"
+                    BorderBrush="#335D7A96"
+                    BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <TextBlock VerticalAlignment="Center"
+                                   FontSize="16"
+                                   FontWeight="Bold"
+                                   Foreground="#F4FBFF"
+                                   Text="{Binding DiagramHeadline}" />
+                        <Border Margin="12,0,0,0"
+                                Padding="10,4"
+                                CornerRadius="999"
+                                Background="#1F8FD8F5"
+                                BorderBrush="#668FD8F5"
+                                BorderThickness="1"
+                                VerticalAlignment="Center">
+                            <TextBlock FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="#9BE7FF"
+                                       Text="전체화면" />
+                        </Border>
+                        <TextBlock Margin="12,0,0,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="#C7D8E5"
+                                   Text="ESC 키로 종료" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                Command="{Binding ResetZoomCommand}"
+                                ToolTip="도면을 화면에 맞춥니다.">
+                            <TextBlock Text="&#xE72C;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                Margin="6,0,0,0"
+                                Command="{Binding ZoomInCommand}"
+                                ToolTip="확대">
+                            <TextBlock Text="&#xE710;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                        <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                Margin="6,0,0,0"
+                                Command="{Binding ZoomOutCommand}"
+                                ToolTip="축소">
+                            <TextBlock Text="&#xE738;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="8,0,12,0"
+                                   MinWidth="48"
+                                   TextAlignment="Right"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F4FBFF"
+                                   Text="{Binding ZoomLevelLabel}" />
+                        <Button Style="{StaticResource ExportButtonStyle}"
+                                Command="{Binding ExitDiagramFullScreenCommand}"
+                                Content="종료"
+                                ToolTip="전체화면을 종료합니다. ESC 키로도 종료할 수 있습니다." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1"
+                  Margin="16,14,16,16">
+                <ContentControl Content="{Binding DiagramRenderer}"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+            </Grid>
+        </Grid>
 
         <Grid Grid.RowSpan="2"
               Background="#80000000"

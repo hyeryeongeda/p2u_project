@@ -44,6 +44,8 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly RelayCommand _confirmRevokeShareCommand;
     private readonly RelayCommand _cancelRevokeShareCommand;
     private readonly RelayCommand _copyRawResultJsonCommand;
+    private readonly RelayCommand _enterDiagramFullScreenCommand;
+    private readonly RelayCommand _exitDiagramFullScreenCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
     private string _editedTitle = string.Empty;
@@ -63,6 +65,7 @@ public class ResultReviewViewModel : ViewModelBase
     private bool _isLoadingSharedUsers;
     private SharedUserListItem? _pendingRevokeShareItem;
     private double _zoomLevel = 1.0;
+    private bool _isDiagramFullScreen;
     private AccessDenialReason _accessDenialReason = AccessDenialReason.None;
 
     public ResultReviewViewModel(
@@ -106,6 +109,10 @@ public class ResultReviewViewModel : ViewModelBase
         ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
         ZoomOutCommand = new RelayCommand(() => DiagramRenderer?.ZoomOut());
         ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
+        _enterDiagramFullScreenCommand = new RelayCommand(EnterDiagramFullScreen, CanEnterDiagramFullScreen);
+        EnterDiagramFullScreenCommand = _enterDiagramFullScreenCommand;
+        _exitDiagramFullScreenCommand = new RelayCommand(ExitDiagramFullScreen, () => IsDiagramFullScreen);
+        ExitDiagramFullScreenCommand = _exitDiagramFullScreenCommand;
 
         _createDrawingShareCommand = new RelayCommand(
             () => _ = CreateDrawingShareAsync(),
@@ -225,10 +232,29 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(ZoomLevelLabel));
             OnPropertyChanged(nameof(HasDiagramRenderer));
             OnPropertyChanged(nameof(DiagramAspectRatio));
+            _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
+
+            if (!HasDiagramRenderer)
+            {
+                IsDiagramFullScreen = false;
+            }
         }
     }
 
     public bool HasDiagramRenderer => DiagramRenderer is not null;
+
+    public bool IsDiagramFullScreen
+    {
+        get => _isDiagramFullScreen;
+        private set
+        {
+            if (SetProperty(ref _isDiagramFullScreen, value))
+            {
+                _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
+                _exitDiagramFullScreenCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
 
     /// <summary>
     /// 도면 scene/page의 가로/세로 비율. 호스트 컨테이너의 동적 높이 계산에 사용된다.
@@ -410,6 +436,7 @@ public class ResultReviewViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsDiagramHostVisible));
                 OnPropertyChanged(nameof(AccessDeniedTitle));
                 OnPropertyChanged(nameof(AccessDeniedMessage));
+                _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -664,6 +691,8 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand EnterDiagramFullScreenCommand { get; }
+    public ICommand ExitDiagramFullScreenCommand { get; }
     public ICommand CreateDrawingShareCommand { get; }
     public ICommand RevokeShareCommand { get; }
     public ICommand ConfirmRevokeShareCommand { get; }
@@ -675,6 +704,7 @@ public class ResultReviewViewModel : ViewModelBase
         UserMenu.Refresh();
         ClearDrawingImageSaveFeedback();
         IsReviewProceedConfirmationVisible = false;
+        IsDiagramFullScreen = false;
         ClearRevokeShareConfirmation();
         // 권한 거부 안내는 진입 시점에는 초기화한다. 호출 측에서 진입 직후
         // NotifyAccessDenied(...) 를 호출해 401/403 결과를 다시 설정할 수 있다.
@@ -793,6 +823,31 @@ public class ResultReviewViewModel : ViewModelBase
     private void Export()
     {
         Session.Notifications.SetStatus("내보내기 기능은 추후 제공될 예정입니다.");
+    }
+
+    private bool CanEnterDiagramFullScreen()
+    {
+        return HasDiagramRenderer && IsDiagramHostVisible && !IsDiagramFullScreen;
+    }
+
+    private void EnterDiagramFullScreen()
+    {
+        if (!CanEnterDiagramFullScreen())
+        {
+            return;
+        }
+
+        IsDiagramFullScreen = true;
+    }
+
+    private void ExitDiagramFullScreen()
+    {
+        if (!IsDiagramFullScreen)
+        {
+            return;
+        }
+
+        IsDiagramFullScreen = false;
     }
 
     /// <summary>
