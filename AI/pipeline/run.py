@@ -17,10 +17,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent           # AI/pipeline
 sys.path.insert(0, str(HERE))                     # config.py 직접 import 가능
-sys.path.insert(0, str(HERE.parent))              # AI/ 를 package root 로 (lib import)
+sys.path.insert(0, str(HERE.parent))              # AI/ 를 sys.path 에 둬서 pipeline 을 package 로 import
 
 import config as C
-from stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
+from pipeline.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
 
 
 def main():
