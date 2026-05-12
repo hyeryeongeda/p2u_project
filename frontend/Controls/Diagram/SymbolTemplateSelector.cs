@@ -24,7 +24,10 @@ public sealed class SymbolTemplateSelector : DataTemplateSelector
             return DefaultTemplate;
         }
 
-        string key = $"{node.SymbolAssetKey} {node.TemplateKey} {node.NodeType}".Trim().ToLowerInvariant();
+        string key = $"{node.SymbolAssetKey} {node.TemplateKey} {node.NodeType}"
+            .Trim()
+            .ToLowerInvariant()
+            .Replace("value", "valve", StringComparison.Ordinal);
 
         if (key.Contains("tank", StringComparison.Ordinal))
         {

@@ -2195,7 +2195,10 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private static string ResolveTemplateKind(string templateKey, string nodeType, string symbolAssetKey, bool hasAssetImage)
     {
-        string key = $"{symbolAssetKey} {templateKey} {nodeType}".Trim().ToLowerInvariant();
+        string key = $"{symbolAssetKey} {templateKey} {nodeType}"
+            .Trim()
+            .ToLowerInvariant()
+            .Replace("value", "valve", StringComparison.Ordinal);
 
         if (key.Contains("tank", StringComparison.Ordinal))
         {

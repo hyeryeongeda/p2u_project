@@ -94,20 +94,21 @@ internal static class DiagramSceneMapper
     {
         double width = ResolveSize(symbol.Bbox.Width, symbol.Bbox.XMax - symbol.Bbox.XMin, 96d);
         double height = ResolveSize(symbol.Bbox.Height, symbol.Bbox.YMax - symbol.Bbox.YMin, 96d);
+        bool hasAlias = DiagramSymbolAliasMapper.TryResolve(GetSymbolMappingCandidates(symbol), out DiagramSymbolAliasResolution alias);
 
         return new DiagramNode
         {
             Id = symbol.Id,
-            Type = ResolveNodeType(symbol),
-            TemplateKey = ResolveTemplateKey(symbol),
-            SymbolAssetKey = string.Empty,
+            Type = hasAlias ? alias.NodeType : ResolveNodeType(symbol),
+            TemplateKey = hasAlias ? alias.TemplateKey : ResolveTemplateKey(symbol),
+            SymbolAssetKey = hasAlias ? alias.SymbolAssetKey : string.Empty,
             X = symbol.Bbox.XMin - originX,
             Y = symbol.Bbox.YMin - originY,
             Width = width,
             Height = height,
             Rotation = symbol.Rotation ?? 0d,
             ZIndex = ResolveNodeZIndex(symbol),
-            Label = FirstNotEmpty(symbol.Tag, symbol.ClassFinal, symbol.Id) ?? symbol.Id,
+            Label = FirstNotEmpty(symbol.Tag, symbol.ClassFinal, symbol.ClassText, symbol.Id) ?? symbol.Id,
             Value = symbol.ClassText,
             Unit = string.Empty,
             State = NormalizeState(symbol.State),
@@ -438,12 +439,18 @@ internal static class DiagramSceneMapper
 
     private static string ResolveNodeType(AnalysisSymbol symbol)
     {
-        return FirstNotEmpty(symbol.Category, symbol.ClassFinal, symbol.ClassImage, symbol.ClassHint) ?? "symbol";
+        return FirstNotEmpty(symbol.ClassFinal, symbol.ClassText, symbol.ClassImage, symbol.ClassHint, symbol.Category) ?? "symbol";
     }
 
     private static string ResolveTemplateKey(AnalysisSymbol symbol)
     {
-        string key = $"{symbol.Category} {symbol.ClassFinal} {symbol.ClassHint} {symbol.ClassImage}".ToLowerInvariant();
+        if (DiagramSymbolAliasMapper.TryResolve(GetSymbolMappingCandidates(symbol), out DiagramSymbolAliasResolution alias))
+        {
+            return alias.TemplateKey;
+        }
+
+        string key = $"{symbol.Category} {symbol.ClassFinal} {symbol.ClassText} {symbol.ClassHint} {symbol.ClassImage}".ToLowerInvariant();
+        key = key.Replace("value", "valve", StringComparison.Ordinal);
 
         if (key.Contains("tank", StringComparison.Ordinal) || key.Contains("tk", StringComparison.Ordinal))
         {
@@ -465,6 +472,16 @@ internal static class DiagramSceneMapper
         }
 
         return FirstNotEmpty(symbol.Category, symbol.ClassFinal, symbol.ClassHint) ?? "generic";
+    }
+
+    private static IEnumerable<string?> GetSymbolMappingCandidates(AnalysisSymbol symbol)
+    {
+        yield return symbol.ClassFinal;
+        yield return symbol.ClassHint;
+        yield return symbol.ClassImage;
+        yield return symbol.ClassText;
+        yield return symbol.Category;
+        yield return symbol.Tag;
     }
 
     private static int ResolveNodeZIndex(AnalysisSymbol symbol)

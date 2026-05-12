@@ -34,6 +34,7 @@ internal static class DiagramSymbolAssetResolver
             ["inlinemixer"] = "Mixers/InlineMixer.png",
             ["drainbox"] = "Panels/DrainBox.png",
             ["commonsensor"] = "Sensors/CommonSensor.png",
+            ["concentrator"] = "Sensors/ConcentrationInstrument.png",
             ["concentrationinstrument"] = "Sensors/ConcentrationInstrument.png",
             ["flowmeter"] = "Sensors/FlowMeter.png",
             ["pressure"] = "Sensors/Pressure.png",
@@ -46,8 +47,10 @@ internal static class DiagramSymbolAssetResolver
             ["externalunit"] = "Units/ExternalUnit.png",
             ["valve3way"] = "Valves/Valve_3way.png",
             ["3wayvalve"] = "Valves/Valve_3way.png",
+            ["threewayvalve"] = "Valves/Valve_3way.png",
             ["valve4way"] = "Valves/Valve_4way.png",
-            ["4wayvalve"] = "Valves/Valve_4way.png"
+            ["4wayvalve"] = "Valves/Valve_4way.png",
+            ["fourwayvalve"] = "Valves/Valve_4way.png"
         };
 
     public static ImageSource? ResolveNodeImage(DiagramNode node)
@@ -142,7 +145,11 @@ internal static class DiagramSymbolAssetResolver
 
     private static string? ResolveFallbackPath(DiagramNode node)
     {
-        string kind = FirstNotEmpty(node.SymbolAssetKey, node.TemplateKey, node.Type).Trim().ToLowerInvariant();
+        string kind = FirstNotEmpty(node.SymbolAssetKey, node.TemplateKey, node.Type)
+            .Trim()
+            .ToLowerInvariant()
+            // Legacy/direct scene nodes can bypass the alias mapper and still carry the BE "Value" typo.
+            .Replace("value", "valve", StringComparison.Ordinal);
 
         if (kind.Contains("tank", StringComparison.Ordinal))
         {
@@ -240,7 +247,8 @@ internal static class DiagramSymbolAssetResolver
             return "Panels/DrainBox.png";
         }
 
-        if (normalized.Contains("concentrationinstrument", StringComparison.Ordinal))
+        if (normalized.Contains("concentrator", StringComparison.Ordinal)
+            || normalized.Contains("concentrationinstrument", StringComparison.Ordinal))
         {
             return "Sensors/ConcentrationInstrument.png";
         }
@@ -402,6 +410,10 @@ internal static class DiagramSymbolAssetResolver
         normalized = normalized.Replace("DiagramSymbols/", string.Empty, StringComparison.OrdinalIgnoreCase);
         normalized = normalized.Replace(".png", string.Empty, StringComparison.OrdinalIgnoreCase);
         normalized = normalized.Replace(".svg", string.Empty, StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("value", "valve", StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("[similar]", string.Empty, StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("(similar)", string.Empty, StringComparison.OrdinalIgnoreCase);
+        normalized = normalized.Replace("similar", string.Empty, StringComparison.OrdinalIgnoreCase);
 
         return new string(normalized
             .Where(char.IsLetterOrDigit)
