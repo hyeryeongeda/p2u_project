@@ -241,7 +241,9 @@ async def list_drawings(
     return ok(
         {
             "items": [
-                DrawingListItem.model_validate(d).model_dump(mode="json")
+                DrawingListItem.model_validate(d).model_copy(
+                    update={"owner_name": d.owner.name if d.owner else None}
+                ).model_dump(mode="json")
                 for d in items
             ],
             "total": total,

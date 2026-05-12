@@ -190,6 +190,7 @@ class DrawingListItem(BaseModel):
     drawing_no: str
     original_filename: str | None
     user_id: uuid.UUID
+    owner_name: str | None = None
     input_format: str
     pipeline_route: str | None
     engine: str | None
