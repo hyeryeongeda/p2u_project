@@ -217,7 +217,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         RenderDiagnosticsLogger.LogAnalysisCancelTrace(
             "user-cancel",
-            Session.CurrentDrawingItem,
+            Session.Workflow.CurrentDrawingItem,
             AnalysisCancellationReason.UserRequest.ToString(),
             willCallServerCancel: false,
             serverCancelEndpoint: "none",
