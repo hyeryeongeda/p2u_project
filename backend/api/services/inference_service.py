@@ -23,7 +23,7 @@ from services.drawing_service import (
     ensure_owner,
     get_drawing_or_404,
 )
-from utils.progress import get_progress
+from utils.progress import get_progress, get_progress_detail
 from utils.exceptions import (
     AlreadyProcessing,
     ResultNotReady,
@@ -100,15 +100,18 @@ async def enqueue_analysis(
 
 async def get_status(
     db: AsyncSession, drawing_id: uuid.UUID, user: User
-) -> tuple[Drawing, int]:
-    """도면과 진행률(0~100)을 함께 반환. 진행률은 Redis에서 조회.
+) -> tuple[Drawing, int, dict | None]:
+    """도면과 진행률(0~100), 세부 진행을 함께 반환. Redis에서 조회.
 
     가시성 통합 가드 — 매니저/grant 받은 사용자도 진행상황 확인 가능.
     """
     drawing = await get_drawing_or_404(db, drawing_id)
     await ensure_can_view(db, drawing, user)
-    progress = await get_progress(drawing_id)
-    return drawing, progress
+    progress, detail = await asyncio.gather(
+        get_progress(drawing_id),
+        get_progress_detail(drawing_id),
+    )
+    return drawing, progress, detail
 
 
 async def get_result(

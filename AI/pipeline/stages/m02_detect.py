@@ -71,11 +71,15 @@ def _tile_infer(model, img: Image.Image, tile: int, overlap: int,
         ys.append(max(0, H - tile))
     xs = sorted(set(xs))
     ys = sorted(set(ys))
-    print(f"[m02] tiles: {len(xs) * len(ys)}")
+    _total_tiles = len(xs) * len(ys)
+    print(f"[m02] tiles: {_total_tiles}")
 
     all_boxes: list = []
+    _tile_idx = 0
     for y0 in ys:
         for x0 in xs:
+            _tile_idx += 1
+            print(f"[m02_detect] tile {_tile_idx}/{_total_tiles}")
             crop = img.crop((x0, y0, x0 + tile, y0 + tile))
             if crop.size != (tile, tile):
                 canvas = Image.new("RGB", (tile, tile), (255, 255, 255))
