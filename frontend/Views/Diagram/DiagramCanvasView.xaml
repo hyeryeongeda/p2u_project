@@ -66,7 +66,7 @@
                            MaxWidth="{Binding LabelMaxWidth}"
                            Text="{Binding DisplayLabel}"
                            Visibility="{Binding LabelVisibility}"
-                           Foreground="{Binding LabelBrush}"
+                           Foreground="{Binding DisplayLabelBrush}"
                            FontFamily="{Binding LabelFontFamily}"
                            FontWeight="{Binding LabelFontWeight}"
                            FontSize="{Binding DisplayLabelFontSize}"
@@ -93,7 +93,7 @@
                     </Grid.RenderTransform>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding DisplayLabel}"
-                                   Foreground="{Binding LabelBrush}"
+                                   Foreground="{Binding DisplayLabelBrush}"
                                    FontFamily="{Binding LabelFontFamily}"
                                    FontWeight="{Binding LabelFontWeight}"
                                    FontSize="{Binding DefaultLabelFontSize}"
@@ -105,7 +105,7 @@
                                    ToolTip="{Binding Label}" />
                         <TextBlock Margin="0,6,0,0"
                                    Text="{Binding NodeType}"
-                                   Foreground="{Binding LabelBrush}"
+                                   Foreground="{Binding DisplayLabelBrush}"
                                    FontSize="11"
                                    MaxWidth="{Binding InnerLabelMaxWidth}"
                                    Visibility="{Binding MinorLabelVisibility}"
@@ -126,8 +126,8 @@
                                          DefaultTemplate="{StaticResource DefaultNodeTemplate}" />
     </UserControl.Resources>
 
-    <Border Background="#091B2A"
-            BorderBrush="#24425C"
+    <Border Background="{Binding FrameBackgroundBrush}"
+            BorderBrush="{Binding FrameBorderBrush}"
             BorderThickness="1"
             CornerRadius="18"
             Padding="12">
@@ -259,7 +259,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding DisplayText}"
-                                               Foreground="{Binding Foreground}"
+                                               Foreground="{Binding DisplayForeground}"
                                                FontFamily="{Binding FontFamily}"
                                                FontWeight="{Binding FontWeight}"
                                                FontSize="{Binding DisplayFontSize}"

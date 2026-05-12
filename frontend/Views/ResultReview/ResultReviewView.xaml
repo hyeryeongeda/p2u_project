@@ -215,6 +215,27 @@
 
                                     <StackPanel Orientation="Horizontal"
                                                 Margin="16,0,0,0"
+                                                VerticalAlignment="Center"
+                                                ToolTip="Diagram background mode">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Margin="0,0,8,0"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   Text="BG" />
+                                        <ComboBox Width="136"
+                                                  Height="36"
+                                                  VerticalContentAlignment="Center"
+                                                  ItemsSource="{Binding DiagramBackgroundModes}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectedValuePath="Mode"
+                                                  SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding HasDiagramRenderer}"
+                                                  ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="16,0,0,0"
                                                 VerticalAlignment="Center">
                                         <Button Style="{StaticResource ZoomToolButtonStyle}"
                                                 Command="{Binding ResetZoomCommand}"
@@ -323,7 +344,7 @@
                                 Margin="20,20,20,20"
                                 MinHeight="420"
                                 MaxHeight="1400"
-                                Background="#091B2A"
+                                Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
@@ -849,6 +870,26 @@
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,0,14,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip="Diagram background mode">
+                            <TextBlock VerticalAlignment="Center"
+                                       Margin="0,0,8,0"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#C7D8E5"
+                                       Text="BG" />
+                            <ComboBox Width="136"
+                                      Height="36"
+                                      VerticalContentAlignment="Center"
+                                      ItemsSource="{Binding DiagramBackgroundModes}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="Mode"
+                                      SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEnabled="{Binding HasDiagramRenderer}"
+                                      ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
+                        </StackPanel>
                         <Button Style="{StaticResource ZoomToolButtonStyle}"
                                 Command="{Binding ResetZoomCommand}"
                                 ToolTip="도면을 화면에 맞춥니다.">
@@ -895,7 +936,8 @@
             </Border>
 
             <Grid Grid.Row="1"
-                  Margin="16,14,16,16">
+                  Margin="16,14,16,16"
+                  Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}">
                 <ContentControl Content="{Binding DiagramRenderer}"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Stretch"

@@ -14,6 +14,13 @@ using frontend.Services.Analysis;
 
 namespace frontend.ViewModels.Diagram;
 
+public enum DiagramBackgroundMode
+{
+    Default,
+    Light,
+    PresentationDark
+}
+
 public sealed class DiagramRendererViewModel : ObservableObject
 {
     private const double MinZoom = 0.02d;
@@ -65,6 +72,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private string _hoveredNodeId = string.Empty;
     private string _selectedEdgeId = string.Empty;
     private string _selectedNodeId = string.Empty;
+    private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
+    private Brush _backgroundBrush;
+    private Brush _frameBackgroundBrush = DiagramVisualHelper.ToBrush("#091B2A", "#091B2A");
+    private Brush _frameBorderBrush = DiagramVisualHelper.ToBrush("#24425C", "#24425C");
     private CancellationTokenSource? _flowHighlightCancellationTokenSource;
 
     public DiagramRendererViewModel(DiagramScene scene)
@@ -77,7 +88,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         SceneWidth = scene.Width;
         SceneHeight = scene.Height;
-        BackgroundBrush = DiagramVisualHelper.ToBrush(scene.BackgroundStyle.Background, "#10263B");
+        OriginalBackgroundBrush = DiagramVisualHelper.ToBrush(scene.BackgroundStyle.Background, "#10263B");
+        _backgroundBrush = OriginalBackgroundBrush;
 
         Edges = scene.Edges
             .OrderBy(edge => edge.ZIndex)
@@ -157,7 +169,31 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public double ContentTranslateY { get; }
 
-    public Brush BackgroundBrush { get; }
+    private Brush OriginalBackgroundBrush { get; }
+
+    public DiagramBackgroundMode BackgroundMode
+    {
+        get => _backgroundMode;
+        private set => SetProperty(ref _backgroundMode, value);
+    }
+
+    public Brush BackgroundBrush
+    {
+        get => _backgroundBrush;
+        private set => SetProperty(ref _backgroundBrush, value);
+    }
+
+    public Brush FrameBackgroundBrush
+    {
+        get => _frameBackgroundBrush;
+        private set => SetProperty(ref _frameBackgroundBrush, value);
+    }
+
+    public Brush FrameBorderBrush
+    {
+        get => _frameBorderBrush;
+        private set => SetProperty(ref _frameBorderBrush, value);
+    }
 
     public IReadOnlyList<DiagramEdgeViewModel> Edges { get; }
 
@@ -174,6 +210,36 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public ICommand ZoomOutCommand { get; }
 
     public string DiagnosticsSummary => BuildDiagnosticsSummary();
+
+    public void SetBackgroundMode(DiagramBackgroundMode backgroundMode)
+    {
+        if (BackgroundMode == backgroundMode)
+        {
+            return;
+        }
+
+        BackgroundMode = backgroundMode;
+        BackgroundBrush = ResolveBackgroundBrush(backgroundMode);
+        FrameBackgroundBrush = ResolveFrameBackgroundBrush(backgroundMode);
+        FrameBorderBrush = ResolveFrameBorderBrush(backgroundMode);
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            node.SetBackgroundMode(backgroundMode);
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            edge.SetBackgroundMode(backgroundMode);
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            annotation.SetBackgroundMode(backgroundMode);
+        }
+
+        ApplyAdaptiveRenderingState();
+    }
 
     public double Zoom
     {
@@ -1338,6 +1404,36 @@ public sealed class DiagramRendererViewModel : ObservableObject
         }
     }
 
+    private Brush ResolveBackgroundBrush(DiagramBackgroundMode backgroundMode)
+    {
+        return backgroundMode switch
+        {
+            DiagramBackgroundMode.Light => DiagramVisualHelper.ToBrush("#F8FBFF", "#F8FBFF"),
+            DiagramBackgroundMode.PresentationDark => DiagramVisualHelper.ToBrush("#020817", "#020817"),
+            _ => OriginalBackgroundBrush
+        };
+    }
+
+    private static Brush ResolveFrameBackgroundBrush(DiagramBackgroundMode backgroundMode)
+    {
+        return backgroundMode switch
+        {
+            DiagramBackgroundMode.Light => DiagramVisualHelper.ToBrush("#E6EEF7", "#E6EEF7"),
+            DiagramBackgroundMode.PresentationDark => DiagramVisualHelper.ToBrush("#020817", "#020817"),
+            _ => DiagramVisualHelper.ToBrush("#091B2A", "#091B2A")
+        };
+    }
+
+    private static Brush ResolveFrameBorderBrush(DiagramBackgroundMode backgroundMode)
+    {
+        return backgroundMode switch
+        {
+            DiagramBackgroundMode.Light => DiagramVisualHelper.ToBrush("#A7B8C8", "#A7B8C8"),
+            DiagramBackgroundMode.PresentationDark => DiagramVisualHelper.ToBrush("#7DD3FC", "#7DD3FC"),
+            _ => DiagramVisualHelper.ToBrush("#24425C", "#24425C")
+        };
+    }
+
     private static DiagramLabelDetailLevel ResolveLabelDetailLevel(double zoom)
     {
         if (zoom < ZoomedOutThreshold)
@@ -1494,6 +1590,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private double _nodeOpacity = 1d;
     private double _symbolDisplayScale = 1d;
     private Brush _displayStrokeBrush = Brushes.Transparent;
+    private Brush _displayLabelBrush = Brushes.Transparent;
     private Visibility _highlightVisibility = Visibility.Collapsed;
     private Visibility _labelVisibility = Visibility.Visible;
     private Visibility _minorLabelVisibility = Visibility.Visible;
@@ -1502,6 +1599,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private bool _isHovered;
     private bool _isConnectedHighlight;
     private bool _isFlowHighlight;
+    private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
 
     public DiagramNodeViewModel(DiagramNode node)
     {
@@ -1663,6 +1761,12 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _displayStrokeBrush, value);
     }
 
+    public Brush DisplayLabelBrush
+    {
+        get => _displayLabelBrush;
+        private set => SetProperty(ref _displayLabelBrush, value);
+    }
+
     public Visibility HighlightVisibility
     {
         get => _highlightVisibility;
@@ -1771,6 +1875,11 @@ public sealed class DiagramNodeViewModel : ObservableObject
         IsFlowHighlight = isFlowHighlight;
     }
 
+    internal void SetBackgroundMode(DiagramBackgroundMode backgroundMode)
+    {
+        _backgroundMode = backgroundMode;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
@@ -1788,6 +1897,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
         DisplayStrokeThickness = ResolveDisplayStrokeThickness(StrokeThickness, safeZoom, isEmphasized);
         DisplayBorderThickness = ResolveDisplayStrokeThickness(BorderThickness, safeZoom, isEmphasized);
         DisplayStrokeBrush = ResolveDisplayStrokeBrush(isEmphasized);
+        DisplayLabelBrush = ResolveDisplayLabelBrush(isEmphasized);
         HighlightVisibility = isEmphasized ? Visibility.Visible : Visibility.Collapsed;
         SymbolDisplayScale = displayScale;
 
@@ -1919,7 +2029,9 @@ public sealed class DiagramNodeViewModel : ObservableObject
     {
         if (IsSelected)
         {
-            return Brushes.White;
+            return _backgroundMode == DiagramBackgroundMode.Light
+                ? DiagramVisualHelper.ToBrush("#0F172A", "#0F172A")
+                : Brushes.White;
         }
 
         if (IsFlowHighlight)
@@ -1927,7 +2039,28 @@ public sealed class DiagramNodeViewModel : ObservableObject
             return Brushes.DeepSkyBlue;
         }
 
-        return isEmphasized ? Brushes.Gold : StrokeBrush;
+        if (isEmphasized)
+        {
+            return _backgroundMode == DiagramBackgroundMode.Light
+                ? DiagramVisualHelper.ToBrush("#B45309", "#B45309")
+                : Brushes.Gold;
+        }
+
+        return _backgroundMode == DiagramBackgroundMode.Light
+            ? DiagramVisualHelper.EnsureContrastBrush(StrokeBrush, "#1D4ED8")
+            : StrokeBrush;
+    }
+
+    private Brush ResolveDisplayLabelBrush(bool isEmphasized)
+    {
+        if (_backgroundMode == DiagramBackgroundMode.Light)
+        {
+            return isEmphasized
+                ? DiagramVisualHelper.ToBrush("#0F172A", "#0F172A")
+                : DiagramVisualHelper.EnsureContrastBrush(LabelBrush, "#111827");
+        }
+
+        return LabelBrush;
     }
 
     private static double ResolveDisplayStrokeThickness(double sourceThickness, double zoom, bool isEmphasized)
@@ -2137,6 +2270,7 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     private bool _isSelected;
     private bool _isConnectedHighlight;
     private bool _isFlowHighlight;
+    private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
 
     public DiagramEdgeViewModel(DiagramEdge edge)
     {
@@ -2243,6 +2377,11 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         IsFlowHighlight = isFlowHighlight;
     }
 
+    internal void SetBackgroundMode(DiagramBackgroundMode backgroundMode)
+    {
+        _backgroundMode = backgroundMode;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
@@ -2287,7 +2426,9 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     {
         if (IsSelected)
         {
-            return Brushes.Gold;
+            return _backgroundMode == DiagramBackgroundMode.Light
+                ? DiagramVisualHelper.ToBrush("#B45309", "#B45309")
+                : Brushes.Gold;
         }
 
         if (IsFlowHighlight)
@@ -2297,10 +2438,21 @@ public sealed class DiagramEdgeViewModel : ObservableObject
 
         if (IsConnectedHighlight)
         {
-            return Brushes.Gold;
+            return _backgroundMode == DiagramBackgroundMode.Light
+                ? DiagramVisualHelper.ToBrush("#B45309", "#B45309")
+                : Brushes.Gold;
         }
 
-        return IsHovered ? Brushes.White : StrokeBrush;
+        if (IsHovered)
+        {
+            return _backgroundMode == DiagramBackgroundMode.Light
+                ? DiagramVisualHelper.ToBrush("#0F172A", "#0F172A")
+                : Brushes.White;
+        }
+
+        return _backgroundMode == DiagramBackgroundMode.Light
+            ? DiagramVisualHelper.EnsureContrastBrush(StrokeBrush, "#1D4ED8")
+            : StrokeBrush;
     }
 
     private string BuildEdgeToolTip()
@@ -2410,6 +2562,8 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
     private double _displayFontSize;
     private double _displayOpacity = 1d;
     private Visibility _displayVisibility = Visibility.Visible;
+    private Brush _displayForeground = Brushes.Transparent;
+    private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
 
     public DiagramAnnotationViewModel(DiagramAnnotation annotation)
     {
@@ -2455,6 +2609,12 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
 
     public Brush Foreground { get; }
 
+    public Brush DisplayForeground
+    {
+        get => _displayForeground;
+        private set => SetProperty(ref _displayForeground, value);
+    }
+
     public FontFamily FontFamily { get; }
 
     public FontWeight FontWeight { get; }
@@ -2479,6 +2639,11 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         private set => SetProperty(ref _displayVisibility, value);
     }
 
+    internal void SetBackgroundMode(DiagramBackgroundMode backgroundMode)
+    {
+        _backgroundMode = backgroundMode;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
     {
         if (Visibility != Visibility.Visible || labelDetailLevel == DiagramLabelDetailLevel.Overview)
@@ -2487,6 +2652,7 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
             DisplayText = Text;
             DisplayOpacity = 0d;
             DisplayFontSize = FontSize;
+            DisplayForeground = ResolveDisplayForeground();
             return;
         }
 
@@ -2499,6 +2665,14 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         DisplayText = labelDetailLevel == DiagramLabelDetailLevel.Detail ? Text : BuildDisplayText(Text);
         DisplayOpacity = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 1d : 0.78d;
         DisplayFontSize = screenSize / safeZoom;
+        DisplayForeground = ResolveDisplayForeground();
+    }
+
+    private Brush ResolveDisplayForeground()
+    {
+        return _backgroundMode == DiagramBackgroundMode.Light
+            ? DiagramVisualHelper.EnsureContrastBrush(Foreground, "#111827")
+            : Foreground;
     }
 
     private static string BuildDisplayText(string text)
@@ -2527,6 +2701,16 @@ internal static class DiagramVisualHelper
         {
             return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
         }
+    }
+
+    public static Brush EnsureContrastBrush(Brush brush, string fallback)
+    {
+        if (brush is SolidColorBrush solidColorBrush && GetRelativeLuminance(solidColorBrush.Color) <= 0.32d)
+        {
+            return brush;
+        }
+
+        return ToBrush(fallback, fallback);
     }
 
     public static Brush ToAlarmBrush(string? alarmState)
@@ -2571,5 +2755,22 @@ internal static class DiagramVisualHelper
         {
             return fallback;
         }
+    }
+
+    private static double GetRelativeLuminance(Color color)
+    {
+        double red = NormalizeColorChannel(color.R);
+        double green = NormalizeColorChannel(color.G);
+        double blue = NormalizeColorChannel(color.B);
+
+        return (0.2126d * red) + (0.7152d * green) + (0.0722d * blue);
+    }
+
+    private static double NormalizeColorChannel(byte value)
+    {
+        double normalized = value / 255d;
+        return normalized <= 0.03928d
+            ? normalized / 12.92d
+            : Math.Pow((normalized + 0.055d) / 1.055d, 2.4d);
     }
 }
