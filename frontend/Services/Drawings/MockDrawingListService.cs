@@ -14,6 +14,8 @@ namespace frontend.Services.Drawings;
 /// </summary>
 public sealed class MockDrawingListService : IDrawingListService
 {
+    private static readonly HashSet<string> s_deletedIds = new(StringComparer.OrdinalIgnoreCase);
+
     // Only Dashboard entries in this seed are shown on Home. Fixtures remain manual PID_MOCK_SCENE inputs.
     /// <summary>
     /// 각 mock scene 파일에 대응하는 도면 메타데이터.
@@ -90,15 +92,31 @@ public sealed class MockDrawingListService : IDrawingListService
             .Where(item => Directory.Exists(sceneDir)
                 && File.Exists(Path.Combine(sceneDir, item.SceneFileName + ".json")))
             .Where(item => item.Scope == scope)
+            .Where(item => !s_deletedIds.Contains(item.Id))
             .ToArray();
 
         // 출력 디렉터리에 mock 파일을 못 찾는 환경(예: 단위 테스트)에서도
         // 화면이 비지 않도록 fallback 으로 seed 자체를 돌려준다.
         if (items.Count == 0)
         {
-            items = s_seed.Where(item => item.Scope == scope).ToArray();
+            items = s_seed
+                .Where(item => item.Scope == scope)
+                .Where(item => !s_deletedIds.Contains(item.Id))
+                .ToArray();
         }
 
         return Task.FromResult(items);
+    }
+
+    public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!string.IsNullOrWhiteSpace(drawingId))
+        {
+            s_deletedIds.Add(drawingId.Trim());
+        }
+
+        return Task.CompletedTask;
     }
 }

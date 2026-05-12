@@ -12,6 +12,90 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
+        <Style x:Key="MailListCheckBoxStyle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <Grid Width="{TemplateBinding Width}"
+                              Height="{TemplateBinding Height}">
+                            <Border x:Name="Box"
+                                    Background="{StaticResource WhiteBrush}"
+                                    BorderBrush="{StaticResource SecondaryTextBrush}"
+                                    BorderThickness="1.4"
+                                    CornerRadius="4" />
+                            <Border x:Name="Fill"
+                                    Margin="4"
+                                    Background="#2F3F58"
+                                    CornerRadius="2"
+                                    Opacity="0" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#2F3F58" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="#2F3F58" />
+                                <Setter TargetName="Fill" Property="Opacity" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Box" Property="Opacity" Value="0.45" />
+                                <Setter TargetName="Fill" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="BulkDeleteTextButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="#D04848" />
+            <Setter Property="BorderBrush" Value="#D04848" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="HitArea"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HitArea" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Background" Value="#F5F7FB" />
+                                <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedCount}" Value="0">
+                    <Setter Property="Background" Value="#F5F7FB" />
+                    <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!--
             대시보드 전용 로컬 스타일.
             상단 헤더(브랜드/사용자 메뉴) 관련 스타일은 공유 컴포넌트(AppHeaderView) 로 이전됨.
@@ -19,7 +103,7 @@
 
         <!-- 정렬 탭 버튼(선택 표시 포함) -->
         <Style x:Key="SortTabButtonStyle" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
@@ -50,9 +134,51 @@
         </Style>
 
         <!-- 선택된 정렬 탭(파란 배경) -->
+        <Style x:Key="SortTabToggleButtonStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Background" Value="#2F3F58" />
+                                <Setter Property="BorderBrush" Value="#2F3F58" />
+                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SortTabButtonSelectedStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
-            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+            <Setter Property="Background" Value="#2F3F58" />
+            <Setter Property="BorderBrush" Value="#2F3F58" />
             <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
@@ -378,9 +504,11 @@
                                    Foreground="{StaticResource PrimaryTextBrush}"
                                    Text="도면 목록"
                                    VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
-                                Style="{StaticResource PrimaryDarkActionButtonStyle}"
-                                Command="{Binding NewDrawingCommand}">
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <Button Style="{StaticResource PrimaryDarkActionButtonStyle}"
+                                    Command="{Binding NewDrawingCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="+"
                                            FontSize="16"
@@ -390,7 +518,9 @@
                                 <TextBlock Text="새 도면 UI 생성"
                                            VerticalAlignment="Center" />
                             </StackPanel>
-                        </Button>
+                            </Button>
+
+                        </StackPanel>
                     </Grid>
 
                     <!-- 검색 바 -->
@@ -450,8 +580,8 @@
                                 <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsMineScope}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Background" Value="#2F3F58" />
+                                            <Setter Property="BorderBrush" Value="#2F3F58" />
                                             <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
                                             <Setter Property="FontWeight" Value="SemiBold" />
                                         </DataTrigger>
@@ -467,8 +597,8 @@
                                 <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsDepartmentScope}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-                                            <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                            <Setter Property="Background" Value="#2F3F58" />
+                                            <Setter Property="BorderBrush" Value="#2F3F58" />
                                             <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
                                             <Setter Property="FontWeight" Value="SemiBold" />
                                         </DataTrigger>
@@ -483,6 +613,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Grid.Column="0"
@@ -501,8 +632,8 @@
                                     <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsLatestSort}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Background" Value="#2F3F58" />
+                                                <Setter Property="BorderBrush" Value="#2F3F58" />
                                                 <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
@@ -517,8 +648,8 @@
                                     <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsModifiedSort}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Background" Value="#2F3F58" />
+                                                <Setter Property="BorderBrush" Value="#2F3F58" />
                                                 <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
@@ -533,14 +664,42 @@
                                     <Style TargetType="{x:Type Button}" BasedOn="{StaticResource SortTabButtonStyle}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsOldestSort}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource NavyActionBrush}" />
-                                                <Setter Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                                <Setter Property="Background" Value="#2F3F58" />
+                                                <Setter Property="BorderBrush" Value="#2F3F58" />
                                                 <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
                                                 <Setter Property="FontWeight" Value="SemiBold" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Button.Style>
+                            </Button>
+
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <CheckBox Margin="0,0,8,0"
+                                      VerticalAlignment="Center"
+                                      Style="{StaticResource MailListCheckBoxStyle}"
+                                      IsChecked="{Binding IsAllVisibleDrawingsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                            <ToggleButton Content="{Binding EditModeButtonText}"
+                                          IsChecked="{Binding IsEditMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{StaticResource SortTabToggleButtonStyle}" />
+
+                            <Button VerticalAlignment="Center"
+                                    Style="{StaticResource BulkDeleteTextButtonStyle}"
+                                    Command="{Binding DeleteSelectedDrawingsCommand}"
+                                    IsEnabled="{Binding HasSelectedDrawings}"
+                                    Visibility="{Binding IsEditMode, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock>
+                                    <Run Text="삭제 (" />
+                                    <Run Text="{Binding SelectedCount, Mode=OneWay}" />
+                                    <Run Text=")" />
+                                </TextBlock>
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -576,9 +735,10 @@
                             BorderThickness="1"
                             Background="{StaticResource WhiteBrush}"
                             CornerRadius="8">
-                        <ItemsControl ItemsSource="{Binding DrawingsView}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding DrawingsView}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
                                     <!--
                                         도면 행: 처리 중(IsProcessing=True)일 때 행 배경을 옅은 파란색으로 강조한다.
                                         DataTrigger 가 동작하려면 Style.Setter 로 기본값을 정의해 두어야 한다.
@@ -600,12 +760,20 @@
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
                                             <!-- 썸네일 자리(현재는 빈 박스) -->
-                                            <Border Grid.Column="0"
+                                            <CheckBox Grid.Column="0"
+                                                      Margin="0,0,16,0"
+                                                      VerticalAlignment="Center"
+                                                      Style="{StaticResource MailListCheckBoxStyle}"
+                                                      IsChecked="{Binding IsSelectedForDeletion, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      Visibility="{Binding DataContext.IsEditMode, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                            <Border Grid.Column="1"
                                                     Width="92"
                                                     Height="64"
                                                     BorderBrush="{StaticResource SecondaryTextBrush}"
@@ -619,7 +787,7 @@
                                                 · 그 외       : 등록일자 (idle/완료 모두 동일)
                                                 완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 노출된다.
                                             -->
-                                            <StackPanel Grid.Column="1"
+                                            <StackPanel Grid.Column="2"
                                                         Margin="20,0,16,0"
                                                         VerticalAlignment="Center">
                                                 <!-- 도면 명 (전 상태 공통) -->
@@ -691,7 +859,7 @@
                                                 · 그 외             → 상세 버튼
                                                 완료 알림은 카드 내 시각 표시 없이 우측 하단 토스트로만 처리.
                                             -->
-                                            <StackPanel Grid.Column="2"
+                                            <StackPanel Grid.Column="3"
                                                         Orientation="Horizontal"
                                                         VerticalAlignment="Center">
                                                 <!-- 생성 중 배지(클릭 시 진행 상세 화면) -->
@@ -740,9 +908,10 @@
                                             </StackPanel>
                                         </Grid>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </Border>
 
                     <!-- 빈 상태 안내 -->

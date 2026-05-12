@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
 using frontend.Core;
@@ -31,13 +32,19 @@ public class HomeViewModel : ViewModelBase
     private readonly RelayCommand _openUiFromToastCommand;
     private readonly RelayCommand _selectMineScopeCommand;
     private readonly RelayCommand _selectDepartmentScopeCommand;
+    private readonly RelayCommand _toggleDrawingEditModeCommand;
+    private readonly AsyncRelayCommand _deleteSelectedDrawingsCommand;
 
     private readonly ObservableCollection<DrawingListItem> _allItems = new();
+    private readonly ObservableCollection<string> _selectedDrawingIds = new();
     private string _searchText = string.Empty;
     private DrawingSortMode _sortMode = DrawingSortMode.Latest;
     private DrawingScope _selectedDrawingScope = DrawingScope.Mine;
     private bool _isLoading;
     private bool _isOpeningDrawing;
+    private bool _isDrawingEditMode;
+    private bool _isDeletingDrawings;
+    private bool _isUpdatingBulkSelection;
     private string _homeStatusMessage = string.Empty;
     private string _homeErrorMessage = string.Empty;
 
@@ -83,7 +90,7 @@ public class HomeViewModel : ViewModelBase
 
         _openDrawingCommand = new RelayCommand<DrawingListItem>(
             item => _ = OpenDrawingAsync(item),
-            item => item is not null && !IsLoading && !IsOpeningDrawing);
+            item => item is not null && !IsLoading && !IsOpeningDrawing && !IsEditMode && !IsDeletingDrawings);
         OpenDrawingCommand = _openDrawingCommand;
 
         _openProcessingDetailCommand = new RelayCommand<DrawingListItem>(
@@ -96,6 +103,12 @@ public class HomeViewModel : ViewModelBase
 
         _openUiFromToastCommand = new RelayCommand(OpenUiFromToast, () => _toastItem is not null);
         OpenUiFromToastCommand = _openUiFromToastCommand;
+
+        _toggleDrawingEditModeCommand = new RelayCommand(ToggleDrawingEditMode, () => !IsLoading && !IsDeletingDrawings);
+        ToggleDrawingEditModeCommand = _toggleDrawingEditModeCommand;
+
+        _deleteSelectedDrawingsCommand = new AsyncRelayCommand(DeleteSelectedDrawingsAsync, CanDeleteSelectedDrawings);
+        DeleteSelectedDrawingsCommand = _deleteSelectedDrawingsCommand;
 
         // 업로드 직후 추가되는 "생성 중" 도면들을 실시간으로 목록에 반영.
         Session.Analysis.PendingDrawings.CollectionChanged += OnPendingDrawingsChanged;
@@ -115,6 +128,7 @@ public class HomeViewModel : ViewModelBase
                 DrawingsView.Refresh();
                 OnPropertyChanged(nameof(ItemCountLabel));
                 OnPropertyChanged(nameof(IsDrawingListEmpty));
+                OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
                 LogFilterTrace();
             }
         }
@@ -187,6 +201,89 @@ public class HomeViewModel : ViewModelBase
             {
                 RaiseCommandState();
             }
+        }
+    }
+
+    public bool IsEditMode
+    {
+        get => _isDrawingEditMode;
+        set
+        {
+            if (SetProperty(ref _isDrawingEditMode, value))
+            {
+                if (value)
+                {
+                    HomeStatusMessage = string.Empty;
+                    HomeErrorMessage = string.Empty;
+                }
+                else
+                {
+                    ClearDrawingSelection();
+                }
+
+                OnPropertyChanged(nameof(DrawingEditModeButtonText));
+                OnPropertyChanged(nameof(EditModeButtonText));
+                OnPropertyChanged(nameof(CanShowDrawingDeleteButton));
+                RaiseCommandState();
+            }
+        }
+    }
+
+    public bool IsDeletingDrawings
+    {
+        get => _isDeletingDrawings;
+        private set
+        {
+            if (SetProperty(ref _isDeletingDrawings, value))
+            {
+                RaiseCommandState();
+            }
+        }
+    }
+
+    public string DrawingEditModeButtonText => IsEditMode ? "취소" : "편집";
+
+    public string EditModeButtonText => IsEditMode ? "취소" : "편집";
+
+    public bool CanShowDrawingDeleteButton => IsEditMode;
+
+    public IReadOnlyList<string> SelectedDrawingIds => _selectedDrawingIds;
+
+    public int SelectedDrawingCount => _selectedDrawingIds.Count;
+
+    public int SelectedCount => SelectedDrawingCount;
+
+    public bool HasSelectedDrawings => SelectedDrawingCount > 0;
+
+    public bool IsAllVisibleDrawingsSelected
+    {
+        get
+        {
+            List<DrawingListItem> visibleItems = GetVisibleDrawingItems().ToList();
+            return visibleItems.Count > 0 && visibleItems.All(item => item.IsSelectedForDeletion);
+        }
+        set
+        {
+            if (IsAllVisibleDrawingsSelected == value)
+            {
+                return;
+            }
+
+            _isUpdatingBulkSelection = true;
+            try
+            {
+                foreach (DrawingListItem item in GetVisibleDrawingItems())
+                {
+                    item.IsSelectedForDeletion = value;
+                }
+            }
+            finally
+            {
+                _isUpdatingBulkSelection = false;
+            }
+
+            RebuildSelectedDrawingIds();
+            OnPropertyChanged();
         }
     }
 
@@ -270,6 +367,10 @@ public class HomeViewModel : ViewModelBase
     /// <summary>완료 토스트 - "UI 열기" 버튼: 결과 화면으로 즉시 이동.</summary>
     public ICommand OpenUiFromToastCommand { get; }
 
+    public ICommand ToggleDrawingEditModeCommand { get; }
+
+    public ICommand DeleteSelectedDrawingsCommand { get; }
+
     public override void OnNavigatedTo()
     {
         Session.Workflow.NavigateTo(WorkflowStep.Home);
@@ -324,7 +425,8 @@ public class HomeViewModel : ViewModelBase
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
             IReadOnlyList<DrawingListItem> items = await _drawingListService.GetDrawingsAsync(SelectedDrawingScope, cts.Token);
 
-            _allItems.Clear();
+            ClearDrawingItems();
+            ClearDrawingSelection();
             ReconcileResolvedPendingDrawings(items);
 
             // 1) 업로드 직후 진입한 "생성 중" 로컬 도면을 먼저 prepend.
@@ -333,7 +435,7 @@ public class HomeViewModel : ViewModelBase
             {
                 if (pending.Scope == SelectedDrawingScope && IsMergeablePendingDrawing(pending))
                 {
-                    _allItems.Add(pending);
+                    AddDrawingItem(pending);
                 }
             }
 
@@ -349,7 +451,7 @@ public class HomeViewModel : ViewModelBase
                 {
                     continue;
                 }
-                _allItems.Add(item);
+                AddDrawingItem(item);
             }
 
             RenderDiagnosticsLogger.LogDrawingListMergeTrace(
@@ -402,13 +504,14 @@ public class HomeViewModel : ViewModelBase
 
                 if (!alreadyPresent)
                 {
-                    _allItems.Insert(0, newItem);
+                    InsertDrawingItem(0, newItem);
                 }
             }
 
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+            OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
 
             // 새로 들어온 pending 항목이 처리 중일 가능성이 높으므로 세션 동기화 재실행.
             SyncProcessingStateFromSession();
@@ -417,12 +520,13 @@ public class HomeViewModel : ViewModelBase
         {
             foreach (DrawingListItem removed in e.OldItems.OfType<DrawingListItem>())
             {
-                _allItems.Remove(removed);
+                RemoveDrawingItem(removed);
             }
 
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+            OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
         }
     }
 
@@ -451,7 +555,141 @@ public class HomeViewModel : ViewModelBase
     protected override void DisposeCore()
     {
         Session.Analysis.PendingDrawings.CollectionChanged -= OnPendingDrawingsChanged;
+        foreach (DrawingListItem item in _allItems)
+        {
+            item.PropertyChanged -= OnDrawingItemPropertyChanged;
+        }
         base.DisposeCore();
+    }
+
+    private void AddDrawingItem(DrawingListItem item)
+    {
+        item.PropertyChanged -= OnDrawingItemPropertyChanged;
+        item.PropertyChanged += OnDrawingItemPropertyChanged;
+        _allItems.Add(item);
+    }
+
+    private void InsertDrawingItem(int index, DrawingListItem item)
+    {
+        item.PropertyChanged -= OnDrawingItemPropertyChanged;
+        item.PropertyChanged += OnDrawingItemPropertyChanged;
+        _allItems.Insert(index, item);
+    }
+
+    private void RemoveDrawingItem(DrawingListItem item)
+    {
+        item.PropertyChanged -= OnDrawingItemPropertyChanged;
+        _allItems.Remove(item);
+        RemoveSelectedDrawingId(item.Id);
+    }
+
+    private void ClearDrawingItems()
+    {
+        foreach (DrawingListItem item in _allItems)
+        {
+            item.PropertyChanged -= OnDrawingItemPropertyChanged;
+        }
+
+        _allItems.Clear();
+    }
+
+    private void OnDrawingItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DrawingListItem.IsSelectedForDeletion)
+            || sender is not DrawingListItem item)
+        {
+            return;
+        }
+
+        if (item.IsSelectedForDeletion)
+        {
+            AddSelectedDrawingId(item.Id);
+        }
+        else
+        {
+            RemoveSelectedDrawingId(item.Id);
+        }
+
+        if (!_isUpdatingBulkSelection)
+        {
+            OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+        }
+    }
+
+    private void AddSelectedDrawingId(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)
+            || _selectedDrawingIds.Any(value => string.Equals(value, id, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        _selectedDrawingIds.Add(id);
+        RaiseSelectionStateChanged();
+    }
+
+    private void RemoveSelectedDrawingId(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        string? existing = _selectedDrawingIds.FirstOrDefault(value => string.Equals(value, id, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            return;
+        }
+
+        _selectedDrawingIds.Remove(existing);
+        RaiseSelectionStateChanged();
+    }
+
+    private void ClearDrawingSelection()
+    {
+        foreach (DrawingListItem item in _allItems.Where(item => item.IsSelectedForDeletion).ToList())
+        {
+            item.IsSelectedForDeletion = false;
+        }
+
+        if (_selectedDrawingIds.Count == 0)
+        {
+            RaiseSelectionStateChanged();
+            return;
+        }
+
+        _selectedDrawingIds.Clear();
+        RaiseSelectionStateChanged();
+    }
+
+    private void RebuildSelectedDrawingIds()
+    {
+        _selectedDrawingIds.Clear();
+        foreach (DrawingListItem item in _allItems.Where(item => item.IsSelectedForDeletion))
+        {
+            if (!string.IsNullOrWhiteSpace(item.Id)
+                && !_selectedDrawingIds.Any(value => string.Equals(value, item.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                _selectedDrawingIds.Add(item.Id);
+            }
+        }
+
+        RaiseSelectionStateChanged();
+    }
+
+    private void RaiseSelectionStateChanged()
+    {
+        OnPropertyChanged(nameof(SelectedDrawingIds));
+        OnPropertyChanged(nameof(SelectedDrawingCount));
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelectedDrawings));
+        OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+        _deleteSelectedDrawingsCommand.RaiseCanExecuteChanged();
+    }
+
+    private IEnumerable<DrawingListItem> GetVisibleDrawingItems()
+    {
+        return DrawingsView.Cast<object>().OfType<DrawingListItem>();
     }
 
     private bool FilterByText(object obj)
@@ -524,12 +762,103 @@ public class HomeViewModel : ViewModelBase
         DrawingsView.Refresh();
         OnPropertyChanged(nameof(ItemCountLabel));
         OnPropertyChanged(nameof(IsDrawingListEmpty));
+        OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
     }
 
     private void StartNewDrawing()
     {
         Session.BeginNewWorkflow();
         _navigationService.NavigateTo<UploadViewModel>();
+    }
+
+    private void ToggleDrawingEditMode()
+    {
+        if (IsEditMode)
+        {
+            EndDrawingEditMode();
+            return;
+        }
+
+        IsEditMode = true;
+        HomeStatusMessage = string.Empty;
+        HomeErrorMessage = string.Empty;
+    }
+
+    private void EndDrawingEditMode()
+    {
+        IsEditMode = false;
+    }
+
+    private bool CanDeleteSelectedDrawings()
+    {
+        return IsEditMode
+            && HasSelectedDrawings
+            && !IsLoading
+            && !IsOpeningDrawing
+            && !IsDeletingDrawings;
+    }
+
+    private async Task DeleteSelectedDrawingsAsync()
+    {
+        if (!CanDeleteSelectedDrawings())
+        {
+            return;
+        }
+
+        string[] selectedIds = _selectedDrawingIds.ToArray();
+        MessageBoxResult result = MessageBox.Show(
+            Application.Current?.MainWindow,
+            $"선택한 {selectedIds.Length}개 도면을 삭제하시겠습니까?",
+            "도면 삭제",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning);
+
+        if (result != MessageBoxResult.OK)
+        {
+            EndDrawingEditMode();
+            return;
+        }
+
+        IsDeletingDrawings = true;
+        HomeStatusMessage = "선택한 도면을 삭제하는 중입니다...";
+        HomeErrorMessage = string.Empty;
+
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
+            foreach (string drawingId in selectedIds)
+            {
+                await _drawingListService.DeleteDrawingAsync(drawingId, cts.Token);
+            }
+
+            foreach (DrawingListItem item in _allItems
+                         .Where(item => selectedIds.Contains(item.Id, StringComparer.OrdinalIgnoreCase))
+                         .ToList())
+            {
+                RemoveDrawingItem(item);
+            }
+
+            HomeStatusMessage = $"{selectedIds.Length}개 도면을 삭제했습니다.";
+            OnPropertyChanged(nameof(ItemCountLabel));
+            OnPropertyChanged(nameof(IsDrawingListEmpty));
+            DrawingsView.Refresh();
+            OnPropertyChanged(nameof(IsAllVisibleDrawingsSelected));
+            EndDrawingEditMode();
+        }
+        catch (OperationCanceledException)
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = "도면 삭제 시간이 초과되었습니다. 다시 시도해 주세요.";
+        }
+        catch (Exception ex)
+        {
+            HomeStatusMessage = string.Empty;
+            HomeErrorMessage = $"도면 삭제에 실패했습니다. {ex.Message}";
+        }
+        finally
+        {
+            IsDeletingDrawings = false;
+        }
     }
 
     private async Task OpenDrawingAsync(DrawingListItem? item)
@@ -1006,6 +1335,8 @@ public class HomeViewModel : ViewModelBase
     private void RaiseCommandState()
     {
         _openDrawingCommand.RaiseCanExecuteChanged();
+        _toggleDrawingEditModeCommand.RaiseCanExecuteChanged();
+        _deleteSelectedDrawingsCommand.RaiseCanExecuteChanged();
     }
 }
 
