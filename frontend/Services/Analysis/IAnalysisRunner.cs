@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using frontend.Models;
 using frontend.State;
 
@@ -33,4 +35,8 @@ public interface IAnalysisRunner
 
     /// <summary>현재 진행 중인 분석을 취소한다(큐의 다음 항목은 정상적으로 시작된다).</summary>
     void CancelCurrent(AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest);
+
+    Task CancelCurrentAsync(
+        AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest,
+        CancellationToken cancellationToken = default);
 }

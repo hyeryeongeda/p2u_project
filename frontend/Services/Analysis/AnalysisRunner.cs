@@ -22,7 +22,7 @@ namespace frontend.Services.Analysis;
 /// </summary>
 public sealed class AnalysisRunner : IAnalysisRunner
 {
-    private const int ServerDeleteAfterCancelTimeoutSeconds = 15;
+    private const int ServerCancelTimeoutSeconds = 15;
 
     private readonly IAnalysisService _analysisService;
     private readonly AppSession _session;
@@ -31,6 +31,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
     private CancellationTokenSource? _currentCts;
     private AnalysisCancellationReason _currentCancellationReason = AnalysisCancellationReason.None;
+    private Exception? _lastCancellationError;
     private bool _isRunning;
 
     public AnalysisRunner(IAnalysisService analysisService, AppSession session)
@@ -118,6 +119,45 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
         try { cts.Cancel(); }
         catch (ObjectDisposedException) { /* already disposed */ }
+    }
+
+    public async Task CancelCurrentAsync(
+        AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest,
+        CancellationToken cancellationToken = default)
+    {
+        CancellationTokenSource? observedCts;
+        lock (_gate)
+        {
+            observedCts = _currentCts;
+            _lastCancellationError = null;
+        }
+
+        CancelCurrent(reason);
+
+        if (observedCts is null)
+        {
+            return;
+        }
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            lock (_gate)
+            {
+                if (!ReferenceEquals(_currentCts, observedCts))
+                {
+                    if (_lastCancellationError is not null)
+                    {
+                        throw _lastCancellationError;
+                    }
+
+                    return;
+                }
+            }
+
+            await Task.Delay(100, cancellationToken);
+        }
     }
 
     // ---------------- 내부 ----------------
@@ -210,16 +250,16 @@ public sealed class AnalysisRunner : IAnalysisRunner
             string? cancelDrawingId = cancellationReason == AnalysisCancellationReason.UserRequest
                 ? ResolveServerDrawingId(request.PendingItem)
                 : null;
-            bool willDeleteServerRow = !string.IsNullOrWhiteSpace(cancelDrawingId);
+            bool willCallCancelApi = !string.IsNullOrWhiteSpace(cancelDrawingId);
             RenderDiagnosticsLogger.LogAnalysisCancelTrace(
                 "polling-cancel",
                 request.PendingItem,
                 cancellationReason.ToString(),
-                willCallServerCancel: willDeleteServerRow,
-                serverCancelEndpoint: willDeleteServerRow ? BuildDeleteEndpoint(cancelDrawingId) : "none",
-                willDeleteRow: willDeleteServerRow,
-                note: willDeleteServerRow
-                    ? "OperationCanceledException stopped the client pipeline token; DELETE will remove the server drawing row."
+                willCallServerCancel: willCallCancelApi,
+                serverCancelEndpoint: willCallCancelApi ? BuildCancelEndpoint(cancelDrawingId) : "none",
+                willDeleteRow: false,
+                note: willCallCancelApi
+                    ? "OperationCanceledException stopped the client pipeline token; POST cancel will mark the server drawing as cancelled."
                     : "OperationCanceledException stopped the client pipeline token before a server drawing id was available.");
 
             if (cancellationReason == AnalysisCancellationReason.UserRequest)
@@ -335,16 +375,16 @@ public sealed class AnalysisRunner : IAnalysisRunner
             string? cancelDrawingId = cancellationReason == AnalysisCancellationReason.UserRequest
                 ? ResolveServerDrawingId(request.Item)
                 : null;
-            bool willDeleteServerRow = !string.IsNullOrWhiteSpace(cancelDrawingId);
+            bool willCallCancelApi = !string.IsNullOrWhiteSpace(cancelDrawingId);
             RenderDiagnosticsLogger.LogAnalysisCancelTrace(
                 "polling-cancel",
                 request.Item,
                 cancellationReason.ToString(),
-                willCallServerCancel: willDeleteServerRow,
-                serverCancelEndpoint: willDeleteServerRow ? BuildDeleteEndpoint(cancelDrawingId) : "none",
-                willDeleteRow: willDeleteServerRow,
-                note: willDeleteServerRow
-                    ? "OperationCanceledException stopped status polling; DELETE will remove the server drawing row."
+                willCallServerCancel: willCallCancelApi,
+                serverCancelEndpoint: willCallCancelApi ? BuildCancelEndpoint(cancelDrawingId) : "none",
+                willDeleteRow: false,
+                note: willCallCancelApi
+                    ? "OperationCanceledException stopped status polling; POST cancel will mark the server drawing as cancelled."
                     : "OperationCanceledException stopped status polling without a deletable server drawing id.");
 
             if (cancellationReason == AnalysisCancellationReason.UserRequest)
@@ -493,8 +533,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
         try
         {
-            using CancellationTokenSource deleteCts = new(TimeSpan.FromSeconds(ServerDeleteAfterCancelTimeoutSeconds));
-            await _analysisService.DeleteDrawingAsync(serverDrawingId, deleteCts.Token);
+            using CancellationTokenSource deleteCts = new(TimeSpan.FromSeconds(ServerCancelTimeoutSeconds));
+            await _analysisService.CancelAnalysisAsync(serverDrawingId, deleteCts.Token);
             return new CancelCleanupResult(true, serverDrawingId, null);
         }
         catch (Exception ex)
@@ -510,16 +550,19 @@ public sealed class AnalysisRunner : IAnalysisRunner
     {
         if (cleanup.DeleteError is not null)
         {
+            lock (_gate)
+            {
+                _lastCancellationError = cleanup.DeleteError;
+            }
+
             _session.Notifications.SetStatus("분석 상태 확인은 중단됐지만 서버 도면 삭제에 실패했습니다.");
             _session.Notifications.SetError(BuildFailureMessage(cleanup.DeleteError));
             return;
         }
 
-        RemoveCanceledDrawingFromSession(item, cleanup.ServerDrawingId);
-
-        item.Status = string.Empty;
+        item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Cancelled);
         item.Progress = 0;
-        item.CurrentStepText = string.Empty;
+        item.CurrentStepText = "분석 취소";
 
         _session.Notifications.SetStatus(cleanup.DeletedServerDrawing
             ? "분석이 취소되어 서버 도면을 삭제했습니다."
@@ -585,11 +628,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
             && id.StartsWith("local-", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string BuildDeleteEndpoint(string? drawingId)
+    private static string BuildCancelEndpoint(string? drawingId)
     {
         return string.IsNullOrWhiteSpace(drawingId)
             ? "none"
-            : $"DELETE /api/v1/drawings/{drawingId.Trim()}";
+            : $"POST /api/v1/drawings/{drawingId.Trim()}/cancel";
     }
 
     private void ResolveUploadedPendingDrawing(DrawingListItem pendingItem, AnalysisProgressUpdate update)

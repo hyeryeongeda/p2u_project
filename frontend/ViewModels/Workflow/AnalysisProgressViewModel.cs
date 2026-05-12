@@ -1,6 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using frontend.Core;
 using frontend.Models;
@@ -30,6 +33,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     private readonly RelayCommand _viewResultCommand;
     private readonly RelayCommand _dashboardCommand;
     private readonly RelayCommand _newDrawingCommand;
+    private bool _isCancelingAnalysis;
 
     public AnalysisProgressViewModel(
         AppSession session,
@@ -44,7 +48,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         _retryCommand = new RelayCommand(RetryAnalysis, () => CanRetryAnalysis);
-        _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.Analysis.IsAnalyzing);
+        _cancelCommand = new RelayCommand(() => _ = CancelAnalysisAsync(), () => Session.Analysis.IsAnalyzing && !IsCancelingAnalysis);
         _viewResultCommand = new RelayCommand(OpenResultReview, () => CanOpenResultReview);
         _dashboardCommand = new RelayCommand(ReturnToDashboard);
         _newDrawingCommand = new RelayCommand(OpenNewDrawing);
@@ -133,6 +137,18 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public bool IsAnalyzing => Session.Analysis.IsAnalyzing;
 
+    public bool IsCancelingAnalysis
+    {
+        get => _isCancelingAnalysis;
+        private set
+        {
+            if (SetProperty(ref _isCancelingAnalysis, value))
+            {
+                RaiseCommandState();
+            }
+        }
+    }
+
     public bool HasCompletedAnalysis => Session.Analysis.AnalysisResult is not null && !Session.Analysis.IsAnalyzing;
 
     public string FailureRecoveryMessage =>
@@ -213,20 +229,51 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
     }
 
-    private void CancelAnalysis()
+    private async Task CancelAnalysisAsync()
     {
+        if (IsCancelingAnalysis)
+        {
+            return;
+        }
+
+        MessageBoxResult confirmation = MessageBox.Show(
+            "진행 중인 분석을 취소하시겠습니까?",
+            "분석 취소",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning);
+
+        if (confirmation != MessageBoxResult.OK)
+        {
+            return;
+        }
+
         bool hasServerDrawingId = TryGetExistingServerDrawingId(out string drawingId);
         RenderDiagnosticsLogger.LogAnalysisCancelTrace(
             "user-cancel",
             Session.Workflow.CurrentDrawingItem,
             AnalysisCancellationReason.UserRequest.ToString(),
             willCallServerCancel: hasServerDrawingId,
-            serverCancelEndpoint: hasServerDrawingId ? $"DELETE /api/v1/drawings/{drawingId}" : "pending-server-id",
-            willDeleteRow: hasServerDrawingId,
+            serverCancelEndpoint: hasServerDrawingId ? $"POST /api/v1/drawings/{drawingId}/cancel" : "pending-server-id",
+            willDeleteRow: false,
             note: hasServerDrawingId
-                ? "CancelCommand cancels polling and the runner deletes the server drawing row."
-                : "CancelCommand cancels polling; deletion will run if the upload response has already produced a server drawing id.");
-        _analysisRunner.CancelCurrent();
+                ? "CancelCommand cancels polling and the runner marks the server drawing as cancelled."
+                : "CancelCommand cancels polling; server cancel will run if the upload response has already produced a server drawing id.");
+
+        IsCancelingAnalysis = true;
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
+            await _analysisRunner.CancelCurrentAsync(AnalysisCancellationReason.UserRequest, cts.Token);
+            _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
+        }
+        catch (Exception exception)
+        {
+            Session.Notifications.SetError(exception.Message);
+        }
+        finally
+        {
+            IsCancelingAnalysis = false;
+        }
     }
 
     private void RetryAnalysis()
