@@ -34,6 +34,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double FitViewportPaddingRatio = 0.02d;
     private const double FitViewportPaddingMin = 8d;
     private const double FitViewportPaddingMax = 32d;
+    private const double FitAspectPriorityTolerance = 1.08d;
+    private const double SceneContentAspectDivergenceRatio = 1.35d;
     private const double RenderSurfacePadding = 48d;
     private const double ContentBoundsExtraPadding = 8d;
 
@@ -561,7 +563,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         Rect bounds = ContentBounds;
 
-        if (bounds.Width <= 0d || bounds.Height <= 0d)
+        if (!HasUsableBounds(bounds))
         {
             // 콘텐츠 정보가 없으면 기본 줌 1.0으로 두고 뷰포트 중앙에 위치시킨다.
             _lastFitScale = 1d;
@@ -570,14 +572,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         }
 
         // 1) 컨테이너의 너비/높이 100%를 기준으로, 비율형 패딩(약 4%, [12,56]px)을 좌우/상하 양쪽에서 제거한다.
-        double horizontalPadding = ClampRange(
-            _viewportWidth * FitViewportPaddingRatio,
-            FitViewportPaddingMin,
-            FitViewportPaddingMax);
-        double verticalPadding = ClampRange(
-            _viewportHeight * FitViewportPaddingRatio,
-            FitViewportPaddingMin,
-            FitViewportPaddingMax);
+        (double horizontalPadding, double verticalPadding) = ResolveFitPadding(bounds, _viewportWidth, _viewportHeight);
 
         double availableWidth = Math.Max(1d, _viewportWidth - (horizontalPadding * 2d));
         double availableHeight = Math.Max(1d, _viewportHeight - (verticalPadding * 2d));
@@ -585,9 +580,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         // 2) 종횡비(Aspect Ratio)를 유지하면서 컨테이너에 contain되도록 두 비율 중 더 작은 쪽을 채택.
         //    fitZoom * bounds.Width  <= availableWidth
         //    fitZoom * bounds.Height <= availableHeight
-        double zoomByWidth = availableWidth / bounds.Width;
-        double zoomByHeight = availableHeight / bounds.Height;
-        double fitZoom = ClampZoom(Math.Min(zoomByWidth, zoomByHeight));
+        double fitZoom = ClampZoom(ResolveInitialFitZoom(bounds, availableWidth, availableHeight));
         _lastFitScale = fitZoom;
 
         // 3) 콘텐츠 바운딩 박스 중심점(월드 좌표)을 뷰포트 정중앙으로 이동시키는 오프셋을 산출.
@@ -849,13 +842,20 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     private double ResolveSceneAspectRatio()
     {
+        double contentAspectRatio = ContentAspectRatio;
         if (SceneWidth > MinimumMeaningfulSceneDimension
             && SceneHeight > MinimumMeaningfulSceneDimension)
         {
-            return ResolveAspectRatio(SceneWidth, SceneHeight, ContentAspectRatio);
+            double sceneAspectRatio = ResolveAspectRatio(SceneWidth, SceneHeight, contentAspectRatio);
+            double divergence = Math.Max(sceneAspectRatio, contentAspectRatio)
+                / Math.Max(Math.Min(sceneAspectRatio, contentAspectRatio), 0.0001d);
+
+            return divergence > SceneContentAspectDivergenceRatio
+                ? contentAspectRatio
+                : sceneAspectRatio;
         }
 
-        return ContentAspectRatio;
+        return contentAspectRatio;
     }
 
     private static bool IsReasonableAspectRatio(double aspectRatio)
@@ -864,6 +864,86 @@ public sealed class DiagramRendererViewModel : ObservableObject
             && !double.IsInfinity(aspectRatio)
             && aspectRatio >= MinimumReasonableAspectRatio
             && aspectRatio <= MaximumReasonableAspectRatio;
+    }
+
+    private static bool HasUsableBounds(Rect bounds)
+    {
+        return double.IsFinite(bounds.X)
+            && double.IsFinite(bounds.Y)
+            && double.IsFinite(bounds.Width)
+            && double.IsFinite(bounds.Height)
+            && bounds.Width > 0d
+            && bounds.Height > 0d;
+    }
+
+    private static (double Horizontal, double Vertical) ResolveFitPadding(
+        Rect bounds,
+        double viewportWidth,
+        double viewportHeight)
+    {
+        double horizontalPadding = ClampRange(
+            viewportWidth * FitViewportPaddingRatio,
+            FitViewportPaddingMin,
+            FitViewportPaddingMax);
+        double verticalPadding = ClampRange(
+            viewportHeight * FitViewportPaddingRatio,
+            FitViewportPaddingMin,
+            FitViewportPaddingMax);
+
+        double contentAspectRatio = ResolveAspectRatio(bounds.Width, bounds.Height, DefaultAspectRatio);
+        double viewportAspectRatio = ResolveAspectRatio(viewportWidth, viewportHeight, DefaultAspectRatio);
+
+        if (contentAspectRatio >= viewportAspectRatio * FitAspectPriorityTolerance)
+        {
+            horizontalPadding = FitViewportPaddingMin;
+        }
+        else if (contentAspectRatio <= viewportAspectRatio / FitAspectPriorityTolerance)
+        {
+            verticalPadding = FitViewportPaddingMin;
+        }
+
+        return (horizontalPadding, verticalPadding);
+    }
+
+    private static double ResolveInitialFitZoom(Rect bounds, double availableWidth, double availableHeight)
+    {
+        double zoomByWidth = availableWidth / bounds.Width;
+        double zoomByHeight = availableHeight / bounds.Height;
+        double containZoom = Math.Min(zoomByWidth, zoomByHeight);
+
+        if (!double.IsFinite(containZoom) || containZoom <= 0d)
+        {
+            return 1d;
+        }
+
+        double contentAspectRatio = ResolveAspectRatio(bounds.Width, bounds.Height, DefaultAspectRatio);
+        double viewportAspectRatio = ResolveAspectRatio(availableWidth, availableHeight, DefaultAspectRatio);
+
+        if (contentAspectRatio >= viewportAspectRatio * FitAspectPriorityTolerance
+            && IsFitCandidateContained(zoomByWidth, bounds, availableWidth, availableHeight))
+        {
+            return zoomByWidth;
+        }
+
+        if (contentAspectRatio <= viewportAspectRatio / FitAspectPriorityTolerance
+            && IsFitCandidateContained(zoomByHeight, bounds, availableWidth, availableHeight))
+        {
+            return zoomByHeight;
+        }
+
+        return containZoom;
+    }
+
+    private static bool IsFitCandidateContained(
+        double zoom,
+        Rect bounds,
+        double availableWidth,
+        double availableHeight)
+    {
+        return double.IsFinite(zoom)
+            && zoom > 0d
+            && (bounds.Width * zoom) <= availableWidth + 0.5d
+            && (bounds.Height * zoom) <= availableHeight + 0.5d;
     }
 
     private Point ClampOffset(double zoom, double offsetX, double offsetY)
@@ -1832,7 +1912,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
             displayScale *= maxScreenLongSide / scaledScreenLongSide;
         }
 
-        return Math.Clamp(displayScale, 0.05d, 60d);
+        return Math.Clamp(Math.Max(1d, displayScale), 1d, 60d);
     }
 
     private Brush ResolveDisplayStrokeBrush(bool isEmphasized)
@@ -2045,8 +2125,11 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     private const double MinimumScreenStrokeThickness = 0.85d;
     private const double MaximumScreenStrokeThickness = 2.6d;
     private const double MaximumHighlightedScreenStrokeThickness = 5.6d;
+    private const double NormalScreenHitThickness = 14d;
+    private const double HighlightedScreenHitThickness = 18d;
 
     private double _displayStrokeThickness;
+    private double _displayHitStrokeThickness;
     private double _displayOpacity = 1d;
     private Brush _displayStrokeBrush = Brushes.Transparent;
     private int _displayZIndex;
@@ -2090,6 +2173,12 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     {
         get => _displayStrokeThickness;
         private set => SetProperty(ref _displayStrokeThickness, value);
+    }
+
+    public double DisplayHitStrokeThickness
+    {
+        get => _displayHitStrokeThickness;
+        private set => SetProperty(ref _displayHitStrokeThickness, value);
     }
 
     public Brush StrokeBrush { get; }
@@ -2171,10 +2260,27 @@ public sealed class DiagramEdgeViewModel : ObservableObject
             MinimumScreenStrokeThickness,
             isEmphasized ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
 
-        DisplayStrokeThickness = screenThickness / safeZoom;
+        double displayStrokeThickness = screenThickness / safeZoom;
+        DisplayStrokeThickness = displayStrokeThickness;
+        DisplayHitStrokeThickness = ResolveDisplayHitStrokeThickness(displayStrokeThickness, safeZoom, isEmphasized);
         DisplayStrokeBrush = ResolveDisplayStrokeBrush();
         DisplayOpacity = IsFlowHighlight || isSelectionRelated ? 1d : IsHovered ? 0.92d : 0.72d;
         DisplayZIndex = IsSelected ? ZIndex + 100 : IsFlowHighlight ? ZIndex + 95 : IsConnectedHighlight ? ZIndex + 90 : IsHovered ? ZIndex + 80 : ZIndex;
+    }
+
+    private static double ResolveDisplayHitStrokeThickness(
+        double displayStrokeThickness,
+        double zoom,
+        bool isEmphasized)
+    {
+        double desiredScreenThickness = isEmphasized
+            ? HighlightedScreenHitThickness
+            : NormalScreenHitThickness;
+        double screenPadding = isEmphasized ? 8d : 6d;
+
+        return Math.Max(
+            displayStrokeThickness + (screenPadding / zoom),
+            desiredScreenThickness / zoom);
     }
 
     private Brush ResolveDisplayStrokeBrush()
