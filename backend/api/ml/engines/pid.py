@@ -1,4 +1,4 @@
-"""PID 엔진 — AI pipeline (DXF vector pipeline) 래퍼.
+"""PID 엔진 — AI pipeline (DXF vector pipeline, exec_v3 이식) 래퍼.
 
 DXF entity 를 직접 읽어 (vector layer) symbol/pipe/text 를 추출하므로 raster
 PDF 는 의미가 없다. 따라서 입력은 DXF 또는 DWG (→DXF) 만 허용.
@@ -7,12 +7,11 @@ PDF 는 의미가 없다. 따라서 입력은 DXF 또는 DWG (→DXF) 만 허용
     AI pipeline 의 의존성 (ezdxf, ultralytics, paddle ...) 이 backend 의 의존성과
     충돌 가능 + AI pipeline 은 자체 sys.path 부트스트랩을 가지므로 in-process import 시
     side-effect 가 큼 → **subprocess** 로 격리. AI/pipeline/run.py 를 그대로 호출하고
-    stdout 의 stage marker (`--- m01_render ---`, `--- m01_render done ...`) 를
-    파싱해 progress 갱신.
+    stdout 의 stage marker (`── [A_render] 시작 ──` 형식) 를 파싱해 progress 갱신.
 
 산출물:
-    {out_dir}/{name}/07_graph/graph.json    — pipeline m07 산출 (원본 schema)
-    → 본 엔진이 in-memory 로 backend.json schema 변환 후 반환.
+    {out_dir}/{name}/07_final/graph.json    — g_export 단일 출력
+    → frontend 의 AiGraphResultDto 와 1:1 매칭이라 schema 변환 없이 _meta 만 부착.
 """
 from __future__ import annotations
 
@@ -34,17 +33,18 @@ logger = logging.getLogger(__name__)
 # m04 (text_match) 은 VLM off 면 짧음 — 작게. m02 detect / m05 pipe_filter / m06 pipe_assoc 가 무거운 편.
 # 진행률은 호출 측 progress_span 으로 normalize 되므로 합이 정확히 100 이 아니어도 동작.
 STAGE_WEIGHTS: dict[str, int] = {
-    "m01_render":       7,
-    "m02_detect":      24,
-    "m03_classify":    11,
-    "m04_text_match":   9,
-    "m05_pipe_filter": 20,
-    "m06_pipe_assoc":  20,
-    "m07_export":       9,
+    # exec_v3 7-stage. 합 100, progress_span (5~95) 안에 들어감. 시간 비율은 시연 후 보정 권장.
+    "A_render":        5,
+    "B_detect":       22,
+    "C_text_extract":  8,
+    "D_text_match":   10,
+    "E_pipe":         25,   # 옛 m05+m06 통합 (filter→snap→chain→assoc→line_text→union)
+    "F_classify":     20,   # 4-pass: is_valve → standalone → 재매핑/흡수 → fine
+    "G_export":       10,
 }
 
-# stdout marker — run.py 가 각 stage 시작 시 `--- m01_render ---`, 끝에 ` done (X.Xs)` 출력.
-_STAGE_START_RE = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
+# stdout marker — exec_v3 StageTimer 가 `── [A_render] 시작 ──` 형태 출력.
+_STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 # ---------- graph.json → backend.json 변환 ----------
@@ -259,30 +259,26 @@ class PIDEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"AI pipeline run.py failed (rc={rc}):\n{tail}")
 
-        # graph.json 위치
-        graph_path = out_dir / run_name / "07_graph" / "graph.json"
+        # graph.json 위치 (exec_v3 g_export 출력)
+        graph_path = out_dir / run_name / "07_final" / "graph.json"
         if not graph_path.exists():
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"AI pipeline wrote no graph.json at {graph_path}:\n{tail}")
 
         graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
-        backend = _convert_graph(graph, keep_dangling=False)
 
-        # 디버깅용 메타
+        # exec_v3 graph.json 은 frontend AiGraphResultDto 와 1:1 매칭.
+        # schema 변환 없이 graph 자체를 응답에 사용하고 backend 메타만 부착.
+        result = dict(graph)
         n_nodes = len(graph.get("nodes", []))
-        n_edges_in = len(graph.get("edges", []))
-        n_edges_out = len(backend["edges"])
-        backend["_meta"] = {
+        n_edges = len(graph.get("edges", []))
+        n_groups = len(graph.get("groups", []))
+        result["_meta"] = {
             "engine": self.name,
-            "model": Path(self.weights_filename).stem,   # "symbol_detect_v7"
+            "model": Path(self.weights_filename).stem,
             "device": device,
-            "line_source": "dxf_vector",                  # AI pipeline 은 항상 vector
-            "totals": {
-                "symbols": n_nodes,
-                "edges_input": n_edges_in,
-                "edges_output": n_edges_out,
-                "edges_dropped_dangling": n_edges_in - n_edges_out,
-            },
-            "graph_path": str(graph_path),               # 원본 graph.json (디버깅용 보존)
+            "line_source": "dxf_vector",
+            "totals": {"symbols": n_nodes, "edges": n_edges, "groups": n_groups},
+            "graph_path": str(graph_path),
         }
-        return backend
+        return result
