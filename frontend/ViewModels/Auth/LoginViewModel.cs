@@ -161,7 +161,8 @@ public class LoginViewModel : ViewModelBase
 
             // === 개발용 로컬 자격증명 체크 ===
             // 서버 연결 없이 지정된 아이디/비밀번호로 바로 로그인할 수 있도록 한다.
-            if (string.Equals(identifier, DevLocalUserId, StringComparison.Ordinal)
+            if (IsMockApiMode()
+                && string.Equals(identifier, DevLocalUserId, StringComparison.Ordinal)
                 && string.Equals(Password, DevLocalPassword, StringComparison.Ordinal))
             {
                 // 토큰 저장(빈 문자열이 아닌 더미 토큰으로 로그인 상태 표시).
@@ -177,7 +178,8 @@ public class LoginViewModel : ViewModelBase
 
             // === 개발용 ADMIN 로컬 자격증명 체크 ===
             // 서버 연결 없이 관리자 대시보드 분기 동작을 확인하기 위한 별도 dev 계정.
-            if (string.Equals(identifier, DevLocalAdminUserId, StringComparison.Ordinal)
+            if (IsMockApiMode()
+                && string.Equals(identifier, DevLocalAdminUserId, StringComparison.Ordinal)
                 && string.Equals(Password, DevLocalAdminPassword, StringComparison.Ordinal))
             {
                 _authTokenProvider.SetAccessToken("dev-local-admin-token");
@@ -282,6 +284,12 @@ public class LoginViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    private static bool IsMockApiMode()
+    {
+        string? rawUseRealApi = Environment.GetEnvironmentVariable("PID_USE_REAL_API");
+        return string.Equals(rawUseRealApi?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

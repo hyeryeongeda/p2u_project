@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -223,21 +225,25 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
             if (succeeded && result is not null)
             {
+                DrawingListItem completedItem = ResolveCompletedDrawingItem(request.PendingItem, result);
+
                 _session.Analysis.CompleteAnalysis(result);
+                _session.Workflow.AttachDrawingItem(completedItem);
                 _session.Notifications.SetStatus("분석이 완료되었습니다.");
                 _session.Notifications.ClearError();
                 _session.Notifications.SetConfirmation($"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.");
                 _session.Save.MarkUnsaved();
 
                 // 카드 상태를 완료로 마무리(HomeViewModel.SyncProcessingStateFromSession 가 추가로 정리해도 안전).
-                request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
-                request.PendingItem.Progress = 100;
-                request.PendingItem.CurrentStepText = string.Empty;
+                completedItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
+                completedItem.Progress = 100;
+                completedItem.CurrentStepText = string.Empty;
+                ReplacePendingDrawing(request.PendingItem, completedItem);
 
                 // HomeView 가 활성/비활성 어디든 한 번만 토스트를 띄울 수 있도록 단일 신호로 박는다.
                 int symbolCount = result.Symbols?.Count ?? 0;
                 bool autoSaved = !string.IsNullOrWhiteSpace(result.DrawingId);
-                _session.Notifications.PushCompletionToast(new CompletionToastInfo(request.PendingItem, symbolCount, autoSaved));
+                _session.Notifications.PushCompletionToast(new CompletionToastInfo(completedItem, symbolCount, autoSaved));
             }
             else if (error is null)
             {
@@ -437,6 +443,55 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 ? AnalysisCancellationReason.UserRequest
                 : _currentCancellationReason;
         }
+    }
+
+    private void ReplacePendingDrawing(DrawingListItem previousItem, DrawingListItem nextItem)
+    {
+        ObservableCollection<DrawingListItem> pendingDrawings = _session.Analysis.PendingDrawings;
+        int index = pendingDrawings.IndexOf(previousItem);
+        if (index >= 0)
+        {
+            pendingDrawings.RemoveAt(index);
+            if (!pendingDrawings.Any(item => string.Equals(item.Id, nextItem.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                pendingDrawings.Insert(index, nextItem);
+            }
+
+            return;
+        }
+
+        if (!pendingDrawings.Any(item => string.Equals(item.Id, nextItem.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            pendingDrawings.Insert(0, nextItem);
+        }
+    }
+
+    private static DrawingListItem ResolveCompletedDrawingItem(DrawingListItem pendingItem, AnalysisResult result)
+    {
+        string drawingId = result.DrawingId.Trim();
+        if (!Guid.TryParse(drawingId, out _))
+        {
+            return pendingItem;
+        }
+
+        return new DrawingListItem
+        {
+            Id = drawingId,
+            Title = pendingItem.Title,
+            CreatedAt = pendingItem.CreatedAt,
+            ModifiedAt = DateTime.Now,
+            SceneFileName = pendingItem.SceneFileName,
+            FileName = pendingItem.FileName,
+            SourceFile = pendingItem.SourceFile,
+            InputFormat = pendingItem.InputFormat,
+            OwnerId = pendingItem.OwnerId,
+            OwnerName = pendingItem.OwnerName,
+            DepartmentName = pendingItem.DepartmentName,
+            Scope = pendingItem.Scope,
+            Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed),
+            PipelineRoute = pendingItem.PipelineRoute,
+            FileSizeBytes = pendingItem.FileSizeBytes
+        };
     }
 
     private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem);

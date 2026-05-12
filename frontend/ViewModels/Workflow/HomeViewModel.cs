@@ -325,6 +325,7 @@ public class HomeViewModel : ViewModelBase
             IReadOnlyList<DrawingListItem> items = await _drawingListService.GetDrawingsAsync(SelectedDrawingScope, cts.Token);
 
             _allItems.Clear();
+            ReconcileResolvedPendingDrawings(items);
 
             // 1) 업로드 직후 진입한 "생성 중" 로컬 도면을 먼저 prepend.
             //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
@@ -415,6 +416,28 @@ public class HomeViewModel : ViewModelBase
             DrawingsView.Refresh();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+        }
+    }
+
+    private void ReconcileResolvedPendingDrawings(IReadOnlyList<DrawingListItem> serverItems)
+    {
+        HashSet<string> serverIds = serverItems
+            .Select(item => item.Id)
+            .Where(id => !string.IsNullOrWhiteSpace(id) && Guid.TryParse(id, out _))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        List<DrawingListItem> resolvedItems = Session.Analysis.PendingDrawings
+            .Where(item =>
+                (IsLocalId(item.Id) && DrawingStatusMapper.IsCompleted(item.Status))
+                || (!item.IsProcessing
+                    && !string.IsNullOrWhiteSpace(item.Id)
+                    && Guid.TryParse(item.Id, out _)
+                    && serverIds.Contains(item.Id)))
+            .ToList();
+
+        foreach (DrawingListItem item in resolvedItems)
+        {
+            Session.Analysis.PendingDrawings.Remove(item);
         }
     }
 
@@ -900,6 +923,11 @@ public class HomeViewModel : ViewModelBase
     {
         return DrawingStatusMapper.IsProcessing(item.Status)
             || DrawingStatusMapper.IsUploaded(item.Status);
+    }
+
+    private static bool IsLocalId(string? value)
+    {
+        return value?.StartsWith("local-", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     private static string BuildOpenErrorMessage(Exception exception)
