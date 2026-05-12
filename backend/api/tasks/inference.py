@@ -31,7 +31,13 @@ from utils.exceptions import (
     DwgConversionFailed,
     DwgConverterUnavailable,
 )
-from utils.progress import ProgressThrottler, clear_progress_sync, set_progress_sync
+from utils.progress import (
+    ProgressThrottler,
+    clear_progress_detail_sync,
+    clear_progress_sync,
+    set_progress_detail_sync,
+    set_progress_sync,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +110,9 @@ def run_analysis(drawing_id: str) -> None:
                     _last_logged_stage["name"] = stage
                     _last_logged_stage["pct"] = pct
 
+            def _set_detail(stage: str, current: int, total: int) -> None:
+                set_progress_detail_sync(drawing_uuid, stage, current, total)
+
             # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
             #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.
             from ml.inference import run_detection
@@ -113,6 +122,7 @@ def run_analysis(drawing_id: str) -> None:
                 input_format=drawing.input_format,
                 work_dir=work_dir,
                 progress_cb=_set,
+                detail_cb=_set_detail,
                 progress_offset=PROGRESS_CONVERT_DONE,
                 progress_span=PROGRESS_INFERENCE_END - PROGRESS_CONVERT_DONE,
             )
@@ -123,11 +133,13 @@ def run_analysis(drawing_id: str) -> None:
             except Exception:
                 logger.info("drawing gone mid-inference, drop result: %s", drawing_id)
                 clear_progress_sync(drawing_uuid)
+                clear_progress_detail_sync(drawing_uuid)
                 shutil.rmtree(work_dir, ignore_errors=True)
                 return
             if drawing.status == DrawingStatus.CANCELED:
                 logger.info("canceled mid-inference, drop result: %s", drawing_id)
                 clear_progress_sync(drawing_uuid)
+                clear_progress_detail_sync(drawing_uuid)
                 shutil.rmtree(work_dir, ignore_errors=True)
                 return
             drawing.result = result
@@ -145,6 +157,7 @@ def run_analysis(drawing_id: str) -> None:
             overlay_service.build_and_persist_overlay_sync(drawing, db)
 
             set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)
+            clear_progress_detail_sync(drawing_uuid)
 
             # 작업 디렉터리 정리 (성공 시에만 — 실패 시 디버깅 위해 남김)
             shutil.rmtree(work_dir, ignore_errors=True)
@@ -159,6 +172,7 @@ def run_analysis(drawing_id: str) -> None:
             except Exception:
                 pass
             clear_progress_sync(drawing_uuid)
+            clear_progress_detail_sync(drawing_uuid)
             raise
         except UnsupportedInputFormat as e:
             # 사용자 실수 — 엔진과 입력 포맷 조합이 안 맞음. FAILED 처리하되 분류 라벨링.
@@ -189,6 +203,7 @@ def _mark_failed(drawing: Drawing, db, drawing_uuid: uuid.UUID, reason: str) -> 
         logger.info("drawing gone, skip FAILED mark: %s reason=%s",
                     drawing_uuid, reason)
         clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
         return
 
     # cancel 로 이미 CANCELED 가 됐다면 그대로 둔다.
@@ -196,12 +211,14 @@ def _mark_failed(drawing: Drawing, db, drawing_uuid: uuid.UUID, reason: str) -> 
         logger.info("drawing already terminal (%s), skip FAILED mark: %s reason=%s",
                     drawing.status.value, drawing_uuid, reason)
         clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
         return
 
     drawing.status = DrawingStatus.FAILED
     db.commit()
     # 실패 시 진행률 키 정리. 중간값(예: 70) 잔존이 사용자에게 "처리 중" 으로 보이는 혼란 방지.
     clear_progress_sync(drawing_uuid)
+    clear_progress_detail_sync(drawing_uuid)
     logger.info("marked FAILED: %s reason=%s", drawing_uuid, reason)
 
 
@@ -233,10 +250,12 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     except Exception:
         logger.info("drawing gone mid-dummy, drop result: %s", drawing_uuid)
         clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
         return
     if drawing.status == DrawingStatus.CANCELED:
         logger.info("canceled mid-dummy, drop result: %s", drawing_uuid)
         clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
         return
     drawing.result = result
     drawing.status = DrawingStatus.COMPLETED

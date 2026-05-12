@@ -6,6 +6,7 @@ using frontend.Services.Dialog;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
 using frontend.Services.Storage;
+using frontend.Services.Users;
 using frontend.State;
 using frontend.ViewModels.Admin;
 using frontend.ViewModels.Auth;
@@ -67,6 +68,9 @@ public partial class App : Application
         IDrawingAccessGrantService drawingAccessGrantService = useRealApi
             ? new ApiDrawingAccessGrantService(apiClient)
             : new MockDrawingAccessGrantService();
+        IUserDirectoryService userDirectoryService = useRealApi
+            ? new ApiUserDirectoryService(apiClient)
+            : new MockUserDirectoryService();
         IDrawingResultService? drawingResultService = analysisApiService;
         RenderDiagnosticsLogger.LogApiModeTrace(
             rawUseRealApi,
@@ -86,7 +90,7 @@ public partial class App : Application
         viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
         viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider, analysisRunner));
         viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisRunner, authTokenProvider));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, drawingResultService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, userDirectoryService, drawingResultService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));

@@ -21,6 +21,8 @@ public sealed class AuthState : ObservableObject
     private string? _currentUserId;
     private string? _currentUserRole;
     private string? _currentUserName;
+    private string? _departmentId;
+    private string? _departmentName;
     private UserPermissions _permissions = UserPermissions.None;
     private SignUpCompletionInfo? _pendingSignUpInfo;
 
@@ -61,6 +63,18 @@ public sealed class AuthState : ObservableObject
         private set => SetProperty(ref _currentUserName, value);
     }
 
+    public string? DepartmentId
+    {
+        get => _departmentId;
+        private set => SetProperty(ref _departmentId, value);
+    }
+
+    public string? DepartmentName
+    {
+        get => _departmentName;
+        private set => SetProperty(ref _departmentName, value);
+    }
+
     /// <summary>현재 사용자의 권한 집합. Role 변경에 따라 자동 갱신된다.</summary>
     public UserPermissions Permissions
     {
@@ -98,6 +112,11 @@ public sealed class AuthState : ObservableObject
 
     public void UpdateUserName(string? name) => CurrentUserName = name;
     public void UpdateUserId(string? userId) => CurrentUserId = userId;
+    public void UpdateDepartment(string? departmentId, string? departmentName)
+    {
+        DepartmentId = string.IsNullOrWhiteSpace(departmentId) ? null : departmentId.Trim();
+        DepartmentName = string.IsNullOrWhiteSpace(departmentName) ? null : departmentName.Trim();
+    }
 
     /// <summary>로그아웃: 식별/Id/Role/Name/Permissions 를 모두 비운다.</summary>
     public void SignOut()
@@ -105,6 +124,7 @@ public sealed class AuthState : ObservableObject
         CurrentUserIdentifier = null;
         CurrentUserId = null;
         CurrentUserName = null;
+        UpdateDepartment(null, null);
         ApplyRole(null);
     }
 

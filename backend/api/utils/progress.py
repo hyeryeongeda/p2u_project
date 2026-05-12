@@ -26,6 +26,7 @@ _redis = aioredis.from_url(settings.REDIS_URL, **_client_kwargs)
 _sync_redis = redis.Redis.from_url(settings.REDIS_URL, **_client_kwargs)
 
 PROGRESS_PREFIX = "progress:"
+DETAIL_PREFIX   = "progress_detail:"
 DEFAULT_TTL_SECONDS = 60 * 60  # 1시간
 
 
@@ -57,6 +58,26 @@ def set_progress_sync(drawing_id: DrawingId, percent: int) -> None:
 def clear_progress_sync(drawing_id: DrawingId) -> None:
     """진행률 키 정리 (sync, Celery worker용)."""
     _sync_redis.delete(f"{PROGRESS_PREFIX}{drawing_id}")
+
+
+# ---------- 세부 진행 (step / current / total) ----------
+def set_progress_detail_sync(drawing_id: DrawingId, step: str, current: int, total: int) -> None:
+    """스테이지 내 세부 진행 저장 (sync, Celery worker용)."""
+    import json
+    payload = json.dumps({"step": step, "current": current, "total": total})
+    _sync_redis.setex(f"{DETAIL_PREFIX}{drawing_id}", DEFAULT_TTL_SECONDS, payload)
+
+
+async def get_progress_detail(drawing_id: DrawingId) -> dict | None:
+    """세부 진행 조회. 키가 없으면 None 반환."""
+    import json
+    raw = await _redis.get(f"{DETAIL_PREFIX}{drawing_id}")
+    return json.loads(raw) if raw is not None else None
+
+
+def clear_progress_detail_sync(drawing_id: DrawingId) -> None:
+    """세부 진행 키 정리 (sync, Celery worker용)."""
+    _sync_redis.delete(f"{DETAIL_PREFIX}{drawing_id}")
 
 
 # ---------- Throttler ----------

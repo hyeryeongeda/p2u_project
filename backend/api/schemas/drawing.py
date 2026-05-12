@@ -117,11 +117,20 @@ class RunAnalysisResponse(BaseModel):
     queued_at: datetime | None
 
 
+# ---------- 세부 진행 ----------
+class ProgressDetail(BaseModel):
+    """스테이지 내 세부 진행 (pid 엔진 전용). 다른 엔진은 null."""
+    step: str
+    current: int
+    total: int
+
+
 # ---------- 상태 조회 응답 ----------
 class DrawingStatusResponse(BaseModel):
     """processing/completed/failed 공통. parsed_at은 completed일 때만 채워짐.
 
     progress: 0~100 정수. Redis에서 조회. 갱신 전이거나 PROCESSING 아닐 때 0.
+    progress_detail: 스테이지 내 세부 진행 (pid 엔진 한정, 없으면 null).
     """
     model_config = ConfigDict(from_attributes=True)
 
@@ -132,6 +141,7 @@ class DrawingStatusResponse(BaseModel):
     pipeline_route: str | None
     engine: str | None
     progress: int = 0
+    progress_detail: ProgressDetail | None = None
     parsed_at: datetime | None = None
     updated_at: datetime
 
