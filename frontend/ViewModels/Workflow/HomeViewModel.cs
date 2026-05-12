@@ -518,6 +518,7 @@ public class HomeViewModel : ViewModelBase
 
             // 목록을 다시 로드한 직후에도 세션의 처리 중 상태가 있으면 즉시 반영.
             SyncProcessingStateFromSession();
+            await RefreshProcessingProgressFromStatusAsync(cts.Token);
         }
         catch (Exception ex)
         {
@@ -601,6 +602,118 @@ public class HomeViewModel : ViewModelBase
         {
             Session.Analysis.PendingDrawings.Remove(item);
         }
+    }
+
+    private async Task RefreshProcessingProgressFromStatusAsync(CancellationToken cancellationToken)
+    {
+        foreach (DrawingListItem item in _allItems.Where(ShouldResumeStatusPolling).ToArray())
+        {
+            int beforeProgress = item.Progress;
+            string beforeStatus = item.Status;
+
+            if (TryApplySessionProgress(item))
+            {
+                RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
+                    item.Id,
+                    beforeProgress,
+                    item.Progress,
+                    item.Progress,
+                    beforeStatus,
+                    item.Status,
+                    "session-sync");
+                continue;
+            }
+
+            if (item.Progress != 0 || !Guid.TryParse(item.Id, out _))
+            {
+                continue;
+            }
+
+            try
+            {
+                DrawingStatusSnapshot? snapshot = await _drawingListService.GetDrawingStatusAsync(item.Id, cancellationToken);
+                if (snapshot is null)
+                {
+                    RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
+                        item.Id,
+                        beforeProgress,
+                        null,
+                        item.Progress,
+                        beforeStatus,
+                        item.Status,
+                        "status-unavailable");
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(snapshot.Status))
+                {
+                    item.Status = snapshot.Status;
+                }
+
+                if (snapshot.Progress.HasValue)
+                {
+                    item.Progress = snapshot.Progress.Value;
+                }
+
+                RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
+                    item.Id,
+                    beforeProgress,
+                    snapshot.Progress,
+                    item.Progress,
+                    beforeStatus,
+                    item.Status,
+                    "status-refetch");
+            }
+            catch (OperationCanceledException)
+            {
+                RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
+                    item.Id,
+                    beforeProgress,
+                    null,
+                    item.Progress,
+                    beforeStatus,
+                    item.Status,
+                    "status-refetch-cancelled");
+            }
+            catch (Exception ex)
+            {
+                RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
+                    item.Id,
+                    beforeProgress,
+                    null,
+                    item.Progress,
+                    beforeStatus,
+                    item.Status,
+                    $"status-refetch-failed:{ex.GetType().Name}");
+            }
+        }
+    }
+
+    private bool TryApplySessionProgress(DrawingListItem item)
+    {
+        DrawingListItem? sessionItem = Session.Workflow.CurrentDrawingItem;
+        if (sessionItem is null
+            || string.IsNullOrWhiteSpace(item.Id)
+            || !string.Equals(item.Id, sessionItem.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (Session.Analysis.AnalysisProgress <= item.Progress)
+        {
+            return false;
+        }
+
+        item.Progress = Session.Analysis.AnalysisProgress;
+        if (Session.Analysis.AnalysisStage is AnalysisProgressStage.Analyzing
+            or AnalysisProgressStage.Preparing
+            or AnalysisProgressStage.RequestingAnalysis)
+        {
+            item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
+            item.CurrentStepText = ResolveStageLabel(Session.Analysis.AnalysisStage);
+        }
+
+        return true;
     }
 
     protected override void DisposeCore()

@@ -63,7 +63,7 @@ public partial class App : Application
         IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi, analysisApiService);
         IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
         IDrawingListService drawingListService = useRealApi && analysisApiService is not null
-            ? new ApiDrawingListService(analysisApiService)
+            ? new ApiDrawingListService(analysisApiService, appSession)
             : new MockDrawingListService();
         IDrawingAccessGrantService drawingAccessGrantService = useRealApi
             ? new ApiDrawingAccessGrantService(apiClient)

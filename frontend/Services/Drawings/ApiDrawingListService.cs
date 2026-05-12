@@ -9,16 +9,19 @@ using System.Threading.Tasks;
 using frontend.Models;
 using frontend.Services.Analysis;
 using frontend.Services.Analysis.Dtos;
+using frontend.State;
 
 namespace frontend.Services.Drawings;
 
 public sealed class ApiDrawingListService : IDrawingListService
 {
     private readonly AnalysisApiService _analysisApiService;
+    private readonly AppSession? _session;
 
-    public ApiDrawingListService(AnalysisApiService analysisApiService)
+    public ApiDrawingListService(AnalysisApiService analysisApiService, AppSession? session = null)
     {
         _analysisApiService = analysisApiService ?? throw new ArgumentNullException(nameof(analysisApiService));
+        _session = session;
     }
 
     public async Task<IReadOnlyList<DrawingListItem>> GetDrawingsAsync(DrawingScope scope, CancellationToken cancellationToken)
@@ -32,12 +35,22 @@ public sealed class ApiDrawingListService : IDrawingListService
             .ToArray();
     }
 
+    public async Task<DrawingStatusSnapshot?> GetDrawingStatusAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(drawingId) || !Guid.TryParse(drawingId, out _))
+        {
+            return null;
+        }
+
+        return await _analysisApiService.GetDrawingStatusAsync(drawingId.Trim(), cancellationToken);
+    }
+
     public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
         return _analysisApiService.DeleteDrawingAsync(drawingId, cancellationToken);
     }
 
-    private static DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope, string backendScope)
+    private DrawingListItem Map(DrawingSummaryDto value, DrawingScope requestedScope, string backendScope)
     {
         string? rawId = FirstNotEmpty(value.Id, FindString(value.Extra, "id"));
         string? rawUuid = FirstNotEmpty(value.Uuid, FindString(value.Extra, "uuid"));
@@ -45,6 +58,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         string? rawDrawingIdSnake = FirstNotEmpty(value.DrawingIdSnake, FindString(value.Extra, "drawing_id"));
         string? rawDrawingNo = FirstNotEmpty(value.DrawingNo, value.DrawingNoSnake, FindString(value.Extra, "drawingNo", "drawing_no"));
         string? rawOriginalFilename = FirstNotEmpty(value.OriginalFilename, value.OriginalFilenameSnake, FindString(value.Extra, "originalFilename", "original_filename"));
+        string? rawDrawingName = FirstNotEmpty(value.DrawingName, value.DrawingNameSnake, FindString(value.Extra, "drawingName", "drawing_name"));
         string? rawTitle = FirstNotEmpty(value.Title, value.Name, FindString(value.Extra, "title", "name"));
         string? rawStatus = FirstNotEmpty(value.Status, FindString(value.Extra, "status"));
 
@@ -53,15 +67,16 @@ public sealed class ApiDrawingListService : IDrawingListService
             ?? string.Empty;
 
         string title = FirstNotEmpty(
-            rawTitle,
             Path.GetFileNameWithoutExtension(rawOriginalFilename ?? string.Empty),
+            rawDrawingName,
+            rawTitle,
             rawOriginalFilename,
             value.FileName,
             value.FileNameSnake,
-            FindString(value.Extra, "title", "name", "originalFilename", "original_filename", "fileName", "file_name"),
+            FindString(value.Extra, "originalFilename", "original_filename", "drawingName", "drawing_name", "title", "name", "fileName", "file_name"),
             rawDrawingNo,
-            id)
-            ?? id;
+            "\uC774\uB984 \uC5C6\uC74C")
+            ?? "\uC774\uB984 \uC5C6\uC74C";
 
         DateTime createdAt = ParseDate(
             FirstNotEmpty(
@@ -91,21 +106,51 @@ public sealed class ApiDrawingListService : IDrawingListService
             FindString(value.Extra, "inputFormat", "input_format"))
             ?? string.Empty;
 
-        string ownerName = FirstNotEmpty(
-            value.OwnerName,
-            value.OwnerNameSnake,
+        string? rawAuthorName = FirstNotEmpty(
             value.AuthorName,
             value.AuthorNameSnake,
+            FindString(value.Extra, "authorName", "author_name"));
+        string? rawCreatedByName = FirstNotEmpty(
             value.CreatedByName,
             value.CreatedByNameSnake,
-            FindString(value.Extra, "ownerName", "owner_name", "authorName", "author_name", "createdByName", "created_by_name"))
-            ?? string.Empty;
+            FindString(value.Extra, "createdByName", "created_by_name"));
+        string? rawOwnerName = FirstNotEmpty(
+            value.OwnerName,
+            value.OwnerNameSnake,
+            FindString(value.Extra, "ownerName", "owner_name"));
+        string? rawUserName = FirstNotEmpty(
+            value.UserName,
+            value.UserNameSnake,
+            FindString(value.Extra, "userName", "user_name"));
+        string? rawDisplayName = FirstNotEmpty(
+            value.DisplayName,
+            value.DisplayNameSnake,
+            FindString(value.Extra, "displayName", "display_name"));
+        string? rawNickname = FirstNotEmpty(
+            value.Nickname,
+            FindString(value.Extra, "nickname"));
+        string? rawEmail = FirstNotEmpty(
+            value.Email,
+            FindString(value.Extra, "email"));
 
         string ownerId = FirstNotEmpty(
+            value.CreatedBy,
+            value.CreatedBySnake,
+            value.OwnerId,
+            value.OwnerIdSnake,
             value.UserId,
             value.UserIdSnake,
             FindString(value.Extra, "userId", "user_id", "ownerId", "owner_id", "createdBy", "created_by"))
             ?? string.Empty;
+        AuthorDisplayResolution author = ResolveAuthorDisplayName(
+            ownerId,
+            rawAuthorName,
+            rawCreatedByName,
+            rawOwnerName,
+            rawUserName,
+            rawDisplayName,
+            rawNickname,
+            rawEmail);
 
         string departmentName = FirstNotEmpty(
             value.DepartmentName,
@@ -133,20 +178,17 @@ public sealed class ApiDrawingListService : IDrawingListService
             Status = DrawingStatusMapper.NormalizeStatusValue(
                 rawStatus),
             OwnerId = ownerId,
-            OwnerName = ownerName,
+            OwnerName = author.DisplayName,
             DepartmentName = departmentName,
             Scope = scope,
             PipelineRoute = FirstNotEmpty(
                 value.PipelineRoute,
                 value.PipelineRouteSnake,
                 FindString(value.Extra, "pipelineRoute", "pipeline_route")) ?? string.Empty,
-            Progress = Math.Clamp(
-                value.Progress
-                    ?? value.ProgressPercentSnake
-                    ?? FindInt(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent")
-                    ?? 0,
-                0,
-                100),
+            Progress = DrawingProgressNormalizer.Normalize(value.Progress)
+                ?? DrawingProgressNormalizer.Normalize(value.ProgressPercentSnake)
+                ?? FindProgress(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent")
+                ?? 0,
             FileSizeBytes = value.SizeBytes
                 ?? value.SizeBytesSnake
                 ?? FindLong(value.Extra, "sizeBytes", "size_bytes")
@@ -162,9 +204,26 @@ public sealed class ApiDrawingListService : IDrawingListService
             rawDrawingIdSnake: rawDrawingIdSnake,
             rawDrawingId: rawDrawingId,
             rawDrawingNo: rawDrawingNo,
-            rawTitleOrName: FirstNotEmpty(rawTitle, rawOriginalFilename),
+            rawTitleOrName: FirstNotEmpty(rawTitle, rawDrawingName, rawOriginalFilename),
+            rawOriginalFilename: rawOriginalFilename,
+            rawFileName: FirstNotEmpty(value.FileName, value.FileNameSnake, FindString(value.Extra, "fileName", "file_name")),
             rawStatus: rawStatus,
             rawUserId: ownerId,
+            rawCreatedBy: FirstNotEmpty(value.CreatedBy, value.CreatedBySnake, FindString(value.Extra, "createdBy", "created_by")),
+            rawOwnerId: FirstNotEmpty(value.OwnerId, value.OwnerIdSnake, FindString(value.Extra, "ownerId", "owner_id")),
+            rawProgress: FirstNotEmpty(ToDisplayValue(value.Progress), FindString(value.Extra, "progress", "percent", "percentage", "progressPercent")),
+            rawProgressPercent: FirstNotEmpty(ToDisplayValue(value.ProgressPercentSnake), FindString(value.Extra, "progress_percent")),
+            mappedProgress: item.Progress,
+            rawAuthorName: rawAuthorName,
+            rawCreatedByName: rawCreatedByName,
+            rawOwnerName: rawOwnerName,
+            rawUserName: rawUserName,
+            rawDisplayName: rawDisplayName,
+            rawNickname: rawNickname,
+            rawEmail: rawEmail,
+            mappedAuthorDisplayName: item.OwnerName,
+            uuidSuppressed: author.UuidSuppressed,
+            currentUserFallbackUsed: author.CurrentUserFallbackUsed,
             mappedId: item.Id,
             mappedTitle: item.Title,
             mappedStatus: item.Status,
@@ -256,26 +315,10 @@ public sealed class ApiDrawingListService : IDrawingListService
         return null;
     }
 
-    private static int? FindInt(Dictionary<string, JsonElement>? extra, params string[] names)
+    private static int? FindProgress(Dictionary<string, JsonElement>? extra, params string[] names)
     {
         JsonElement? value = FindElement(extra, names);
-        if (value is null)
-        {
-            return null;
-        }
-
-        if (value.Value.ValueKind == JsonValueKind.Number && value.Value.TryGetInt32(out int number))
-        {
-            return number;
-        }
-
-        if (value.Value.ValueKind == JsonValueKind.String
-            && int.TryParse(value.Value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-        {
-            return number;
-        }
-
-        return null;
+        return value is null ? null : DrawingProgressNormalizer.Normalize(value.Value);
     }
 
     private static JsonElement? FindElement(Dictionary<string, JsonElement>? extra, params string[] names)
@@ -309,6 +352,116 @@ public sealed class ApiDrawingListService : IDrawingListService
         };
     }
 
+    private static string? ToDisplayValue(JsonElement? value)
+    {
+        return value is null ? null : ToDisplayValue(value.Value);
+    }
+
+    private AuthorDisplayResolution ResolveAuthorDisplayName(
+        string? ownerId,
+        string? rawAuthorName,
+        string? rawCreatedByName,
+        string? rawOwnerName,
+        string? rawUserName,
+        string? rawDisplayName,
+        string? rawNickname,
+        string? rawEmail)
+    {
+        string? displayName = FirstHumanName(rawAuthorName, rawCreatedByName, rawOwnerName, rawUserName, rawDisplayName, rawNickname);
+        bool uuidSuppressed = HasSuppressedIdentifier(rawAuthorName, rawCreatedByName, rawOwnerName, rawUserName, rawDisplayName, rawNickname);
+
+        if (displayName is not null)
+        {
+            return new AuthorDisplayResolution(displayName, uuidSuppressed, CurrentUserFallbackUsed: false);
+        }
+
+        string? emailDisplay = ToEmailDisplayName(rawEmail);
+        if (emailDisplay is not null)
+        {
+            return new AuthorDisplayResolution(emailDisplay, uuidSuppressed, CurrentUserFallbackUsed: false);
+        }
+
+        string? currentUserDisplayName = ResolveCurrentUserDisplayName();
+        if (!string.IsNullOrWhiteSpace(ownerId)
+            && !string.IsNullOrWhiteSpace(_session?.Auth.CurrentUserId)
+            && string.Equals(ownerId.Trim(), _session.Auth.CurrentUserId.Trim(), StringComparison.OrdinalIgnoreCase)
+            && currentUserDisplayName is not null)
+        {
+            return new AuthorDisplayResolution(currentUserDisplayName, uuidSuppressed, CurrentUserFallbackUsed: true);
+        }
+
+        if (LooksLikeIdentifier(ownerId))
+        {
+            uuidSuppressed = true;
+        }
+
+        return new AuthorDisplayResolution("\uC54C \uC218 \uC5C6\uC74C", uuidSuppressed, CurrentUserFallbackUsed: false);
+    }
+
+    private string? ResolveCurrentUserDisplayName()
+    {
+        return FirstHumanName(
+            _session?.Auth.CurrentUserName,
+            ToEmailDisplayName(_session?.Auth.CurrentUserIdentifier));
+    }
+
+    private static string? FirstHumanName(params string?[] values)
+    {
+        foreach (string? value in values)
+        {
+            string? normalized = FirstNotEmpty(value);
+            if (normalized is null || LooksLikeIdentifier(normalized))
+            {
+                continue;
+            }
+
+            if (normalized.Contains('@'))
+            {
+                return ToEmailDisplayName(normalized);
+            }
+
+            return normalized;
+        }
+
+        return null;
+    }
+
+    private static bool HasSuppressedIdentifier(params string?[] values)
+    {
+        return values.Any(value => !string.IsNullOrWhiteSpace(value) && LooksLikeIdentifier(value));
+    }
+
+    private static bool LooksLikeIdentifier(string? value)
+    {
+        string? normalized = FirstNotEmpty(value);
+        if (normalized is null)
+        {
+            return false;
+        }
+
+        if (Guid.TryParse(normalized, out _))
+        {
+            return true;
+        }
+
+        string compact = normalized.Replace("-", string.Empty, StringComparison.Ordinal);
+        return compact.Length >= 24 && compact.All(Uri.IsHexDigit);
+    }
+
+    private static string? ToEmailDisplayName(string? value)
+    {
+        string? normalized = FirstNotEmpty(value);
+        if (normalized is null || !normalized.Contains('@'))
+        {
+            return null;
+        }
+
+        string localPart = normalized.Split('@', 2)[0].Trim();
+        return string.IsNullOrWhiteSpace(localPart) || LooksLikeIdentifier(localPart)
+            ? null
+            : localPart;
+    }
+
     private static string? FirstNotEmpty(params string?[] values)
     {
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
@@ -327,4 +480,9 @@ public sealed class ApiDrawingListService : IDrawingListService
 
         return null;
     }
+
+    private sealed record AuthorDisplayResolution(
+        string DisplayName,
+        bool UuidSuppressed,
+        bool CurrentUserFallbackUsed);
 }

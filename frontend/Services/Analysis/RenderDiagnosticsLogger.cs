@@ -54,8 +54,25 @@ internal static class RenderDiagnosticsLogger
         string? rawDrawingId,
         string? rawDrawingNo,
         string? rawTitleOrName,
+        string? rawOriginalFilename,
+        string? rawFileName,
         string? rawStatus,
         string? rawUserId,
+        string? rawCreatedBy,
+        string? rawOwnerId,
+        string? rawProgress,
+        string? rawProgressPercent,
+        int mappedProgress,
+        string? rawAuthorName,
+        string? rawCreatedByName,
+        string? rawOwnerName,
+        string? rawUserName,
+        string? rawDisplayName,
+        string? rawNickname,
+        string? rawEmail,
+        string mappedAuthorDisplayName,
+        bool uuidSuppressed,
+        bool currentUserFallbackUsed,
         string mappedId,
         string mappedTitle,
         string mappedStatus,
@@ -73,15 +90,52 @@ internal static class RenderDiagnosticsLogger
             + $"raw.drawingId={FormatRaw(rawDrawingId)}, "
             + $"raw.drawing_no={FormatRaw(rawDrawingNo)}, "
             + $"raw.titleOrName={FormatRaw(rawTitleOrName)}, "
+            + $"raw.original_filename={FormatRaw(rawOriginalFilename)}, "
+            + $"raw.file_name={FormatRaw(rawFileName)}, "
             + $"raw.status={FormatRaw(rawStatus)}, "
             + $"raw.user_id={FormatRaw(rawUserId)}, "
+            + $"raw.created_by={FormatRaw(rawCreatedBy)}, "
+            + $"raw.owner_id={FormatRaw(rawOwnerId)}, "
+            + $"raw.progress={FormatRaw(rawProgress)}, "
+            + $"raw.progress_percent={FormatRaw(rawProgressPercent)}, "
+            + $"raw.author_name={FormatRaw(rawAuthorName)}, "
+            + $"raw.created_by_name={FormatRaw(rawCreatedByName)}, "
+            + $"raw.owner_name={FormatRaw(rawOwnerName)}, "
+            + $"raw.user_name={FormatRaw(rawUserName)}, "
+            + $"raw.display_name={FormatRaw(rawDisplayName)}, "
+            + $"raw.nickname={FormatRaw(rawNickname)}, "
+            + $"raw.email={FormatRaw(rawEmail)}, "
             + $"mapped.DrawingItem.Id={FormatRaw(mappedId)}, "
             + $"mapped.DrawingItem.Title={FormatRaw(mappedTitle)}, "
             + $"mapped.DrawingItem.Status={FormatRaw(mappedStatus)}, "
+            + $"mapped.DrawingItem.Progress={mappedProgress.ToString(CultureInfo.InvariantCulture)}, "
+            + $"mapped.DrawingItem.AuthorDisplayName={FormatRaw(mappedAuthorDisplayName)}, "
+            + $"uuidSuppressed={uuidSuppressed}, "
+            + $"currentUserFallbackUsed={currentUserFallbackUsed}, "
             + $"isLocalId={IsLocalId(normalizedId)}, "
             + $"isGuid={Guid.TryParse(normalizedId, out _)}, "
             + $"isVisibleCandidate={isVisibleCandidate}, "
             + $"canOpenFromRealApi={Guid.TryParse(normalizedId, out _)}");
+    }
+
+    public static void LogDashboardStatusRefreshTrace(
+        string drawingId,
+        int listProgressBefore,
+        int? statusProgress,
+        int listProgressAfter,
+        string listStatusBefore,
+        string statusAfter,
+        string result)
+    {
+        Log(
+            "DashboardStatusRefreshTrace",
+            $"drawing_id={FormatRaw(drawingId)}, "
+            + $"listProgressBefore={listProgressBefore.ToString(CultureInfo.InvariantCulture)}, "
+            + $"statusProgress={(statusProgress.HasValue ? statusProgress.Value.ToString(CultureInfo.InvariantCulture) : "none")}, "
+            + $"listProgressAfter={listProgressAfter.ToString(CultureInfo.InvariantCulture)}, "
+            + $"listStatusBefore={FormatRaw(listStatusBefore)}, "
+            + $"statusAfter={FormatRaw(statusAfter)}, "
+            + $"result={FormatRaw(result)}");
     }
 
     public static void LogDrawingListFetchTrace(

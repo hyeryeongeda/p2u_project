@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using frontend.Models;
 using frontend.Services.Analysis.Dtos;
 using frontend.Services.Api;
+using frontend.Services.Drawings;
 using frontend.State;
 
 namespace frontend.Services.Analysis;
@@ -428,6 +429,33 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     path,
                     cancellationToken);
             });
+    }
+
+    public async Task<DrawingStatusSnapshot> GetDrawingStatusAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        DrawingStatusResponseDto statusResponse = await ExecuteAsync(
+            DrawingApiOperation.Status,
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/status";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "GET",
+                    path,
+                    "dashboard-status-refresh",
+                    drawingId,
+                    tokenExists: HasAccessToken);
+                return _apiClient.GetAsync<DrawingStatusResponseDto>(
+                    path,
+                    cancellationToken);
+            });
+
+        return new DrawingStatusSnapshot(
+            drawingId.Trim(),
+            DrawingApiResultMapper.GetStatus(statusResponse),
+            DrawingApiResultMapper.GetProgress(statusResponse));
     }
 
     public async Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
