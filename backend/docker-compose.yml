@@ -76,6 +76,9 @@ services:
       AI_PIPELINE_DIR: /opt/ai/pipeline
       # pid engine 의 YOLO .pt 위치 (host: AI/models, container: /opt/ai/models — AI 통째 mount 로 자연 노출).
       AI_MODELS_DIR: /opt/ai/models
+      # GPU 정책 — exec_v3 config.py 가 읽음. 빈 string = cpu (현재 컨테이너 GPU passthrough 없음).
+      # GPU 활성화 시 "0" 등으로 변경 + docker-compose 에 nvidia runtime 추가 필요.
+      AI_GPU_DEVICE: ""
       # exec_v3 가중치 — AI/models/ 에 평탄 배치된 .pt 들. 파일명은 표준화 (사용자 dev repo 의
       # semes/symbol_*/runs/.../best.pt 를 받아 아래 이름으로 rename 해 둔다).
       EXEC_V3_MODELS_DIR: /opt/ai/models
