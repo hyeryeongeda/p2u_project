@@ -477,9 +477,9 @@ internal static class DiagramSceneMapper
     private static IEnumerable<string?> GetSymbolMappingCandidates(AnalysisSymbol symbol)
     {
         yield return symbol.ClassFinal;
-        yield return symbol.ClassText;
         yield return symbol.ClassHint;
         yield return symbol.ClassImage;
+        yield return symbol.ClassText;
         yield return symbol.Category;
         yield return symbol.Tag;
     }

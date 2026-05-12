@@ -545,15 +545,15 @@ internal static class AiGraphSceneMapper
     private static IEnumerable<string?> GetNodeMappingCandidates(AiGraphNodeDto node)
     {
         yield return TryGetExtraString(node, "class_final");
-        yield return TryGetExtraString(node, "class_text");
-        yield return TryGetExtraString(node, "class");
         yield return TryGetExtraString(node, "class_hint");
         yield return TryGetExtraString(node, "class_image");
-        yield return node.Category;
+        yield return TryGetExtraString(node, "class_text");
+        yield return TryGetExtraString(node, "class");
         yield return node.Type;
+        yield return node.Category;
+        yield return node.Tag;
         yield return TryGetExtraString(node, "name");
         yield return TryGetExtraString(node, "label");
-        yield return node.Tag;
     }
 
     private static bool IsTank(string category, string type, string name, string tagPrefix, string namePrefix)

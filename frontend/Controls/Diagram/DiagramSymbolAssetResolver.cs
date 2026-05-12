@@ -148,6 +148,7 @@ internal static class DiagramSymbolAssetResolver
         string kind = FirstNotEmpty(node.SymbolAssetKey, node.TemplateKey, node.Type)
             .Trim()
             .ToLowerInvariant()
+            // Legacy/direct scene nodes can bypass the alias mapper and still carry the BE "Value" typo.
             .Replace("value", "valve", StringComparison.Ordinal);
 
         if (kind.Contains("tank", StringComparison.Ordinal))

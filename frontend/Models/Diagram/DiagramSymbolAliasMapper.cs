@@ -154,6 +154,7 @@ internal static class DiagramSymbolAliasMapper
     private static bool IsValveAlias(string key)
     {
         return key.Contains("valve", StringComparison.Ordinal)
+            // P&ID valve prefixes are accepted only as exact aliases, not substrings.
             || key is "acv" or "fcv" or "tov" or "bv" or "xv" or "av" or "mv" or "cv" or "fv" or "lv" or "sv" or "hv";
     }
 

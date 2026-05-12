@@ -5,7 +5,7 @@
     "parseDate": "2026-05-12T00:00:00+09:00",
     "coordinateSystem": "cad_unit_mm",
     "drawingExtents": { "x": 0, "y": 0, "width": 1240, "height": 760 },
-    "totals": { "symbols": 39, "pipes": 0, "texts": 1, "connections": 0, "orphanPipes": 0 }
+    "totals": { "symbols": 40, "pipes": 0, "texts": 1, "connections": 0, "orphanPipes": 0 }
   },
   "symbols": [
     { "id": "be-00-tank", "layer": 1, "bbox": { "xmin": 60, "ymin": 100, "xmax": 140, "ymax": 170, "width": 80, "height": 70 }, "center": { "x": 100, "y": 135 }, "class_image": "Tank", "class_text": "Tank", "class_final": "Tank", "tag": "Tank", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Tank" },
@@ -46,7 +46,8 @@
     { "id": "be-35-tank-heater", "layer": 1, "bbox": { "xmin": 480, "ymin": 580, "xmax": 560, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 520, "y": 615 }, "class_image": "Tank Heater", "class_text": "Tank Heater", "class_final": "Tank Heater", "tag": "Tank Heater", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Tank Heater" },
     { "id": "be-36-vaccum-generator", "layer": 1, "bbox": { "xmin": 620, "ymin": 580, "xmax": 700, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 660, "y": 615 }, "class_image": "Vaccum generator", "class_text": "Vaccum generator", "class_final": "Vaccum generator", "tag": "Vaccum generator", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Vaccum generator" },
     { "id": "be-37-pt-similar-2", "layer": 1, "bbox": { "xmin": 760, "ymin": 580, "xmax": 840, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 800, "y": 615 }, "class_image": "PT [similar] 2", "class_text": "PT [similar] 2", "class_final": "PT [similar] 2", "tag": "PT [similar] 2", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "PT [similar] 2" },
-    { "id": "be-38-ball-valve", "layer": 1, "bbox": { "xmin": 900, "ymin": 580, "xmax": 980, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 940, "y": 615 }, "class_image": "Ball Valve", "class_text": "Ball Valve", "class_final": "Ball Valve", "tag": "Ball Valve", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Ball Valve" }
+    { "id": "be-38-ball-valve", "layer": 1, "bbox": { "xmin": 900, "ymin": 580, "xmax": 980, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 940, "y": 615 }, "class_image": "Ball Valve", "class_text": "Ball Valve", "class_final": "Ball Valve", "tag": "Ball Valve", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Ball Valve" },
+    { "id": "be-39-class-hint-filter-conflict", "layer": 1, "bbox": { "xmin": 1040, "ymin": 580, "xmax": 1120, "ymax": 650, "width": 80, "height": 70 }, "center": { "x": 1080, "y": 615 }, "class_image": "", "class_text": "Circle", "class_final": "", "tag": "OCR-NOISE-39", "category": "symbol", "state": "normal", "rotation": 0, "ports": [], "source": "backend_alias_fixture", "class_hint": "Chemical Filter" }
   ],
   "edges": [],
   "texts": [
