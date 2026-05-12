@@ -71,6 +71,8 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
         n["category"] = r["fe_category"]
         n["category_conf"] = r["fine_conf"]
         n["tag"] = r.get("matched_tag_text")
+        # FE AiGraphSceneMapper.cs 가 보는 필드 — ghost 렌더링 끄려면 명시.
+        n["essential"] = _is_essential(r)
         nodes.append(n)
 
     # edges: pipes
@@ -172,11 +174,24 @@ def _draw_overlay(graph: dict, out_path: Path, full_classify_png: Path,
     img.save(out_path)
 
 
-_ESSENTIAL_CATEGORIES = {"VALVE", "INSTRUMENT", "EQUIPMENT", "PUMP", "TANK", "FITTING"}
+# 도면 palette 10 종 (class_map.GOLD_TO_FINE 의 "palette 10" 주석 참조).
+# essential 의 정의: 이 10 종에 해당하는 fine_class 만.
+PALETTE10_FINE = {
+    "Normal_Open_Air_Valve",
+    "Normal_Close_Air_Valve",
+    "3way_Valve",
+    "4way_Valve",
+    "Bellows_Pump",
+    "Tank",
+    "Heater",
+    "Chemical_Filter",
+    "Bubble_Cutter",
+    "Concentrator",
+}
 
 
 def _is_essential(n: dict) -> bool:
-    return n.get("v3_is_valve") is True or n.get("fe_category") in _ESSENTIAL_CATEGORIES
+    return n.get("fine_class") in PALETTE10_FINE
 
 
 def _node_key(n: dict):
