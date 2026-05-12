@@ -40,8 +40,9 @@ class Settings(BaseSettings):
         ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".dxf", ".dwg",
     }
 
-    # ML — pp(=pid_extract) 가 사용할 weight. worker 컨테이너에 mount 됨.
-    PP_WEIGHTS: Path = Path("/opt/models/v21_best.pt")
+    # ML — v21 (pp/pid_extract) 가 사용할 weight. 모든 엔진의 .pt 는 AI/models/ 한 곳에 통합.
+    # host: AI/models/v21_best.pt → container: /opt/ai/models/v21_best.pt
+    PP_WEIGHTS: Path = Path("/opt/ai/models/v21_best.pt")
     ML_DEVICE: str = "cuda:0"                  # 런타임 자동 검출 PR 에서 override 예정
     ML_CONFIDENCE_THRESHOLD: float = 0.25
     ML_IOU_THRESHOLD: float = 0.45

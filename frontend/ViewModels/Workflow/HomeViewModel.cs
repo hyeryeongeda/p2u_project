@@ -88,7 +88,7 @@ public class HomeViewModel : ViewModelBase
 
         _openProcessingDetailCommand = new RelayCommand<DrawingListItem>(
             OpenProcessingDetail,
-            item => item is not null && item.IsProcessing);
+            item => item is not null && ShouldResumeStatusPolling(item));
         OpenProcessingDetailCommand = _openProcessingDetailCommand;
 
         _dismissToastCommand = new RelayCommand(DismissToast);
@@ -115,6 +115,7 @@ public class HomeViewModel : ViewModelBase
                 DrawingsView.Refresh();
                 OnPropertyChanged(nameof(ItemCountLabel));
                 OnPropertyChanged(nameof(IsDrawingListEmpty));
+                LogFilterTrace();
             }
         }
     }
@@ -353,6 +354,7 @@ public class HomeViewModel : ViewModelBase
             ApplySortInternal();
             OnPropertyChanged(nameof(ItemCountLabel));
             OnPropertyChanged(nameof(IsDrawingListEmpty));
+            LogFilterTrace();
             HomeStatusMessage = _allItems.Count == 0
                 ? "No drawings were found."
                 : string.Empty;
@@ -439,6 +441,28 @@ public class HomeViewModel : ViewModelBase
             || item.DisplayAuthorLabel.Contains(search, StringComparison.OrdinalIgnoreCase);
     }
 
+    private void LogFilterTrace()
+    {
+        string search = _searchText.Trim();
+        List<(string Id, string Title, string Reason)> removedItems = _allItems
+            .Where(item => !FilterByText(item))
+            .Select(item => (
+                item.Id,
+                item.Title,
+                string.IsNullOrWhiteSpace(search) ? "unknown" : "search"))
+            .Take(20)
+            .ToList();
+        int visibleCount = DrawingsView.Cast<object>().Count();
+
+        RenderDiagnosticsLogger.LogDrawingListFilterTrace(
+            beforeFilterCount: _allItems.Count,
+            afterFilterCount: visibleCount,
+            removedItems: removedItems,
+            selectedScope: SelectedDrawingScope.ToString(),
+            searchKeyword: search,
+            visibleFinalCount: visibleCount);
+    }
+
     private void RefreshRoleState()
     {
         if (!Permissions.CanViewAccessibleDrawings && SelectedDrawingScope == DrawingScope.Department)
@@ -505,13 +529,45 @@ public class HomeViewModel : ViewModelBase
 
         if (!Guid.TryParse(item.Id, out _))
         {
+            RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+                "dashboard-open",
+                item,
+                "none",
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                willFetchResult: false,
+                navigationTarget: nameof(HomeViewModel),
+                reason: "invalid-or-local-id");
             HomeStatusMessage = string.Empty;
             HomeErrorMessage = "This drawing cannot be opened from the real API because its id is not a valid server drawing id.";
             return;
         }
 
+        if (ShouldResumeStatusPolling(item))
+        {
+            OpenExistingProcessingDrawing(item, "dashboard-open-status");
+            return;
+        }
+
+        if (DrawingStatusMapper.IsFailed(item.Status))
+        {
+            OpenExistingFailedDrawing(item);
+            return;
+        }
+
         if (!CanRequestResult(item))
         {
+            RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+                "dashboard-open",
+                item,
+                "none",
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                willFetchResult: false,
+                navigationTarget: nameof(HomeViewModel),
+                reason: "unsupported-status");
             HomeStatusMessage = string.Empty;
             HomeErrorMessage = $"'{item.Title}' is not ready yet. Current status: {item.Status}.";
             return;
@@ -525,6 +581,16 @@ public class HomeViewModel : ViewModelBase
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
             DrawingFile drawingFile = CreateDrawingFile(item);
+            RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+                "open-completed",
+                item,
+                "GET /api/v1/drawings/{id}/result",
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                willFetchResult: true,
+                navigationTarget: nameof(ResultReviewViewModel),
+                reason: "completed-existing-drawing");
             AnalysisResult analysisResult = await drawingResultService.GetAnalysisResultAsync(item.Id, cts.Token);
 
             Session.CurrentDrawingItem = item;
@@ -720,12 +786,94 @@ public class HomeViewModel : ViewModelBase
 
     private void OpenProcessingDetail(DrawingListItem? item)
     {
-        if (item is null || !item.IsProcessing)
+        if (item is null || !ShouldResumeStatusPolling(item))
         {
             return;
         }
 
+        OpenExistingProcessingDrawing(item, "processing-badge");
+    }
+
+    private void OpenExistingProcessingDrawing(DrawingListItem item, string reason)
+    {
+        DrawingFile drawingFile = CreateDrawingFile(item);
+        bool sameActiveDrawing = Session.CurrentDrawingItem is not null
+            && string.Equals(Session.CurrentDrawingItem.Id, item.Id, StringComparison.OrdinalIgnoreCase);
+
+        if (Session.IsAnalyzing && !sameActiveDrawing)
+        {
+            RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+                "open-processing",
+                item,
+                "none",
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                willFetchResult: false,
+                navigationTarget: nameof(HomeViewModel),
+                reason: "another-analysis-running");
+            HomeStatusMessage = "Another drawing is currently being analyzed. Please try again after it finishes.";
+            HomeErrorMessage = string.Empty;
+            return;
+        }
+
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            "open-processing",
+            item,
+            "GET /api/v1/drawings/{id}/status",
+            willCallUpload: false,
+            willCallRun: false,
+            willPollStatus: true,
+            willFetchResult: true,
+            navigationTarget: nameof(AnalysisProgressViewModel),
+            reason: reason);
+        RenderDiagnosticsLogger.LogAnalysisLoopTrace(
+            "open-processing",
+            item,
+            "dashboard click",
+            requestRun: false,
+            willCallUpload: false,
+            willCallRun: false,
+            willPollStatus: true,
+            cancellationReason: AnalysisCancellationReason.None.ToString(),
+            latestServerStatus: item.Status,
+            latestServerProgress: item.Progress,
+            displayedProgress: item.Progress,
+            displayedStageText: nameof(AnalysisProgressStage.Analyzing),
+            nextNavigationTarget: nameof(AnalysisProgressViewModel));
         Session.CurrentDrawingItem = item;
+        Session.SelectedDrawingFile = drawingFile;
+        if (!Session.IsAnalyzing)
+        {
+            Session.ResetResults();
+            Session.AnalysisStage = AnalysisProgressStage.Analyzing;
+            Session.StatusMessage = $"{item.Title} analysis status is being checked.";
+            Session.ErrorMessage = string.Empty;
+            Session.ConfirmationMessage = string.Empty;
+        }
+        _navigationService.NavigateTo<AnalysisProgressViewModel>();
+    }
+
+    private void OpenExistingFailedDrawing(DrawingListItem item)
+    {
+        DrawingFile drawingFile = CreateDrawingFile(item);
+        RenderDiagnosticsLogger.LogAnalysisFlowTrace(
+            "open-failed",
+            item,
+            "none",
+            willCallUpload: false,
+            willCallRun: false,
+            willPollStatus: false,
+            willFetchResult: false,
+            navigationTarget: nameof(AnalysisProgressViewModel),
+            reason: "failed-existing-drawing");
+        Session.CurrentDrawingItem = item;
+        Session.SelectedDrawingFile = drawingFile;
+        Session.ResetResults();
+        Session.AnalysisStage = AnalysisProgressStage.Failed;
+        Session.StatusMessage = $"{item.Title} analysis failed.";
+        Session.ErrorMessage = "This drawing is marked as failed. Retry will request analysis for the existing drawing id.";
+        Session.ConfirmationMessage = string.Empty;
         _navigationService.NavigateTo<AnalysisProgressViewModel>();
     }
 
@@ -750,6 +898,12 @@ public class HomeViewModel : ViewModelBase
     {
         return string.IsNullOrWhiteSpace(item.Status)
             || DrawingStatusMapper.IsCompleted(item.Status);
+    }
+
+    private static bool ShouldResumeStatusPolling(DrawingListItem item)
+    {
+        return DrawingStatusMapper.IsProcessing(item.Status)
+            || DrawingStatusMapper.IsUploaded(item.Status);
     }
 
     private static string BuildOpenErrorMessage(Exception exception)

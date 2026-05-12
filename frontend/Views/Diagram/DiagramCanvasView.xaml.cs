@@ -12,7 +12,9 @@ namespace frontend.Views.Diagram;
 public partial class DiagramCanvasView : UserControl
 {
     private bool _isPanning;
+    private bool _isPendingBlankLeftClick;
     private MouseButton? _activePanButton;
+    private Point _pendingBlankLeftClickStart;
 
     public DiagramCanvasView()
     {
@@ -69,7 +71,7 @@ public partial class DiagramCanvasView : UserControl
             && !IsInteractiveElement(source)
             && !IsSelectableDiagramElement(source))
         {
-            renderer.ClearSelection();
+            BeginPendingBlankLeftClick(e.GetPosition(ViewportRoot));
             e.Handled = true;
         }
     }
@@ -134,6 +136,31 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnViewportPreviewMouseMove(object sender, MouseEventArgs e)
     {
+        if (_isPendingBlankLeftClick)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                CancelPendingBlankLeftClick();
+                UpdateIdleCursor(e.OriginalSource as DependencyObject);
+                return;
+            }
+
+            Point pendingCursor = e.GetPosition(ViewportRoot);
+            if (HasExceededDragThreshold(pendingCursor)
+                && DataContext is DiagramRendererViewModel pendingRenderer)
+            {
+                Point start = _pendingBlankLeftClickStart;
+                _isPendingBlankLeftClick = false;
+                BeginPan(pendingRenderer, start, MouseButton.Left);
+                pendingRenderer.UpdatePan(pendingCursor.X, pendingCursor.Y);
+                e.Handled = true;
+                return;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (!_isPanning)
         {
             UpdateIdleCursor(e.OriginalSource as DependencyObject);
@@ -159,6 +186,19 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnViewportPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (_isPendingBlankLeftClick && e.ChangedButton == MouseButton.Left)
+        {
+            if (DataContext is DiagramRendererViewModel renderer)
+            {
+                renderer.ClearSelection();
+            }
+
+            CancelPendingBlankLeftClick();
+            UpdateIdleCursor(e.OriginalSource as DependencyObject);
+            e.Handled = true;
+            return;
+        }
+
         if (!_isPanning)
         {
             UpdateIdleCursor(e.OriginalSource as DependencyObject);
@@ -183,6 +223,8 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnViewportLostMouseCapture(object sender, MouseEventArgs e)
     {
+        _isPendingBlankLeftClick = false;
+
         if (!_isPanning)
         {
             return;
@@ -193,12 +235,26 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        CancelPendingBlankLeftClick();
+
         if (_isPanning)
         {
             FinishPan();
         }
 
         SyncViewportToViewModel();
+    }
+
+    private void BeginPendingBlankLeftClick(Point cursor)
+    {
+        if (_isPanning)
+        {
+            return;
+        }
+
+        _isPendingBlankLeftClick = true;
+        _pendingBlankLeftClickStart = cursor;
+        ViewportRoot.CaptureMouse();
     }
 
     private void BeginPan(DiagramRendererViewModel renderer, Point cursor, MouseButton panButton)
@@ -219,6 +275,16 @@ public partial class DiagramCanvasView : UserControl
         ViewportRoot.Cursor = Cursors.SizeAll;
     }
 
+    private void CancelPendingBlankLeftClick()
+    {
+        _isPendingBlankLeftClick = false;
+
+        if (!_isPanning && ViewportRoot.IsMouseCaptured)
+        {
+            ViewportRoot.ReleaseMouseCapture();
+        }
+    }
+
     private void SyncViewportToViewModel()
     {
         SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight);
@@ -230,6 +296,12 @@ public partial class DiagramCanvasView : UserControl
         {
             renderer.UpdateViewportSize(viewportWidth, viewportHeight);
         }
+    }
+
+    private bool HasExceededDragThreshold(Point cursor)
+    {
+        return Math.Abs(cursor.X - _pendingBlankLeftClickStart.X) >= SystemParameters.MinimumHorizontalDragDistance
+            || Math.Abs(cursor.Y - _pendingBlankLeftClickStart.Y) >= SystemParameters.MinimumVerticalDragDistance;
     }
 
     private void FinishPan()

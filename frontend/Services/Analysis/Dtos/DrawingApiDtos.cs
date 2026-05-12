@@ -30,6 +30,12 @@ internal sealed class DrawingRunResponseDto
     [JsonPropertyName("status")]
     public string? Status { get; init; }
 
+    [JsonPropertyName("progress")]
+    public int? Progress { get; init; }
+
+    [JsonPropertyName("progress_percent")]
+    public int? ProgressPercentSnake { get; init; }
+
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 
@@ -189,6 +195,9 @@ public sealed class DrawingSummaryDto
     [JsonPropertyName("id")]
     public string? Id { get; init; }
 
+    [JsonPropertyName("uuid")]
+    public string? Uuid { get; init; }
+
     [JsonPropertyName("drawingId")]
     public string? DrawingId { get; init; }
 
@@ -239,6 +248,12 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("status")]
     public string? Status { get; init; }
+
+    [JsonPropertyName("progress")]
+    public int? Progress { get; init; }
+
+    [JsonPropertyName("progress_percent")]
+    public int? ProgressPercentSnake { get; init; }
 
     [JsonPropertyName("ownerName")]
     public string? OwnerName { get; init; }
@@ -303,9 +318,20 @@ internal sealed class DrawingsListResponseDto
     [JsonPropertyName("items")]
     public IReadOnlyList<DrawingSummaryDto>? Items { get; init; }
 
+    [JsonPropertyName("results")]
+    public IReadOnlyList<DrawingSummaryDto>? Results { get; init; }
+
+    [JsonPropertyName("list")]
+    public IReadOnlyList<DrawingSummaryDto>? List { get; init; }
+
     [JsonPropertyName("data")]
     public JsonElement? Data { get; init; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
 }
+
+internal sealed record DrawingSummaryParseResult(
+    IReadOnlyList<DrawingSummaryDto> Items,
+    string WrapperPath,
+    int RawItemCount);

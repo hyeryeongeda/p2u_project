@@ -30,7 +30,8 @@ public partial class App : Application
 
         // ===== Auth / API 인프라 =====
         // 서버 API URL 은 환경 변수로 주입(미지정 시 로컬 개발 서버 기본값).
-        string apiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL")
+        string? rawApiBaseUrl = Environment.GetEnvironmentVariable("PID_API_BASE_URL");
+        string apiBaseUrl = rawApiBaseUrl
             ?? "http://localhost:18000";
 
         // 시작 시점에 주입된 액세스 토큰이 있으면 이를 초기값으로 사용(예: QA 자동화).
@@ -55,8 +56,9 @@ public partial class App : Application
             appSession.Auth.SignIn(injectedIdentifier, userId: null, role: null, userName: null);
         }
 
-        bool useRealApi = IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API"));
-        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient) : null;
+        string? rawUseRealApi = Environment.GetEnvironmentVariable("PID_USE_REAL_API");
+        bool useRealApi = !IsDisabled(rawUseRealApi);
+        AnalysisApiService? analysisApiService = useRealApi ? new AnalysisApiService(apiClient, authTokenProvider, appSession) : null;
         IAnalysisService analysisService = CreateAnalysisService(apiClient, useRealApi, analysisApiService);
         IResultStorageService resultStorageService = CreateResultStorageService(useRealApi);
         IDrawingListService drawingListService = useRealApi && analysisApiService is not null
@@ -66,6 +68,16 @@ public partial class App : Application
             ? new ApiDrawingAccessGrantService(apiClient)
             : new MockDrawingAccessGrantService();
         IDrawingResultService? drawingResultService = analysisApiService;
+        RenderDiagnosticsLogger.LogApiModeTrace(
+            rawUseRealApi,
+            useRealApi,
+            rawApiBaseUrl,
+            apiBaseUrl,
+            !string.IsNullOrWhiteSpace(initialAccessToken),
+            analysisService.GetType().FullName ?? analysisService.GetType().Name,
+            drawingListService.GetType().FullName ?? drawingListService.GetType().Name,
+            drawingResultService?.GetType().FullName ?? "none",
+            !useRealApi);
 
         // 분석 실행/큐잉은 세션 레벨 서비스(AnalysisRunner) 가 단독으로 소유한다.
         // 화면(VM) 라이프사이클과 무관하게 백그라운드에서 진행되며, 추가 업로드는 큐에 쌓여 순차적으로 처리된다.
@@ -127,7 +139,7 @@ public partial class App : Application
         bool useRealApi,
         AnalysisApiService? analysisApiService)
     {
-        // 기본 실행은 목업(MockAnalysisService). 실제 분석 서버 연동은 PID_USE_REAL_API=true 일 때만 활성화.
+        // Real API is the default. MockAnalysisService is used only when PID_USE_REAL_API=false.
         if (!useRealApi)
         {
             return new MockAnalysisService();
@@ -148,10 +160,8 @@ public partial class App : Application
         return new AutoSavedResultStorageService();
     }
 
-    private static bool IsEnabled(string? value)
+    private static bool IsDisabled(string? value)
     {
-        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "1", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -25,6 +25,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 {
     private readonly INavigationService _navigationService;
     private readonly IAnalysisRunner _analysisRunner;
+    private readonly RelayCommand _retryCommand;
     private readonly RelayCommand _cancelCommand;
     private readonly RelayCommand _viewResultCommand;
     private readonly RelayCommand _dashboardCommand;
@@ -42,11 +43,13 @@ public class AnalysisProgressViewModel : ViewModelBase
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
+        _retryCommand = new RelayCommand(RetryAnalysis, () => CanRetryAnalysis);
         _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.IsAnalyzing);
         _viewResultCommand = new RelayCommand(OpenResultReview, () => CanOpenResultReview);
         _dashboardCommand = new RelayCommand(ReturnToDashboard);
         _newDrawingCommand = new RelayCommand(OpenNewDrawing);
 
+        RetryCommand = _retryCommand;
         CancelCommand = _cancelCommand;
         ViewResultCommand = _viewResultCommand;
         DashboardCommand = _dashboardCommand;
@@ -103,7 +106,9 @@ public class AnalysisProgressViewModel : ViewModelBase
                 ? "..."
                 : $"{AnalysisProgress}%";
 
-    public string ProgressStageText => ResolveStageTitle(CurrentStage);
+    public string ProgressStageText => IsExistingProcessingResume
+        ? "분석 진행 상태 확인 중"
+        : ResolveStageTitle(CurrentStage);
 
     /// <summary>
     /// "파싱 → 심볼 인식 → 토폴로지 → UI 생성" 4단계 브레드크럼의 각 단계 상태.
@@ -135,6 +140,17 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
 
+    private bool CanRetryAnalysis => !Session.IsAnalyzing
+        && ((TryGetExistingServerDrawingId(out _) && DrawingStatusMapper.IsFailed(Session.CurrentDrawingItem?.Status))
+            || Session.SelectedDrawingFile is not null);
+
+    private bool IsExistingProcessingResume => Session.CurrentDrawingItem is { } item
+        && TryGetExistingServerDrawingId(out _)
+        && ShouldResumeExistingDrawing(item)
+        && Session.AnalysisResult is null;
+
+    public ICommand RetryCommand { get; }
+
     public ICommand CancelCommand { get; }
 
     public ICommand ViewResultCommand { get; }
@@ -154,6 +170,21 @@ public class AnalysisProgressViewModel : ViewModelBase
                 AnalysisProgressStage.Unknown,
                 "추적할 분석이 없습니다. 업로드 화면으로 돌아가 주세요.",
                 "선택된 도면이 없습니다.");
+            return;
+        }
+
+        if (!Session.IsAnalyzing
+            && Session.AnalysisResult is null
+            && !HasError
+            && Session.CurrentDrawingItem is { } item
+            && TryGetExistingServerDrawingId(out _)
+            && ShouldResumeExistingDrawing(item))
+        {
+            bool started = _analysisRunner.ResumeExisting(item, requestRun: false);
+            if (!started)
+            {
+                Session.StatusMessage = "다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 확인해 주세요.";
+            }
         }
     }
 
@@ -187,6 +218,25 @@ public class AnalysisProgressViewModel : ViewModelBase
         _analysisRunner.CancelCurrent();
     }
 
+    private void RetryAnalysis()
+    {
+        if (Session.IsAnalyzing)
+        {
+            return;
+        }
+
+        if (Session.CurrentDrawingItem is { } item
+            && TryGetExistingServerDrawingId(out _)
+            && DrawingStatusMapper.IsFailed(item.Status))
+        {
+            bool started = _analysisRunner.ResumeExisting(item, requestRun: true);
+            if (!started)
+            {
+                Session.StatusMessage = "다른 분석이 진행 중입니다. 현재 작업이 끝난 뒤 다시 시도해 주세요.";
+            }
+        }
+    }
+
     private void OpenResultReview()
     {
         if (!CanOpenResultReview)
@@ -200,6 +250,28 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void ReturnToDashboard()
     {
+        if (Session.IsAnalyzing
+            && Session.CurrentDrawingItem is { } item
+            && TryGetExistingServerDrawingId(out _)
+            && ShouldResumeExistingDrawing(item))
+        {
+            RenderDiagnosticsLogger.LogAnalysisLoopTrace(
+                "dashboard-back",
+                item,
+                "navigation",
+                requestRun: false,
+                willCallUpload: false,
+                willCallRun: false,
+                willPollStatus: false,
+                cancellationReason: AnalysisCancellationReason.UserNavigation.ToString(),
+                latestServerStatus: item.Status,
+                latestServerProgress: item.Progress,
+                displayedProgress: Session.AnalysisProgress,
+                displayedStageText: Session.AnalysisStage.ToString(),
+                nextNavigationTarget: nameof(HomeViewModel));
+            _analysisRunner.CancelCurrent(AnalysisCancellationReason.UserNavigation);
+        }
+
         // 분석은 백그라운드에서 계속 실행된다. 단순히 대시보드로 이동.
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
@@ -249,6 +321,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void RaiseCommandState()
     {
+        _retryCommand.RaiseCanExecuteChanged();
         _cancelCommand.RaiseCanExecuteChanged();
         _viewResultCommand.RaiseCanExecuteChanged();
         _dashboardCommand.RaiseCanExecuteChanged();
@@ -290,6 +363,28 @@ public class AnalysisProgressViewModel : ViewModelBase
     private static bool HasDisplayableResult(AnalysisResult? result)
     {
         return result is not null;
+    }
+
+    private static bool ShouldResumeExistingDrawing(DrawingListItem item)
+    {
+        return DrawingStatusMapper.IsProcessing(item.Status)
+            || DrawingStatusMapper.IsUploaded(item.Status);
+    }
+
+    private bool TryGetExistingServerDrawingId(out string drawingId)
+    {
+        drawingId = string.Empty;
+        string? candidate = Session.CurrentDrawingItem?.Id;
+
+        if (string.IsNullOrWhiteSpace(candidate)
+            || candidate.StartsWith("local-", StringComparison.OrdinalIgnoreCase)
+            || !Guid.TryParse(candidate, out _))
+        {
+            return false;
+        }
+
+        drawingId = candidate.Trim();
+        return true;
     }
 
     /// <summary>

@@ -114,6 +114,12 @@ def run_analysis(drawing_id: str) -> None:
 
             # 4) 우리 backend 표준 결과 파일
             _save_result_file(drawing_uuid, drawing.parsed_at, result)
+
+            # 5) 오버레이 이미지 생성/저장 (DXF/DWG 포함 모든 포맷).
+            #    실패해도 분석 자체는 성공으로 유지 — 오버레이는 부가 산출물.
+            from services import overlay_service
+            overlay_service.build_and_persist_overlay_sync(drawing, db)
+
             set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)
 
             # 작업 디렉터리 정리 (성공 시에만 — 실패 시 디버깅 위해 남김)
@@ -174,4 +180,7 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     db.commit()
     set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
     _save_result_file(drawing_uuid, drawing.parsed_at, result)
+    # 오버레이는 dummy result(1000x1000 단일 박스) 라도 동일하게 생성 → 흐름 점검 용.
+    from services import overlay_service
+    overlay_service.build_and_persist_overlay_sync(drawing, db)
     set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)

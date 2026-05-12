@@ -42,9 +42,9 @@ backend/api/backups/results/*
 !backend/api/backups/drawings/.gitkeep
 !backend/api/backups/results/.gitkeep
 
-# ML weights — 사내 자산. .gitkeep 만 유지.
-backend/models/*
-!backend/models/.gitkeep
+# ML weights — 사내 자산. AI/models/ 한 곳에 통합. .gitkeep 만 유지.
+AI/models/*
+!AI/models/.gitkeep
 
 # pp (P&ID 추출 키트) — 코드는 추적, weight/output/.venv/예제는 제외
 backend/api/inference_kits/pid_extract/weights/

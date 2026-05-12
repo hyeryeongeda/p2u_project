@@ -29,6 +29,8 @@ public interface IAnalysisRunner
     /// <returns>즉시 시작되었으면 true, 큐에 추가되었으면 false.</returns>
     bool EnqueueOrStart(DrawingFile drawingFile, DrawingListItem pendingItem);
 
+    bool ResumeExisting(DrawingListItem drawingItem, bool requestRun);
+
     /// <summary>현재 진행 중인 분석을 취소한다(큐의 다음 항목은 정상적으로 시작된다).</summary>
-    void CancelCurrent();
+    void CancelCurrent(AnalysisCancellationReason reason = AnalysisCancellationReason.UserRequest);
 }
