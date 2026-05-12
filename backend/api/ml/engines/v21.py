@@ -133,20 +133,14 @@ class V21Engine:
             pct = progress_offset + int(elapsed * progress_span / total)
             _emit(pct, name)
             if detail_cb:
-                detail_cb(name, elapsed, total)
+                detail_cb(name, 0, 1)  # stage 시작 신호 — within-stage 세부 진행 없음
             logger.info("[%s] start (progress=%d%%)", name, pct)
             result = fn()
             elapsed += STAGE_WEIGHTS[name]
             return result
 
         def _inner_cb(name: str) -> Callable[[float], None]:
-            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit.
-
-            base_pct     = stage 시작 시점의 global pct (현재 elapsed 기준)
-            width        = stage 가 차지하는 global pct 폭
-            base_elapsed = stage 시작 시점 elapsed — detail 0~100 좌표 계산 기준.
-            """
-            base_elapsed = elapsed
+            """stage 내부 fraction(0~1) 을 global percent 로 변환해 emit."""
             base_pct = progress_offset + int(elapsed * progress_span / total)
             width = STAGE_WEIGHTS[name] * progress_span / total
 
@@ -155,7 +149,7 @@ class V21Engine:
                 cur = base_pct + int(f * width)
                 _emit(cur, name)
                 if detail_cb:
-                    detail_cb(name, base_elapsed + int(f * STAGE_WEIGHTS[name]), total)
+                    detail_cb(name, int(f * 100), 100)  # within-stage 0~100
             return _cb
 
         # 1. render

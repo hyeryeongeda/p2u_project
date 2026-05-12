@@ -46,8 +46,8 @@ STAGE_WEIGHTS: dict[str, int] = {
 # stdout marker — run.py 가 각 stage 시작 시 `--- m01_render ---`, 끝에 ` done (X.Xs)` 출력.
 _STAGE_START_RE    = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
 _STAGE_DONE_RE     = re.compile(r"^---\s*(m0\d_\w+)\s+done\s*\(([^)]+)\)")
-# 스테이지 내부 세부 진행: `[m02_detect] tile 3/12`
-_SUB_PROGRESS_RE   = re.compile(r"^\[(m0\d_\w+)\]\s+\w+\s+(\d+)/(\d+)$")
+# 스테이지 내부 세부 진행: `[m02_detect] tile 3/12`, `[m05_pipe_filter] masking 6/60`, `[m06_pipe_assoc] pipe_status 3/30`
+_SUB_PROGRESS_RE   = re.compile(r"^\[(m0\d_\w+)\]\s+(?:tile|masking|pipe_status)\s+(\d+)/(\d+)$")
 
 
 # ---------- graph.json → backend.json 변환 ----------
