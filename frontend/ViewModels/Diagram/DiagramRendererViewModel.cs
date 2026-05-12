@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -41,6 +43,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double SmallSceneDriftRatio = 0.12d;
     private const double SmallSceneDriftMin = 36d;
     private const double SmallSceneDriftMax = 120d;
+    private const int FlowHighlightDurationMilliseconds = 3000;
 
     private double _zoom = 1d;
     private double _offsetX;
@@ -60,6 +63,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private string _hoveredNodeId = string.Empty;
     private string _selectedEdgeId = string.Empty;
     private string _selectedNodeId = string.Empty;
+    private CancellationTokenSource? _flowHighlightCancellationTokenSource;
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
@@ -511,6 +515,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             normalizedEdgeId = string.Empty;
         }
 
+        CancelFlowHighlight();
         SelectedNodeId = string.Empty;
         SelectedEdgeId = normalizedEdgeId;
         RefreshInteractionState();
@@ -524,13 +529,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
             normalizedNodeId = string.Empty;
         }
 
+        CancelFlowHighlight();
         SelectedEdgeId = string.Empty;
         SelectedNodeId = normalizedNodeId;
         RefreshInteractionState();
+        StartFlowHighlight(normalizedNodeId);
     }
 
     public void ClearSelection()
     {
+        CancelFlowHighlight();
         HoveredEdgeId = string.Empty;
         HoveredNodeId = string.Empty;
         SelectedEdgeId = string.Empty;
@@ -903,6 +911,232 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return Math.Clamp(value, min, max);
     }
 
+    public void CancelFlowHighlight()
+    {
+        CancellationTokenSource? cancellationTokenSource = _flowHighlightCancellationTokenSource;
+        if (cancellationTokenSource is null)
+        {
+            return;
+        }
+
+        _flowHighlightCancellationTokenSource = null;
+        cancellationTokenSource.Cancel();
+        ClearFlowHighlight();
+    }
+
+    private void StartFlowHighlight(string nodeId)
+    {
+        if (string.IsNullOrWhiteSpace(nodeId) || !_nodesById.ContainsKey(nodeId))
+        {
+            return;
+        }
+
+        IReadOnlyList<FlowHighlightStep> steps = BuildFlowHighlightSteps(nodeId);
+        if (steps.Count == 0)
+        {
+            return;
+        }
+
+        CancellationTokenSource cancellationTokenSource = new();
+        _flowHighlightCancellationTokenSource = cancellationTokenSource;
+        _ = RunFlowHighlightAsync(steps, cancellationTokenSource);
+    }
+
+    private async Task RunFlowHighlightAsync(
+        IReadOnlyList<FlowHighlightStep> steps,
+        CancellationTokenSource cancellationTokenSource)
+    {
+        CancellationToken cancellationToken = cancellationTokenSource.Token;
+        int delayMilliseconds = Math.Max(1, FlowHighlightDurationMilliseconds / Math.Max(1, steps.Count));
+
+        try
+        {
+            foreach (FlowHighlightStep step in steps)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ApplyFlowHighlightStep(step);
+                await Task.Delay(delayMilliseconds, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_flowHighlightCancellationTokenSource, cancellationTokenSource))
+            {
+                _flowHighlightCancellationTokenSource = null;
+                ClearFlowHighlight();
+            }
+
+            cancellationTokenSource.Dispose();
+        }
+    }
+
+    private IReadOnlyList<FlowHighlightStep> BuildFlowHighlightSteps(string startNodeId)
+    {
+        Dictionary<string, List<DiagramEdgeViewModel>> outgoingEdgesByNodeId = BuildOutgoingEdgesByNodeId();
+        if (!outgoingEdgesByNodeId.ContainsKey(startNodeId))
+        {
+            return Array.Empty<FlowHighlightStep>();
+        }
+
+        Dictionary<int, FlowHighlightStepBuilder> stepsByDistance = new();
+        Queue<(string NodeId, int Distance)> queue = new();
+        HashSet<string> visitedNodeIds = new(StringComparer.Ordinal) { startNodeId };
+        HashSet<DiagramEdgeViewModel> visitedEdges = new();
+        int reachableEdgeCount = 0;
+
+        AddNodeToFlowStep(stepsByDistance, 0, _nodesById[startNodeId]);
+        queue.Enqueue((startNodeId, 0));
+
+        while (queue.Count > 0)
+        {
+            (string currentNodeId, int currentDistance) = queue.Dequeue();
+            if (!outgoingEdgesByNodeId.TryGetValue(currentNodeId, out List<DiagramEdgeViewModel>? outgoingEdges))
+            {
+                continue;
+            }
+
+            foreach (DiagramEdgeViewModel edge in outgoingEdges)
+            {
+                if (!visitedEdges.Add(edge))
+                {
+                    continue;
+                }
+
+                reachableEdgeCount++;
+                int nextDistance = currentDistance + 1;
+                AddEdgeToFlowStep(stepsByDistance, nextDistance, edge);
+
+                string nextNodeId = NormalizeSelectionId(edge.To);
+                if (string.IsNullOrWhiteSpace(nextNodeId)
+                    || !_nodesById.TryGetValue(nextNodeId, out DiagramNodeViewModel? nextNode)
+                    || !visitedNodeIds.Add(nextNodeId))
+                {
+                    continue;
+                }
+
+                AddNodeToFlowStep(stepsByDistance, nextDistance, nextNode);
+                queue.Enqueue((nextNodeId, nextDistance));
+            }
+        }
+
+        if (reachableEdgeCount == 0)
+        {
+            return Array.Empty<FlowHighlightStep>();
+        }
+
+        return stepsByDistance
+            .OrderBy(pair => pair.Key)
+            .Select(pair => pair.Value.ToStep())
+            .Where(step => step.Nodes.Count > 0 || step.Edges.Count > 0)
+            .ToArray();
+    }
+
+    private Dictionary<string, List<DiagramEdgeViewModel>> BuildOutgoingEdgesByNodeId()
+    {
+        Dictionary<string, List<DiagramEdgeViewModel>> outgoingEdgesByNodeId = new(StringComparer.Ordinal);
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            string fromNodeId = NormalizeSelectionId(edge.From);
+            string toNodeId = NormalizeSelectionId(edge.To);
+            if (string.IsNullOrWhiteSpace(fromNodeId)
+                || string.IsNullOrWhiteSpace(toNodeId)
+                || !_nodesById.TryGetValue(fromNodeId, out DiagramNodeViewModel? fromNode)
+                || !_nodesById.TryGetValue(toNodeId, out DiagramNodeViewModel? toNode)
+                || fromNode.Visibility != Visibility.Visible
+                || toNode.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            if (!outgoingEdgesByNodeId.TryGetValue(fromNodeId, out List<DiagramEdgeViewModel>? outgoingEdges))
+            {
+                outgoingEdges = [];
+                outgoingEdgesByNodeId[fromNodeId] = outgoingEdges;
+            }
+
+            outgoingEdges.Add(edge);
+        }
+
+        return outgoingEdgesByNodeId;
+    }
+
+    private void ApplyFlowHighlightStep(FlowHighlightStep step)
+    {
+        foreach (DiagramEdgeViewModel edge in step.Edges)
+        {
+            edge.SetFlowHighlight(true);
+            edge.ApplyAdaptiveRendering(Zoom);
+        }
+
+        foreach (DiagramNodeViewModel node in step.Nodes)
+        {
+            node.SetFlowHighlight(true);
+            node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
+        }
+    }
+
+    private void ClearFlowHighlight()
+    {
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            if (edge.IsFlowHighlight)
+            {
+                edge.SetFlowHighlight(false);
+                edge.ApplyAdaptiveRendering(Zoom);
+            }
+        }
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.IsFlowHighlight)
+            {
+                node.SetFlowHighlight(false);
+                node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
+            }
+        }
+
+        OnPropertyChanged(nameof(ShouldShowNodeLabel));
+        OnPropertyChanged(nameof(ShouldShowMinorLabel));
+        OnPropertyChanged(nameof(SymbolDisplayScale));
+    }
+
+    private static void AddEdgeToFlowStep(
+        Dictionary<int, FlowHighlightStepBuilder> stepsByDistance,
+        int distance,
+        DiagramEdgeViewModel edge)
+    {
+        if (!stepsByDistance.TryGetValue(distance, out FlowHighlightStepBuilder? step))
+        {
+            step = new FlowHighlightStepBuilder();
+            stepsByDistance[distance] = step;
+        }
+
+        step.Edges.Add(edge);
+    }
+
+    private static void AddNodeToFlowStep(
+        Dictionary<int, FlowHighlightStepBuilder> stepsByDistance,
+        int distance,
+        DiagramNodeViewModel node)
+    {
+        if (!stepsByDistance.TryGetValue(distance, out FlowHighlightStepBuilder? step))
+        {
+            step = new FlowHighlightStepBuilder();
+            stepsByDistance[distance] = step;
+        }
+
+        step.Nodes.Add(node);
+    }
+
     private void RefreshInteractionState()
     {
         DiagramEdgeViewModel? selectedEdge = null;
@@ -1132,6 +1366,33 @@ public enum DiagramLabelDetailLevel
     Detail,
 }
 
+internal sealed class FlowHighlightStep
+{
+    public FlowHighlightStep(
+        IReadOnlyList<DiagramNodeViewModel> nodes,
+        IReadOnlyList<DiagramEdgeViewModel> edges)
+    {
+        Nodes = nodes;
+        Edges = edges;
+    }
+
+    public IReadOnlyList<DiagramNodeViewModel> Nodes { get; }
+
+    public IReadOnlyList<DiagramEdgeViewModel> Edges { get; }
+}
+
+internal sealed class FlowHighlightStepBuilder
+{
+    public List<DiagramNodeViewModel> Nodes { get; } = [];
+
+    public List<DiagramEdgeViewModel> Edges { get; } = [];
+
+    public FlowHighlightStep ToStep()
+    {
+        return new FlowHighlightStep(Nodes.ToArray(), Edges.ToArray());
+    }
+}
+
 public sealed class DiagramNodeViewModel : ObservableObject
 {
     private const double AdaptiveZoomFloor = 0.0001d;
@@ -1160,6 +1421,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private bool _isSelected;
     private bool _isHovered;
     private bool _isConnectedHighlight;
+    private bool _isFlowHighlight;
 
     public DiagramNodeViewModel(DiagramNode node)
     {
@@ -1399,6 +1661,12 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _isConnectedHighlight, value);
     }
 
+    public bool IsFlowHighlight
+    {
+        get => _isFlowHighlight;
+        private set => SetProperty(ref _isFlowHighlight, value);
+    }
+
     public string TemplateKind { get; }
 
     public bool UsesDefaultNodeTemplate { get; }
@@ -1418,10 +1686,15 @@ public sealed class DiagramNodeViewModel : ObservableObject
         IsHovered = isHovered;
     }
 
+    internal void SetFlowHighlight(bool isFlowHighlight)
+    {
+        IsFlowHighlight = isFlowHighlight;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom, DiagramLabelDetailLevel labelDetailLevel)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
-        bool isEmphasized = IsSelected || IsConnectedHighlight || IsHovered;
+        bool isEmphasized = IsSelected || IsConnectedHighlight || IsHovered || IsFlowHighlight;
         (double minScreenShortSide, double maxScreenLongSide) = ResolveSymbolDisplayBounds();
         double displayScale = ComputeSymbolDisplayScale(Width, Height, safeZoom, minScreenShortSide, maxScreenLongSide);
         double displayWidth = Math.Max(1d, Width * displayScale);
@@ -1567,6 +1840,11 @@ public sealed class DiagramNodeViewModel : ObservableObject
         if (IsSelected)
         {
             return Brushes.White;
+        }
+
+        if (IsFlowHighlight)
+        {
+            return Brushes.DeepSkyBlue;
         }
 
         return isEmphasized ? Brushes.Gold : StrokeBrush;
@@ -1775,6 +2053,7 @@ public sealed class DiagramEdgeViewModel : ObservableObject
     private bool _isHovered;
     private bool _isSelected;
     private bool _isConnectedHighlight;
+    private bool _isFlowHighlight;
 
     public DiagramEdgeViewModel(DiagramEdge edge)
     {
@@ -1855,6 +2134,12 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         private set => SetProperty(ref _isConnectedHighlight, value);
     }
 
+    public bool IsFlowHighlight
+    {
+        get => _isFlowHighlight;
+        private set => SetProperty(ref _isFlowHighlight, value);
+    }
+
     public string EdgeToolTip { get; }
 
     internal void SetInteractionState(bool isHovered, bool isSelected, bool isConnectedHighlight)
@@ -1864,29 +2149,47 @@ public sealed class DiagramEdgeViewModel : ObservableObject
         IsConnectedHighlight = isConnectedHighlight;
     }
 
+    internal void SetFlowHighlight(bool isFlowHighlight)
+    {
+        IsFlowHighlight = isFlowHighlight;
+    }
+
     internal void ApplyAdaptiveRendering(double zoom)
     {
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
         bool isSelectionRelated = IsSelected || IsConnectedHighlight;
+        bool isEmphasized = isSelectionRelated || IsHovered || IsFlowHighlight;
         double emphasisThickness = IsSelected
             ? StrokeThickness + 2d
-            : IsConnectedHighlight
+            : IsFlowHighlight
+                ? StrokeThickness + 2.6d
+                : IsConnectedHighlight
                 ? StrokeThickness + 1.4d
                 : IsHovered ? StrokeThickness + 1.2d : StrokeThickness;
         double screenThickness = Math.Clamp(
             emphasisThickness * safeZoom,
             MinimumScreenStrokeThickness,
-            isSelectionRelated || IsHovered ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
+            isEmphasized ? MaximumHighlightedScreenStrokeThickness : MaximumScreenStrokeThickness);
 
         DisplayStrokeThickness = screenThickness / safeZoom;
         DisplayStrokeBrush = ResolveDisplayStrokeBrush();
-        DisplayOpacity = isSelectionRelated ? 1d : IsHovered ? 0.92d : 0.72d;
-        DisplayZIndex = IsSelected ? ZIndex + 100 : IsConnectedHighlight ? ZIndex + 90 : IsHovered ? ZIndex + 80 : ZIndex;
+        DisplayOpacity = IsFlowHighlight || isSelectionRelated ? 1d : IsHovered ? 0.92d : 0.72d;
+        DisplayZIndex = IsSelected ? ZIndex + 100 : IsFlowHighlight ? ZIndex + 95 : IsConnectedHighlight ? ZIndex + 90 : IsHovered ? ZIndex + 80 : ZIndex;
     }
 
     private Brush ResolveDisplayStrokeBrush()
     {
-        if (IsSelected || IsConnectedHighlight)
+        if (IsSelected)
+        {
+            return Brushes.Gold;
+        }
+
+        if (IsFlowHighlight)
+        {
+            return Brushes.DeepSkyBlue;
+        }
+
+        if (IsConnectedHighlight)
         {
             return Brushes.Gold;
         }
