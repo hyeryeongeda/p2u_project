@@ -116,6 +116,7 @@ def run_analysis(drawing_id: str) -> None:
             # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
             #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.
             from ml.inference import run_detection
+            from utils.symbol_remap import remap_to_frontend_classes
             result = run_detection(
                 drawing.source_file, out_dir,
                 engine=getattr(drawing, "engine", None),
@@ -126,6 +127,9 @@ def run_analysis(drawing_id: str) -> None:
                 progress_offset=PROGRESS_CONVERT_DONE,
                 progress_span=PROGRESS_INFERENCE_END - PROGRESS_CONVERT_DONE,
             )
+
+            # 2) 39-class → 10-class 필터 + edge 재배선
+            result = remap_to_frontend_classes(result)
 
             # 3) DB 저장 — cancel/force-delete 가 먼저 끼어들었으면 결과를 덮어쓰지 않는다.
             try:
@@ -236,8 +240,10 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
         "schema_version": "dummy",
         "scene": {"width": 1000, "height": 1000},
         "nodes": [
-            {"id": "S_0001", "type": "valve", "x": 100, "y": 100,
-             "width": 40, "height": 40, "rotation": 0, "label": "DUMMY"},
+            {"id": "S_0001", "type": "symbol", "category": "VALVE",
+             "symbol_type": "GATE_VALVE", "class_name": "gate_valve",
+             "tag": "DUMMY", "x": 100, "y": 100,
+             "width": 40, "height": 40, "rotation": 0, "confidence": 1.0},
         ],
         "edges": [],
         "_meta": {

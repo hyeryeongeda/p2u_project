@@ -1223,15 +1223,26 @@ def enrich(ai_path, pdf_path, out_dir,
     nodes = []
     for s in ai["symbols"]:
         b = s["bbox"]
+        cls_final = s.get("class_final", s.get("class_image", ""))
+        category = CATEGORY_FOR_CLASS.get(cls_final, "unknown").upper()
+        symbol_type = re.sub(r"[\s\-]+", "_", cls_final).upper()
+        conf_raw = s.get("conf", 0.0)
+        confidence = round(float(
+            conf_raw.get("detect", 0.0) if isinstance(conf_raw, dict) else conf_raw
+        ), 4)
         nodes.append({
             "id": s["id"],
-            "type": CATEGORY_FOR_CLASS.get(s.get("class_final", s.get("class_image", "?")), "unknown"),
+            "type": "symbol",
+            "category": category,
+            "symbol_type": symbol_type,
+            "class_name": cls_final,
+            "tag": s.get("tag") or "",
             "x": (b["xmin"] + b["xmax"]) / 2,
             "y": (b["ymin"] + b["ymax"]) / 2,
             "width": b["xmax"] - b["xmin"],
             "height": b["ymax"] - b["ymin"],
             "rotation": 0,
-            "label": s.get("tag") or "",
+            "confidence": confidence,
         })
     backend_edges = []
     for e in edges:

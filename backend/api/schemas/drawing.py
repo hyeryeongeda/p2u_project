@@ -23,13 +23,17 @@ class SymbolNode(BaseModel):
     """검출된 도면 심볼(노드). backend.json `nodes[]` 한 항목."""
     model_config = ConfigDict(extra="allow")
     id: str
-    type: str | None = None
+    type: str | None = None          # 항상 "symbol"
+    category: str | None = None      # VALVE / ROTATING / INSTRUMENT / EQUIPMENT / ANNOTATION / FITTING
+    symbol_type: str | None = None   # class_final SCREAMING_SNAKE_CASE (e.g. GATE_VALVE)
+    class_name: str | None = None    # class_final 원본 (내부용)
+    tag: str | None = None           # OCR 인식 태그 번호 (e.g. MV-01)
     x: float
     y: float
     width: float
     height: float
     rotation: float | None = None
-    label: str | None = None
+    confidence: float | None = None  # YOLO 검출 신뢰도 0~1
 
 
 class ConnectionEdge(BaseModel):

@@ -78,15 +78,21 @@ def _convert_graph(graph: dict, *, keep_dangling: bool = False) -> dict:
         idx = _sym_idx(n["node_id"])
         x1, y1, x2, y2 = n["bbox_px"]
         category = (n.get("category") or "").upper()
+        cls_raw = n.get("class_name") or n.get("block_name") or ""
+        import re as _re
         nodes_out.append({
             "id": f"S_{idx:04d}",
-            "type": CATEGORY_MAP.get(category, DEFAULT_TYPE),
+            "type": "symbol",
+            "category": CATEGORY_MAP.get(category, DEFAULT_TYPE).upper(),
+            "symbol_type": _re.sub(r"[\s\-]+", "_", cls_raw).upper() if cls_raw else category or "UNKNOWN",
+            "class_name": cls_raw,
+            "tag": n.get("tag", "") or "",
             "x": x1,
             "y": y1,
             "width": x2 - x1,
             "height": y2 - y1,
             "rotation": 0,
-            "label": n.get("tag", "") or "",
+            "confidence": round(float(n.get("confidence") or n.get("conf") or 0.0), 4),
         })
 
     edges_out = []

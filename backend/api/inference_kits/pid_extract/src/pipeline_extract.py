@@ -631,12 +631,20 @@ def write_outputs(out_dir: Path, source_file: str, scene: tuple[int, int],
     backend_nodes = []
     for s in symbols:
         x0, y0, x1, y1 = s["bbox"]
+        cls_final = s.get("class_final", s["class_image"])
+        category = CATEGORY_FOR_CLASS.get(cls_final, "unknown").upper()
+        symbol_type = re.sub(r"[\s\-]+", "_", cls_final).upper()
         backend_nodes.append({
             "id": s["id"],
-            "type": CATEGORY_FOR_CLASS.get(s.get("class_final", s["class_image"]), "unknown"),
+            "type": "symbol",
+            "category": category,
+            "symbol_type": symbol_type,
+            "class_name": cls_final,
+            "tag": s.get("tag") or "",
             "x": (x0 + x1) / 2, "y": (y0 + y1) / 2,
             "width": x1 - x0, "height": y1 - y0,
-            "rotation": 0, "label": s.get("tag") or "",
+            "rotation": 0,
+            "confidence": round(float(s["conf"]), 4),
         })
     backend_edges = []
     for e in edges:

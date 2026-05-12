@@ -302,7 +302,7 @@ def _draw_annotations(img, result: dict, *, engine: str | None,
 
         if not draw_labels:
             continue
-        label = n.get("label") or n.get("id") or ""
+        label = n.get("tag") or n.get("label") or n.get("id") or ""
         if not label:
             continue
         tw = draw.textlength(label, font=font)
