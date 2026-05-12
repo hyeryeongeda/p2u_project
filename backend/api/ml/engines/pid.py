@@ -203,10 +203,13 @@ class PIDEngine:
                 env["AI_GPU_DEVICE"] = ""
 
         run_name = "backend_run"  # out_dir 안에 고정 이름. 이전 산출물 덮어씀.
+        # exec_v3 run.py 는 --out-root 를 받음. AI_OUTPUT_DIR env 는 안 봐서 명시 필요.
+        # 산출 경로: <out_dir>/<run_name>/07_final/graph.json
         cmd = [
             str(python_bin), str(run_py),
             "--dxf", str(dxf),
             "--name", run_name,
+            "--out-root", str(out_dir.resolve()),
         ]
         # opts → CLI flag pass-through. 공백 구분 dict 형태.
         for k, v in (opts or {}).items():
