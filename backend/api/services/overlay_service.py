@@ -140,9 +140,22 @@ def _render_dxf_to_image(dxf_path: Path, target_size: tuple[int, int],
     doc = ezdxf.readfile(str(dxf_path))
     msp = doc.modelspace()
 
+    # dxf_bbox 검증: 타입·길이·비축퇴 여부 확인. 문제 있으면 INSERT fallback 으로.
+    _viewport: tuple[float, float, float, float] | None = None
     if dxf_bbox is not None:
+        try:
+            if len(dxf_bbox) < 4:
+                raise ValueError(f"길이 {len(dxf_bbox)} < 4")
+            bx0, by0, bx1, by1 = (float(v) for v in dxf_bbox[:4])
+            if bx1 <= bx0 or by1 <= by0:
+                raise ValueError(f"축퇴 뷰포트 ({bx0},{by0})→({bx1},{by1})")
+            _viewport = (bx0, by0, bx1, by1)
+        except Exception as exc:
+            logger.warning("[overlay] dxf_bbox 무효 (%s) — INSERT bbox fallback 사용", exc)
+
+    if _viewport is not None:
         # AI pipeline 이 저장한 정확한 뷰포트 사용 → 검출 좌표계와 정합
-        fx0, fy0, fx1, fy1 = dxf_bbox
+        fx0, fy0, fx1, fy1 = _viewport
     else:
         # fallback: INSERT 엔티티 bbox + margin
         inserts = [
