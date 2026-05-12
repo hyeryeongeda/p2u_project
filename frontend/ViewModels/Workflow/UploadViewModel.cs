@@ -87,9 +87,9 @@ public class UploadViewModel : ViewModelBase
         ? "다른 도면이 분석 중입니다. 시작하면 현재 분석이 끝난 뒤 자동으로 이 도면이 처리됩니다."
         : string.Empty;
 
-    public string StatusMessage => Session.StatusMessage;
+    public string StatusMessage => Session.Notifications.StatusMessage;
 
-    public string ErrorMessage => Session.ErrorMessage;
+    public string ErrorMessage => Session.Notifications.ErrorMessage;
 
     public bool SimulateNextAnalysisFailure
     {
@@ -113,9 +113,9 @@ public class UploadViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.Upload;
 
-        if (Session.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.StatusMessage))
+        if (Session.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.Notifications.StatusMessage))
         {
-            Session.StatusMessage = "도면 파일을 선택해 주세요.";
+            Session.Notifications.SetStatus("도면 파일을 선택해 주세요.");
         }
     }
 
@@ -140,12 +140,12 @@ public class UploadViewModel : ViewModelBase
             RaiseCommandState();
         }
 
-        if (e.PropertyName is nameof(AppSession.StatusMessage))
+        if (e.PropertyName is nameof(NotificationState.StatusMessage))
         {
             OnPropertyChanged(nameof(StatusMessage));
         }
 
-        if (e.PropertyName is nameof(AppSession.ErrorMessage))
+        if (e.PropertyName is nameof(NotificationState.ErrorMessage))
         {
             OnPropertyChanged(nameof(ErrorMessage));
         }
@@ -172,10 +172,10 @@ public class UploadViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            Session.StatusMessage = Session.SelectedDrawingFile is null
+            Session.Notifications.SetStatus(Session.SelectedDrawingFile is null
                 ? "파일 선택이 취소되었습니다. 다시 선택해 주세요."
-                : "파일 선택이 취소되었습니다. 기존 선택 파일은 유지됩니다.";
-            Session.ErrorMessage = string.Empty;
+                : "파일 선택이 취소되었습니다. 기존 선택 파일은 유지됩니다.");
+            Session.Notifications.ClearError();
             return;
         }
 
@@ -191,8 +191,8 @@ public class UploadViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
         {
-            Session.StatusMessage = "분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.";
-            Session.ErrorMessage = BuildValidationErrorMessage(Session.SelectedDrawingFile);
+            Session.Notifications.SetStatus("분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.");
+            Session.Notifications.SetError(BuildValidationErrorMessage(Session.SelectedDrawingFile));
             return;
         }
 
@@ -217,19 +217,18 @@ public class UploadViewModel : ViewModelBase
         DrawingFile fileToAnalyze = Session.SelectedDrawingFile!;
         bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem);
 
-        Session.ErrorMessage = string.Empty;
-        Session.ConfirmationMessage = string.Empty;
+        Session.Notifications.ClearTransient();
 
         if (startedImmediately)
         {
             // 즉시 시작: 기존 동작 그대로 분석 진행 화면으로 이동.
-            Session.StatusMessage = $"{fileToAnalyze.FileName} 분석을 시작합니다.";
+            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 분석을 시작합니다.");
             _navigationService.NavigateTo<AnalysisProgressViewModel>();
         }
         else
         {
             // 큐잉: 현재 분석이 끝나면 자동으로 시작되므로 사용자는 대시보드로 돌아가 대기 항목을 확인.
-            Session.StatusMessage = $"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.";
+            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.");
             _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
         }
     }
@@ -284,7 +283,7 @@ public class UploadViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            Session.StatusMessage = "업로드할 파일 경로를 확인해 주세요.";
+            Session.Notifications.SetStatus("업로드할 파일 경로를 확인해 주세요.");
             return;
         }
 
@@ -293,22 +292,22 @@ public class UploadViewModel : ViewModelBase
         if (!IsSupportedExtension(drawingFile.Extension))
         {
             Session.ClearDrawingSelection();
-            Session.StatusMessage = "지원하지 않는 파일 형식입니다. 다시 선택해 주세요.";
-            Session.ErrorMessage = $"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.";
+            Session.Notifications.SetStatus("지원하지 않는 파일 형식입니다. 다시 선택해 주세요.");
+            Session.Notifications.SetError($"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.");
             return;
         }
 
         if (drawingFile.FileSizeBytes > UploadConstraints.MaxUploadSizeBytes)
         {
             Session.ClearDrawingSelection();
-            Session.StatusMessage = "파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.";
-            Session.ErrorMessage = $"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.";
+            Session.Notifications.SetStatus("파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.");
+            Session.Notifications.SetError($"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.");
             return;
         }
 
         Session.PrepareForDrawing(drawingFile);
-        Session.ErrorMessage = string.Empty;
-        Session.StatusMessage = $"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.";
+        Session.Notifications.ClearError();
+        Session.Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.");
 
         if (startAnalysisAfterSelection)
         {

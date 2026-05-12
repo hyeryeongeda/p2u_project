@@ -14,7 +14,7 @@ namespace frontend.Services.Analysis;
 /// 책임
 ///   1) 한 번에 한 건만 in-flight 분석. 추가 요청은 큐에 쌓이고, 현재 분석이 끝나면 자동으로 다음을 시작.
 ///   2) 진행 콜백을 UI 스레드 위에서 AppSession 으로 그대로 흘려보냄(VM 의 생사와 무관).
-///   3) 분석이 성공으로 끝나면 AppSession.PendingCompletionToast 를 세팅하여 HomeView 가 토스트를 띄울 수 있게 함.
+///   3) 분석이 성공으로 끝나면 NotificationState.PendingCompletionToast 를 세팅하여 HomeView 가 토스트를 띄울 수 있게 함.
 ///   4) 명시적 취소(CancelCurrent) 만 분석을 중단시키고, 화면 이동은 분석에 영향을 주지 않음.
 /// </summary>
 public sealed class AnalysisRunner : IAnalysisRunner
@@ -133,9 +133,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
             _session.CurrentDrawingItem = request.PendingItem;
             _session.ResetResults();
             _session.Analysis.BeginAnalysis(AnalysisProgressStage.Uploading);
-            _session.StatusMessage = "도면 파일을 업로드하는 중입니다...";
-            _session.ErrorMessage = string.Empty;
-            _session.ConfirmationMessage = string.Empty;
+            _session.Notifications.SetStatus("도면 파일을 업로드하는 중입니다...");
+            _session.Notifications.ClearTransient();
         });
 
         // 진짜 백그라운드 실행. await 하지 않으므로 호출자(보통 UploadViewModel) 는 즉시 리턴된다.
@@ -158,11 +157,10 @@ public sealed class AnalysisRunner : IAnalysisRunner
             _session.Analysis.BeginAnalysis(request.RequestRun
                 ? AnalysisProgressStage.RequestingAnalysis
                 : AnalysisProgressStage.Analyzing);
-            _session.StatusMessage = request.RequestRun
+            _session.Notifications.SetStatus(request.RequestRun
                 ? "기존 도면의 분석을 다시 요청하는 중입니다..."
-                : "기존 도면의 분석 상태를 확인하는 중입니다...";
-            _session.ErrorMessage = string.Empty;
-            _session.ConfirmationMessage = string.Empty;
+                : "기존 도면의 분석 상태를 확인하는 중입니다...");
+            _session.Notifications.ClearTransient();
         });
 
         RenderDiagnosticsLogger.LogAnalysisFlowTrace(
@@ -226,9 +224,9 @@ public sealed class AnalysisRunner : IAnalysisRunner
             if (succeeded && result is not null)
             {
                 _session.Analysis.CompleteAnalysis(result);
-                _session.StatusMessage = "분석이 완료되었습니다.";
-                _session.ErrorMessage = string.Empty;
-                _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
+                _session.Notifications.SetStatus("분석이 완료되었습니다.");
+                _session.Notifications.ClearError();
+                _session.Notifications.SetConfirmation($"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.");
                 _session.HasUnsavedChanges = true;
 
                 // 카드 상태를 완료로 마무리(HomeViewModel.SyncProcessingStateFromSession 가 추가로 정리해도 안전).
@@ -239,13 +237,13 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 // HomeView 가 활성/비활성 어디든 한 번만 토스트를 띄울 수 있도록 단일 신호로 박는다.
                 int symbolCount = result.Symbols?.Count ?? 0;
                 bool autoSaved = !string.IsNullOrWhiteSpace(result.DrawingId);
-                _session.PendingCompletionToast = new CompletionToastInfo(request.PendingItem, symbolCount, autoSaved);
+                _session.Notifications.PushCompletionToast(new CompletionToastInfo(request.PendingItem, symbolCount, autoSaved));
             }
             else if (error is null)
             {
                 // 취소: 진행 화면이 있다면 자체 메시지를 띄울 수 있도록 세션 상태를 잠잠하게 정리.
                 _session.Analysis.CancelAnalysis();
-                _session.StatusMessage = "분석이 취소되었습니다.";
+                _session.Notifications.SetStatus("분석이 취소되었습니다.");
 
                 request.PendingItem.Status = string.Empty;
                 request.PendingItem.Progress = 0;
@@ -254,7 +252,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             else
             {
                 _session.Analysis.FailAnalysis();
-                _session.ErrorMessage = BuildFailureMessage(error);
+                _session.Notifications.SetError(BuildFailureMessage(error));
 
                 request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
                 request.PendingItem.CurrentStepText = "처리 실패";
@@ -334,9 +332,9 @@ public sealed class AnalysisRunner : IAnalysisRunner
             if (succeeded && result is not null)
             {
                 _session.Analysis.CompleteAnalysis(result);
-                _session.StatusMessage = "분석이 완료되었습니다.";
-                _session.ErrorMessage = string.Empty;
-                _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
+                _session.Notifications.SetStatus("분석이 완료되었습니다.");
+                _session.Notifications.ClearError();
+                _session.Notifications.SetConfirmation($"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.");
                 _session.HasUnsavedChanges = true;
 
                 request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
@@ -345,7 +343,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
                 int symbolCount = result.Symbols?.Count ?? 0;
                 bool autoSaved = !string.IsNullOrWhiteSpace(result.DrawingId);
-                _session.PendingCompletionToast = new CompletionToastInfo(request.Item, symbolCount, autoSaved);
+                _session.Notifications.PushCompletionToast(new CompletionToastInfo(request.Item, symbolCount, autoSaved));
             }
             else if (error is null)
             {
@@ -355,8 +353,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
                     request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
                     request.Item.CurrentStepText = string.Empty;
                     _session.Analysis.LeaveAsBackgroundProcessing();
-                    _session.StatusMessage = "서버 처리 상태 확인을 일시 중지했습니다. 도면은 서버에서 계속 처리 중입니다.";
-                    _session.ErrorMessage = string.Empty;
+                    _session.Notifications.SetStatus("서버 처리 상태 확인을 일시 중지했습니다. 도면은 서버에서 계속 처리 중입니다.");
+                    _session.Notifications.ClearError();
                     RenderDiagnosticsLogger.LogAnalysisLoopTrace(
                         "polling-cancel",
                         request.Item,
@@ -375,12 +373,12 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 }
 
                 _session.Analysis.CancelAnalysis();
-                _session.StatusMessage = "분석 상태 확인이 취소되었습니다.";
+                _session.Notifications.SetStatus("분석 상태 확인이 취소되었습니다.");
             }
             else
             {
                 _session.Analysis.FailAnalysis();
-                _session.ErrorMessage = BuildFailureMessage(error);
+                _session.Notifications.SetError(BuildFailureMessage(error));
 
                 request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
                 request.Item.CurrentStepText = "처리 실패";
@@ -401,7 +399,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         Dispatch(() =>
         {
             _session.Analysis.UpdateProgress(update);
-            _session.StatusMessage = update.Message;
+            _session.Notifications.SetStatus(update.Message);
         });
     }
 

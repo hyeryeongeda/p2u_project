@@ -21,19 +21,19 @@ public sealed class NotificationState : ObservableObject
     public string StatusMessage
     {
         get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
+        private set => SetProperty(ref _statusMessage, value);
     }
 
     public string ErrorMessage
     {
         get => _errorMessage;
-        set => SetProperty(ref _errorMessage, value);
+        private set => SetProperty(ref _errorMessage, value);
     }
 
     public string ConfirmationMessage
     {
         get => _confirmationMessage;
-        set => SetProperty(ref _confirmationMessage, value);
+        private set => SetProperty(ref _confirmationMessage, value);
     }
 
     /// <summary>
@@ -43,7 +43,7 @@ public sealed class NotificationState : ObservableObject
     public CompletionToastInfo? PendingCompletionToast
     {
         get => _pendingCompletionToast;
-        set => SetProperty(ref _pendingCompletionToast, value);
+        private set => SetProperty(ref _pendingCompletionToast, value);
     }
 
     // ============ Actions ============

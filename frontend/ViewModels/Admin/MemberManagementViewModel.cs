@@ -1444,7 +1444,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
     private void InviteUser()
     {
         // 사용자 초대 화면/다이얼로그가 추가되면 NavigateTo 또는 Dialog 호출로 교체.
-        Session.StatusMessage = "사용자 초대 기능은 추후 제공될 예정입니다.";
+        Session.Notifications.SetStatus("사용자 초대 기능은 추후 제공될 예정입니다.");
     }
 
     private void RefreshDepartmentEditOptions()
