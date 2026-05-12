@@ -43,9 +43,21 @@ CLS_FINE_WEIGHTS = Path(os.environ.get(
     str(GS_AI / "semes" / "symbol_classify" / "runs" / "cls_v5_fine_yolov8x" / "weights" / "best.pt"),
 ))
 
-# ── GPU 정책 (CLAUDE.md) ───────────────────────
-GPU_DEVICE = "cuda:1"
-GPU_INDEX = "1"
+# ── GPU 정책 ─────────────────────────────────
+# AI_GPU_DEVICE 환경변수 우선 (backend pid.py 가 subprocess 호출 시 셋팅):
+#   미설정       → cuda:0  (이 환경은 GPU 1 개)
+#   ""           → cpu     (backend 가 runtime=cpu 일 때)
+#   "0","1",...  → cuda:N
+_gpu_env = os.environ.get("AI_GPU_DEVICE")
+if _gpu_env is None:
+    GPU_DEVICE = "cuda:0"
+    GPU_INDEX = "0"
+elif _gpu_env == "":
+    GPU_DEVICE = "cpu"
+    GPU_INDEX = ""
+else:
+    GPU_DEVICE = f"cuda:{_gpu_env}"
+    GPU_INDEX = _gpu_env
 
 # ── Stage hyperparameters ─────────────────────
 # A Render
