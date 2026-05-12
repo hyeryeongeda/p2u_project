@@ -77,15 +77,15 @@ public class AnalysisProgressViewModel : ViewModelBase
     {
         get
         {
-            string? itemTitle = Session.CurrentDrawingItem?.Title;
+            string? itemTitle = Session.Workflow.CurrentDrawingItem?.Title;
             if (!string.IsNullOrWhiteSpace(itemTitle))
             {
                 return itemTitle;
             }
 
-            if (Session.SelectedDrawingFile is not null)
+            if (Session.Workflow.SelectedDrawingFile is not null)
             {
-                return Path.GetFileNameWithoutExtension(Session.SelectedDrawingFile.FileName);
+                return Path.GetFileNameWithoutExtension(Session.Workflow.SelectedDrawingFile.FileName);
             }
 
             return "도면";
@@ -141,10 +141,10 @@ public class AnalysisProgressViewModel : ViewModelBase
     private bool CanOpenResultReview => !Session.Analysis.IsAnalyzing && HasDisplayableResult(Session.Analysis.AnalysisResult);
 
     private bool CanRetryAnalysis => !Session.Analysis.IsAnalyzing
-        && ((TryGetExistingServerDrawingId(out _) && DrawingStatusMapper.IsFailed(Session.CurrentDrawingItem?.Status))
-            || Session.SelectedDrawingFile is not null);
+        && ((TryGetExistingServerDrawingId(out _) && DrawingStatusMapper.IsFailed(Session.Workflow.CurrentDrawingItem?.Status))
+            || Session.Workflow.SelectedDrawingFile is not null);
 
-    private bool IsExistingProcessingResume => Session.CurrentDrawingItem is { } item
+    private bool IsExistingProcessingResume => Session.Workflow.CurrentDrawingItem is { } item
         && TryGetExistingServerDrawingId(out _)
         && ShouldResumeExistingDrawing(item)
         && Session.Analysis.AnalysisResult is null;
@@ -161,9 +161,9 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.AnalysisProgress;
+        Session.Workflow.NavigateTo(WorkflowStep.AnalysisProgress);
 
-        if (Session.SelectedDrawingFile is null && Session.CurrentDrawingItem is null)
+        if (Session.Workflow.SelectedDrawingFile is null && Session.Workflow.CurrentDrawingItem is null)
         {
             // 진행 화면으로 진입했는데 추적할 분석이 없는 경우(예: 사용자가 직접 URL 비슷한 경로로 들어옴).
             SetErrorState(
@@ -176,7 +176,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         if (!Session.Analysis.IsAnalyzing
             && Session.Analysis.AnalysisResult is null
             && !HasError
-            && Session.CurrentDrawingItem is { } item
+            && Session.Workflow.CurrentDrawingItem is { } item
             && TryGetExistingServerDrawingId(out _)
             && ShouldResumeExistingDrawing(item))
         {
@@ -206,8 +206,8 @@ public class AnalysisProgressViewModel : ViewModelBase
             or nameof(NotificationState.ErrorMessage)
             or nameof(AnalysisState.IsAnalyzing)
             or nameof(AnalysisState.AnalysisResult)
-            or nameof(AppSession.CurrentDrawingItem)
-            or nameof(AppSession.SelectedDrawingFile))
+            or nameof(WorkflowState.CurrentDrawingItem)
+            or nameof(WorkflowState.SelectedDrawingFile))
         {
             RaiseViewState();
         }
@@ -233,7 +233,7 @@ public class AnalysisProgressViewModel : ViewModelBase
             return;
         }
 
-        if (Session.CurrentDrawingItem is { } item
+        if (Session.Workflow.CurrentDrawingItem is { } item
             && TryGetExistingServerDrawingId(out _)
             && DrawingStatusMapper.IsFailed(item.Status))
         {
@@ -252,14 +252,14 @@ public class AnalysisProgressViewModel : ViewModelBase
             return;
         }
 
-        Session.CurrentStep = WorkflowStep.ResultReview;
+        Session.Workflow.NavigateTo(WorkflowStep.ResultReview);
         _navigationService.NavigateTo<ResultReviewViewModel>();
     }
 
     private void ReturnToDashboard()
     {
         if (Session.Analysis.IsAnalyzing
-            && Session.CurrentDrawingItem is { } item
+            && Session.Workflow.CurrentDrawingItem is { } item
             && TryGetExistingServerDrawingId(out _)
             && ShouldResumeExistingDrawing(item))
         {
@@ -388,7 +388,7 @@ public class AnalysisProgressViewModel : ViewModelBase
     private bool TryGetExistingServerDrawingId(out string drawingId)
     {
         drawingId = string.Empty;
-        string? candidate = Session.CurrentDrawingItem?.Id;
+        string? candidate = Session.Workflow.CurrentDrawingItem?.Id;
 
         if (string.IsNullOrWhiteSpace(candidate)
             || candidate.StartsWith("local-", StringComparison.OrdinalIgnoreCase)

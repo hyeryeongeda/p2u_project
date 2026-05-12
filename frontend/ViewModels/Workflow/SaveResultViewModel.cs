@@ -60,7 +60,7 @@ public class SaveResultViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.SaveResult;
+        Session.Workflow.NavigateTo(WorkflowStep.SaveResult);
 
         if (Session.Analysis.AnalysisResult is null)
         {
@@ -123,7 +123,7 @@ public class SaveResultViewModel : ViewModelBase
 
     private void GoHome()
     {
-        Session.CurrentStep = WorkflowStep.Home;
+        Session.Workflow.NavigateTo(WorkflowStep.Home);
         _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 

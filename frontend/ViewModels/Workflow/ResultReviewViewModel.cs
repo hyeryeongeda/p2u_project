@@ -137,13 +137,13 @@ public class ResultReviewViewModel : ViewModelBase
                 return _drawingTitleOverride;
             }
 
-            string? fromItem = Session.CurrentDrawingItem?.Title;
+            string? fromItem = Session.Workflow.CurrentDrawingItem?.Title;
             if (!string.IsNullOrWhiteSpace(fromItem))
             {
                 return fromItem;
             }
 
-            string? fromFile = Session.SelectedDrawingFile?.FileName;
+            string? fromFile = Session.Workflow.SelectedDrawingFile?.FileName;
             return string.IsNullOrWhiteSpace(fromFile) ? "(이름 없음)" : fromFile;
         }
     }
@@ -160,9 +160,9 @@ public class ResultReviewViewModel : ViewModelBase
         set => SetProperty(ref _editedTitle, value);
     }
 
-    public string DisplayUploadDate => Session.CurrentDrawingItem?.DisplayCreatedDate ?? "-";
+    public string DisplayUploadDate => Session.Workflow.CurrentDrawingItem?.DisplayCreatedDate ?? "-";
 
-    public string DisplayModifiedDate => Session.CurrentDrawingItem?.DisplayModifiedDate ?? "-";
+    public string DisplayModifiedDate => Session.Workflow.CurrentDrawingItem?.DisplayModifiedDate ?? "-";
 
     public string DrawingStatusLabel => ResolveDrawingStatusLabel();
 
@@ -170,13 +170,13 @@ public class ResultReviewViewModel : ViewModelBase
     {
         get
         {
-            string? fromFile = Session.SelectedDrawingFile?.FileName;
+            string? fromFile = Session.Workflow.SelectedDrawingFile?.FileName;
             if (!string.IsNullOrWhiteSpace(fromFile))
             {
                 return fromFile;
             }
 
-            string? fromScene = Session.CurrentDrawingItem?.SceneFileName;
+            string? fromScene = Session.Workflow.CurrentDrawingItem?.SceneFileName;
             return string.IsNullOrWhiteSpace(fromScene) ? "-" : $"{fromScene}.json";
         }
     }
@@ -570,7 +570,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSharePanelErrorMessage => !string.IsNullOrWhiteSpace(SharePanelErrorMessage);
 
-    public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.CurrentDrawingItem);
+    public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.Workflow.CurrentDrawingItem);
 
     public bool CanManageCurrentDrawingShare =>
         IsCurrentDrawingOwner;
@@ -585,7 +585,7 @@ public class ResultReviewViewModel : ViewModelBase
         && IsCurrentDrawingOwner;
 
     public bool CanViewDrawingSharePanel =>
-        (Session.Analysis.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
+        (Session.Analysis.AnalysisResult is not null || Session.Workflow.CurrentDrawingItem is not null)
         && CanManageCurrentDrawingShare;
 
     public bool IsConfirmingShareRevoke => _pendingRevokeShareItem is not null;
@@ -623,7 +623,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.ResultReview;
+        Session.Workflow.NavigateTo(WorkflowStep.ResultReview);
         UserMenu.Refresh();
         ClearDrawingImageSaveFeedback();
         IsReviewProceedConfirmationVisible = false;
@@ -665,7 +665,7 @@ public class ResultReviewViewModel : ViewModelBase
             RaiseSaveStateChanged();
         }
 
-        if (e.PropertyName == nameof(AppSession.CurrentDrawingItem))
+        if (e.PropertyName == nameof(WorkflowState.CurrentDrawingItem))
         {
             ClearDrawingImageSaveFeedback();
             ClearRawResultJson();
@@ -679,7 +679,7 @@ public class ResultReviewViewModel : ViewModelBase
             _ = RefreshSharedUsersAsync();
         }
 
-        if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
+        if (e.PropertyName == nameof(WorkflowState.SelectedDrawingFile))
         {
             OnPropertyChanged(nameof(DisplayFileName));
             OnPropertyChanged(nameof(DrawingTitle));
@@ -747,9 +747,9 @@ public class ResultReviewViewModel : ViewModelBase
     public string GetDefaultDrawingImageFileName()
     {
         string? sourceFileName = FirstNotEmpty(
-            Session.SelectedDrawingFile?.FileName,
-            Session.CurrentDrawingItem?.FileName,
-            Session.CurrentDrawingItem?.SourceFile);
+            Session.Workflow.SelectedDrawingFile?.FileName,
+            Session.Workflow.CurrentDrawingItem?.FileName,
+            Session.Workflow.CurrentDrawingItem?.SourceFile);
 
         if (!string.IsNullOrWhiteSpace(sourceFileName))
         {
@@ -759,7 +759,7 @@ public class ResultReviewViewModel : ViewModelBase
 
         string drawingId = FirstNotEmpty(
             Session.Analysis.AnalysisResult?.DrawingId,
-            Session.CurrentDrawingItem?.Id) ?? "drawing";
+            Session.Workflow.CurrentDrawingItem?.Id) ?? "drawing";
 
         return $"pid-result-{SanitizeFileName(drawingId)}.png";
     }
@@ -816,7 +816,7 @@ public class ResultReviewViewModel : ViewModelBase
                 nameof(ResultReviewViewModel),
                 "raw-json-download-blocked",
                 ("AnalysisResult.DrawingId", Session.Analysis.AnalysisResult?.DrawingId),
-                ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id),
+                ("CurrentDrawingItem.Id", Session.Workflow.CurrentDrawingItem?.Id),
                 ("SaveResult.StorageReference", Session.SaveResult?.StorageReference));
             RawResultJson = string.Empty;
             RawResultJsonStatusMessage = string.Empty;
@@ -841,7 +841,7 @@ public class ResultReviewViewModel : ViewModelBase
                 "raw-json-download-request",
                 ("resolvedDrawingId", drawingId),
                 ("AnalysisResult.DrawingId", Session.Analysis.AnalysisResult?.DrawingId),
-                ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id));
+                ("CurrentDrawingItem.Id", Session.Workflow.CurrentDrawingItem?.Id));
             string rawJson = await _drawingResultService.GetRawAnalysisResultJsonAsync(
                 drawingId,
                 CancellationToken.None);
@@ -933,7 +933,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private string ResolveDrawingStatusLabel()
     {
-        string? status = NormalizeText(Session.CurrentDrawingItem?.Status);
+        string? status = NormalizeText(Session.Workflow.CurrentDrawingItem?.Status);
         if (!string.IsNullOrWhiteSpace(status))
         {
             if (Session.Analysis.AnalysisResult is not null
@@ -1082,7 +1082,7 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
+        string? drawingId = FirstNotEmpty(Session.Workflow.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
             SharePanelStatusMessage = "공유 목록을 조회할 도면 ID가 없습니다.";
@@ -1129,7 +1129,7 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
+        string? drawingId = FirstNotEmpty(Session.Workflow.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
             SharePanelErrorMessage = "공유 요청을 만들 도면 ID가 없습니다.";
@@ -1372,7 +1372,7 @@ public class ResultReviewViewModel : ViewModelBase
     private string? ResolveServerDrawingId(string purpose)
     {
         string? analysisResultDrawingId = Session.Analysis.AnalysisResult?.DrawingId;
-        string? currentDrawingItemId = Session.CurrentDrawingItem?.Id;
+        string? currentDrawingItemId = Session.Workflow.CurrentDrawingItem?.Id;
         string? saveReferenceDrawingId = ExtractDrawingIdFromStorageReference(Session.SaveResult?.StorageReference);
 
         string? drawingId = FirstValidServerDrawingId(
