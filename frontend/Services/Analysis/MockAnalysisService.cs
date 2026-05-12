@@ -123,6 +123,14 @@ public class MockAnalysisService : IAnalysisService
         return Task.CompletedTask;
     }
 
+    public Task CancelAnalysisAsync(
+        string drawingId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        return Task.CompletedTask;
+    }
+
     public static AnalysisResult CreateMockResult(DrawingFile drawingFile, string? requestedSceneName = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);

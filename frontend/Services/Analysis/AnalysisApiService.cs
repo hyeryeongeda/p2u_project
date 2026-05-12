@@ -479,6 +479,26 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         }
     }
 
+    public Task CancelAnalysisAsync(string drawingId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        return ExecuteAsync(
+            DrawingApiOperation.Cancel,
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/cancel";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "POST",
+                    path,
+                    "cancel-analysis",
+                    drawingId,
+                    tokenExists: HasAccessToken);
+                return _apiClient.PostAsync<string>(path, cancellationToken);
+            });
+    }
+
     private async Task PollUntilCompletedAsync(
         string drawingId,
         Action<AnalysisProgressUpdate> progressCallback,

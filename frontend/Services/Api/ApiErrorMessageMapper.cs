@@ -16,7 +16,8 @@ public enum DrawingApiOperation
     Result,
     List,
     Detail,
-    Delete
+    Delete,
+    Cancel
 }
 
 public static class ApiErrorMessageMapper
@@ -35,6 +36,7 @@ public static class ApiErrorMessageMapper
             DrawingApiOperation.List => MapList(exception.StatusCode),
             DrawingApiOperation.Detail => MapStatusOrResult(exception.StatusCode, "도면 정보를 조회할 수 없습니다."),
             DrawingApiOperation.Delete => MapDelete(exception.StatusCode),
+            DrawingApiOperation.Cancel => MapCancel(exception.StatusCode),
             _ => "API 요청을 처리할 수 없습니다."
         };
 
@@ -143,6 +145,20 @@ public static class ApiErrorMessageMapper
             (HttpStatusCode)422 => "삭제 요청 입력값이 올바르지 않습니다.",
             _ when (int)statusCode >= 500 => "서버 오류로 도면 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.",
             _ => "도면 삭제에 실패했습니다."
+        };
+    }
+
+    private static string MapCancel(HttpStatusCode statusCode)
+    {
+        return statusCode switch
+        {
+            HttpStatusCode.Unauthorized => "분석을 취소하려면 로그인이 필요합니다.",
+            HttpStatusCode.Forbidden => "이 도면의 분석을 취소할 권한이 없습니다.",
+            HttpStatusCode.NotFound => "취소할 도면을 찾을 수 없습니다.",
+            HttpStatusCode.Conflict => "현재 상태에서는 분석을 취소할 수 없습니다.",
+            (HttpStatusCode)422 => "분석 취소 요청 형식이 올바르지 않습니다.",
+            _ when (int)statusCode >= 500 => "서버 오류로 분석 취소에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => "분석 취소에 실패했습니다."
         };
     }
 

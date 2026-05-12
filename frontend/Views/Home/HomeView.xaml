@@ -893,12 +893,41 @@
                                                                 <DataTrigger Binding="{Binding IsProcessing}" Value="True">
                                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                                 </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsCancelled}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="#D04848" />
+                                                                    <Setter Property="Foreground" Value="#D04848" />
+                                                                </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Button.Style>
                                                     <StackPanel Orientation="Horizontal">
+                                                        <TextBlock FontSize="{StaticResource Font.Body.M}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="{x:Type TextBlock}">
+                                                                    <Setter Property="Text" Value="분석 취소" />
+                                                                    <Setter Property="Foreground" Value="#D04848" />
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsCancelled}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                         <TextBlock Text="상세"
-                                                                   FontSize="{StaticResource Font.Body.M}" />
+                                                                   FontSize="{StaticResource Font.Body.M}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="{x:Type TextBlock}">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsCancelled}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                         <TextBlock Margin="6,0,0,0"
                                                                    Text="›"
                                                                    FontSize="{StaticResource Font.Body.M}"

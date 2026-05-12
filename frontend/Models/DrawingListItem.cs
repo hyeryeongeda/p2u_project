@@ -66,6 +66,7 @@ public class DrawingListItem : ObservableObject
                 OnPropertyChanged(nameof(IsIdle));
                 OnPropertyChanged(nameof(IsCompleted));
                 OnPropertyChanged(nameof(IsUploaded));
+                OnPropertyChanged(nameof(IsCancelled));
             }
         }
     }
@@ -120,6 +121,8 @@ public class DrawingListItem : ObservableObject
 
     /// <summary>처리에 실패한 상태.</summary>
     public bool IsFailed => DrawingStatusMapper.IsFailed(_status);
+
+    public bool IsCancelled => DrawingStatusMapper.IsCancelled(_status);
 
     /// <summary>아직 어떤 상태도 부여되지 않은(빈 문자열) 상태.</summary>
     public bool IsIdle => string.IsNullOrWhiteSpace(_status);

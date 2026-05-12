@@ -8,7 +8,8 @@ public enum DrawingStatus
     Uploaded,
     Processing,
     Completed,
-    Failed
+    Failed,
+    Cancelled
 }
 
 public static class DrawingStatusMapper
@@ -17,6 +18,7 @@ public static class DrawingStatusMapper
     public const string ProcessingValue = "PROCESSING";
     public const string CompletedValue = "COMPLETED";
     public const string FailedValue = "FAILED";
+    public const string CancelledValue = "CANCELLED";
 
     public static DrawingStatus Parse(string? value)
     {
@@ -27,7 +29,8 @@ public static class DrawingStatusMapper
             "UPLOADED" or "QUEUED" or "PENDING" or "WAITING" or "CREATED" or "READY" => DrawingStatus.Uploaded,
             "PROCESSING" or "RUNNING" or "ANALYZING" or "INPROGRESS" or "STARTED" => DrawingStatus.Processing,
             "COMPLETED" or "COMPLETE" or "DONE" or "SUCCESS" or "SUCCEEDED" or "FINISHED" => DrawingStatus.Completed,
-            "FAILED" or "FAIL" or "ERROR" or "ERRORED" or "CANCELED" or "CANCELLED" => DrawingStatus.Failed,
+            "FAILED" or "FAIL" or "ERROR" or "ERRORED" => DrawingStatus.Failed,
+            "CANCELED" or "CANCELLED" => DrawingStatus.Cancelled,
             _ => DrawingStatus.Unknown
         };
     }
@@ -40,6 +43,7 @@ public static class DrawingStatusMapper
             DrawingStatus.Processing => ProcessingValue,
             DrawingStatus.Completed => CompletedValue,
             DrawingStatus.Failed => FailedValue,
+            DrawingStatus.Cancelled => CancelledValue,
             _ => string.Empty
         };
     }
@@ -59,6 +63,8 @@ public static class DrawingStatusMapper
     public static bool IsCompleted(string? value) => Parse(value) == DrawingStatus.Completed;
 
     public static bool IsFailed(string? value) => Parse(value) == DrawingStatus.Failed;
+
+    public static bool IsCancelled(string? value) => Parse(value) == DrawingStatus.Cancelled;
 
     private static string NormalizeKey(string? value)
     {
