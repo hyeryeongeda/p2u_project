@@ -189,7 +189,7 @@
                                                                   SnapsToDevicePixels="True"
                                                                   Cursor="Hand"
                                                                   ToolTip="{Binding EdgeToolTip}"
-                                                                  HitStrokeThickness="14"
+                                                                  HitStrokeThickness="{Binding DisplayHitStrokeThickness}"
                                                                   IsHitTestVisible="True"
                                                                   MouseEnter="OnEdgeMouseEnter"
                                                                   MouseLeave="OnEdgeMouseLeave"
