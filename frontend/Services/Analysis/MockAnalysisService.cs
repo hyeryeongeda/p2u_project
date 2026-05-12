@@ -115,6 +115,14 @@ public class MockAnalysisService : IAnalysisService
         }));
     }
 
+    public Task DeleteDrawingAsync(
+        string drawingId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        return Task.CompletedTask;
+    }
+
     public static AnalysisResult CreateMockResult(DrawingFile drawingFile, string? requestedSceneName = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
