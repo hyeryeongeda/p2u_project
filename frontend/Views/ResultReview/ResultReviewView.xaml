@@ -1011,7 +1011,7 @@
                 <StackPanel>
                     <Border Width="44"
                             Height="44"
-                            HorizontalAlignment="Left"
+                            HorizontalAlignment="Center"
                             CornerRadius="22"
                             Background="{StaticResource SoftSurfaceBrush}">
                         <TextBlock Text="&#xE72E;"
@@ -1026,6 +1026,7 @@
                                FontSize="18"
                                FontWeight="Bold"
                                Foreground="{StaticResource PrimaryTextBrush}"
+                               TextAlignment="Center"
                                Text="{Binding AccessDeniedTitle}" />
 
                     <TextBlock Margin="0,12,0,0"
@@ -1033,6 +1034,7 @@
                                LineHeight="20"
                                Foreground="{StaticResource SecondaryTextBrush}"
                                TextWrapping="Wrap"
+                               TextAlignment="Center"
                                Text="{Binding AccessDeniedMessage}" />
 
                     <WrapPanel Margin="0,24,0,0"
