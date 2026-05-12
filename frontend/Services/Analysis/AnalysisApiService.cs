@@ -378,13 +378,53 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             });
     }
 
-    public Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
+    public async Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
-        return ExecuteAsync(
-            DrawingApiOperation.Delete,
-            () => _apiClient.DeleteAsync(
-                $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}",
-                cancellationToken));
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+
+        string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}";
+        RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+            drawingId,
+            drawingNo: null,
+            status: null,
+            currentRole: _session?.CurrentUserRole,
+            currentUserId: _session?.CurrentUserId,
+            canDelete: "unknown-service-call",
+            deleteEndpoint: $"DELETE {path}",
+            httpStatus: "pending",
+            errorBodyPreview: null,
+            tokenExists: HasAccessToken);
+
+        try
+        {
+            await _apiClient.DeleteAsync(path, cancellationToken);
+            RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+                drawingId,
+                drawingNo: null,
+                status: null,
+                currentRole: _session?.CurrentUserRole,
+                currentUserId: _session?.CurrentUserId,
+                canDelete: "unknown-service-call",
+                deleteEndpoint: $"DELETE {path}",
+                httpStatus: "success",
+                errorBodyPreview: null,
+                tokenExists: HasAccessToken);
+        }
+        catch (ApiException exception)
+        {
+            RenderDiagnosticsLogger.LogDrawingDeleteTrace(
+                drawingId,
+                drawingNo: null,
+                status: null,
+                currentRole: _session?.CurrentUserRole,
+                currentUserId: _session?.CurrentUserId,
+                canDelete: "unknown-service-call",
+                deleteEndpoint: $"DELETE {path}",
+                httpStatus: ((int)exception.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                errorBodyPreview: exception.ResponseBody,
+                tokenExists: HasAccessToken);
+            throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(DrawingApiOperation.Delete, exception), exception);
+        }
     }
 
     private async Task PollUntilCompletedAsync(

@@ -203,6 +203,14 @@ public sealed class AnalysisRunner : IAnalysisRunner
             // 명시적 취소: 사용자가 Cancel 버튼을 눌렀거나, 외부에서 CancelCurrent() 호출.
             error = null;
             cancellationReason = GetCurrentCancellationReason();
+            RenderDiagnosticsLogger.LogAnalysisCancelTrace(
+                "polling-cancel",
+                request.PendingItem,
+                cancellationReason.ToString(),
+                willCallServerCancel: false,
+                serverCancelEndpoint: "none",
+                willDeleteRow: false,
+                note: "OperationCanceledException stopped the client pipeline token; no server cancel/delete API is called.");
         }
         catch (Exception ex)
         {
@@ -307,6 +315,14 @@ public sealed class AnalysisRunner : IAnalysisRunner
         {
             error = null;
             cancellationReason = GetCurrentCancellationReason();
+            RenderDiagnosticsLogger.LogAnalysisCancelTrace(
+                "polling-cancel",
+                request.Item,
+                cancellationReason.ToString(),
+                willCallServerCancel: false,
+                serverCancelEndpoint: "none",
+                willDeleteRow: false,
+                note: "OperationCanceledException stopped status polling; no server cancel/delete API is called.");
         }
         catch (Exception ex)
         {
