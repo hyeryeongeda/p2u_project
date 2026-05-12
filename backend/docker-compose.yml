@@ -76,6 +76,15 @@ services:
       AI_PIPELINE_DIR: /opt/ai/pipeline
       # pid engine 의 YOLO .pt 위치 (host: AI/models, container: /opt/ai/models — AI 통째 mount 로 자연 노출).
       AI_MODELS_DIR: /opt/ai/models
+      # exec_v3 가중치 — AI/models/ 에 평탄 배치된 .pt 들. 파일명은 표준화 (사용자 dev repo 의
+      # semes/symbol_*/runs/.../best.pt 를 받아 아래 이름으로 rename 해 둔다).
+      EXEC_V3_MODELS_DIR: /opt/ai/models
+      EXEC_V3_DETECT_WEIGHTS: /opt/ai/models/symbol_detect_v9.pt
+      EXEC_V3_VALVE_BIN_WEIGHTS: /opt/ai/models/cls_v3_valve_binary.pt
+      EXEC_V3_FINE_WEIGHTS: /opt/ai/models/cls_v5_fine.pt
+      # ESS (essential v2) 는 EXEC_V3_MODELS_DIR/symbol_essential_v2_yolov8x.pt 디폴트.
+      # 우리 보유본 (AI/models/symbol_essential_v2.pt) 과 호환을 위해 위 디폴트 파일명에 맞춰
+      # symlink 또는 rename 필요. (TODO: config.py 에 env override 추가하면 더 깔끔)
       # GPU 빌드 시 override (CPU wheel 위에 덮어씀): https://download.pytorch.org/whl/cu121
       # AI_TORCH_INDEX: ""
     volumes:
@@ -119,7 +128,9 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
-      - "5672:5672"       # AMQP (앱 ↔ 브로커 통신)
+      # AMQP 호스트 포트: 기본 5672. Windows WinNAT 가 5627-5726 동적 예약하는 환경에서는
+      # .env 에 RABBITMQ_HOST_PORT=25672 등으로 override.
+      - "${RABBITMQ_HOST_PORT:-5672}:5672"
       - "15672:15672"     # 관리 웹 UI (http://localhost:15672)
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
