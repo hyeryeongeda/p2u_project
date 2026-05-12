@@ -129,8 +129,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
         // UI 스레드에서 세션 초기 상태 세팅(콜백 출처가 어디든 통일된 UI 갱신을 보장).
         Dispatch(() =>
         {
-            _session.SelectedDrawingFile = request.File;
-            _session.CurrentDrawingItem = request.PendingItem;
+            _session.Workflow.SelectFile(request.File);
+            _session.Workflow.AttachDrawingItem(request.PendingItem);
             _session.ResetResults();
             _session.Analysis.BeginAnalysis(AnalysisProgressStage.Uploading);
             _session.Notifications.SetStatus("도면 파일을 업로드하는 중입니다...");
@@ -152,7 +152,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
         Dispatch(() =>
         {
-            _session.CurrentDrawingItem = request.Item;
+            _session.Workflow.AttachDrawingItem(request.Item);
             _session.ResetResults();
             _session.Analysis.BeginAnalysis(request.RequestRun
                 ? AnalysisProgressStage.RequestingAnalysis

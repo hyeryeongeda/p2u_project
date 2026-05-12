@@ -68,7 +68,7 @@ public class MainViewModel : ObservableObject
     private void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // BuildFileTitleSuffix 가 선택된 도면 파일명에 의존하므로 변경 시 윈도우 제목만 다시 표시.
-        if (e.PropertyName == nameof(AppSession.SelectedDrawingFile))
+        if (e.PropertyName == nameof(WorkflowState.SelectedDrawingFile))
         {
             OnPropertyChanged(nameof(WindowTitle));
         }
@@ -76,12 +76,12 @@ public class MainViewModel : ObservableObject
 
     private string BuildFileTitleSuffix()
     {
-        if (_session.SelectedDrawingFile is null)
+        if (_session.Workflow.SelectedDrawingFile is null)
         {
             return string.Empty;
         }
 
-        string drawingName = Path.GetFileNameWithoutExtension(_session.SelectedDrawingFile.FileName);
+        string drawingName = Path.GetFileNameWithoutExtension(_session.Workflow.SelectedDrawingFile.FileName);
         return string.IsNullOrWhiteSpace(drawingName)
             ? string.Empty
             : $" : {drawingName}";

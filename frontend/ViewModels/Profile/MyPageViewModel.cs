@@ -574,7 +574,7 @@ public sealed class MyPageViewModel : ViewModelBase
         // 옛 코드는 Id 를 빠뜨려 잠재 버그가 있었으나 본 action 으로 동기화된다.
         Session.Auth.SignOut();
         Session.ResetResults();
-        Session.SelectedDrawingFile = null;
+        Session.Workflow.ClearFile();
 
         _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }

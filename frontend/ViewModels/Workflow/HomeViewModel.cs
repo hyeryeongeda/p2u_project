@@ -272,7 +272,7 @@ public class HomeViewModel : ViewModelBase
 
     public override void OnNavigatedTo()
     {
-        Session.CurrentStep = WorkflowStep.Home;
+        Session.Workflow.NavigateTo(WorkflowStep.Home);
         UserMenu.Refresh();
         RefreshRoleState();
         SyncProcessingStateFromSession();
@@ -288,7 +288,7 @@ public class HomeViewModel : ViewModelBase
         if (e.PropertyName is nameof(AnalysisState.IsAnalyzing)
             or nameof(AnalysisState.AnalysisStage)
             or nameof(AnalysisState.AnalysisResult)
-            or nameof(AppSession.CurrentDrawingItem)
+            or nameof(WorkflowState.CurrentDrawingItem)
             or nameof(AnalysisState.AnalysisProgress)
             or nameof(NotificationState.StatusMessage))
         {
@@ -593,14 +593,14 @@ public class HomeViewModel : ViewModelBase
                 reason: "completed-existing-drawing");
             AnalysisResult analysisResult = await drawingResultService.GetAnalysisResultAsync(item.Id, cts.Token);
 
-            Session.CurrentDrawingItem = item;
-            Session.SelectedDrawingFile = drawingFile;
+            Session.Workflow.AttachDrawingItem(item);
+            Session.Workflow.SelectFile(drawingFile);
             Session.ResetResults();
             // 이미 완료된 도면 결과를 로드해 결과 화면으로 직행하는 케이스 — 완료 상태로 atomic 전이.
             Session.Analysis.CompleteAnalysis(analysisResult);
             Session.Notifications.SetStatus($"{item.Title} analysis result loaded.");
             Session.Notifications.ClearTransient();
-            Session.CurrentStep = WorkflowStep.ResultReview;
+            Session.Workflow.NavigateTo(WorkflowStep.ResultReview);
 
             HomeStatusMessage = string.Empty;
             _navigationService.NavigateTo<ResultReviewViewModel>();
@@ -625,8 +625,8 @@ public class HomeViewModel : ViewModelBase
     {
         DrawingFile drawingFile = CreateDrawingFile(item);
 
-        Session.CurrentDrawingItem = item;
-        Session.SelectedDrawingFile = drawingFile;
+        Session.Workflow.AttachDrawingItem(item);
+        Session.Workflow.SelectFile(drawingFile);
         Session.ResetResults();
         // Mock 결과 로드 후 결과 화면으로 직행. CompleteAnalysis 가 Progress=100/Stage=Completed/Analyzing=false 까지 한 번에 처리.
         Session.Analysis.CompleteAnalysis(MockAnalysisService.CreateMockResult(
@@ -634,7 +634,7 @@ public class HomeViewModel : ViewModelBase
             requestedSceneName: item.SceneFileName));
         Session.Notifications.SetStatus($"{item.Title} mock analysis result loaded.");
         Session.Notifications.ClearTransient();
-        Session.CurrentStep = WorkflowStep.ResultReview;
+        Session.Workflow.NavigateTo(WorkflowStep.ResultReview);
 
         _navigationService.NavigateTo<ResultReviewViewModel>();
     }
@@ -645,7 +645,7 @@ public class HomeViewModel : ViewModelBase
     /// </summary>
     private void SyncProcessingStateFromSession()
     {
-        DrawingListItem? sessionItem = Session.CurrentDrawingItem;
+        DrawingListItem? sessionItem = Session.Workflow.CurrentDrawingItem;
         DrawingListItem? listItem = sessionItem is null
             ? null
             : _allItems.FirstOrDefault(i =>
@@ -792,8 +792,8 @@ public class HomeViewModel : ViewModelBase
     private void OpenExistingProcessingDrawing(DrawingListItem item, string reason)
     {
         DrawingFile drawingFile = CreateDrawingFile(item);
-        bool sameActiveDrawing = Session.CurrentDrawingItem is not null
-            && string.Equals(Session.CurrentDrawingItem.Id, item.Id, StringComparison.OrdinalIgnoreCase);
+        bool sameActiveDrawing = Session.Workflow.CurrentDrawingItem is not null
+            && string.Equals(Session.Workflow.CurrentDrawingItem.Id, item.Id, StringComparison.OrdinalIgnoreCase);
 
         if (Session.Analysis.IsAnalyzing && !sameActiveDrawing)
         {
@@ -836,8 +836,8 @@ public class HomeViewModel : ViewModelBase
             displayedProgress: item.Progress,
             displayedStageText: nameof(AnalysisProgressStage.Analyzing),
             nextNavigationTarget: nameof(AnalysisProgressViewModel));
-        Session.CurrentDrawingItem = item;
-        Session.SelectedDrawingFile = drawingFile;
+        Session.Workflow.AttachDrawingItem(item);
+        Session.Workflow.SelectFile(drawingFile);
         if (!Session.Analysis.IsAnalyzing)
         {
             Session.ResetResults();
@@ -862,8 +862,8 @@ public class HomeViewModel : ViewModelBase
             willFetchResult: false,
             navigationTarget: nameof(AnalysisProgressViewModel),
             reason: "failed-existing-drawing");
-        Session.CurrentDrawingItem = item;
-        Session.SelectedDrawingFile = drawingFile;
+        Session.Workflow.AttachDrawingItem(item);
+        Session.Workflow.SelectFile(drawingFile);
         Session.ResetResults();
         // 실패 상태로 진입(이미 처리 중이 아니므로 BeginAnalysis 가 아닌 SetStage 로 stage 만 표기).
         Session.Analysis.SetStage(AnalysisProgressStage.Failed);

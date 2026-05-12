@@ -23,7 +23,7 @@ public sealed class WorkflowState : ObservableObject
     public WorkflowStep CurrentStep
     {
         get => _currentStep;
-        set
+        private set
         {
             if (SetProperty(ref _currentStep, value))
             {
@@ -35,7 +35,7 @@ public sealed class WorkflowState : ObservableObject
     public DrawingFile? SelectedDrawingFile
     {
         get => _selectedDrawingFile;
-        set
+        private set
         {
             if (SetProperty(ref _selectedDrawingFile, value))
             {
@@ -47,7 +47,7 @@ public sealed class WorkflowState : ObservableObject
     public DrawingListItem? CurrentDrawingItem
     {
         get => _currentDrawingItem;
-        set => SetProperty(ref _currentDrawingItem, value);
+        private set => SetProperty(ref _currentDrawingItem, value);
     }
 
     /// <summary>워크플로우 단계의 한글 라벨(헤더/사이드바 등에서 사용).</summary>

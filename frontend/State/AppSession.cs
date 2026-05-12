@@ -60,27 +60,7 @@ public class AppSession : ObservableObject
     // =========================================================
 
     // ---- Workflow ----
-    public DrawingFile? SelectedDrawingFile
-    {
-        get => Workflow.SelectedDrawingFile;
-        set => Workflow.SelectedDrawingFile = value;
-    }
-
-    public WorkflowStep CurrentStep
-    {
-        get => Workflow.CurrentStep;
-        set => Workflow.CurrentStep = value;
-    }
-
-    public string CurrentStepLabel => Workflow.CurrentStepLabel;
-
-    public DrawingListItem? CurrentDrawingItem
-    {
-        get => Workflow.CurrentDrawingItem;
-        set => Workflow.CurrentDrawingItem = value;
-    }
-
-    public string SelectedFileSummary => Workflow.SelectedFileSummary;
+    // (Workflow 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Workflow 슬라이스를 직접 사용한다.)
 
     // ---- Notifications ----
     // (Notifications 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Notifications 슬라이스를 직접 사용한다.)

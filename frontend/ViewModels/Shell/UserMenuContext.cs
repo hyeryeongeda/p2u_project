@@ -273,7 +273,7 @@ public class UserMenuContext : ObservableObject, IDisposable
         _authTokenProvider.Clear();
         _session.Auth.SignOut();
         _session.ResetResults();
-        _session.SelectedDrawingFile = null;
+        _session.Workflow.ClearFile();
 
         _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
     }

@@ -45,7 +45,7 @@ public sealed class ApiAuthEventSink : IApiAuthEventSink
             _authTokenProvider.Clear();
             _session.Auth.SignOut();
             _session.ResetResults();
-            _session.SelectedDrawingFile = null;
+            _session.Workflow.ClearFile();
             _session.Notifications.SetError("인증이 만료되어 로그아웃되었습니다. 다시 로그인해 주세요.");
 
             _navigationService.NavigateTo<LoginViewModel>(clearHistory: true);
