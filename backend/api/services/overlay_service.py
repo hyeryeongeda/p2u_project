@@ -106,11 +106,13 @@ def _render_pdf_to_image(source_path: Path, target_size: tuple[int, int]):
 
 
 def _render_dxf_to_image(dxf_path: Path, target_size: tuple[int, int],
-                         dpi: int = 220, margin_ratio: float = 0.2):
+                         dpi: int = 220, margin_ratio: float = 0.2,
+                         dxf_bbox: list | None = None):
     """ezdxf + matplotlib backend 로 DXF 를 직접 raster 로 렌더 (PDF 우회).
 
-    pp/src/dxf_to_pdf.py 의 `render_dxf_to_pdf` 와 동일한 구성/EXCLUDE 정책을
-    재현하되, PDF 대신 PNG 버퍼로 저장해 PIL Image 로 반환한다.
+    dxf_bbox ([xmin, ymin, xmax, ymax]) 가 주어지면 AI pipeline 의 render_full_to_png
+    와 동일한 뷰포트로 렌더 → 검출 좌표계와 1:1 정합.
+    없으면 INSERT 엔티티 bbox + margin 으로 추정 (fallback, 정합 보장 안 됨).
 
     ImportError → OverlayUnavailable (ezdxf/matplotlib 미설치 — web container 등).
     """
@@ -138,34 +140,52 @@ def _render_dxf_to_image(dxf_path: Path, target_size: tuple[int, int],
     doc = ezdxf.readfile(str(dxf_path))
     msp = doc.modelspace()
 
-    inserts = [
-        e for e in msp
-        if e.dxftype() == "INSERT"
-        and e.dxf.name not in _DXF_EXCLUDE_BLOCKS
-        and not e.dxf.name.startswith("*")
-    ]
-    if not inserts:
-        raise NotFound("DXF has no renderable INSERT entities")
+    # dxf_bbox 검증: 타입·길이·비축퇴 여부 확인. 문제 있으면 INSERT fallback 으로.
+    _viewport: tuple[float, float, float, float] | None = None
+    if dxf_bbox is not None:
+        try:
+            if len(dxf_bbox) < 4:
+                raise ValueError(f"길이 {len(dxf_bbox)} < 4")
+            bx0, by0, bx1, by1 = (float(v) for v in dxf_bbox[:4])
+            if bx1 <= bx0 or by1 <= by0:
+                raise ValueError(f"축퇴 뷰포트 ({bx0},{by0})→({bx1},{by1})")
+            _viewport = (bx0, by0, bx1, by1)
+        except Exception as exc:
+            logger.warning("[overlay] dxf_bbox 무효 (%s) — INSERT bbox fallback 사용", exc)
 
-    ext = bbox.extents(inserts, fast=True)
-    ix0, iy0 = ext.extmin.x, ext.extmin.y
-    ix1, iy1 = ext.extmax.x, ext.extmax.y
-
-    mx = (ix1 - ix0) * margin_ratio + 5
-    my = (iy1 - iy0) * margin_ratio + 5
-    fx0, fy0, fx1, fy1 = ix0 - mx, iy0 - my, ix1 + mx, iy1 + my
-
-    # aspect 정합 — 분석 결과 scene 비율과 맞춤
-    aspect_canvas = target_w / target_h
-    aspect_world = (fx1 - fx0) / (fy1 - fy0)
-    if aspect_world > aspect_canvas:
-        new_h = (fx1 - fx0) / aspect_canvas
-        cy = (fy0 + fy1) / 2
-        fy0, fy1 = cy - new_h / 2, cy + new_h / 2
+    if _viewport is not None:
+        # AI pipeline 이 저장한 정확한 뷰포트 사용 → 검출 좌표계와 정합
+        fx0, fy0, fx1, fy1 = _viewport
     else:
-        new_w = (fy1 - fy0) * aspect_canvas
-        cx = (fx0 + fx1) / 2
-        fx0, fx1 = cx - new_w / 2, cx + new_w / 2
+        # fallback: INSERT 엔티티 bbox + margin
+        inserts = [
+            e for e in msp
+            if e.dxftype() == "INSERT"
+            and e.dxf.name not in _DXF_EXCLUDE_BLOCKS
+            and not e.dxf.name.startswith("*")
+        ]
+        if not inserts:
+            raise NotFound("DXF has no renderable INSERT entities")
+
+        ext = bbox.extents(inserts, fast=True)
+        ix0, iy0 = ext.extmin.x, ext.extmin.y
+        ix1, iy1 = ext.extmax.x, ext.extmax.y
+
+        mx = (ix1 - ix0) * margin_ratio + 5
+        my = (iy1 - iy0) * margin_ratio + 5
+        fx0, fy0, fx1, fy1 = ix0 - mx, iy0 - my, ix1 + mx, iy1 + my
+
+        # aspect 정합 — 분석 결과 scene 비율과 맞춤
+        aspect_canvas = target_w / target_h
+        aspect_world = (fx1 - fx0) / (fy1 - fy0)
+        if aspect_world > aspect_canvas:
+            new_h = (fx1 - fx0) / aspect_canvas
+            cy = (fy0 + fy1) / 2
+            fy0, fy1 = cy - new_h / 2, cy + new_h / 2
+        else:
+            new_w = (fy1 - fy0) * aspect_canvas
+            cx = (fx0 + fx1) / 2
+            fx0, fx1 = cx - new_w / 2, cx + new_w / 2
 
     fig = plt.figure(figsize=(target_w / dpi, target_h / dpi), dpi=dpi)
     try:
@@ -192,7 +212,8 @@ def _render_dxf_to_image(dxf_path: Path, target_size: tuple[int, int],
     return img
 
 
-def _render_dwg_to_image(dwg_path: Path, target_size: tuple[int, int]):
+def _render_dwg_to_image(dwg_path: Path, target_size: tuple[int, int],
+                         dxf_bbox: list | None = None):
     """DWG → (LibreDWG dwg2dxf) → DXF → ezdxf raster. 임시 DXF 는 자동 정리."""
     try:
         from ml.converters import dwg_to_dxf
@@ -206,11 +227,12 @@ def _render_dwg_to_image(dwg_path: Path, target_size: tuple[int, int]):
             dxf_path = dwg_to_dxf.convert(dwg_path, Path(tmp))
         except Exception as e:
             raise OverlayUnavailable(f"DWG→DXF failed: {e}") from e
-        return _render_dxf_to_image(dxf_path, target_size)
+        return _render_dxf_to_image(dxf_path, target_size, dxf_bbox=dxf_bbox)
 
 
 def _render_source(source_path: Path, input_format: str,
-                   target_size: tuple[int, int]):
+                   target_size: tuple[int, int],
+                   dxf_bbox: list | None = None):
     """원본 파일을 PIL Image (RGB) 로 로드 후 target_size 로 리사이즈.
 
     포맷별 렌더 경로:
@@ -219,6 +241,7 @@ def _render_source(source_path: Path, input_format: str,
         DXF                  → ezdxf + matplotlib backend 직접 raster
         DWG                  → LibreDWG 로 DXF 변환 후 DXF 경로
 
+    dxf_bbox: AI pipeline 이 사용한 뷰포트 [xmin,ymin,xmax,ymax]. DXF/DWG 에만 유효.
     그 외 포맷 → OverlayUnavailable (415).
     """
     from PIL import Image
@@ -230,9 +253,9 @@ def _render_source(source_path: Path, input_format: str,
     elif fmt in {"PNG", "JPG", "JPEG", "TIF", "TIFF"}:
         img = Image.open(source_path).convert("RGB")
     elif fmt == "DXF":
-        img = _render_dxf_to_image(source_path, target_size)
+        img = _render_dxf_to_image(source_path, target_size, dxf_bbox=dxf_bbox)
     elif fmt == "DWG":
-        img = _render_dwg_to_image(source_path, target_size)
+        img = _render_dwg_to_image(source_path, target_size, dxf_bbox=dxf_bbox)
     else:
         raise OverlayUnavailable(
             f"Overlay rendering not supported for {fmt!r}; "
@@ -308,7 +331,21 @@ def _build_overlay_bytes(source_path: Path, input_format: str,
     if width <= 0 or height <= 0:
         raise NotFound("Result scene size is invalid")
 
-    img = _render_source(source_path, input_format, target_size=(width, height))
+    meta = (result or {}).get("_meta") or {}
+    # PID+DXF: AI pipeline 이 저장한 뷰포트 → 검출 좌표계와 1:1 정합.
+    dxf_bbox: list | None = meta.get("dxf_bbox")
+    # V21+DXF/DWG/이미지: 검출에 실제 사용된 PDF 경로 → 재렌더하면 좌표계 일치.
+    # 원본이 이미 PDF 이면 source_path 와 동일하므로 조건 생략.
+    source_pdf_path: str | None = meta.get("source_pdf")
+    fmt_up = input_format.upper()
+
+    if (source_pdf_path
+            and fmt_up not in {"PDF"}
+            and Path(source_pdf_path).exists()):
+        img = _render_pdf_to_image(Path(source_pdf_path), (width, height))
+    else:
+        img = _render_source(source_path, input_format, target_size=(width, height),
+                             dxf_bbox=dxf_bbox)
     img = _draw_annotations(
         img, result,
         engine=engine,

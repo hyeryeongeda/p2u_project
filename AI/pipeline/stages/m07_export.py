@@ -154,7 +154,11 @@ def _build_graph(prev: dict) -> dict:
     # nodes
     symbols = detect["detections"]
     nodes = []
+    _total_nodes = len(symbols)
+    _step_nodes = max(1, _total_nodes // 10)
     for i, b in enumerate(symbols):
+        if i % _step_nodes == 0 or i == _total_nodes - 1:
+            print(f"[m07_export] node {i + 1}/{_total_nodes}")
         n = {"node_id": f"sym_{i}", "type": "symbol", "bbox_px": b}
         if i in cls_records:
             r = cls_records[i]
@@ -185,7 +189,11 @@ def _build_graph(prev: dict) -> dict:
 
     edges = []
     n_connected = 0
+    _total_edges = len(polylines)
+    _step_edges = max(1, _total_edges // 10)
     for i, p in enumerate(polylines):
+        if i % _step_edges == 0 or i == _total_edges - 1:
+            print(f"[m07_export] edge {i + 1}/{_total_edges}")
         a = assoc_edges.get(i, {})
         from_sym = a.get("from_symbol")
         to_sym = a.get("to_symbol")
@@ -240,6 +248,7 @@ def _build_graph(prev: dict) -> dict:
     return {
         "_doc": SCHEMA_DOC,
         "image_size_px": render["image_size_px"],
+        "dxf_bbox": render.get("dxf_bbox"),  # [xmin,ymin,xmax,ymax] — overlay 좌표 정합용
         "image_path": str(Path(render["full_png"]).name),  # relative — 같은 폴더 추정
         "n_nodes": len(nodes),
         "n_edges": len(edges),
