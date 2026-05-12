@@ -199,8 +199,8 @@ public class UploadViewModel : ViewModelBase
         // 1) 대시보드에 즉시 "생성 중/대기 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
         DrawingListItem pendingItem = CreatePendingDrawingItem(
             Session.SelectedDrawingFile!,
-            Session.CurrentUserName,
-            Session.CurrentUserId);
+            Session.Auth.CurrentUserName,
+            Session.Auth.CurrentUserId);
         Session.PendingDrawings.Insert(0, pendingItem);
 
         // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.

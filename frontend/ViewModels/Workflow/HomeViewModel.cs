@@ -158,9 +158,9 @@ public class HomeViewModel : ViewModelBase
 
     /// <summary>
     /// 현재 사용자의 권한 매트릭스. role 분기는 본 객체의 capability 플래그를 본다.
-    /// AppSession.Permissions 의 단순 프록시로, 새 인스턴스로 갱신될 때 PropertyChanged 가 전파된다.
+    /// AuthState.Permissions 의 단순 프록시로, 새 인스턴스로 갱신될 때 PropertyChanged 가 전파된다.
     /// </summary>
-    public UserPermissions Permissions => Session.Permissions;
+    public UserPermissions Permissions => Session.Auth.Permissions;
 
     /// <summary>"내가 작성한" / "부서/접근 가능한" 도면 범위 토글을 노출할지 여부.</summary>
     public bool HasDrawingScopeSelector => Permissions.CanViewAccessibleDrawings;
@@ -294,8 +294,8 @@ public class HomeViewModel : ViewModelBase
             SyncProcessingStateFromSession();
         }
 
-        if (e.PropertyName == nameof(AppSession.CurrentUserRole)
-            || e.PropertyName == nameof(AppSession.Permissions))
+        if (e.PropertyName == nameof(AuthState.CurrentUserRole)
+            || e.PropertyName == nameof(AuthState.Permissions))
         {
             RefreshRoleState();
         }

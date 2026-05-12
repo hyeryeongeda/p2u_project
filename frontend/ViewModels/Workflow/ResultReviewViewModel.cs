@@ -699,8 +699,8 @@ public class ResultReviewViewModel : ViewModelBase
             RaiseSaveStateChanged();
         }
 
-        if (e.PropertyName is nameof(AppSession.CurrentUserRole)
-            or nameof(AppSession.CurrentUserId))
+        if (e.PropertyName is nameof(AuthState.CurrentUserRole)
+            or nameof(AuthState.CurrentUserId))
         {
             if (!CanRevokeDrawingShare)
             {
@@ -1316,16 +1316,17 @@ public class ResultReviewViewModel : ViewModelBase
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
     {
+        string? currentUserId = Session.Auth.CurrentUserId;
         if (drawingItem is null
             || string.IsNullOrWhiteSpace(drawingItem.OwnerId)
-            || string.IsNullOrWhiteSpace(Session.CurrentUserId))
+            || string.IsNullOrWhiteSpace(currentUserId))
         {
             return false;
         }
 
         return string.Equals(
             drawingItem.OwnerId.Trim(),
-            Session.CurrentUserId.Trim(),
+            currentUserId.Trim(),
             StringComparison.OrdinalIgnoreCase);
     }
 

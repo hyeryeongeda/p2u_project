@@ -33,9 +33,9 @@ public class MainViewModel : ObservableObject
         // - 인증 상태  → NavigationService 의 PostLoginRouter 가 권한 매트릭스를 보고 진입 화면을 결정.
         // - 미인증     → Login 으로. 이후 임의 경로에서 보호 화면 진입을 시도하더라도
         //                NavigationService 의 가드가 Login 으로 돌려보낸다.
-        if (_session.IsAuthenticated)
+        if (_session.Auth.IsAuthenticated)
         {
-            _navigationService.NavigateToPostLoginEntry(_session.Permissions);
+            _navigationService.NavigateToPostLoginEntry(_session.Auth.Permissions);
         }
         else
         {

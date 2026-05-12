@@ -48,10 +48,11 @@ public partial class App : Application
 
         // 사전 토큰이 주입돼 있으면 세션도 인증된 상태로 부팅(비인가 접근 가드가 Home 진입을 허용하도록).
         // 식별자는 PID_API_USER_IDENTIFIER 로 보강 가능. 미지정 시 placeholder 사용.
+        // role 정보가 없으므로 capability 는 None 으로 부팅된다(이후 /users/me 응답이 오면 ApplyRole 로 갱신).
         if (!string.IsNullOrWhiteSpace(authTokenProvider.AccessToken))
         {
-            appSession.CurrentUserIdentifier = Environment.GetEnvironmentVariable("PID_API_USER_IDENTIFIER")
-                ?? "env-token";
+            string injectedIdentifier = Environment.GetEnvironmentVariable("PID_API_USER_IDENTIFIER") ?? "env-token";
+            appSession.Auth.SignIn(injectedIdentifier, userId: null, role: null, userName: null);
         }
 
         bool useRealApi = IsEnabled(Environment.GetEnvironmentVariable("PID_USE_REAL_API"));

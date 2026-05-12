@@ -9,7 +9,7 @@ namespace frontend.ViewModels.Auth;
 
 /// <summary>
 /// 회원가입 신청 직후 보여주는 "계정 생성 신청 완료" 화면 ViewModel.
-/// SignUpViewModel 이 AppSession.PendingSignUpInfo 에 보관해 둔 정보를 읽어 화면을 채운다.
+/// SignUpViewModel 이 AuthState.PendingSignUpInfo 에 보관해 둔 정보를 읽어 화면을 채운다.
 /// 진입 직후 1회 읽고 세션 슬롯은 비워(소비) 새로고침/재진입 시 stale 데이터를 보여주지 않도록 한다.
 /// </summary>
 public sealed class SignUpCompleteViewModel : ViewModelBase
@@ -66,7 +66,8 @@ public sealed class SignUpCompleteViewModel : ViewModelBase
 
     private void PopulateFromSession()
     {
-        SignUpCompletionInfo? info = Session.PendingSignUpInfo;
+        // 진입과 동시에 1회 소비(읽고 비움). 다른 화면이 우발적으로 재사용하지 않도록 한다.
+        SignUpCompletionInfo? info = Session.Auth.ConsumePendingSignUp();
         if (info is null)
         {
             // 비정상 진입(직접 라우팅 등) 대비 안전 fallback.
@@ -81,9 +82,6 @@ public sealed class SignUpCompleteViewModel : ViewModelBase
         Email = string.IsNullOrWhiteSpace(info.Email) ? "—" : info.Email;
         DepartmentName = string.IsNullOrWhiteSpace(info.DepartmentName) ? "—" : info.DepartmentName;
         SubmittedAtDisplay = info.SubmittedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
-
-        // 사용한 정보는 즉시 비워서 다른 화면이 우발적으로 재사용하지 않도록 한다.
-        Session.PendingSignUpInfo = null;
     }
 
     private void GoToLogin()

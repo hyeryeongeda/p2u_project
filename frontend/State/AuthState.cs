@@ -26,7 +26,7 @@ public sealed class AuthState : ObservableObject
     public string? CurrentUserIdentifier
     {
         get => _currentUserIdentifier;
-        set
+        private set
         {
             if (SetProperty(ref _currentUserIdentifier, value))
             {
@@ -38,13 +38,13 @@ public sealed class AuthState : ObservableObject
     public string? CurrentUserId
     {
         get => _currentUserId;
-        set => SetProperty(ref _currentUserId, value);
+        private set => SetProperty(ref _currentUserId, value);
     }
 
     public string? CurrentUserRole
     {
         get => _currentUserRole;
-        set
+        private set
         {
             if (SetProperty(ref _currentUserRole, value))
             {
@@ -57,7 +57,7 @@ public sealed class AuthState : ObservableObject
     public string? CurrentUserName
     {
         get => _currentUserName;
-        set => SetProperty(ref _currentUserName, value);
+        private set => SetProperty(ref _currentUserName, value);
     }
 
     /// <summary>현재 사용자의 권한 집합. Role 변경에 따라 자동 갱신된다.</summary>
@@ -71,7 +71,7 @@ public sealed class AuthState : ObservableObject
     public SignUpCompletionInfo? PendingSignUpInfo
     {
         get => _pendingSignUpInfo;
-        set => SetProperty(ref _pendingSignUpInfo, value);
+        private set => SetProperty(ref _pendingSignUpInfo, value);
     }
 
     /// <summary>사용자가 로그인된 상태인지 여부. CurrentUserIdentifier 가 비어 있지 않으면 true.</summary>

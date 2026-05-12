@@ -174,39 +174,7 @@ public class AppSession : ObservableObject
     }
 
     // ---- Auth ----
-    public string? CurrentUserIdentifier
-    {
-        get => Auth.CurrentUserIdentifier;
-        set => Auth.CurrentUserIdentifier = value;
-    }
-
-    public string? CurrentUserId
-    {
-        get => Auth.CurrentUserId;
-        set => Auth.CurrentUserId = value;
-    }
-
-    public string? CurrentUserRole
-    {
-        get => Auth.CurrentUserRole;
-        set => Auth.CurrentUserRole = value;
-    }
-
-    public string? CurrentUserName
-    {
-        get => Auth.CurrentUserName;
-        set => Auth.CurrentUserName = value;
-    }
-
-    public UserPermissions Permissions => Auth.Permissions;
-
-    public SignUpCompletionInfo? PendingSignUpInfo
-    {
-        get => Auth.PendingSignUpInfo;
-        set => Auth.PendingSignUpInfo = value;
-    }
-
-    public bool IsAuthenticated => Auth.IsAuthenticated;
+    // (Auth 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Auth 슬라이스를 직접 사용한다.)
 
     // =========================================================
     //  다중 슬라이스 atomic 전이 (facade 책임)
