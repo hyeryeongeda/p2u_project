@@ -4,6 +4,8 @@
 
 ## 실행 모드
 
+환경 변수는 WPF 앱 시작 시 한 번 읽습니다. 값을 바꾼 뒤에는 실행 중인 WPF 앱을 종료하고 다시 실행해야 합니다.
+
 ### Real API mode
 
 - `PID_USE_REAL_API` 미설정 또는 `true`, `1`, `yes` 등 어떤 값이든 `false`가 아니면 real API mode로 실행됩니다.
@@ -16,6 +18,14 @@ PowerShell 예시:
 ```powershell
 $env:PID_USE_REAL_API="true"
 $env:PID_API_BASE_URL="http://localhost:18000"
+dotnet run --project frontend/frontend.csproj
+```
+
+발표 서버를 사용할 때는 실제 주소를 문서에 남기지 말고, 발표 PC의 PowerShell 세션에서만 placeholder 위치에 값을 넣습니다.
+
+```powershell
+$env:PID_USE_REAL_API="true"
+$env:PID_API_BASE_URL="https://<presentation-api-host>"
 dotnet run --project frontend/frontend.csproj
 ```
 
@@ -57,6 +67,16 @@ dotnet run --project frontend/frontend.csproj
 | `PID_API_ACCESS_TOKEN` | 없음 | 앱 시작 시 주입할 bearer token. 로그에는 존재 여부만 기록 |
 | `PID_API_USER_IDENTIFIER` | `env-token` | `PID_API_ACCESS_TOKEN` 사용 시 세션 사용자 식별자 보강 |
 | `PID_MOCK_SCENE` | 기본 mock scene | mock mode에서 사용할 scene fixture |
+
+## 발표 환경 체크리스트
+
+- mock demo: `PID_USE_REAL_API=false`인지 확인하고, `PID_API_BASE_URL`은 비우거나 기본값 그대로 둡니다.
+- real API demo: `PID_USE_REAL_API=true`인지 확인하고, `PID_API_BASE_URL`이 `http://localhost:18000` 또는 발표 서버 URL인지 확인합니다.
+- local backend: `.\start-backend.ps1` 또는 `.\start-all.ps1`로 Docker backend stack을 띄웁니다.
+- Docker 상태: `docker compose -f backend/docker-compose.yml ps`에서 `api`, `worker`, `db`, `redis`, `rabbitmq` 상태를 확인합니다.
+- API 확인: Swagger `http://localhost:18000/docs` 또는 health `http://localhost:18000/api/v1/health` 응답을 확인합니다.
+- 통합 실행: `.\start-all.ps1`은 frontend를 real API mode로 띄우며, 기본 API host port는 `18000`입니다.
+- 보안: 실제 서버 주소, 토큰, 계정, 비밀번호는 README에 기록하지 않고 발표 환경 변수 또는 보안 채널로만 전달합니다.
 
 ## 진단 로그
 

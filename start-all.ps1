@@ -6,6 +6,17 @@
 
 Set-Location $PSScriptRoot
 
+# 발표/통합 실행 기본값. 기존 셸에 남은 mock 설정 때문에 backend 를 띄우고도
+# frontend 가 mock service 로 분기되는 상황을 막는다.
+if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT)) {
+    $env:API_HOST_PORT = "18000"
+}
+if ([string]::IsNullOrWhiteSpace($env:FLOWER_HOST_PORT)) {
+    $env:FLOWER_HOST_PORT = "15555"
+}
+$env:PID_USE_REAL_API = "true"
+$env:PID_API_BASE_URL = "http://localhost:$($env:API_HOST_PORT)"
+
 # 1) .env 자동 부트스트랩 - 신규 환경에서 docker compose 가 깨지지 않게.
 if (-not (Test-Path "backend/.env")) {
     Write-Host "[setup] backend/.env 없음 - .env.example 복사" -ForegroundColor Yellow
@@ -27,7 +38,7 @@ Write-Host "[wait] Backend health 대기 (최대 60초)..." -ForegroundColor Yel
 $ready = $false
 for ($i = 1; $i -le 60; $i++) {
     try {
-        $r = Invoke-WebRequest "http://127.0.0.1:18000/api/v1/health" -TimeoutSec 1 -ErrorAction Stop
+        $r = Invoke-WebRequest "http://127.0.0.1:$($env:API_HOST_PORT)/api/v1/health" -TimeoutSec 1 -ErrorAction Stop
         if ($r.StatusCode -eq 200) { $ready = $true; break }
     } catch {}
     Start-Sleep -Seconds 1
@@ -45,6 +56,7 @@ $frontend.Id | Out-File -Encoding ascii "$PSScriptRoot/.frontend.pid"
 Write-Host "  Frontend PID: $($frontend.Id)" -ForegroundColor Cyan
 
 Write-Host ""
-Write-Host "[done] API: http://localhost:18000  Flower: http://localhost:15555" -ForegroundColor Cyan
-Write-Host "       Swagger: http://localhost:18000/docs" -ForegroundColor Cyan
+Write-Host "[done] API: http://localhost:$($env:API_HOST_PORT)  Flower: http://localhost:$($env:FLOWER_HOST_PORT)" -ForegroundColor Cyan
+Write-Host "       Swagger: http://localhost:$($env:API_HOST_PORT)/docs" -ForegroundColor Cyan
+Write-Host "       Frontend env: PID_USE_REAL_API=$env:PID_USE_REAL_API PID_API_BASE_URL=$env:PID_API_BASE_URL" -ForegroundColor Cyan
 Write-Host "       종료: .\stop-all.ps1" -ForegroundColor Cyan
