@@ -252,6 +252,53 @@ internal static class RenderDiagnosticsLogger
             + $"nextNavigationTarget={FormatRaw(nextNavigationTarget)}");
     }
 
+    public static void LogAnalysisCancelTrace(
+        string action,
+        DrawingListItem? item,
+        string cancellationReason,
+        bool willCallServerCancel,
+        string serverCancelEndpoint,
+        bool willDeleteRow,
+        string note)
+    {
+        Log(
+            "AnalysisCancelTrace",
+            $"action={action}, "
+            + $"drawing_id={FormatRaw(item?.Id)}, "
+            + $"drawing_no/title={FormatRaw(item?.Title)}, "
+            + $"cancellationReason={FormatRaw(cancellationReason)}, "
+            + $"willCallServerCancel={willCallServerCancel}, "
+            + $"serverCancelEndpoint={FormatRaw(serverCancelEndpoint)}, "
+            + $"willDeleteRow={willDeleteRow}, "
+            + $"note={FormatRaw(note)}");
+    }
+
+    public static void LogDrawingDeleteTrace(
+        string? drawingId,
+        string? drawingNo,
+        string? status,
+        string? currentRole,
+        string? currentUserId,
+        string canDelete,
+        string deleteEndpoint,
+        string httpStatus,
+        string? errorBodyPreview,
+        bool tokenExists)
+    {
+        Log(
+            "DrawingDeleteTrace",
+            $"drawing_id={FormatRaw(drawingId)}, "
+            + $"drawing_no={FormatRaw(drawingNo)}, "
+            + $"status={FormatRaw(status)}, "
+            + $"currentRole={FormatRaw(currentRole)}, "
+            + $"currentUserId={FormatRaw(currentUserId)}, "
+            + $"canDelete={FormatRaw(canDelete)}, "
+            + $"deleteEndpoint={FormatRaw(deleteEndpoint)}, "
+            + $"httpStatus={FormatRaw(httpStatus)}, "
+            + $"errorBodyPreview={FormatRaw(RedactAndTruncate(errorBodyPreview, 500))}, "
+            + $"tokenExists={tokenExists}");
+    }
+
     public static void LogAnalysisPollingTrace(
         string action,
         string drawingId,

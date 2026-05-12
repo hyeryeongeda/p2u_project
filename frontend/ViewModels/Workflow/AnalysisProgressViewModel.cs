@@ -215,6 +215,14 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void CancelAnalysis()
     {
+        RenderDiagnosticsLogger.LogAnalysisCancelTrace(
+            "user-cancel",
+            Session.CurrentDrawingItem,
+            AnalysisCancellationReason.UserRequest.ToString(),
+            willCallServerCancel: false,
+            serverCancelEndpoint: "none",
+            willDeleteRow: false,
+            note: "CancelCommand cancels the client-side analysis/polling CancellationToken only.");
         _analysisRunner.CancelCurrent();
     }
 
@@ -255,6 +263,14 @@ public class AnalysisProgressViewModel : ViewModelBase
             && TryGetExistingServerDrawingId(out _)
             && ShouldResumeExistingDrawing(item))
         {
+            RenderDiagnosticsLogger.LogAnalysisCancelTrace(
+                "dashboard-back",
+                item,
+                AnalysisCancellationReason.UserNavigation.ToString(),
+                willCallServerCancel: false,
+                serverCancelEndpoint: "none",
+                willDeleteRow: false,
+                note: "Dashboard navigation cancels status polling only; server processing is expected to continue.");
             RenderDiagnosticsLogger.LogAnalysisLoopTrace(
                 "dashboard-back",
                 item,
