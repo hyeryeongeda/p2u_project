@@ -74,12 +74,22 @@ async def enqueue_analysis(
     drawing.status = DrawingStatus.PROCESSING
     drawing.queued_at = datetime.now(timezone.utc)
     drawing.parsed_at = None
+    drawing.celery_task_id = None  # 직전 run 의 task_id 폐기
     await db.commit()
     await db.refresh(drawing)
 
     # Celery worker에 분석 task dispatch
     from tasks.inference import run_analysis as run_analysis_task
-    run_analysis_task.delay(str(drawing.id))
+    async_result = run_analysis_task.delay(str(drawing.id))
+
+    # cancel API 가 revoke 할 수 있도록 task_id 기록.
+    # 실패해도 분석 자체는 계속 진행 — task_id 미저장 시 cancel 은 status 만 전이.
+    try:
+        drawing.celery_task_id = async_result.id
+        await db.commit()
+    except Exception:
+        logger.exception("failed to persist celery_task_id for %s", drawing.id)
+        await db.rollback()
     return drawing
 
 

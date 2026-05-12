@@ -179,6 +179,17 @@ class AnalysisInProgressConflict(APIException):
     default_message = "Cannot delete drawing while analysis is in progress"
 
 
+class NotCancellable(APIException):
+    """현재 status 가 cancel 가능 상태(UPLOADED/PROCESSING) 가 아님."""
+    status_code = 409
+    error_code = "NOT_CANCELLABLE"
+
+    def __init__(self, current_status: str) -> None:
+        super().__init__(
+            f"Drawing cannot be canceled in current status: {current_status}"
+        )
+
+
 class ResultNotReady(APIException):
     """명세상 HTTP 404로 반환 (error 코드만 RESULT_NOT_READY)."""
     status_code = 404

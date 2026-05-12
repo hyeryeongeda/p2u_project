@@ -21,6 +21,7 @@ class DrawingStatus(str, PyEnum):
     PROCESSING = "PROCESSING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+    CANCELED = "CANCELED"
 
 
 class Drawing(Base):
@@ -72,6 +73,10 @@ class Drawing(Base):
 
     queued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Celery task id of the currently/lastly enqueued analysis run.
+    # cancel API 가 worker 작업을 revoke 할 때 사용. 새 run 시작 시 갱신.
+    celery_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
