@@ -303,11 +303,11 @@ public class SignUpViewModel : ViewModelBase
 
             // 성공 시 입력값 + 신청 시각을 세션 슬롯에 보관하고 "계정 생성 신청 완료" 화면으로 이동.
             // history 를 비워(LoginView/SignUpView 로 뒤로가기 방지) 새 화면이 진입의 시작점이 되도록 한다.
-            Session.PendingSignUpInfo = new SignUpCompletionInfo(
+            Session.Auth.StashPendingSignUp(new SignUpCompletionInfo(
                 name: Name.Trim(),
                 email: Email.Trim(),
                 departmentName: selected.Name,
-                submittedAt: DateTimeOffset.Now);
+                submittedAt: DateTimeOffset.Now));
 
             _navigationService.NavigateTo<SignUpCompleteViewModel>(clearHistory: true);
         }

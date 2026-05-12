@@ -281,8 +281,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                 httpStatusCode: ((int)exception.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 errorBody: exception.ResponseBody,
                 tokenExists: HasAccessToken,
-                currentUserId: _session?.CurrentUserId,
-                currentRole: _session?.CurrentUserRole,
+                currentUserId: _session?.Auth.CurrentUserId,
+                currentRole: _session?.Auth.CurrentUserRole,
                 probableLayer: ResolveDrawingListErrorLayer(exception.StatusCode));
             throw new InvalidOperationException(ApiErrorMessageMapper.ToUserMessage(DrawingApiOperation.List, exception), exception);
         }
@@ -298,8 +298,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             wrapperPathDetected: parseResult.WrapperPath,
             rawItemCount: parseResult.RawItemCount,
             mappedItemCount: parseResult.Items.Count,
-            currentUserId: _session?.CurrentUserId,
-            currentRole: _session?.CurrentUserRole,
+            currentUserId: _session?.Auth.CurrentUserId,
+            currentRole: _session?.Auth.CurrentUserRole,
             tokenExists: !string.IsNullOrWhiteSpace(_authTokenProvider?.AccessToken));
 
         return parseResult.Items;

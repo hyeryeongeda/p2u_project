@@ -1,8 +1,6 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using frontend.Core;
 using frontend.Models;
-using frontend.Services.Analysis;
 
 namespace frontend.State;
 
@@ -52,7 +50,7 @@ public class AppSession : ObservableObject
     private void RelaySliceChange(object? sender, PropertyChangedEventArgs e)
     {
         // 슬라이스 안의 프로퍼티 이름을 그대로 facade 의 변경 이벤트로 다시 발행한다.
-        // 옛 구독자들이 nameof(AppSession.IsAnalyzing) 등으로 비교하더라도 일관되게 동작한다.
+        // 옛 구독자들이 nameof(AnalysisState.IsAnalyzing) 등으로 비교하더라도 같은 문자열이 도달한다.
         OnPropertyChanged(e.PropertyName);
     }
 
@@ -110,43 +108,7 @@ public class AppSession : ObservableObject
     }
 
     // ---- Analysis ----
-    public bool IsAnalyzing
-    {
-        get => Analysis.IsAnalyzing;
-        set => Analysis.IsAnalyzing = value;
-    }
-
-    public int AnalysisProgress
-    {
-        get => Analysis.AnalysisProgress;
-        set => Analysis.AnalysisProgress = value;
-    }
-
-    public bool IsAnalysisProgressIndeterminate
-    {
-        get => Analysis.IsAnalysisProgressIndeterminate;
-        set => Analysis.IsAnalysisProgressIndeterminate = value;
-    }
-
-    public AnalysisProgressStage AnalysisStage
-    {
-        get => Analysis.AnalysisStage;
-        set => Analysis.AnalysisStage = value;
-    }
-
-    public AnalysisResult? AnalysisResult
-    {
-        get => Analysis.AnalysisResult;
-        set => Analysis.AnalysisResult = value;
-    }
-
-    public ObservableCollection<DrawingListItem> PendingDrawings => Analysis.PendingDrawings;
-
-    public bool SimulateNextAnalysisFailure
-    {
-        get => Analysis.SimulateNextAnalysisFailure;
-        set => Analysis.SimulateNextAnalysisFailure = value;
-    }
+    // (Analysis 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Analysis 슬라이스를 직접 사용한다.)
 
     // ---- Save ----
     public bool IsSaving
@@ -174,39 +136,7 @@ public class AppSession : ObservableObject
     }
 
     // ---- Auth ----
-    public string? CurrentUserIdentifier
-    {
-        get => Auth.CurrentUserIdentifier;
-        set => Auth.CurrentUserIdentifier = value;
-    }
-
-    public string? CurrentUserId
-    {
-        get => Auth.CurrentUserId;
-        set => Auth.CurrentUserId = value;
-    }
-
-    public string? CurrentUserRole
-    {
-        get => Auth.CurrentUserRole;
-        set => Auth.CurrentUserRole = value;
-    }
-
-    public string? CurrentUserName
-    {
-        get => Auth.CurrentUserName;
-        set => Auth.CurrentUserName = value;
-    }
-
-    public UserPermissions Permissions => Auth.Permissions;
-
-    public SignUpCompletionInfo? PendingSignUpInfo
-    {
-        get => Auth.PendingSignUpInfo;
-        set => Auth.PendingSignUpInfo = value;
-    }
-
-    public bool IsAuthenticated => Auth.IsAuthenticated;
+    // (Auth 관련 옛 facade properties 는 모두 제거되었다. 호출처는 Session.Auth 슬라이스를 직접 사용한다.)
 
     // =========================================================
     //  다중 슬라이스 atomic 전이 (facade 책임)

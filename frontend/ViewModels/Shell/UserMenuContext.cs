@@ -14,7 +14,7 @@ namespace frontend.ViewModels.Shell;
 /// 상단 헤더에 노출되는 사용자 메뉴(아바타 + 이름 + 드롭다운) 의 공유 로직.
 /// 페이지 ViewModel(Home, Upload, ...) 가 각자 인스턴스를 보유하고 헤더 UserControl 의 DataContext 로 전달한다.
 ///
-/// 권한 분기는 role 문자열이 아니라 <see cref="AppSession.Permissions"/> 의 capability 플래그를 본다.
+/// 권한 분기는 role 문자열이 아니라 <see cref="AuthState.Permissions"/> 의 capability 플래그를 본다.
 /// UI 정책(예: "관리자에게는 마이페이지를 숨긴다") 은 본 클래스의 ShowXxx helper 가 capability 위에서 합성한다.
 /// </summary>
 public class UserMenuContext : ObservableObject, IDisposable
@@ -53,9 +53,9 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     /// <summary>
     /// 현재 사용자의 권한 매트릭스. XAML 은 <c>Permissions.CanXxx</c> 에 직접 바인딩한다.
-    /// AppSession.CurrentUserRole 이 바뀌면 새 인스턴스로 갱신되며, 본 프록시도 알림된다.
+    /// AuthState.CurrentUserRole 이 바뀌면 새 인스턴스로 갱신되며, 본 프록시도 알림된다.
     /// </summary>
-    public UserPermissions Permissions => _session.Permissions;
+    public UserPermissions Permissions => _session.Auth.Permissions;
 
     /// <summary>
     /// 상단 우측 표시용 사용자명. 회원가입 시 저장된 이름이 우선, 없으면 이메일 로컬파트.
@@ -65,13 +65,13 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.CurrentUserName;
+            string? name = _session.Auth.CurrentUserName;
             if (!string.IsNullOrWhiteSpace(name))
             {
                 return $"{name.Trim()}님";
             }
 
-            string? identifier = _session.CurrentUserIdentifier;
+            string? identifier = _session.Auth.CurrentUserIdentifier;
             if (string.IsNullOrWhiteSpace(identifier))
             {
                 return "사용자";
@@ -88,13 +88,13 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.CurrentUserName;
+            string? name = _session.Auth.CurrentUserName;
             if (!string.IsNullOrWhiteSpace(name))
             {
                 return name.Trim();
             }
 
-            string? identifier = _session.CurrentUserIdentifier;
+            string? identifier = _session.Auth.CurrentUserIdentifier;
             if (string.IsNullOrWhiteSpace(identifier))
             {
                 return "사용자";
@@ -110,7 +110,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? identifier = _session.CurrentUserIdentifier;
+            string? identifier = _session.Auth.CurrentUserIdentifier;
             return string.IsNullOrWhiteSpace(identifier) ? string.Empty : identifier;
         }
     }
@@ -139,13 +139,13 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     /// <summary>헤더/드롭다운에 role 배지를 보여줄지 여부(현재는 ADMIN/MANAGER 만 배지를 가진다).</summary>
     public bool HasRoleBadge =>
-        UserRolePolicy.IsAdmin(_session.CurrentUserRole)
-        || UserRolePolicy.IsManager(_session.CurrentUserRole);
+        UserRolePolicy.IsAdmin(_session.Auth.CurrentUserRole)
+        || UserRolePolicy.IsManager(_session.Auth.CurrentUserRole);
 
     /// <summary>role 배지에 노출되는 라벨 텍스트.</summary>
-    public string RoleBadgeText => UserRolePolicy.IsAdmin(_session.CurrentUserRole)
+    public string RoleBadgeText => UserRolePolicy.IsAdmin(_session.Auth.CurrentUserRole)
         ? UserRolePolicy.Admin
-        : UserRolePolicy.IsManager(_session.CurrentUserRole)
+        : UserRolePolicy.IsManager(_session.Auth.CurrentUserRole)
             ? UserRolePolicy.Manager
             : string.Empty;
 
@@ -154,13 +154,13 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.CurrentUserName;
+            string? name = _session.Auth.CurrentUserName;
             if (!string.IsNullOrWhiteSpace(name))
             {
                 return name.Trim()[..1];
             }
 
-            string? identifier = _session.CurrentUserIdentifier;
+            string? identifier = _session.Auth.CurrentUserIdentifier;
             if (string.IsNullOrWhiteSpace(identifier))
             {
                 return "?";
@@ -218,10 +218,10 @@ public class UserMenuContext : ObservableObject, IDisposable
 
     private void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.CurrentUserIdentifier)
-            or nameof(AppSession.CurrentUserName)
-            or nameof(AppSession.CurrentUserRole)
-            or nameof(AppSession.Permissions))
+        if (e.PropertyName is nameof(AuthState.CurrentUserIdentifier)
+            or nameof(AuthState.CurrentUserName)
+            or nameof(AuthState.CurrentUserRole)
+            or nameof(AuthState.Permissions))
         {
             Refresh();
         }
@@ -261,7 +261,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         // 로고 클릭 시 진입 화면을 NavigationService 의 PostLoginRouter 가 결정한다.
         // 로그인 직후/앱 부팅/로고 클릭 세 경로가 동일한 정책을 사용하므로, 새 role/진입 화면이 추가되어도 본 메서드는 변경하지 않아도 된다.
-        _navigationService.NavigateToPostLoginEntry(_session.Permissions);
+        _navigationService.NavigateToPostLoginEntry(_session.Auth.Permissions);
     }
 
     private void Logout()
@@ -269,11 +269,9 @@ public class UserMenuContext : ObservableObject, IDisposable
         IsOpen = false;
 
         // 토큰/세션 컨텍스트 정리 후 로그인 화면으로.
+        // SignOut() 이 식별자/Id/Role/Name + Permissions 까지 일관되게 비운다.
         _authTokenProvider.Clear();
-        _session.CurrentUserIdentifier = null;
-        _session.CurrentUserId = null;
-        _session.CurrentUserRole = null;
-        _session.CurrentUserName = null;
+        _session.Auth.SignOut();
         _session.ResetResults();
         _session.SelectedDrawingFile = null;
 

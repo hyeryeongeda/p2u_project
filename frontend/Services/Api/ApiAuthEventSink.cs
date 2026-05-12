@@ -34,7 +34,7 @@ public sealed class ApiAuthEventSink : IApiAuthEventSink
     {
         // 로그인 호출 자체가 401 로 떨어진 경우(잘못된 자격증명) 에는 LoginViewModel 이 메시지를 표시한다.
         // 그 시점엔 세션이 아직 인증되지 않은 상태이므로 본 sink 는 아무 것도 하지 않는다.
-        if (!_session.IsAuthenticated)
+        if (!_session.Auth.IsAuthenticated)
         {
             return;
         }
@@ -43,10 +43,7 @@ public sealed class ApiAuthEventSink : IApiAuthEventSink
         {
             // 토큰/세션 컨텍스트 정리 — UserMenuContext.Logout 과 동일한 형태.
             _authTokenProvider.Clear();
-            _session.CurrentUserIdentifier = null;
-            _session.CurrentUserId = null;
-            _session.CurrentUserRole = null;
-            _session.CurrentUserName = null;
+            _session.Auth.SignOut();
             _session.ResetResults();
             _session.SelectedDrawingFile = null;
             _session.ErrorMessage = "인증이 만료되어 로그아웃되었습니다. 다시 로그인해 주세요.";

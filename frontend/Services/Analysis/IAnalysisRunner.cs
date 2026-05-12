@@ -15,7 +15,7 @@ namespace frontend.Services.Analysis;
 /// </summary>
 public interface IAnalysisRunner
 {
-    /// <summary>현재 in-flight 분석이 있는지 여부. <see cref="AppSession.IsAnalyzing"/> 과 동기화된다.</summary>
+    /// <summary>현재 in-flight 분석이 있는지 여부. <see cref="AnalysisState.IsAnalyzing"/> 과 동기화된다.</summary>
     bool IsRunning { get; }
 
     /// <summary>대기 큐에 쌓여 있는 요청 수.</summary>

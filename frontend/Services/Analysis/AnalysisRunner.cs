@@ -132,10 +132,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             _session.SelectedDrawingFile = request.File;
             _session.CurrentDrawingItem = request.PendingItem;
             _session.ResetResults();
-            _session.IsAnalyzing = true;
-            _session.AnalysisProgress = 0;
-            _session.IsAnalysisProgressIndeterminate = true;
-            _session.AnalysisStage = AnalysisProgressStage.Uploading;
+            _session.Analysis.BeginAnalysis(AnalysisProgressStage.Uploading);
             _session.StatusMessage = "도면 파일을 업로드하는 중입니다...";
             _session.ErrorMessage = string.Empty;
             _session.ConfirmationMessage = string.Empty;
@@ -158,12 +155,9 @@ public sealed class AnalysisRunner : IAnalysisRunner
         {
             _session.CurrentDrawingItem = request.Item;
             _session.ResetResults();
-            _session.IsAnalyzing = true;
-            _session.AnalysisProgress = 0;
-            _session.IsAnalysisProgressIndeterminate = true;
-            _session.AnalysisStage = request.RequestRun
+            _session.Analysis.BeginAnalysis(request.RequestRun
                 ? AnalysisProgressStage.RequestingAnalysis
-                : AnalysisProgressStage.Analyzing;
+                : AnalysisProgressStage.Analyzing);
             _session.StatusMessage = request.RequestRun
                 ? "기존 도면의 분석을 다시 요청하는 중입니다..."
                 : "기존 도면의 분석 상태를 확인하는 중입니다...";
@@ -199,7 +193,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             result = await _analysisService.AnalyzeAsync(
                 request.File,
                 OnProgress,
-                simulateFailure: _session.SimulateNextAnalysisFailure,
+                simulateFailure: _session.Analysis.SimulateNextAnalysisFailure,
                 cancellationToken: cts.Token);
 
             succeeded = true;
@@ -219,14 +213,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
         Dispatch(() =>
         {
             // SimulateNextAnalysisFailure 는 1회용이라 사용 후 해제.
-            _session.SimulateNextAnalysisFailure = false;
+            _session.Analysis.ConsumeFailureSimulation();
 
             if (succeeded && result is not null)
             {
-                _session.AnalysisResult = result;
-                _session.AnalysisProgress = 100;
-                _session.IsAnalysisProgressIndeterminate = false;
-                _session.AnalysisStage = AnalysisProgressStage.Completed;
+                _session.Analysis.CompleteAnalysis(result);
                 _session.StatusMessage = "분석이 완료되었습니다.";
                 _session.ErrorMessage = string.Empty;
                 _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
@@ -245,9 +236,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
             else if (error is null)
             {
                 // 취소: 진행 화면이 있다면 자체 메시지를 띄울 수 있도록 세션 상태를 잠잠하게 정리.
-                _session.AnalysisStage = AnalysisProgressStage.Preparing;
+                _session.Analysis.CancelAnalysis();
                 _session.StatusMessage = "분석이 취소되었습니다.";
-                _session.IsAnalysisProgressIndeterminate = false;
 
                 request.PendingItem.Status = string.Empty;
                 request.PendingItem.Progress = 0;
@@ -255,15 +245,12 @@ public sealed class AnalysisRunner : IAnalysisRunner
             }
             else
             {
-                _session.AnalysisStage = AnalysisProgressStage.Failed;
-                _session.IsAnalysisProgressIndeterminate = false;
+                _session.Analysis.FailAnalysis();
                 _session.ErrorMessage = BuildFailureMessage(error);
 
                 request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
                 request.PendingItem.CurrentStepText = "처리 실패";
             }
-
-            _session.IsAnalyzing = false;
         });
 
         // CTS 정리.
@@ -330,10 +317,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
         {
             if (succeeded && result is not null)
             {
-                _session.AnalysisResult = result;
-                _session.AnalysisProgress = 100;
-                _session.IsAnalysisProgressIndeterminate = false;
-                _session.AnalysisStage = AnalysisProgressStage.Completed;
+                _session.Analysis.CompleteAnalysis(result);
                 _session.StatusMessage = "분석이 완료되었습니다.";
                 _session.ErrorMessage = string.Empty;
                 _session.ConfirmationMessage = $"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.";
@@ -351,13 +335,12 @@ public sealed class AnalysisRunner : IAnalysisRunner
             {
                 if (cancellationReason == AnalysisCancellationReason.UserNavigation)
                 {
+                    // 사용자가 폴링 화면을 떠난 케이스: 서버는 분석을 계속 진행 중이므로 카드 상태는 "처리 중" 으로 유지.
                     request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
                     request.Item.CurrentStepText = string.Empty;
-                    _session.AnalysisStage = AnalysisProgressStage.Analyzing;
+                    _session.Analysis.LeaveAsBackgroundProcessing();
                     _session.StatusMessage = "서버 처리 상태 확인을 일시 중지했습니다. 도면은 서버에서 계속 처리 중입니다.";
                     _session.ErrorMessage = string.Empty;
-                    _session.IsAnalysisProgressIndeterminate = false;
-                    _session.IsAnalyzing = false;
                     RenderDiagnosticsLogger.LogAnalysisLoopTrace(
                         "polling-cancel",
                         request.Item,
@@ -369,27 +352,23 @@ public sealed class AnalysisRunner : IAnalysisRunner
                         cancellationReason: cancellationReason.ToString(),
                         latestServerStatus: "unknown",
                         latestServerProgress: null,
-                        displayedProgress: _session.AnalysisProgress,
-                        displayedStageText: _session.AnalysisStage.ToString(),
+                        displayedProgress: _session.Analysis.AnalysisProgress,
+                        displayedStageText: _session.Analysis.AnalysisStage.ToString(),
                         nextNavigationTarget: "HomeViewModel");
                     return;
                 }
 
-                _session.AnalysisStage = AnalysisProgressStage.Preparing;
+                _session.Analysis.CancelAnalysis();
                 _session.StatusMessage = "분석 상태 확인이 취소되었습니다.";
-                _session.IsAnalysisProgressIndeterminate = false;
             }
             else
             {
-                _session.AnalysisStage = AnalysisProgressStage.Failed;
-                _session.IsAnalysisProgressIndeterminate = false;
+                _session.Analysis.FailAnalysis();
                 _session.ErrorMessage = BuildFailureMessage(error);
 
                 request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
                 request.Item.CurrentStepText = "처리 실패";
             }
-
-            _session.IsAnalyzing = false;
         });
 
         lock (_gate)
@@ -405,9 +384,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
     {
         Dispatch(() =>
         {
-            _session.AnalysisProgress = update.Progress;
-            _session.AnalysisStage = update.Stage;
-            _session.IsAnalysisProgressIndeterminate = update.IsIndeterminate;
+            _session.Analysis.UpdateProgress(update);
             _session.StatusMessage = update.Message;
         });
     }

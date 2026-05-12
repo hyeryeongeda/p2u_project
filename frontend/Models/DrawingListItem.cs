@@ -130,7 +130,7 @@ public class DrawingListItem : ObservableObject
 
     /// <summary>
     /// 진행 중일 때 카드 내부에 표시되는 진행률(0~100).
-    /// HomeViewModel 이 Session.AnalysisProgress 에서 복사해 갱신한다.
+    /// HomeViewModel 이 Session.Analysis.AnalysisProgress 에서 복사해 갱신한다.
     /// </summary>
     public int Progress
     {

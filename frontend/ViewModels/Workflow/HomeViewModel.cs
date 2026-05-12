@@ -98,7 +98,7 @@ public class HomeViewModel : ViewModelBase
         OpenUiFromToastCommand = _openUiFromToastCommand;
 
         // 업로드 직후 추가되는 "생성 중" 도면들을 실시간으로 목록에 반영.
-        Session.PendingDrawings.CollectionChanged += OnPendingDrawingsChanged;
+        Session.Analysis.PendingDrawings.CollectionChanged += OnPendingDrawingsChanged;
     }
 
     public UserMenuContext UserMenu { get; }
@@ -159,9 +159,9 @@ public class HomeViewModel : ViewModelBase
 
     /// <summary>
     /// 현재 사용자의 권한 매트릭스. role 분기는 본 객체의 capability 플래그를 본다.
-    /// AppSession.Permissions 의 단순 프록시로, 새 인스턴스로 갱신될 때 PropertyChanged 가 전파된다.
+    /// AuthState.Permissions 의 단순 프록시로, 새 인스턴스로 갱신될 때 PropertyChanged 가 전파된다.
     /// </summary>
-    public UserPermissions Permissions => Session.Permissions;
+    public UserPermissions Permissions => Session.Auth.Permissions;
 
     /// <summary>"내가 작성한" / "부서/접근 가능한" 도면 범위 토글을 노출할지 여부.</summary>
     public bool HasDrawingScopeSelector => Permissions.CanViewAccessibleDrawings;
@@ -285,18 +285,18 @@ public class HomeViewModel : ViewModelBase
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.IsAnalyzing)
-            or nameof(AppSession.AnalysisStage)
-            or nameof(AppSession.AnalysisResult)
+        if (e.PropertyName is nameof(AnalysisState.IsAnalyzing)
+            or nameof(AnalysisState.AnalysisStage)
+            or nameof(AnalysisState.AnalysisResult)
             or nameof(AppSession.CurrentDrawingItem)
-            or nameof(AppSession.AnalysisProgress)
+            or nameof(AnalysisState.AnalysisProgress)
             or nameof(AppSession.StatusMessage))
         {
             SyncProcessingStateFromSession();
         }
 
-        if (e.PropertyName == nameof(AppSession.CurrentUserRole)
-            || e.PropertyName == nameof(AppSession.Permissions))
+        if (e.PropertyName == nameof(AuthState.CurrentUserRole)
+            || e.PropertyName == nameof(AuthState.Permissions))
         {
             RefreshRoleState();
         }
@@ -328,7 +328,7 @@ public class HomeViewModel : ViewModelBase
 
             // 1) 업로드 직후 진입한 "생성 중" 로컬 도면을 먼저 prepend.
             //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
-            foreach (DrawingListItem pending in Session.PendingDrawings)
+            foreach (DrawingListItem pending in Session.Analysis.PendingDrawings)
             {
                 if (pending.Scope == SelectedDrawingScope)
                 {
@@ -337,7 +337,7 @@ public class HomeViewModel : ViewModelBase
             }
 
             // 2) 백엔드에서 받아온 도면 목록을 추가. PendingDrawings 와 Id 가 겹치면 백엔드 항목은 스킵.
-            HashSet<string> pendingIds = Session.PendingDrawings
+            HashSet<string> pendingIds = Session.Analysis.PendingDrawings
                 .Select(p => p.Id)
                 .Where(id => !string.IsNullOrWhiteSpace(id))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -420,7 +420,7 @@ public class HomeViewModel : ViewModelBase
 
     protected override void DisposeCore()
     {
-        Session.PendingDrawings.CollectionChanged -= OnPendingDrawingsChanged;
+        Session.Analysis.PendingDrawings.CollectionChanged -= OnPendingDrawingsChanged;
         base.DisposeCore();
     }
 
@@ -596,9 +596,8 @@ public class HomeViewModel : ViewModelBase
             Session.CurrentDrawingItem = item;
             Session.SelectedDrawingFile = drawingFile;
             Session.ResetResults();
-            Session.AnalysisProgress = 100;
-            Session.AnalysisStage = AnalysisProgressStage.Completed;
-            Session.AnalysisResult = analysisResult;
+            // 이미 완료된 도면 결과를 로드해 결과 화면으로 직행하는 케이스 — 완료 상태로 atomic 전이.
+            Session.Analysis.CompleteAnalysis(analysisResult);
             Session.StatusMessage = $"{item.Title} analysis result loaded.";
             Session.ErrorMessage = string.Empty;
             Session.ConfirmationMessage = string.Empty;
@@ -630,10 +629,10 @@ public class HomeViewModel : ViewModelBase
         Session.CurrentDrawingItem = item;
         Session.SelectedDrawingFile = drawingFile;
         Session.ResetResults();
-        Session.AnalysisProgress = 100;
-        Session.AnalysisResult = MockAnalysisService.CreateMockResult(
+        // Mock 결과 로드 후 결과 화면으로 직행. CompleteAnalysis 가 Progress=100/Stage=Completed/Analyzing=false 까지 한 번에 처리.
+        Session.Analysis.CompleteAnalysis(MockAnalysisService.CreateMockResult(
             drawingFile,
-            requestedSceneName: item.SceneFileName);
+            requestedSceneName: item.SceneFileName));
         Session.StatusMessage = $"{item.Title} mock analysis result loaded.";
         Session.ErrorMessage = string.Empty;
         Session.ConfirmationMessage = string.Empty;
@@ -657,7 +656,7 @@ public class HomeViewModel : ViewModelBase
 
         // "처리 중" 의 단일한 신호로 IsAnalyzing 만 사용한다.
         // (AnalysisStage 의 기본값이 Preparing 이라 stage 만 보면 앱 시작 직후에도 처리 중으로 오인될 수 있다.)
-        bool isInProgress = Session.IsAnalyzing;
+        bool isInProgress = Session.Analysis.IsAnalyzing;
 
         // 1) 처리 진입: 세션이 처리 중 상태이고 목록에 매칭되는 행이 있으면 마킹.
         if (isInProgress && listItem is not null)
@@ -671,8 +670,8 @@ public class HomeViewModel : ViewModelBase
             }
             listItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
             // 진행률/단계 텍스트를 카드 내부에 노출하기 위해 세션 상태를 복사.
-            listItem.Progress = Session.AnalysisProgress;
-            listItem.CurrentStepText = ResolveStageLabel(Session.AnalysisStage);
+            listItem.Progress = Session.Analysis.AnalysisProgress;
+            listItem.CurrentStepText = ResolveStageLabel(Session.Analysis.AnalysisStage);
             _processingItem = listItem;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
             return;
@@ -683,8 +682,8 @@ public class HomeViewModel : ViewModelBase
         //    Session.PendingCompletionToast 를 통해 별도 경로(TryConsumePendingCompletionToast) 에서 처리한다.
         if (!isInProgress
             && _processingItem is not null
-            && Session.AnalysisStage == AnalysisProgressStage.Completed
-            && Session.AnalysisResult is not null)
+            && Session.Analysis.AnalysisStage == AnalysisProgressStage.Completed
+            && Session.Analysis.AnalysisResult is not null)
         {
             DrawingListItem completed = _processingItem;
             completed.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
@@ -699,7 +698,7 @@ public class HomeViewModel : ViewModelBase
         // 3) 처리 실패: Failed 단계로 전환된 경우.
         if (!isInProgress
             && _processingItem is not null
-            && Session.AnalysisStage == AnalysisProgressStage.Failed)
+            && Session.Analysis.AnalysisStage == AnalysisProgressStage.Failed)
         {
             _processingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
             _processingItem.CurrentStepText = "처리 실패";
@@ -800,7 +799,7 @@ public class HomeViewModel : ViewModelBase
         bool sameActiveDrawing = Session.CurrentDrawingItem is not null
             && string.Equals(Session.CurrentDrawingItem.Id, item.Id, StringComparison.OrdinalIgnoreCase);
 
-        if (Session.IsAnalyzing && !sameActiveDrawing)
+        if (Session.Analysis.IsAnalyzing && !sameActiveDrawing)
         {
             RenderDiagnosticsLogger.LogAnalysisFlowTrace(
                 "open-processing",
@@ -843,10 +842,11 @@ public class HomeViewModel : ViewModelBase
             nextNavigationTarget: nameof(AnalysisProgressViewModel));
         Session.CurrentDrawingItem = item;
         Session.SelectedDrawingFile = drawingFile;
-        if (!Session.IsAnalyzing)
+        if (!Session.Analysis.IsAnalyzing)
         {
             Session.ResetResults();
-            Session.AnalysisStage = AnalysisProgressStage.Analyzing;
+            // 기존 처리 중인 도면을 다시 열어 폴링하는 흐름 — 카드의 "처리 중" 표시와 일관되도록 stage 를 Analyzing 으로 강제.
+            Session.Analysis.SetStage(AnalysisProgressStage.Analyzing);
             Session.StatusMessage = $"{item.Title} analysis status is being checked.";
             Session.ErrorMessage = string.Empty;
             Session.ConfirmationMessage = string.Empty;
@@ -870,7 +870,8 @@ public class HomeViewModel : ViewModelBase
         Session.CurrentDrawingItem = item;
         Session.SelectedDrawingFile = drawingFile;
         Session.ResetResults();
-        Session.AnalysisStage = AnalysisProgressStage.Failed;
+        // 실패 상태로 진입(이미 처리 중이 아니므로 BeginAnalysis 가 아닌 SetStage 로 stage 만 표기).
+        Session.Analysis.SetStage(AnalysisProgressStage.Failed);
         Session.StatusMessage = $"{item.Title} analysis failed.";
         Session.ErrorMessage = "This drawing is marked as failed. Retry will request analysis for the existing drawing id.";
         Session.ConfirmationMessage = string.Empty;

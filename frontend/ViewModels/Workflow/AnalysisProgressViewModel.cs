@@ -44,7 +44,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
         _retryCommand = new RelayCommand(RetryAnalysis, () => CanRetryAnalysis);
-        _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.IsAnalyzing);
+        _cancelCommand = new RelayCommand(CancelAnalysis, () => Session.Analysis.IsAnalyzing);
         _viewResultCommand = new RelayCommand(OpenResultReview, () => CanOpenResultReview);
         _dashboardCommand = new RelayCommand(ReturnToDashboard);
         _newDrawingCommand = new RelayCommand(OpenNewDrawing);
@@ -92,11 +92,11 @@ public class AnalysisProgressViewModel : ViewModelBase
         }
     }
 
-    public int AnalysisProgress => Session.AnalysisProgress;
+    public int AnalysisProgress => Session.Analysis.AnalysisProgress;
 
-    public bool IsProgressIndeterminate => Session.IsAnalysisProgressIndeterminate;
+    public bool IsProgressIndeterminate => Session.Analysis.IsAnalysisProgressIndeterminate;
 
-    public AnalysisProgressStage CurrentStage => Session.AnalysisStage;
+    public AnalysisProgressStage CurrentStage => Session.Analysis.AnalysisStage;
 
     public string ProgressPercentText => HasCompletedAnalysis
         ? "100%"
@@ -131,23 +131,23 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public bool HasError => !string.IsNullOrWhiteSpace(Session.ErrorMessage);
 
-    public bool IsAnalyzing => Session.IsAnalyzing;
+    public bool IsAnalyzing => Session.Analysis.IsAnalyzing;
 
-    public bool HasCompletedAnalysis => Session.AnalysisResult is not null && !Session.IsAnalyzing;
+    public bool HasCompletedAnalysis => Session.Analysis.AnalysisResult is not null && !Session.Analysis.IsAnalyzing;
 
     public string FailureRecoveryMessage =>
         "분석이 실패했습니다. 같은 파일을 다시 업로드하거나 다른 도면을 올려 진행해 주세요.";
 
-    private bool CanOpenResultReview => !Session.IsAnalyzing && HasDisplayableResult(Session.AnalysisResult);
+    private bool CanOpenResultReview => !Session.Analysis.IsAnalyzing && HasDisplayableResult(Session.Analysis.AnalysisResult);
 
-    private bool CanRetryAnalysis => !Session.IsAnalyzing
+    private bool CanRetryAnalysis => !Session.Analysis.IsAnalyzing
         && ((TryGetExistingServerDrawingId(out _) && DrawingStatusMapper.IsFailed(Session.CurrentDrawingItem?.Status))
             || Session.SelectedDrawingFile is not null);
 
     private bool IsExistingProcessingResume => Session.CurrentDrawingItem is { } item
         && TryGetExistingServerDrawingId(out _)
         && ShouldResumeExistingDrawing(item)
-        && Session.AnalysisResult is null;
+        && Session.Analysis.AnalysisResult is null;
 
     public ICommand RetryCommand { get; }
 
@@ -173,8 +173,8 @@ public class AnalysisProgressViewModel : ViewModelBase
             return;
         }
 
-        if (!Session.IsAnalyzing
-            && Session.AnalysisResult is null
+        if (!Session.Analysis.IsAnalyzing
+            && Session.Analysis.AnalysisResult is null
             && !HasError
             && Session.CurrentDrawingItem is { } item
             && TryGetExistingServerDrawingId(out _)
@@ -199,13 +199,13 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.AnalysisProgress)
-            or nameof(AppSession.IsAnalysisProgressIndeterminate)
-            or nameof(AppSession.AnalysisStage)
+        if (e.PropertyName is nameof(AnalysisState.AnalysisProgress)
+            or nameof(AnalysisState.IsAnalysisProgressIndeterminate)
+            or nameof(AnalysisState.AnalysisStage)
             or nameof(AppSession.StatusMessage)
             or nameof(AppSession.ErrorMessage)
-            or nameof(AppSession.IsAnalyzing)
-            or nameof(AppSession.AnalysisResult)
+            or nameof(AnalysisState.IsAnalyzing)
+            or nameof(AnalysisState.AnalysisResult)
             or nameof(AppSession.CurrentDrawingItem)
             or nameof(AppSession.SelectedDrawingFile))
         {
@@ -220,7 +220,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void RetryAnalysis()
     {
-        if (Session.IsAnalyzing)
+        if (Session.Analysis.IsAnalyzing)
         {
             return;
         }
@@ -250,7 +250,7 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     private void ReturnToDashboard()
     {
-        if (Session.IsAnalyzing
+        if (Session.Analysis.IsAnalyzing
             && Session.CurrentDrawingItem is { } item
             && TryGetExistingServerDrawingId(out _)
             && ShouldResumeExistingDrawing(item))
@@ -266,8 +266,8 @@ public class AnalysisProgressViewModel : ViewModelBase
                 cancellationReason: AnalysisCancellationReason.UserNavigation.ToString(),
                 latestServerStatus: item.Status,
                 latestServerProgress: item.Progress,
-                displayedProgress: Session.AnalysisProgress,
-                displayedStageText: Session.AnalysisStage.ToString(),
+                displayedProgress: Session.Analysis.AnalysisProgress,
+                displayedStageText: Session.Analysis.AnalysisStage.ToString(),
                 nextNavigationTarget: nameof(HomeViewModel));
             _analysisRunner.CancelCurrent(AnalysisCancellationReason.UserNavigation);
         }
@@ -288,9 +288,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         string errorMessage,
         int progress = 0)
     {
-        Session.AnalysisStage = stage;
-        Session.AnalysisProgress = progress;
-        Session.IsAnalysisProgressIndeterminate = false;
+        Session.Analysis.ApplyDisplayState(stage, progress, indeterminate: false);
         Session.StatusMessage = statusMessage;
         Session.ErrorMessage = errorMessage;
     }

@@ -235,25 +235,25 @@ public class ResultReviewViewModel : ViewModelBase
     // Host sizing follows the scene/page ratio; renderer fit/reset still uses content bounds.
     public double DiagramAspectRatio => DiagramRenderer?.SceneAspectRatio ?? (16d / 9d);
 
-    public bool HasScenePayload => Session.AnalysisResult?.DiagramScene is not null;
+    public bool HasScenePayload => Session.Analysis.AnalysisResult?.DiagramScene is not null;
 
-    public bool HasDiagramContent => HasDisplayableDiagramScene(Session.AnalysisResult?.DiagramScene);
+    public bool HasDiagramContent => HasDisplayableDiagramScene(Session.Analysis.AnalysisResult?.DiagramScene);
 
-    public bool HasOverallEmptyResult => Session.AnalysisResult is not null
+    public bool HasOverallEmptyResult => Session.Analysis.AnalysisResult is not null
         && !HasDiagramContent
         && !HasRecognizedObjects
         && !HasRecognizedConnections;
 
-    public bool HasParseFailureNotice => HasRecoverableParseWarning(Session.AnalysisResult)
+    public bool HasParseFailureNotice => HasRecoverableParseWarning(Session.Analysis.AnalysisResult)
         || RecognizedConnections.Any(item => item.HasParsingIssue);
 
-    public bool HasNoSceneNotice => Session.AnalysisResult is not null
+    public bool HasNoSceneNotice => Session.Analysis.AnalysisResult is not null
         && !HasOverallEmptyResult
         && !HasScenePayload;
 
     public bool HasEndpointResolutionNotice => RecognizedConnections.Any(item => item.HasEndpointFallback);
 
-    public bool HasPartialResultNotice => Session.AnalysisResult is not null
+    public bool HasPartialResultNotice => Session.Analysis.AnalysisResult is not null
         && !HasOverallEmptyResult
         && (HasParseFailureNotice || HasNoSceneNotice || HasEndpointResolutionNotice);
 
@@ -287,8 +287,8 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool IsSaving => Session.IsSaving;
 
-    public bool HasAutoSavedResult => Session.AnalysisResult is not null
-        && !string.IsNullOrWhiteSpace(Session.AnalysisResult.DrawingId);
+    public bool HasAutoSavedResult => Session.Analysis.AnalysisResult is not null
+        && !string.IsNullOrWhiteSpace(Session.Analysis.AnalysisResult.DrawingId);
 
     public string SaveButtonLabel => Session.IsSaving
         ? "상태 확인 중..."
@@ -300,7 +300,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         get
         {
-            if (Session.AnalysisResult is null)
+            if (Session.Analysis.AnalysisResult is null)
             {
                 return "확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
             }
@@ -331,7 +331,7 @@ public class ResultReviewViewModel : ViewModelBase
         : string.Empty;
 
     public string StorageReference => HasSuccessfulSave
-        ? Session.SaveResult?.StorageReference ?? $"drawing:{Session.AnalysisResult?.DrawingId}"
+        ? Session.SaveResult?.StorageReference ?? $"drawing:{Session.Analysis.AnalysisResult?.DrawingId}"
         : string.Empty;
 
     public bool HasStorageReference => !string.IsNullOrWhiteSpace(StorageReference);
@@ -342,7 +342,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         get
         {
-            if (Session.AnalysisResult is null)
+            if (Session.Analysis.AnalysisResult is null)
             {
                 return "분석 결과 없음";
             }
@@ -365,7 +365,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         get
         {
-            if (Session.AnalysisResult is null)
+            if (Session.Analysis.AnalysisResult is null)
             {
                 return "분석 결과가 없어 P&ID를 표시할 수 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
             }
@@ -384,7 +384,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    public bool CanCheckAutoSaveStatus => Session.AnalysisResult is not null && !Session.IsSaving;
+    public bool CanCheckAutoSaveStatus => Session.Analysis.AnalysisResult is not null && !Session.IsSaving;
 
     public bool IsReviewProceedConfirmationVisible
     {
@@ -490,7 +490,7 @@ public class ResultReviewViewModel : ViewModelBase
         ? "원본 JSON 불러오는 중..."
         : "원본 JSON 보기";
 
-    public IReadOnlyList<ReviewIssue> ReviewIssues => Session.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
+    public IReadOnlyList<ReviewIssue> ReviewIssues => Session.Analysis.AnalysisResult?.ReviewIssues ?? Array.Empty<ReviewIssue>();
 
     public bool HasReviewIssues => ReviewIssues.Count > 0;
 
@@ -585,7 +585,7 @@ public class ResultReviewViewModel : ViewModelBase
         && IsCurrentDrawingOwner;
 
     public bool CanViewDrawingSharePanel =>
-        (Session.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
+        (Session.Analysis.AnalysisResult is not null || Session.CurrentDrawingItem is not null)
         && CanManageCurrentDrawingShare;
 
     public bool IsConfirmingShareRevoke => _pendingRevokeShareItem is not null;
@@ -629,7 +629,7 @@ public class ResultReviewViewModel : ViewModelBase
         IsReviewProceedConfirmationVisible = false;
         ClearRevokeShareConfirmation();
 
-        if (Session.AnalysisResult is null)
+        if (Session.Analysis.AnalysisResult is null)
         {
             Session.StatusMessage = "표시할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
             Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
@@ -653,7 +653,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppSession.AnalysisResult))
+        if (e.PropertyName == nameof(AnalysisState.AnalysisResult))
         {
             ClearDrawingImageSaveFeedback();
             ClearRawResultJson();
@@ -685,8 +685,8 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(DrawingTitle));
         }
 
-        if (e.PropertyName is nameof(AppSession.AnalysisStage)
-            or nameof(AppSession.AnalysisProgress))
+        if (e.PropertyName is nameof(AnalysisState.AnalysisStage)
+            or nameof(AnalysisState.AnalysisProgress))
         {
             OnPropertyChanged(nameof(DrawingStatusLabel));
         }
@@ -699,8 +699,8 @@ public class ResultReviewViewModel : ViewModelBase
             RaiseSaveStateChanged();
         }
 
-        if (e.PropertyName is nameof(AppSession.CurrentUserRole)
-            or nameof(AppSession.CurrentUserId))
+        if (e.PropertyName is nameof(AuthState.CurrentUserRole)
+            or nameof(AuthState.CurrentUserId))
         {
             if (!CanRevokeDrawingShare)
             {
@@ -758,7 +758,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         string drawingId = FirstNotEmpty(
-            Session.AnalysisResult?.DrawingId,
+            Session.Analysis.AnalysisResult?.DrawingId,
             Session.CurrentDrawingItem?.Id) ?? "drawing";
 
         return $"pid-result-{SanitizeFileName(drawingId)}.png";
@@ -815,7 +815,7 @@ public class ResultReviewViewModel : ViewModelBase
             RenderDiagnosticsLogger.LogDrawingIdTrace(
                 nameof(ResultReviewViewModel),
                 "raw-json-download-blocked",
-                ("AnalysisResult.DrawingId", Session.AnalysisResult?.DrawingId),
+                ("AnalysisResult.DrawingId", Session.Analysis.AnalysisResult?.DrawingId),
                 ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id),
                 ("SaveResult.StorageReference", Session.SaveResult?.StorageReference));
             RawResultJson = string.Empty;
@@ -840,7 +840,7 @@ public class ResultReviewViewModel : ViewModelBase
                 nameof(ResultReviewViewModel),
                 "raw-json-download-request",
                 ("resolvedDrawingId", drawingId),
-                ("AnalysisResult.DrawingId", Session.AnalysisResult?.DrawingId),
+                ("AnalysisResult.DrawingId", Session.Analysis.AnalysisResult?.DrawingId),
                 ("CurrentDrawingItem.Id", Session.CurrentDrawingItem?.Id));
             string rawJson = await _drawingResultService.GetRawAnalysisResultJsonAsync(
                 drawingId,
@@ -899,7 +899,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void ShowReviewProceedConfirmation()
     {
-        if (Session.AnalysisResult is null)
+        if (Session.Analysis.AnalysisResult is null)
         {
             Session.StatusMessage = "확인할 분석 결과가 없습니다. 다시 업로드 후 분석을 진행해 주세요.";
             Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
@@ -936,7 +936,7 @@ public class ResultReviewViewModel : ViewModelBase
         string? status = NormalizeText(Session.CurrentDrawingItem?.Status);
         if (!string.IsNullOrWhiteSpace(status))
         {
-            if (Session.AnalysisResult is not null
+            if (Session.Analysis.AnalysisResult is not null
                 && HasDiagramContent
                 && IsActiveDrawingStatus(status))
             {
@@ -946,7 +946,7 @@ public class ResultReviewViewModel : ViewModelBase
             return MapDrawingStatusLabel(status);
         }
 
-        return Session.AnalysisStage switch
+        return Session.Analysis.AnalysisStage switch
         {
             AnalysisProgressStage.Completed => "분석 완료",
             AnalysisProgressStage.Failed => "분석 실패",
@@ -954,8 +954,8 @@ public class ResultReviewViewModel : ViewModelBase
                 or AnalysisProgressStage.RequestingAnalysis
                 or AnalysisProgressStage.Analyzing
                 or AnalysisProgressStage.LoadingResult => "분석 중",
-            AnalysisProgressStage.Preparing when Session.AnalysisProgress > 0 => "분석 중",
-            _ when Session.AnalysisResult is not null => "분석 완료",
+            AnalysisProgressStage.Preparing when Session.Analysis.AnalysisProgress > 0 => "분석 중",
+            _ when Session.Analysis.AnalysisResult is not null => "분석 완료",
             _ => "상태 정보 없음"
         };
     }
@@ -1015,7 +1015,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private void RefreshDiagramRenderer()
     {
-        if (Session.AnalysisResult?.DiagramScene is { } scene
+        if (Session.Analysis.AnalysisResult?.DiagramScene is { } scene
             && HasDisplayableDiagramScene(scene))
         {
             RenderDiagnosticsLogger.LogRendererBinding("ResultReviewViewModel", scene);
@@ -1044,7 +1044,7 @@ public class ResultReviewViewModel : ViewModelBase
         RecognizedObjects.Clear();
         RecognizedConnections.Clear();
 
-        AnalysisResult? result = Session.AnalysisResult;
+        AnalysisResult? result = Session.Analysis.AnalysisResult;
         if (result is null)
         {
             RaiseResultCollectionStateChanged();
@@ -1082,7 +1082,7 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.AnalysisResult?.DrawingId);
+        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
             SharePanelStatusMessage = "공유 목록을 조회할 도면 ID가 없습니다.";
@@ -1129,7 +1129,7 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.AnalysisResult?.DrawingId);
+        string? drawingId = FirstNotEmpty(Session.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
             SharePanelErrorMessage = "공유 요청을 만들 도면 ID가 없습니다.";
@@ -1328,16 +1328,17 @@ public class ResultReviewViewModel : ViewModelBase
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
     {
+        string? currentUserId = Session.Auth.CurrentUserId;
         if (drawingItem is null
             || string.IsNullOrWhiteSpace(drawingItem.OwnerId)
-            || string.IsNullOrWhiteSpace(Session.CurrentUserId))
+            || string.IsNullOrWhiteSpace(currentUserId))
         {
             return false;
         }
 
         return string.Equals(
             drawingItem.OwnerId.Trim(),
-            Session.CurrentUserId.Trim(),
+            currentUserId.Trim(),
             StringComparison.OrdinalIgnoreCase);
     }
 
@@ -1370,7 +1371,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private string? ResolveServerDrawingId(string purpose)
     {
-        string? analysisResultDrawingId = Session.AnalysisResult?.DrawingId;
+        string? analysisResultDrawingId = Session.Analysis.AnalysisResult?.DrawingId;
         string? currentDrawingItemId = Session.CurrentDrawingItem?.Id;
         string? saveReferenceDrawingId = ExtractDrawingIdFromStorageReference(Session.SaveResult?.StorageReference);
 

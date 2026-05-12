@@ -30,7 +30,7 @@ public class SaveResultViewModel : ViewModelBase
         BackToReviewCommand = new RelayCommand(BackToReview);
     }
 
-    public string AnalysisSummary => Session.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
+    public string AnalysisSummary => Session.Analysis.AnalysisResult?.Summary ?? "확인할 분석 결과가 없습니다.";
 
     public string StatusMessage => Session.StatusMessage;
 
@@ -62,7 +62,7 @@ public class SaveResultViewModel : ViewModelBase
     {
         Session.CurrentStep = WorkflowStep.SaveResult;
 
-        if (Session.AnalysisResult is null)
+        if (Session.Analysis.AnalysisResult is null)
         {
             Session.StatusMessage = "확인할 결과가 없습니다. 검수 단계로 돌아가주세요.";
             Session.ErrorMessage = "분석 결과가 준비되지 않았습니다.";
@@ -76,7 +76,7 @@ public class SaveResultViewModel : ViewModelBase
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSession.AnalysisResult))
+        if (e.PropertyName is nameof(AnalysisState.AnalysisResult))
         {
             OnPropertyChanged(nameof(AnalysisSummary));
             _saveCommand.RaiseCanExecuteChanged();
