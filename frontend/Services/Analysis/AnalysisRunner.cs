@@ -227,7 +227,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 _session.Notifications.SetStatus("분석이 완료되었습니다.");
                 _session.Notifications.ClearError();
                 _session.Notifications.SetConfirmation($"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.");
-                _session.HasUnsavedChanges = true;
+                _session.Save.MarkUnsaved();
 
                 // 카드 상태를 완료로 마무리(HomeViewModel.SyncProcessingStateFromSession 가 추가로 정리해도 안전).
                 request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
@@ -335,7 +335,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 _session.Notifications.SetStatus("분석이 완료되었습니다.");
                 _session.Notifications.ClearError();
                 _session.Notifications.SetConfirmation($"{result.ReviewIssues.Count}개의 검토 항목이 준비되었습니다.");
-                _session.HasUnsavedChanges = true;
+                _session.Save.MarkUnsaved();
 
                 request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Completed);
                 request.Item.Progress = 100;

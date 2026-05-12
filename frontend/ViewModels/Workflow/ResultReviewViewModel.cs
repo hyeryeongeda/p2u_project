@@ -285,12 +285,12 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string DiagramUpdatedLabel => "업데이트 방금 전";
 
-    public bool IsSaving => Session.IsSaving;
+    public bool IsSaving => Session.Save.IsSaving;
 
     public bool HasAutoSavedResult => Session.Analysis.AnalysisResult is not null
         && !string.IsNullOrWhiteSpace(Session.Analysis.AnalysisResult.DrawingId);
 
-    public string SaveButtonLabel => Session.IsSaving
+    public string SaveButtonLabel => Session.Save.IsSaving
         ? "상태 확인 중..."
         : HasSuccessfulSave
             ? "자동 저장 확인됨"
@@ -314,24 +314,24 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    public bool HasSavingStatus => Session.IsSaving && !string.IsNullOrWhiteSpace(SaveStatusMessage);
+    public bool HasSavingStatus => Session.Save.IsSaving && !string.IsNullOrWhiteSpace(SaveStatusMessage);
 
     public string SaveErrorMessage => Session.Notifications.ErrorMessage;
 
     public bool HasSaveErrorMessage => !string.IsNullOrWhiteSpace(SaveErrorMessage);
 
-    public bool HasSuccessfulSave => HasAutoSavedResult || Session.SaveResult?.IsSuccess == true;
+    public bool HasSuccessfulSave => HasAutoSavedResult || Session.Save.SaveResult?.IsSuccess == true;
 
     public string SaveResultMessage => HasSuccessfulSave
-        ? Session.SaveResult?.Message ?? "별도 저장 요청 없이 결과 목록에서 다시 확인할 수 있습니다. 도면 이미지 저장은 PNG 파일 다운로드만 수행합니다."
+        ? Session.Save.SaveResult?.Message ?? "별도 저장 요청 없이 결과 목록에서 다시 확인할 수 있습니다. 도면 이미지 저장은 PNG 파일 다운로드만 수행합니다."
         : "분석 완료 후 결과가 준비되면 서버 자동 저장 상태가 표시됩니다.";
 
     public string SavedAtLabel => HasSuccessfulSave
-        ? Session.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "서버 기록 기준"
+        ? Session.Save.SaveResult?.SavedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "서버 기록 기준"
         : string.Empty;
 
     public string StorageReference => HasSuccessfulSave
-        ? Session.SaveResult?.StorageReference ?? $"drawing:{Session.Analysis.AnalysisResult?.DrawingId}"
+        ? Session.Save.SaveResult?.StorageReference ?? $"drawing:{Session.Analysis.AnalysisResult?.DrawingId}"
         : string.Empty;
 
     public bool HasStorageReference => !string.IsNullOrWhiteSpace(StorageReference);
@@ -384,7 +384,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    public bool CanCheckAutoSaveStatus => Session.Analysis.AnalysisResult is not null && !Session.IsSaving;
+    public bool CanCheckAutoSaveStatus => Session.Analysis.AnalysisResult is not null && !Session.Save.IsSaving;
 
     public bool IsReviewProceedConfirmationVisible
     {
@@ -693,8 +693,8 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (e.PropertyName is nameof(NotificationState.StatusMessage)
             or nameof(NotificationState.ErrorMessage)
-            or nameof(AppSession.SaveResult)
-            or nameof(AppSession.IsSaving))
+            or nameof(SaveState.SaveResult)
+            or nameof(SaveState.IsSaving))
         {
             RaiseSaveStateChanged();
         }
@@ -817,7 +817,7 @@ public class ResultReviewViewModel : ViewModelBase
                 "raw-json-download-blocked",
                 ("AnalysisResult.DrawingId", Session.Analysis.AnalysisResult?.DrawingId),
                 ("CurrentDrawingItem.Id", Session.Workflow.CurrentDrawingItem?.Id),
-                ("SaveResult.StorageReference", Session.SaveResult?.StorageReference));
+                ("SaveResult.StorageReference", Session.Save.SaveResult?.StorageReference));
             RawResultJson = string.Empty;
             RawResultJsonStatusMessage = string.Empty;
             RawResultJsonErrorMessage = "원본 JSON을 불러올 수 없습니다. 분석 결과가 아직 준비되지 않았습니다.";
@@ -1373,7 +1373,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         string? analysisResultDrawingId = Session.Analysis.AnalysisResult?.DrawingId;
         string? currentDrawingItemId = Session.Workflow.CurrentDrawingItem?.Id;
-        string? saveReferenceDrawingId = ExtractDrawingIdFromStorageReference(Session.SaveResult?.StorageReference);
+        string? saveReferenceDrawingId = ExtractDrawingIdFromStorageReference(Session.Save.SaveResult?.StorageReference);
 
         string? drawingId = FirstValidServerDrawingId(
             analysisResultDrawingId,

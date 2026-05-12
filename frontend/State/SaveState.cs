@@ -24,19 +24,19 @@ public sealed class SaveState : ObservableObject
     public bool IsSaving
     {
         get => _isSaving;
-        set => SetProperty(ref _isSaving, value);
+        private set => SetProperty(ref _isSaving, value);
     }
 
     public SaveResult? SaveResult
     {
         get => _saveResult;
-        set => SetProperty(ref _saveResult, value);
+        private set => SetProperty(ref _saveResult, value);
     }
 
     public bool HasUnsavedChanges
     {
         get => _hasUnsavedChanges;
-        set => SetProperty(ref _hasUnsavedChanges, value);
+        private set => SetProperty(ref _hasUnsavedChanges, value);
     }
 
     public bool SimulateNextSaveFailure
