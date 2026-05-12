@@ -66,6 +66,7 @@ public class ResultReviewViewModel : ViewModelBase
     private SharedUserListItem? _pendingRevokeShareItem;
     private double _zoomLevel = 1.0;
     private bool _isDiagramFullScreen;
+    private DiagramBackgroundMode _selectedDiagramBackgroundMode = DiagramBackgroundMode.Default;
     private AccessDenialReason _accessDenialReason = AccessDenialReason.None;
 
     public ResultReviewViewModel(
@@ -86,6 +87,12 @@ public class ResultReviewViewModel : ViewModelBase
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
         SharedUsers = new ObservableCollection<SharedUserListItem>();
+        DiagramBackgroundModes =
+        [
+            new DiagramBackgroundModeOption(DiagramBackgroundMode.Default, "Default"),
+            new DiagramBackgroundModeOption(DiagramBackgroundMode.Light, "Light"),
+            new DiagramBackgroundModeOption(DiagramBackgroundMode.PresentationDark, "High contrast")
+        ];
 
         GoToDashboardCommand = new RelayCommand(() => _navigationService.NavigateTo<HomeViewModel>(clearHistory: true));
         GoToUploadCommand = new RelayCommand(() => _navigationService.NavigateTo<UploadViewModel>());
@@ -205,6 +212,25 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string ZoomLevelLabel => DiagramRenderer?.ZoomLabel
         ?? ((int)Math.Round(ZoomLevel * 100)).ToString(CultureInfo.InvariantCulture) + "%";
+
+    public IReadOnlyList<DiagramBackgroundModeOption> DiagramBackgroundModes { get; }
+
+    public DiagramBackgroundMode SelectedDiagramBackgroundMode
+    {
+        get => _selectedDiagramBackgroundMode;
+        set
+        {
+            if (SetProperty(ref _selectedDiagramBackgroundMode, value))
+            {
+                DiagramRenderer?.SetBackgroundMode(value);
+                OnPropertyChanged(nameof(SelectedDiagramBackgroundModeLabel));
+            }
+        }
+    }
+
+    public string SelectedDiagramBackgroundModeLabel => DiagramBackgroundModes
+        .FirstOrDefault(item => item.Mode == SelectedDiagramBackgroundMode)?.DisplayName
+        ?? "Default";
 
     public DiagramRendererViewModel? DiagramRenderer
     {
@@ -1179,7 +1205,9 @@ public class ResultReviewViewModel : ViewModelBase
             && HasDisplayableDiagramScene(scene))
         {
             RenderDiagnosticsLogger.LogRendererBinding("ResultReviewViewModel", scene);
-            DiagramRenderer = new DiagramRendererViewModel(scene);
+            DiagramRendererViewModel renderer = new(scene);
+            renderer.SetBackgroundMode(SelectedDiagramBackgroundMode);
+            DiagramRenderer = renderer;
         }
         else
         {
@@ -2279,6 +2307,19 @@ public class ResultReviewViewModel : ViewModelBase
         public bool HasParsingIssue { get; init; }
 
         public string ReferenceStatusLabel { get; init; } = "객체 참조 정보 없음";
+    }
+
+    public sealed class DiagramBackgroundModeOption
+    {
+        public DiagramBackgroundModeOption(DiagramBackgroundMode mode, string displayName)
+        {
+            Mode = mode;
+            DisplayName = displayName;
+        }
+
+        public DiagramBackgroundMode Mode { get; }
+
+        public string DisplayName { get; }
     }
 
     public sealed class SharedUserListItem
