@@ -139,9 +139,9 @@ public class ResultReviewViewModel : ViewModelBase
         CreateDrawingShareCommand = _createDrawingShareCommand;
         _toggleShareRequestPanelCommand = new RelayCommand(ToggleShareRequestPanel, () => CanCreateDrawingShare);
         ToggleShareRequestPanelCommand = _toggleShareRequestPanelCommand;
-        _loadShareCandidatesCommand = new AsyncRelayCommand(LoadShareCandidatesAsync, () => CanLoadShareCandidates);
+        _loadShareCandidatesCommand = new AsyncRelayCommand(() => LoadShareCandidatesAsync(), () => CanLoadShareCandidates);
         LoadShareCandidatesCommand = _loadShareCandidatesCommand;
-        _searchShareCandidatesCommand = new AsyncRelayCommand(LoadShareCandidatesAsync, () => CanLoadShareCandidates);
+        _searchShareCandidatesCommand = new AsyncRelayCommand(() => LoadShareCandidatesAsync(), () => CanLoadShareCandidates);
         SearchShareCandidatesCommand = _searchShareCandidatesCommand;
         _submitSelectedShareRequestsCommand = new RelayCommand(
             () => _ = SubmitSelectedShareRequestsAsync(),
@@ -1389,9 +1389,14 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    private async Task LoadShareCandidatesAsync()
+    private async Task LoadShareCandidatesAsync(bool allowWhileSubmitting = false)
     {
-        if (!CanLoadShareCandidates)
+        if (!CanLoadShareCandidates
+            && !(allowWhileSubmitting
+                 && _drawingAccessGrantService.SupportsMutations
+                 && IsShareRequestPanelOpen
+                 && IsCurrentDrawingOwner
+                 && !IsLoadingShareCandidates))
         {
             return;
         }
@@ -1500,7 +1505,7 @@ public class ResultReviewViewModel : ViewModelBase
         SharePanelStatusMessage = "공유 요청을 보내는 중입니다.";
 
         List<string> succeeded = new();
-        List<string> failed = new();
+        List<(string DisplayName, string Reason)> failedResults = new();
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(Math.Max(10, selected.Count * 10)));
@@ -1517,30 +1522,39 @@ public class ResultReviewViewModel : ViewModelBase
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    failed.Add($"{candidate.DisplayName}: {BuildSharePanelMutationErrorMessage("실패", ex)}");
+                    failedResults.Add((
+                        candidate.DisplayName,
+                        BuildSharePanelMutationErrorMessage("\uC2E4\uD328", ex)));
                 }
             }
 
-            await RefreshSharedUsersAsync();
-            ClearShareCandidateSelection();
-            if (IsShareRequestPanelOpen)
+            if (succeeded.Count > 0)
             {
-                await LoadShareCandidatesAsync();
+                await RefreshSharedUsersAsync();
+                ClearShareCandidateSelection();
+                if (IsShareRequestPanelOpen)
+                {
+                    await LoadShareCandidatesAsync(allowWhileSubmitting: true);
+                }
             }
 
-            if (failed.Count == 0)
+            if (failedResults.Count == 0)
             {
                 ShareDurationDaysText = string.Empty;
                 SharePanelStatusMessage = $"{succeeded.Count}명에게 공유 요청을 보냈습니다.";
                 Session.Notifications.SetStatus(SharePanelStatusMessage);
             }
+            else if (succeeded.Count > 0)
+            {
+                SharePanelStatusMessage = $"{succeeded.Count}명에게 공유 요청을 보냈습니다.";
+                SharePanelErrorMessage = $"{failedResults.Count}\uBA85 \uACF5\uC720 \uC694\uCCAD\uC774 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4. {BuildShareRequestFailureSummary(failedResults)}";
+                Session.Notifications.SetStatus("\uC77C\uBD80 \uACF5\uC720 \uC694\uCCAD\uC774 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.");
+            }
             else
             {
-                SharePanelStatusMessage = succeeded.Count > 0
-                    ? $"{succeeded.Count}명에게 공유 요청을 보냈습니다."
-                    : string.Empty;
-                SharePanelErrorMessage = "일부 공유 요청이 실패했습니다. " + string.Join(" / ", failed);
-                Session.Notifications.SetStatus("일부 공유 요청이 실패했습니다.");
+                SharePanelStatusMessage = string.Empty;
+                SharePanelErrorMessage = $"\uACF5\uC720 \uC694\uCCAD\uC774 \uBAA8\uB450 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4. {BuildShareRequestFailureSummary(failedResults)}";
+                Session.Notifications.SetStatus("\uACF5\uC720 \uC694\uCCAD\uC774 \uBAA8\uB450 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.");
             }
         }
         catch (OperationCanceledException)
@@ -1941,6 +1955,19 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         return $"공유 목록을 불러오지 못했습니다. {exception.Message}";
+    }
+
+    private static string BuildShareRequestFailureSummary(IReadOnlyList<(string DisplayName, string Reason)> failedResults)
+    {
+        string summary = string.Join(
+            " / ",
+            failedResults
+                .Take(3)
+                .Select(item => $"{item.DisplayName}: {item.Reason}"));
+
+        return failedResults.Count > 3
+            ? $"{summary} / \uC678 {failedResults.Count - 3}\uBA85"
+            : summary;
     }
 
     private static string BuildSharePanelMutationErrorMessage(string prefix, Exception exception)

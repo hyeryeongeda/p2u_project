@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -76,87 +75,30 @@ public sealed class ApiUserDirectoryService : IUserDirectoryService
     private sealed class UserDirectoryListResponseDto
     {
         [JsonPropertyName("data")]
-        public JsonElement? Data { get; init; }
+        public UserDirectoryListDataDto? Data { get; init; }
 
-        [JsonPropertyName("items")]
-        public IReadOnlyList<UserDirectoryItemDto>? Items { get; init; }
-
-        [JsonExtensionData]
-        public Dictionary<string, JsonElement>? Extra { get; init; }
+        [JsonPropertyName("message")]
+        public string? Message { get; init; }
 
         public IReadOnlyList<UserDirectoryItemDto> ReadItems()
         {
-            if (Items is { Count: > 0 })
-            {
-                return Items;
-            }
-
-            JsonElement? payload = FindPayload();
-            if (payload is { ValueKind: JsonValueKind.Array })
-            {
-                return DeserializeItems(payload.Value);
-            }
-
-            JsonElement? items = FindElement(payload, "items", "users", "members", "data");
-            return items is { ValueKind: JsonValueKind.Array }
-                ? DeserializeItems(items.Value)
-                : Array.Empty<UserDirectoryItemDto>();
+            return Data?.Items ?? Array.Empty<UserDirectoryItemDto>();
         }
+    }
 
-        private JsonElement? FindPayload()
-        {
-            if (Data is { ValueKind: JsonValueKind.Object or JsonValueKind.Array })
-            {
-                return Data;
-            }
+    private sealed class UserDirectoryListDataDto
+    {
+        [JsonPropertyName("items")]
+        public IReadOnlyList<UserDirectoryItemDto>? Items { get; init; }
 
-            if (Extra is null)
-            {
-                return null;
-            }
+        [JsonPropertyName("total")]
+        public int Total { get; init; }
 
-            foreach ((string key, JsonElement value) in Extra)
-            {
-                if (string.Equals(key, "data", StringComparison.OrdinalIgnoreCase)
-                    && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                {
-                    return value;
-                }
-            }
+        [JsonPropertyName("skip")]
+        public int Skip { get; init; }
 
-            return null;
-        }
-
-        private static IReadOnlyList<UserDirectoryItemDto> DeserializeItems(JsonElement items)
-        {
-            return items.EnumerateArray()
-                .Where(item => item.ValueKind == JsonValueKind.Object)
-                .Select(item => JsonSerializer.Deserialize<UserDirectoryItemDto>(item.GetRawText(), ApiClient.JsonOptions))
-                .Where(item => item is not null)
-                .Select(item => item!)
-                .ToArray();
-        }
-
-        private static JsonElement? FindElement(JsonElement? element, params string[] names)
-        {
-            if (element is not { ValueKind: JsonValueKind.Object })
-            {
-                return null;
-            }
-
-            foreach (string name in names)
-            {
-                foreach (JsonProperty property in element.Value.EnumerateObject())
-                {
-                    if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return property.Value;
-                    }
-                }
-            }
-
-            return null;
-        }
+        [JsonPropertyName("limit")]
+        public int Limit { get; init; }
     }
 
     private sealed class UserDirectoryItemDto
