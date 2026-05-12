@@ -278,14 +278,40 @@ async def download_file(
     )
 
 
-# ---------- 삭제 ----------
-@router.delete("/{drawing_id}", summary="도면 삭제 (hard delete)")
-async def delete_drawing(
+# ---------- 취소 ----------
+@router.post(
+    "/{drawing_id}/cancel",
+    summary="분석 취소 (status=CANCELED 로 전이, row 유지)",
+)
+async def cancel_analysis(
     drawing_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await drawing_service.delete_drawing(db, drawing_id, current_user)
+    """진행 중 분석 작업을 취소.
+
+    - UPLOADED/PROCESSING 만 취소 가능. 그 외 상태는 409 (`NOT_CANCELLABLE`).
+    - PROCESSING 인 경우 Celery worker 작업을 revoke(SIGTERM) 한 뒤 status 전이.
+    - row 는 남기므로 이후 별도로 `DELETE /drawings/{id}` 로 정리하거나 그대로 둘 수 있음.
+    """
+    drawing = await drawing_service.cancel_drawing(db, drawing_id, current_user)
+    data = DrawingStatusResponse.model_validate(drawing).model_dump(mode="json")
+    data["progress"] = 0
+    return ok(data, message="Analysis canceled")
+
+
+# ---------- 삭제 ----------
+@router.delete("/{drawing_id}", summary="도면 삭제 (hard delete)")
+async def delete_drawing(
+    drawing_id: uuid.UUID,
+    force: bool = Query(
+        False,
+        description="True 이면 PROCESSING 도면도 worker 작업을 revoke 한 뒤 삭제",
+    ),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await drawing_service.delete_drawing(db, drawing_id, current_user, force=force)
     return no_content()
 
 

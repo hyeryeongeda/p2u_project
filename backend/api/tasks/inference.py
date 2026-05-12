@@ -20,6 +20,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from celery.exceptions import SoftTimeLimitExceeded, Terminated
+
 from celery_app import celery_app
 from config import settings
 from database import SessionLocal
@@ -29,7 +31,7 @@ from utils.exceptions import (
     DwgConversionFailed,
     DwgConverterUnavailable,
 )
-from utils.progress import clear_progress_sync, set_progress_sync
+from utils.progress import ProgressThrottler, clear_progress_sync, set_progress_sync
 
 logger = logging.getLogger(__name__)
 
@@ -88,9 +90,19 @@ def run_analysis(drawing_id: str) -> None:
             out_dir = settings.RESULT_DIR / str(drawing_uuid)
             out_dir.mkdir(parents=True, exist_ok=True)
 
+            # OCR/SAHI 등 stage 내부 fine-grained emit 이 들어와도 Redis 쓰기는
+            # 같은 % 중복 / 200ms 미만 간격을 throttler 가 흡수한다.
+            throttler = ProgressThrottler(min_interval=0.2)
+            _last_logged_stage = {"name": None, "pct": -1}
+
             def _set(pct: int, stage: str) -> None:
-                set_progress_sync(drawing_uuid, pct)
-                logger.info("[%s] %d%% %s", drawing_id, pct, stage)
+                throttler.emit_sync(drawing_uuid, pct)
+                # 로그는 stage 전환 시점 또는 10% 단위로만 — fine-grained tile 로그 폭주 방지.
+                if (stage != _last_logged_stage["name"]
+                        or pct - _last_logged_stage["pct"] >= 10):
+                    logger.info("[%s] %d%% %s", drawing_id, pct, stage)
+                    _last_logged_stage["name"] = stage
+                    _last_logged_stage["pct"] = pct
 
             # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
             #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.
@@ -105,7 +117,19 @@ def run_analysis(drawing_id: str) -> None:
                 progress_span=PROGRESS_INFERENCE_END - PROGRESS_CONVERT_DONE,
             )
 
-            # 3) DB 저장
+            # 3) DB 저장 — cancel/force-delete 가 먼저 끼어들었으면 결과를 덮어쓰지 않는다.
+            try:
+                db.refresh(drawing)
+            except Exception:
+                logger.info("drawing gone mid-inference, drop result: %s", drawing_id)
+                clear_progress_sync(drawing_uuid)
+                shutil.rmtree(work_dir, ignore_errors=True)
+                return
+            if drawing.status == DrawingStatus.CANCELED:
+                logger.info("canceled mid-inference, drop result: %s", drawing_id)
+                clear_progress_sync(drawing_uuid)
+                shutil.rmtree(work_dir, ignore_errors=True)
+                return
             drawing.result = result
             drawing.status = DrawingStatus.COMPLETED
             drawing.parsed_at = datetime.now(timezone.utc)
@@ -125,6 +149,17 @@ def run_analysis(drawing_id: str) -> None:
             # 작업 디렉터리 정리 (성공 시에만 — 실패 시 디버깅 위해 남김)
             shutil.rmtree(work_dir, ignore_errors=True)
 
+        except (Terminated, SoftTimeLimitExceeded, KeyboardInterrupt, SystemExit):
+            # cancel API → celery revoke(terminate=True, SIGTERM) 경로.
+            # status 가 이미 CANCELED 로 전이됐을 수 있고, force-delete 됐을 수도 있다.
+            # 어느 쪽이든 worker 가 FAILED 로 덮어쓰면 UX 가 혼란스러우니 그대로 둔다.
+            logger.info("analysis terminated (cancel/timeout): %s", drawing_id)
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            clear_progress_sync(drawing_uuid)
+            raise
         except UnsupportedInputFormat as e:
             # 사용자 실수 — 엔진과 입력 포맷 조합이 안 맞음. FAILED 처리하되 분류 라벨링.
             logger.warning("engine/input mismatch %s: %s", drawing_id, e)
@@ -144,6 +179,25 @@ def run_analysis(drawing_id: str) -> None:
 
 
 def _mark_failed(drawing: Drawing, db, drawing_uuid: uuid.UUID, reason: str) -> None:
+    """worker 가 실패 처리하려는 시점에 row 가 사라졌거나(force-delete) 이미
+    종료 상태로 전이됐을 수 있다. 그 경우 덮어쓰지 않는다.
+    """
+    # row 가 force-delete 된 경우: drawing 참조는 expired/detached. 갱신 시도 시 예외.
+    try:
+        db.refresh(drawing)
+    except Exception:
+        logger.info("drawing gone, skip FAILED mark: %s reason=%s",
+                    drawing_uuid, reason)
+        clear_progress_sync(drawing_uuid)
+        return
+
+    # cancel 로 이미 CANCELED 가 됐다면 그대로 둔다.
+    if drawing.status in (DrawingStatus.CANCELED, DrawingStatus.COMPLETED):
+        logger.info("drawing already terminal (%s), skip FAILED mark: %s reason=%s",
+                    drawing.status.value, drawing_uuid, reason)
+        clear_progress_sync(drawing_uuid)
+        return
+
     drawing.status = DrawingStatus.FAILED
     db.commit()
     # 실패 시 진행률 키 정리. 중간값(예: 70) 잔존이 사용자에게 "처리 중" 으로 보이는 혼란 방지.
@@ -174,6 +228,16 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
             "totals": {"symbols": 1, "texts": 0, "edges": 0}, "warnings": [],
         },
     }
+    try:
+        db.refresh(drawing)
+    except Exception:
+        logger.info("drawing gone mid-dummy, drop result: %s", drawing_uuid)
+        clear_progress_sync(drawing_uuid)
+        return
+    if drawing.status == DrawingStatus.CANCELED:
+        logger.info("canceled mid-dummy, drop result: %s", drawing_uuid)
+        clear_progress_sync(drawing_uuid)
+        return
     drawing.result = result
     drawing.status = DrawingStatus.COMPLETED
     drawing.parsed_at = datetime.now(timezone.utc)
