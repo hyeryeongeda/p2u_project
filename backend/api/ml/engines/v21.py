@@ -220,6 +220,7 @@ class V21Engine:
             "model": Path(str(weights)).stem,           # "v21_best"
             "device": device,
             "line_source": line_src,                    # "pdf_vector" | "hough"
+            "source_pdf": str(pdf),                      # overlay 좌표 정합용 (검출 사용 PDF)
             "totals": {
                 "symbols": len(syms),
                 "texts": len(texts),

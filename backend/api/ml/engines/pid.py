@@ -277,6 +277,7 @@ class PIDEngine:
             "model": Path(self.weights_filename).stem,   # "symbol_detect_v7"
             "device": device,
             "line_source": "dxf_vector",                  # AI pipeline 은 항상 vector
+            "dxf_bbox": graph.get("dxf_bbox"),           # overlay 뷰포트 정합용
             "totals": {
                 "symbols": n_nodes,
                 "edges_input": n_edges_in,
