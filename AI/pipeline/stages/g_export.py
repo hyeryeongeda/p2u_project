@@ -172,75 +172,139 @@ def _draw_overlay(graph: dict, out_path: Path, full_classify_png: Path,
     img.save(out_path)
 
 
-def _abstract_essentials(graph: dict) -> dict:
-    """non-essential node 를 hide 하고 같은 pipe_group_id 의 edges 를 단일 logical edge
-    로 stitch. PoC — chain 은 polyline_px 단순 concat. endpoint 정밀 매칭은 후속.
+_ESSENTIAL_CATEGORIES = {"VALVE", "INSTRUMENT", "EQUIPMENT", "PUMP", "TANK", "FITTING"}
 
-    원본 graph 는 안 건드림 (호출 측이 graph_raw.json 으로 따로 보존).
+
+def _is_essential(n: dict) -> bool:
+    return n.get("v3_is_valve") is True or n.get("fe_category") in _ESSENTIAL_CATEGORIES
+
+
+def _node_key(n: dict):
+    nid = n.get("node_id")
+    if nid: return str(nid)
+    bid = n.get("box_id")
+    return f"sym_{bid}" if bid is not None else None
+
+
+def _node_center(n: dict):
+    bbox = n.get("bbox_px")
+    if not bbox or len(bbox) < 4: return None
+    return [(bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0]
+
+
+def _abstract_essentials(graph: dict) -> dict:
+    """essential node 만 keep + non-essential node 를 통과하도록 edge stitch.
+
+    토폴로지 기반:
+      - non-essential 노드 N 에 붙은 edge degree==2 → 두 edge 를 하나로 머지
+        (N 중심점을 거치는 단일 polyline). 반복 적용 (chain 형태도 처리).
+      - degree>=3 → T-junction: 각 edge 의 N 쪽 endpoint 를 N 중심으로 당겨
+        한 점에서 만나게. node 자체는 제거되고 edge 들은 공유 점에서 분기.
+
+    원본 graph 는 안 건드림 (호출 측이 graph_raw.json 으로 보존).
     """
+    from collections import defaultdict
+
     raw_nodes = graph.get("nodes") or []
     raw_edges = graph.get("edges") or []
 
-    # essential 정의: exec_v3 graph 에는 explicit essential 필드가 없으므로
-    #   - v3_is_valve == true  OR
-    #   - fe_category ∈ {VALVE, INSTRUMENT, EQUIPMENT, PUMP, TANK, FITTING}
-    # 텍스트라벨 / OTHER / dangling 등은 제외.
-    _ESSENTIAL_CATEGORIES = {"VALVE", "INSTRUMENT", "EQUIPMENT", "PUMP", "TANK", "FITTING"}
-    nodes_keep = [
-        n for n in raw_nodes
-        if n.get("v3_is_valve") is True
-        or n.get("fe_category") in _ESSENTIAL_CATEGORIES
-    ]
+    nodes_keep = [n for n in raw_nodes if _is_essential(n)]
+    essential_keys = {k for k in (_node_key(n) for n in nodes_keep) if k}
+    non_essential_by_key = {
+        _node_key(n): n for n in raw_nodes
+        if _node_key(n) and _node_key(n) not in essential_keys
+    }
 
-    def _node_key(n: dict) -> str | None:
-        nid = n.get("node_id")
-        if nid: return str(nid)
-        bid = n.get("box_id")
-        return f"sym_{bid}" if bid is not None else None
+    # mutable copies — degree-2 머지 시 edges[i]=None 으로 marking
+    edges: list = [dict(e) for e in raw_edges]
 
-    essential_ids = {k for k in (_node_key(n) for n in nodes_keep) if k}
+    def _touches() -> dict:
+        out = defaultdict(list)  # ne_key → [(idx, "from_node"|"to_node")]
+        for i, e in enumerate(edges):
+            if e is None: continue
+            for w in ("from_node", "to_node"):
+                ep = e.get(w)
+                if ep in non_essential_by_key:
+                    out[ep].append((i, w))
+        return out
 
-    groups: dict = {}
-    loose: list = []
-    for e in raw_edges:
-        gid = e.get("pipe_group_id")
-        if gid is None:
-            loose.append(e)
+    # 1) degree-2 반복 머지
+    for _ in range(10000):  # paranoia bound
+        touches = _touches()
+        merged_any = False
+        for ne_key, refs in list(touches.items()):
+            if len(refs) != 2: continue
+            center = _node_center(non_essential_by_key[ne_key])
+            if center is None: continue
+            i1, w1 = refs[0]
+            i2, w2 = refs[1]
+            e1, e2 = edges[i1], edges[i2]
+            if e1 is None or e2 is None: continue
+            poly1 = list(e1.get("polyline_px") or [])
+            poly2 = list(e2.get("polyline_px") or [])
+            if not poly1 or not poly2: continue
+
+            # 방향 정렬: poly1 은 center 에서 끝나야, poly2 는 center 에서 시작해야
+            if w1 == "from_node": poly1 = poly1[::-1]
+            if w2 == "to_node":   poly2 = poly2[::-1]
+            merged_poly = poly1 + [center] + poly2
+
+            other1 = e1["to_node"] if w1 == "from_node" else e1["from_node"]
+            other2 = e2["to_node"] if w2 == "from_node" else e2["from_node"]
+
+            edges[i1] = {
+                **e1,
+                "edge_id": f"merge_{e1.get('edge_id', i1)}_{e2.get('edge_id', i2)}",
+                "polyline_px": merged_poly,
+                "from_node": other1,
+                "to_node": other2,
+            }
+            edges[i2] = None
+            merged_any = True
+            break  # touches 재계산
+        if not merged_any:
+            break
+
+    # 2) degree>=3: T-junction — N 쪽 endpoint 를 center 로 당기고 노드 참조 제거
+    for ne_key, refs in _touches().items():
+        if len(refs) < 3: continue
+        center = _node_center(non_essential_by_key[ne_key])
+        if center is None: continue
+        for i, w in refs:
+            e = edges[i]
+            if e is None: continue
+            poly = list(e.get("polyline_px") or [])
+            if not poly: continue
+            if w == "from_node":
+                poly[0] = list(center)
+                e["from_node"] = None
+            else:
+                poly[-1] = list(center)
+                e["to_node"] = None
+            e["polyline_px"] = poly
+
+    # 3) 정리 — degree-1 (non-essential dangling) 도 endpoint 를 center 로
+    for ne_key, refs in _touches().items():
+        if len(refs) != 1: continue
+        center = _node_center(non_essential_by_key[ne_key])
+        if center is None: continue
+        i, w = refs[0]
+        e = edges[i]
+        if e is None: continue
+        poly = list(e.get("polyline_px") or [])
+        if not poly: continue
+        if w == "from_node":
+            poly[0] = list(center)
+            e["from_node"] = None
         else:
-            groups.setdefault(str(gid), []).append(e)
+            poly[-1] = list(center)
+            e["to_node"] = None
+        e["polyline_px"] = poly
 
-    new_edges: list = []
-    for gid, group_edges in groups.items():
-        chained: list = []
-        for e in group_edges:
-            for pt in (e.get("polyline_px") or []):
-                chained.append(pt)
-        if len(chained) < 2:
-            continue
-        from_node = next((e.get("from_node") for e in group_edges
-                          if e.get("from_node") in essential_ids), None)
-        to_node = next((e.get("to_node") for e in reversed(group_edges)
-                        if e.get("to_node") in essential_ids), None)
-        first = group_edges[0]
-        new_edges.append({
-            "edge_id": f"pipe_group_{gid}",
-            "type": "pipe",
-            "polyline_px": chained,
-            "from_node": from_node,
-            "to_node": to_node,
-            "status": first.get("status"),
-            "pipe_group_id": first.get("pipe_group_id"),
-            "group_status": first.get("group_status"),
-        })
-
-    for e in loose:
-        f = e.get("from_node") if e.get("from_node") in essential_ids else None
-        t = e.get("to_node") if e.get("to_node") in essential_ids else None
-        new_edges.append({**e, "from_node": f, "to_node": t})
-
+    final_edges = [e for e in edges if e is not None]
     abstracted = dict(graph)
     abstracted["nodes"] = nodes_keep
-    abstracted["edges"] = new_edges
+    abstracted["edges"] = final_edges
     return abstracted
 
 
