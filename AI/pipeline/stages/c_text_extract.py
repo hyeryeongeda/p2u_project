@@ -4,8 +4,6 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-import ezdxf
-
 from ..lib.text.extract import extract_texts
 from ..lib.text.classify_rule import classify_all
 from ..lib.render.dxf_render import FullRenderInfo
@@ -24,7 +22,7 @@ def _info_from_meta(meta_path: Path) -> FullRenderInfo:
 def run(render_out: dict, out_dir: Path) -> dict:
     with StageTimer("C_text_extract") as _:
         out_dir.mkdir(parents=True, exist_ok=True)
-        dxf_path = Path(render_out["dxf_path"])
+        dxf_path = Path(render_out["dxf_path"]).expanduser().resolve()
         info = _info_from_meta(Path(render_out["meta_color"]))
 
         texts_raw = extract_texts(dxf_path, info)

@@ -7,10 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import ezdxf
-
 from ..lib.render.dxf_render import render_full_to_png
 from ..lib.common.io import save_json, StageTimer
+from ..lib.common.dxf import read_dxf
 
 import config as C
 
@@ -18,8 +17,9 @@ import config as C
 def run(dxf_path: Path, out_dir: Path) -> dict:
     """반환: {full_png, full_classify_png, meta_color, meta_classify, dxf_path}."""
     with StageTimer("A_render") as _:
+        dxf_path = Path(dxf_path).expanduser().resolve()
         out_dir.mkdir(parents=True, exist_ok=True)
-        doc = ezdxf.readfile(str(dxf_path))
+        doc = read_dxf(dxf_path)
 
         # color PNG (Detection / 매칭 입력)
         info_c = render_full_to_png(

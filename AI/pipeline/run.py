@@ -35,7 +35,7 @@ def main():
                     help="skip 할 단계 (콤마 구분, 예: 'e_pipe,f_classify')")
     args = ap.parse_args()
 
-    dxf_path = Path(args.dxf)
+    dxf_path = Path(args.dxf).expanduser().resolve()
     if not dxf_path.exists():
         sys.exit(f"DXF 없음: {dxf_path}")
 
