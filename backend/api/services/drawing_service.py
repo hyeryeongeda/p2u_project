@@ -254,6 +254,21 @@ async def get_drawing_detail(
     return drawing
 
 
+async def update_drawing_title(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User, title: str
+) -> Drawing:
+    drawing = await get_drawing_or_404(db, drawing_id)
+    ensure_owner(drawing, user, action="update")
+
+    clean_title = title.strip()
+    suffix = Path(drawing.original_filename or drawing.source_file).suffix
+    drawing.original_filename = f"{clean_title}{suffix}" if suffix else clean_title
+
+    await db.commit()
+    await db.refresh(drawing)
+    return drawing
+
+
 async def delete_drawing(
     db: AsyncSession,
     drawing_id: uuid.UUID,
