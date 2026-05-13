@@ -501,7 +501,19 @@ public partial class ResultReviewView : UserControl
     private static void SaveFrameworkElementAsPdf(FrameworkElement target, string filePath)
     {
         RenderTargetBitmap bitmap = RenderFrameworkElement(target);
-        FormatConvertedBitmap rgbBitmap = new(bitmap, PixelFormats.Rgb24, null, 0);
+
+        // Pbgra32의 투명 픽셀(alpha=0)은 RGB가 모두 0이라 Rgb24로 변환하면 검정이 됨.
+        // 흰 배경에 합성한 뒤 변환해야 투명 영역이 흰색으로 나온다.
+        DrawingVisual visual = new();
+        using (DrawingContext dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight));
+            dc.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight));
+        }
+        RenderTargetBitmap flatBitmap = new(bitmap.PixelWidth, bitmap.PixelHeight, 96, 96, PixelFormats.Pbgra32);
+        flatBitmap.Render(visual);
+
+        FormatConvertedBitmap rgbBitmap = new(flatBitmap, PixelFormats.Rgb24, null, 0);
         int stride = (rgbBitmap.PixelWidth * rgbBitmap.Format.BitsPerPixel + 7) / 8;
         byte[] pixels = new byte[stride * rgbBitmap.PixelHeight];
         rgbBitmap.CopyPixels(pixels, stride, 0);
