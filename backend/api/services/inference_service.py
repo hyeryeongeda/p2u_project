@@ -75,12 +75,15 @@ async def enqueue_analysis(
         from ml.engines import resolve_engine_name
 
         effective_engine = resolve_engine_name(drawing.engine, drawing.input_format)
-        missing_weights = _missing_required_weights(effective_engine)
-        if missing_weights:
-            names = ", ".join(str(p) for p in missing_weights)
-            raise ServiceUnavailable(
-                f"model weight file(s) missing for engine={effective_engine!r}: {names}"
-            )
+        # models_dir 가 없으면 baked worker 이미지 환경 — worker 컨테이너에만
+        # 모델이 있으므로 API 컨테이너에서 체크 불가. worker 실행 시 검증.
+        if settings.PP_WEIGHTS.parent.exists():
+            missing_weights = _missing_required_weights(effective_engine)
+            if missing_weights:
+                names = ", ".join(str(p) for p in missing_weights)
+                raise ServiceUnavailable(
+                    f"model weight file(s) missing for engine={effective_engine!r}: {names}"
+                )
 
     # task_id 를 먼저 만들어 DB 에 commit 한 뒤 같은 id 로 dispatch.
     # 이렇게 하면 dispatch 가 성공한 task 는 반드시 celery_task_id 가 DB 에 있고,
