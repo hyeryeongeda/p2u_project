@@ -71,6 +71,17 @@ async def enqueue_analysis(
             )
         drawing.engine = payload.engine
 
+    if not settings.USE_DUMMY_INFERENCE:
+        from ml.engines import resolve_engine_name
+
+        effective_engine = resolve_engine_name(drawing.engine, drawing.input_format)
+        missing_weights = _missing_required_weights(effective_engine)
+        if missing_weights:
+            names = ", ".join(str(p) for p in missing_weights)
+            raise ServiceUnavailable(
+                f"model weight file(s) missing for engine={effective_engine!r}: {names}"
+            )
+
     # task_id 를 먼저 만들어 DB 에 commit 한 뒤 같은 id 로 dispatch.
     # 이렇게 하면 dispatch 가 성공한 task 는 반드시 celery_task_id 가 DB 에 있고,
     # 이후 cancel API 가 항상 revoke 대상을 식별할 수 있다.
@@ -129,6 +140,19 @@ async def get_result(
 def result_file_path(drawing_id: uuid.UUID | str) -> Path:
     """drawing_id 기준 결과 JSON 의 절대경로."""
     return settings.RESULT_DIR / f"{drawing_id}.json"
+
+
+def _missing_required_weights(engine_name: str) -> list[Path]:
+    """Return required weight files missing from the shared AI/models mount."""
+    from ml.engines import REGISTRY
+
+    eng = REGISTRY[engine_name]
+    models_dir = settings.PP_WEIGHTS.parent
+    return [
+        models_dir / filename
+        for filename in eng.required_weights_filenames
+        if not (models_dir / filename).exists()
+    ]
 
 
 async def _save_result_file(

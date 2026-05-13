@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
-from .pid import PIDEngine, PIDV7Engine
+from .pid import PIDEngine
 from .v21 import V21Engine
 
 # 엔진 인스턴스 — worker 내에서 재사용.
@@ -16,10 +16,11 @@ from .v21 import V21Engine
 REGISTRY: dict[str, InferenceEngine] = {
     V21Engine.name: V21Engine(),
     PIDEngine.name: PIDEngine(),
-    PIDV7Engine.name: PIDV7Engine(),
 }
 
 DEFAULT_ENGINE = V21Engine.name
+VECTOR_INPUT_DEFAULT_ENGINE = PIDEngine.name
+VECTOR_INPUT_FORMATS = {"DXF", "DWG"}
 
 
 def get_engine(name: str | None) -> InferenceEngine:
@@ -34,6 +35,29 @@ def get_engine(name: str | None) -> InferenceEngine:
     return eng
 
 
+def resolve_engine_name(name: str | None, input_format: str | None = None) -> str:
+    """Return the effective engine id for a request.
+
+    Raster/PDF/image inputs keep the global default (v21). DXF/DWG inputs default
+    to the vector PID engine so API clients do not need to know engine internals.
+    Callers can still explicitly request v21 when they need the raster path.
+    """
+    if name:
+        if name not in REGISTRY:
+            raise ValueError(
+                f"unknown engine: {name!r} (available: {sorted(REGISTRY)})"
+            )
+        return name
+    if (input_format or "").upper() in VECTOR_INPUT_FORMATS:
+        return VECTOR_INPUT_DEFAULT_ENGINE
+    return DEFAULT_ENGINE
+
+
+def get_engine_for_input(name: str | None, input_format: str | None) -> InferenceEngine:
+    """Resolve default routing and return the engine instance."""
+    return REGISTRY[resolve_engine_name(name, input_format)]
+
+
 def list_engines() -> list[dict]:
     """API 노출용 — 엔진 메타 + 호환 input_format 매트릭스.
 
@@ -44,9 +68,6 @@ def list_engines() -> list[dict]:
          {"name": "pid", "weights": "symbol_detect_v9.pt",
           "weight_files": ["symbol_detect_v9.pt", "symbol_essential_v2_yolov8x.pt",
                            "cls_v3_valve_binary.pt", "cls_v5_fine.pt"],
-          "supported_inputs": ["DWG","DXF"]},
-         {"name": "pid_v7", "weights": "symbol_detect_v7.pt",
-          "weight_files": ["symbol_detect_v7.pt", "symbol_essential_v2_yolov8x.pt"],
           "supported_inputs": ["DWG","DXF"]}]
     """
     return [
@@ -66,9 +87,12 @@ __all__ = [
     "InferenceEngine",
     "ProgressCb",
     "UnsupportedInputFormat",
-    "PIDV7Engine",
     "REGISTRY",
     "DEFAULT_ENGINE",
+    "VECTOR_INPUT_DEFAULT_ENGINE",
+    "VECTOR_INPUT_FORMATS",
     "get_engine",
+    "get_engine_for_input",
+    "resolve_engine_name",
     "list_engines",
 ]

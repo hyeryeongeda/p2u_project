@@ -116,22 +116,31 @@ async def upload_drawing(
     if ext not in _EXT_TO_FORMAT:
         raise UnsupportedFormat(ext or "(none)")
 
-    # 1.5) engine 검증 — 알려진 이름 + 입력 포맷 호환성 체크 (NULL 은 default 사용 → skip)
+    # 1.5) engine 결정/검증 — DXF/DWG 는 명시가 없으면 vector PID 엔진으로 저장.
     input_format = _EXT_TO_FORMAT[ext]
     if engine is not None:
         engine = engine.strip() or None
-    if engine is not None:
-        from ml.engines import REGISTRY
-        eng = REGISTRY.get(engine)
-        if eng is None:
-            raise UnsupportedFormat(
-                f"unknown engine: {engine!r} (available: {sorted(REGISTRY)})"
-            )
-        if not eng.supports(input_format):
-            raise UnsupportedFormat(
-                f"engine={engine!r} does not support input_format={input_format!r} "
-                f"(supported: {sorted(eng.supported_inputs)})"
-            )
+    from ml.engines import DEFAULT_ENGINE, REGISTRY, resolve_engine_name
+    try:
+        effective_engine = resolve_engine_name(engine, input_format)
+    except ValueError:
+        raise UnsupportedFormat(
+            f"unknown engine: {engine!r} (available: {sorted(REGISTRY)})"
+        )
+    eng = REGISTRY.get(effective_engine)
+    if eng is None:
+        raise UnsupportedFormat(
+            f"unknown engine: {effective_engine!r} (available: {sorted(REGISTRY)})"
+        )
+    if not eng.supports(input_format):
+        raise UnsupportedFormat(
+            f"engine={effective_engine!r} does not support input_format={input_format!r} "
+            f"(supported: {sorted(eng.supported_inputs)})"
+        )
+    # Raster/PDF/image 기본값(v21)은 기존 API 응답 호환을 위해 NULL 로 둔다.
+    # DXF/DWG 는 어떤 파이프라인을 탔는지 명확히 보이도록 pid 를 저장한다.
+    if engine is None and effective_engine != DEFAULT_ENGINE:
+        engine = effective_engine
 
     # 2) 파일 내용 읽고 크기 검증
     content = await file.read()

@@ -17,11 +17,11 @@ from pathlib import Path
 from typing import Any
 
 from ml.engines import (
-    DEFAULT_ENGINE,
     InferenceEngine,
     ProgressCb,
     UnsupportedInputFormat,
-    get_engine,
+    get_engine_for_input,
+    resolve_engine_name,
 )
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,8 @@ def run_detection(
     Args:
         source: 업로드된 원본 파일 경로 (PDF/DXF/DWG/PNG/...).
         out_dir: 산출물 디렉터리 (engine 별 산출물 + 최종 결과 JSON).
-        engine: "v21"/"pid"/... None 이면 DEFAULT_ENGINE.
+        engine: "v21"/"pid"/... None 이면 input_format 기준 기본값.
+                DXF/DWG 는 pid, 그 외 포맷은 v21.
         input_format: "PDF"/"DXF"/"DWG"/... — drawing.input_format 그대로.
         work_dir: 입력 변환 임시 디렉터리. None 이면 out_dir 사용.
         weights: engine override 용 weights path. None 이면 engine 자체 default.
@@ -64,7 +65,8 @@ def run_detection(
         RuntimeError: 파이프라인 실패.
         ValueError: 알 수 없는 engine 이름.
     """
-    eng: InferenceEngine = get_engine(engine)
+    effective_engine = resolve_engine_name(engine, input_format)
+    eng: InferenceEngine = get_engine_for_input(engine, input_format)
 
     if not eng.supports(input_format):
         raise UnsupportedInputFormat(eng.name, input_format, eng.supported_inputs)
@@ -74,8 +76,10 @@ def run_detection(
     out_dir_path.mkdir(parents=True, exist_ok=True)
     work = Path(work_dir) if work_dir is not None else out_dir_path
 
-    logger.info("[run_detection] engine=%s input_format=%s source=%s",
-                eng.name, input_format, source_path.name)
+    logger.info(
+        "[run_detection] engine=%s requested_engine=%s input_format=%s source=%s",
+        effective_engine, engine, input_format, source_path.name,
+    )
 
     prepared = eng.prepare_input(
         source_path, input_format, work,
