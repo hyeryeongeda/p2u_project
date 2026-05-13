@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using frontend.Models;
@@ -413,6 +414,36 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             });
     }
 
+    public async Task<string> UpdateDrawingTitleAsync(
+        string drawingId,
+        string title,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+
+        string trimmedTitle = title.Trim();
+        DrawingUpdateResponseDto response = await ExecuteAsync(
+            DrawingApiOperation.Detail,
+            () =>
+            {
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}";
+                RenderDiagnosticsLogger.LogEndpointCallTrace(
+                    nameof(AnalysisApiService),
+                    "PATCH",
+                    path,
+                    "drawing-title-update",
+                    drawingId,
+                    tokenExists: HasAccessToken);
+                return _apiClient.PatchJsonAsync<DrawingUpdateRequestDto, DrawingUpdateResponseDto>(
+                    path,
+                    new DrawingUpdateRequestDto(trimmedTitle),
+                    cancellationToken);
+            });
+
+        return ResolveUpdatedTitle(response) ?? trimmedTitle;
+    }
+
     public Task<DrawingSummaryDto> GetDrawingAsync(string drawingId, CancellationToken cancellationToken)
     {
         return ExecuteAsync(
@@ -429,6 +460,77 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     path,
                     cancellationToken);
             });
+    }
+
+    private static string? ResolveUpdatedTitle(DrawingUpdateResponseDto response)
+    {
+        string? direct = FirstNotEmpty(
+            response.Title,
+            response.Name,
+            response.OriginalFilename,
+            response.OriginalFilenameSnake,
+            FindString(response.Extra, "title", "name", "originalFilename", "original_filename"));
+
+        if (!string.IsNullOrWhiteSpace(direct))
+        {
+            return Path.GetFileNameWithoutExtension(direct.Trim());
+        }
+
+        JsonElement? data = response.Data;
+        if (data is { ValueKind: JsonValueKind.Object })
+        {
+            string? fromData = FindString(data.Value, "title", "name", "originalFilename", "original_filename");
+            if (!string.IsNullOrWhiteSpace(fromData))
+            {
+                return Path.GetFileNameWithoutExtension(fromData.Trim());
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        foreach (string? value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindString(Dictionary<string, JsonElement>? extra, params string[] names)
+    {
+        if (extra is null)
+        {
+            return null;
+        }
+
+        foreach (string name in names)
+        {
+            if (extra.TryGetValue(name, out JsonElement value) && value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString();
+            }
+        }
+
+        return null;
+    }
+
+    private static string? FindString(JsonElement element, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString();
+            }
+        }
+
+        return null;
     }
 
     public async Task<DrawingStatusSnapshot> GetDrawingStatusAsync(string drawingId, CancellationToken cancellationToken)
