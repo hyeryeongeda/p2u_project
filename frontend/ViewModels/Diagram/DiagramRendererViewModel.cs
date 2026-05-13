@@ -35,16 +35,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaximumReasonableAspectRatio = 8d;
     private const double MinimumMeaningfulSceneDimension = 1d;
 
-    // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율(약 2%).
-    // 너무 작은 컨테이너에서는 최소 패딩으로, 너무 큰 컨테이너에서는 최대 패딩으로 클램프한다.
-    // 도면이 컨테이너에 최대한 가깝게 채워지도록 패딩을 타이트하게 유지한다.
+    // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율.
+    // 실제 QA에서 라벨/스트로크/회전 후 가장자리가 타이트하게 잘리는 문제가 있어 최소 여백을 보수적으로 둔다.
     private const double FitViewportPaddingRatio = 0.02d;
-    private const double FitViewportPaddingMin = 8d;
-    private const double FitViewportPaddingMax = 32d;
+    private const double FitViewportPaddingMin = 32d;
+    private const double FitViewportPaddingMax = 72d;
     private const double FitAspectPriorityTolerance = 1.08d;
     private const double SceneContentAspectDivergenceRatio = 1.35d;
-    private const double RenderSurfacePadding = 48d;
-    private const double ContentBoundsExtraPadding = 8d;
+    private const double RenderSurfacePadding = 96d;
+    private const double ContentBoundsExtraPadding = 20d;
+    private const double ContentFitSafePadding = 32d;
 
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
@@ -57,6 +57,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private double _zoom = 1d;
     private double _offsetX;
     private double _offsetY;
+    private double _rotationAngle;
+    private bool _hasUserSelectedRotation;
+    private bool _hasAppliedAutomaticLandscapeRotation;
     private DiagramFitMode _fitMode = DiagramFitMode.Fit;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -128,7 +131,13 @@ public sealed class DiagramRendererViewModel : ObservableObject
         ContentTranslateX = -RawContentBounds.X + RenderSurfacePadding;
         ContentTranslateY = -RawContentBounds.Y + RenderSurfacePadding;
         EffectiveContentBounds = new Rect(RenderSurfacePadding, RenderSurfacePadding, RawContentBounds.Width, RawContentBounds.Height);
-        ContentBounds = EffectiveContentBounds;
+        ContentBounds = BuildFitContentBounds(EffectiveContentBounds, RenderWidth, RenderHeight);
+
+        if (ShouldApplyInitialLandscapeRotation(ContentBounds))
+        {
+            _rotationAngle = 90d;
+            _hasAppliedAutomaticLandscapeRotation = true;
+        }
     }
 
     /// <summary>
@@ -150,7 +159,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     {
         get
         {
-            Rect bounds = ContentBounds;
+            Rect bounds = ViewContentBounds;
             return ResolveAspectRatio(bounds.Width, bounds.Height, DefaultAspectRatio);
         }
     }
@@ -168,6 +177,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public double ContentTranslateX { get; }
 
     public double ContentTranslateY { get; }
+
+    public double RotationCenterX => ContentBounds.X + (ContentBounds.Width / 2d);
+
+    public double RotationCenterY => ContentBounds.Y + (ContentBounds.Height / 2d);
 
     private Brush OriginalBackgroundBrush { get; }
 
@@ -264,6 +277,24 @@ public sealed class DiagramRendererViewModel : ObservableObject
     }
 
     public string ZoomLabel => ((int)Math.Round(Zoom * 100d)).ToString(CultureInfo.InvariantCulture) + "%";
+
+    public double RotationAngle
+    {
+        get => _rotationAngle;
+        private set
+        {
+            double normalized = NormalizeRotation(value);
+            if (SetProperty(ref _rotationAngle, normalized))
+            {
+                OnPropertyChanged(nameof(RotationLabel));
+                OnPropertyChanged(nameof(ContentAspectRatio));
+                OnPropertyChanged(nameof(SceneAspectRatio));
+                OnPropertyChanged(nameof(DiagnosticsSummary));
+            }
+        }
+    }
+
+    public string RotationLabel => ((int)Math.Round(RotationAngle)).ToString(CultureInfo.InvariantCulture) + "°";
 
     public DiagramLabelDetailLevel LabelDetailLevel => ResolveLabelDetailLevel(Zoom);
 
@@ -446,6 +477,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         _viewportWidth = viewportWidth;
         _viewportHeight = viewportHeight;
 
+        ApplyAutomaticLandscapeRotationIfNeeded(viewportWidth, viewportHeight);
+
         if (FitMode == DiagramFitMode.Fit)
         {
             ApplyFitToViewport();
@@ -470,6 +503,18 @@ public sealed class DiagramRendererViewModel : ObservableObject
         }
 
         ApplyFitToViewport();
+    }
+
+    public void SetRotationAngle(double angle)
+    {
+        _hasUserSelectedRotation = true;
+        RotationAngle = angle;
+        ResetToFit();
+    }
+
+    public void ResetRotation()
+    {
+        SetRotationAngle(0d);
     }
 
     public void ZoomIn()
@@ -627,7 +672,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        Rect bounds = ContentBounds;
+        Rect bounds = ViewContentBounds;
 
         if (!HasUsableBounds(bounds))
         {
@@ -666,6 +711,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
     }
+
+    private Rect ViewContentBounds => BuildRotatedBounds(
+        ContentBounds,
+        RotationAngle,
+        RotationCenterX,
+        RotationCenterY);
 
     private Rect ComputeSourceContentBounds()
     {
@@ -754,13 +805,13 @@ public sealed class DiagramRendererViewModel : ObservableObject
             }
 
             double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
-            double labelHeight = Math.Max(node.LabelFontSize * 1.4d, 1d);
+            double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
             double centerX = node.X + (node.Width / 2d);
             IncludeRect(
                 centerX - (labelWidth / 2d),
                 node.Y + node.Height + 8d,
                 labelWidth,
-                labelHeight + 24d,
+                labelHeight + 36d,
                 ContentBoundsExtraPadding);
         }
 
@@ -912,7 +963,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (SceneWidth > MinimumMeaningfulSceneDimension
             && SceneHeight > MinimumMeaningfulSceneDimension)
         {
-            double sceneAspectRatio = ResolveAspectRatio(SceneWidth, SceneHeight, contentAspectRatio);
+            double sceneWidth = IsQuarterTurnRotation(RotationAngle) ? SceneHeight : SceneWidth;
+            double sceneHeight = IsQuarterTurnRotation(RotationAngle) ? SceneWidth : SceneHeight;
+            double sceneAspectRatio = ResolveAspectRatio(sceneWidth, sceneHeight, contentAspectRatio);
             double divergence = Math.Max(sceneAspectRatio, contentAspectRatio)
                 / Math.Max(Math.Min(sceneAspectRatio, contentAspectRatio), 0.0001d);
 
@@ -1019,7 +1072,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return new Point(offsetX, offsetY);
         }
 
-        Rect bounds = ContentBounds;
+        Rect bounds = ViewContentBounds;
 
         double clampedOffsetX = ClampAxis(offsetX, bounds.X, bounds.Width, zoom, _viewportWidth);
         double clampedOffsetY = ClampAxis(offsetY, bounds.Y, bounds.Height, zoom, _viewportHeight);
@@ -1055,6 +1108,112 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private static double ClampRange(double value, double min, double max)
     {
         return Math.Clamp(value, min, max);
+    }
+
+    private static Rect BuildFitContentBounds(Rect bounds, double renderWidth, double renderHeight)
+    {
+        if (!HasUsableBounds(bounds))
+        {
+            return bounds;
+        }
+
+        double rightLimit = Math.Max(renderWidth, bounds.Right);
+        double bottomLimit = Math.Max(renderHeight, bounds.Bottom);
+        double left = Math.Max(0d, bounds.Left - ContentFitSafePadding);
+        double top = Math.Max(0d, bounds.Top - ContentFitSafePadding);
+        double right = Math.Min(rightLimit, bounds.Right + ContentFitSafePadding);
+        double bottom = Math.Min(bottomLimit, bounds.Bottom + ContentFitSafePadding);
+
+        if (right <= left || bottom <= top)
+        {
+            return bounds;
+        }
+
+        return new Rect(left, top, right - left, bottom - top);
+    }
+
+    private static bool ShouldApplyInitialLandscapeRotation(Rect bounds)
+    {
+        return HasUsableBounds(bounds)
+            && bounds.Height > bounds.Width;
+    }
+
+    private void ApplyAutomaticLandscapeRotationIfNeeded(double viewportWidth, double viewportHeight)
+    {
+        if (_hasUserSelectedRotation
+            || _hasAppliedAutomaticLandscapeRotation
+            || viewportWidth <= viewportHeight
+            || !ShouldApplyInitialLandscapeRotation(ContentBounds))
+        {
+            return;
+        }
+
+        RotationAngle = 90d;
+        _hasAppliedAutomaticLandscapeRotation = true;
+        FitMode = DiagramFitMode.Fit;
+    }
+
+    private static double NormalizeRotation(double angle)
+    {
+        if (!double.IsFinite(angle))
+        {
+            return 0d;
+        }
+
+        double normalized = angle % 360d;
+        if (normalized < 0d)
+        {
+            normalized += 360d;
+        }
+
+        double rightAngle = Math.Round(normalized / 90d) * 90d;
+        return rightAngle >= 360d ? 0d : rightAngle;
+    }
+
+    private static bool IsQuarterTurnRotation(double angle)
+    {
+        double normalized = NormalizeRotation(angle);
+        return Math.Abs(normalized - 90d) < ZoomChangeEpsilon
+            || Math.Abs(normalized - 270d) < ZoomChangeEpsilon;
+    }
+
+    private static Rect BuildRotatedBounds(Rect bounds, double angle, double centerX, double centerY)
+    {
+        if (!HasUsableBounds(bounds))
+        {
+            return bounds;
+        }
+
+        double normalized = NormalizeRotation(angle);
+        if (Math.Abs(normalized) < ZoomChangeEpsilon)
+        {
+            return bounds;
+        }
+
+        double radians = normalized * Math.PI / 180d;
+        double cos = Math.Cos(radians);
+        double sin = Math.Sin(radians);
+
+        Point p1 = RotatePoint(bounds.Left, bounds.Top);
+        Point p2 = RotatePoint(bounds.Right, bounds.Top);
+        Point p3 = RotatePoint(bounds.Right, bounds.Bottom);
+        Point p4 = RotatePoint(bounds.Left, bounds.Bottom);
+
+        double minX = Math.Min(Math.Min(p1.X, p2.X), Math.Min(p3.X, p4.X));
+        double minY = Math.Min(Math.Min(p1.Y, p2.Y), Math.Min(p3.Y, p4.Y));
+        double maxX = Math.Max(Math.Max(p1.X, p2.X), Math.Max(p3.X, p4.X));
+        double maxY = Math.Max(Math.Max(p1.Y, p2.Y), Math.Max(p3.Y, p4.Y));
+
+        return new Rect(minX, minY, Math.Max(1d, maxX - minX), Math.Max(1d, maxY - minY));
+
+        Point RotatePoint(double x, double y)
+        {
+            double dx = x - centerX;
+            double dy = y - centerY;
+            return new Point(
+                centerX + (dx * cos) - (dy * sin),
+                centerY + (dx * sin) + (dy * cos));
+        }
     }
 
     public void CancelFlowHighlight()

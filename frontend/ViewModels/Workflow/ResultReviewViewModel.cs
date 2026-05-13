@@ -128,6 +128,10 @@ public class ResultReviewViewModel : ViewModelBase
         ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
         ZoomOutCommand = new RelayCommand(() => DiagramRenderer?.ZoomOut());
         ResetZoomCommand = new RelayCommand(() => DiagramRenderer?.ResetToFit());
+        RotateDiagram90Command = new RelayCommand(() => SetDiagramRotation(90d));
+        RotateDiagram180Command = new RelayCommand(() => SetDiagramRotation(180d));
+        RotateDiagram270Command = new RelayCommand(() => SetDiagramRotation(270d));
+        ResetDiagramRotationCommand = new RelayCommand(ResetDiagramRotation);
         _enterDiagramFullScreenCommand = new RelayCommand(EnterDiagramFullScreen, CanEnterDiagramFullScreen);
         EnterDiagramFullScreenCommand = _enterDiagramFullScreenCommand;
         _exitDiagramFullScreenCommand = new RelayCommand(ExitDiagramFullScreen, () => IsDiagramFullScreen);
@@ -235,6 +239,14 @@ public class ResultReviewViewModel : ViewModelBase
     public string ZoomLevelLabel => DiagramRenderer?.ZoomLabel
         ?? ((int)Math.Round(ZoomLevel * 100)).ToString(CultureInfo.InvariantCulture) + "%";
 
+    public bool IsRotation0Selected => IsDiagramRotationSelected(0d);
+
+    public bool IsRotation90Selected => IsDiagramRotationSelected(90d);
+
+    public bool IsRotation180Selected => IsDiagramRotationSelected(180d);
+
+    public bool IsRotation270Selected => IsDiagramRotationSelected(270d);
+
     public IReadOnlyList<DiagramBackgroundModeOption> DiagramBackgroundModes { get; }
 
     public DiagramBackgroundMode SelectedDiagramBackgroundMode
@@ -280,6 +292,7 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(ZoomLevelLabel));
             OnPropertyChanged(nameof(HasDiagramRenderer));
             OnPropertyChanged(nameof(DiagramAspectRatio));
+            NotifyRotationSelectionChanged();
             _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
 
             if (!HasDiagramRenderer)
@@ -778,6 +791,10 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand ZoomInCommand { get; }
     public ICommand ZoomOutCommand { get; }
     public ICommand ResetZoomCommand { get; }
+    public ICommand RotateDiagram90Command { get; }
+    public ICommand RotateDiagram180Command { get; }
+    public ICommand RotateDiagram270Command { get; }
+    public ICommand ResetDiagramRotationCommand { get; }
     public ICommand EnterDiagramFullScreenCommand { get; }
     public ICommand ExitDiagramFullScreenCommand { get; }
     public ICommand CreateDrawingShareCommand { get; }
@@ -930,6 +947,16 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         IsDiagramFullScreen = true;
+    }
+
+    private void SetDiagramRotation(double angle)
+    {
+        DiagramRenderer?.SetRotationAngle(angle);
+    }
+
+    private void ResetDiagramRotation()
+    {
+        DiagramRenderer?.ResetRotation();
     }
 
     private void ExitDiagramFullScreen()
@@ -1291,6 +1318,38 @@ public class ResultReviewViewModel : ViewModelBase
         {
             OnPropertyChanged(nameof(ZoomLevelLabel));
         }
+
+        if (string.Equals(e.PropertyName, nameof(DiagramRendererViewModel.RotationAngle), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(DiagramRendererViewModel.SceneAspectRatio), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(DiagramRendererViewModel.ContentAspectRatio), StringComparison.Ordinal))
+        {
+            OnPropertyChanged(nameof(DiagramAspectRatio));
+            NotifyRotationSelectionChanged();
+        }
+    }
+
+    private bool IsDiagramRotationSelected(double angle)
+    {
+        if (DiagramRenderer is null)
+        {
+            return false;
+        }
+
+        double normalized = DiagramRenderer.RotationAngle % 360d;
+        if (normalized < 0d)
+        {
+            normalized += 360d;
+        }
+
+        return Math.Abs(normalized - angle) < 0.1d;
+    }
+
+    private void NotifyRotationSelectionChanged()
+    {
+        OnPropertyChanged(nameof(IsRotation0Selected));
+        OnPropertyChanged(nameof(IsRotation90Selected));
+        OnPropertyChanged(nameof(IsRotation180Selected));
+        OnPropertyChanged(nameof(IsRotation270Selected));
     }
 
     private void RefreshResultCollections()

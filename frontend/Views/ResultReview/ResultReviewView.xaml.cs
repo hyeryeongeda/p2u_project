@@ -21,6 +21,8 @@ public partial class ResultReviewView : UserControl
 
     private INotifyPropertyChanged? _observedViewModel;
     private Window? _hostWindow;
+    private bool _isFullScreenFitScheduled;
+    private int _fullScreenFitRetryCount;
 
     public ResultReviewView()
     {
@@ -70,6 +72,12 @@ public partial class ResultReviewView : UserControl
             or nameof(ResultReviewViewModel.HasDiagramRenderer))
         {
             ScheduleDiagramHostHeightUpdate();
+        }
+
+        if (e.PropertyName == nameof(ResultReviewViewModel.IsDiagramFullScreen)
+            && DataContext is ResultReviewViewModel { IsDiagramFullScreen: true })
+        {
+            ScheduleFullScreenFitToScreen();
         }
     }
 
@@ -125,6 +133,25 @@ public partial class ResultReviewView : UserControl
         UpdateDiagramHostHeight();
     }
 
+    private void OnDiagramFullScreenOverlayLoaded(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: true })
+        {
+            ScheduleFullScreenFitToScreen();
+        }
+    }
+
+    private void OnDiagramFullScreenOverlaySizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if ((!e.WidthChanged && !e.HeightChanged)
+            || DataContext is not ResultReviewViewModel { IsDiagramFullScreen: true })
+        {
+            return;
+        }
+
+        ScheduleFullScreenFitToScreen();
+    }
+
     private void ScheduleDiagramHostHeightUpdate()
     {
         // 레이아웃이 한 번 안정된 뒤 적용해 ActualWidth가 결정되도록 한다.
@@ -165,12 +192,22 @@ public partial class ResultReviewView : UserControl
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)
     {
+        SaveDiagramImage(DiagramImageCaptureTarget);
+    }
+
+    private void OnSaveFullScreenDiagramImageClick(object sender, RoutedEventArgs e)
+    {
+        SaveDiagramImage(FullScreenDiagramImageCaptureTarget);
+    }
+
+    private void SaveDiagramImage(FrameworkElement? captureTarget)
+    {
         if (DataContext is not ResultReviewViewModel viewModel)
         {
             return;
         }
 
-        if (!viewModel.HasDiagramRenderer || !IsCaptureTargetReady(DiagramImageCaptureTarget))
+        if (!viewModel.HasDiagramRenderer || !IsCaptureTargetReady(captureTarget))
         {
             viewModel.NotifyDrawingImageSaveUnavailable();
             return;
@@ -207,7 +244,7 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            SaveFrameworkElementAsPng(DiagramImageCaptureTarget, dialog.FileName);
+            SaveFrameworkElementAsPng(captureTarget!, dialog.FileName);
 
             viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
         }
@@ -218,8 +255,80 @@ public partial class ResultReviewView : UserControl
         }
     }
 
-    private static bool IsCaptureTargetReady(FrameworkElement target)
+    private void ScheduleFullScreenFitToScreen()
     {
+        if (_isFullScreenFitScheduled)
+        {
+            return;
+        }
+
+        _isFullScreenFitScheduled = true;
+        _fullScreenFitRetryCount = 0;
+        Dispatcher.BeginInvoke(new Action(ApplyFullScreenFitToScreen), DispatcherPriority.Loaded);
+    }
+
+    private void ApplyFullScreenFitToScreen()
+    {
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                _isFullScreenFitScheduled = false;
+
+                if (DataContext is not ResultReviewViewModel { IsDiagramFullScreen: true } viewModel
+                    || viewModel.DiagramRenderer is null)
+                {
+                    return;
+                }
+
+                if (!TryGetFullScreenCaptureSize(out _, out _))
+                {
+                    RetryFullScreenFitIfNeeded();
+                    return;
+                }
+
+                viewModel.DiagramRenderer.ResetToFit();
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: true, DiagramRenderer: { } renderer }
+                            && TryGetFullScreenCaptureSize(out _, out _))
+                        {
+                            renderer.ResetToFit();
+                        }
+                    }),
+                    DispatcherPriority.ContextIdle);
+            }),
+            DispatcherPriority.Render);
+    }
+
+    private bool TryGetFullScreenCaptureSize(out double width, out double height)
+    {
+        FullScreenDiagramImageCaptureTarget.UpdateLayout();
+        width = FullScreenDiagramImageCaptureTarget.ActualWidth;
+        height = FullScreenDiagramImageCaptureTarget.ActualHeight;
+        return width > 0d && height > 0d;
+    }
+
+    private void RetryFullScreenFitIfNeeded()
+    {
+        const int maxRetryCount = 4;
+        if (_fullScreenFitRetryCount >= maxRetryCount)
+        {
+            return;
+        }
+
+        _fullScreenFitRetryCount++;
+        _isFullScreenFitScheduled = true;
+        Dispatcher.BeginInvoke(new Action(ApplyFullScreenFitToScreen), DispatcherPriority.ContextIdle);
+    }
+
+    private static bool IsCaptureTargetReady(FrameworkElement? target)
+    {
+        if (target is null)
+        {
+            return false;
+        }
+
         target.UpdateLayout();
         return target.Visibility == Visibility.Visible
             && target.ActualWidth > 0

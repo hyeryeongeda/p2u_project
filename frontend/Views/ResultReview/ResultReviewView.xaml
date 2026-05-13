@@ -90,6 +90,51 @@
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
         </Style>
 
+        <Style x:Key="RotationSegmentButtonStyle" TargetType="{x:Type RadioButton}">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="Bd"
+                                Margin="2"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource WhiteBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource NavyActionBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource NavyActionBrush}" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="1" />
+                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="InlineTitleEditTextBoxStyle" TargetType="{x:Type TextBox}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
@@ -280,6 +325,54 @@
                                                 Content="전체화면"
                                                 IsEnabled="{Binding HasDiagramRenderer}"
                                                 ToolTip="도면을 크게 봅니다. 전체화면에서는 ESC로 종료할 수 있습니다." />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="10,0,0,0"
+                                                VerticalAlignment="Center"
+                                                ToolTip="도면 전체 회전">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Margin="0,0,8,0"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   Text="회전" />
+                                        <Border Background="{StaticResource SoftSurfaceBrush}"
+                                                BorderBrush="{StaticResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                             GroupName="ResultRotationSegments"
+                                                             Content="0°"
+                                                             Command="{Binding ResetDiagramRotationCommand}"
+                                                             IsChecked="{Binding IsRotation0Selected, Mode=OneWay}"
+                                                             IsEnabled="{Binding HasDiagramRenderer}"
+                                                             ToolTip="원본 방향" />
+                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                             GroupName="ResultRotationSegments"
+                                                             Content="90°"
+                                                             Command="{Binding RotateDiagram90Command}"
+                                                             IsChecked="{Binding IsRotation90Selected, Mode=OneWay}"
+                                                             IsEnabled="{Binding HasDiagramRenderer}"
+                                                             ToolTip="90° 회전" />
+                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                             GroupName="ResultRotationSegments"
+                                                             Content="180°"
+                                                             Command="{Binding RotateDiagram180Command}"
+                                                             IsChecked="{Binding IsRotation180Selected, Mode=OneWay}"
+                                                             IsEnabled="{Binding HasDiagramRenderer}"
+                                                             ToolTip="180° 회전" />
+                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                             GroupName="ResultRotationSegments"
+                                                             Content="270°"
+                                                             Command="{Binding RotateDiagram270Command}"
+                                                             IsChecked="{Binding IsRotation270Selected, Mode=OneWay}"
+                                                             IsEnabled="{Binding HasDiagramRenderer}"
+                                                             ToolTip="270° 회전" />
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
 
                                     <Button Margin="14,0,0,0"
@@ -907,6 +1000,8 @@
               Panel.ZIndex="15"
               Background="#F5091B2A"
               Focusable="True"
+              Loaded="OnDiagramFullScreenOverlayLoaded"
+              SizeChanged="OnDiagramFullScreenOverlaySizeChanged"
               Visibility="{Binding IsDiagramFullScreen, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -927,7 +1022,12 @@
                     <StackPanel Grid.Column="0"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
+                        <Ellipse Width="10"
+                                 Height="10"
+                                 Fill="{StaticResource AccentFillBrush}"
+                                 VerticalAlignment="Center" />
                         <TextBlock VerticalAlignment="Center"
+                                   Margin="10,0,0,0"
                                    FontSize="16"
                                    FontWeight="Bold"
                                    Foreground="#F4FBFF"
@@ -948,7 +1048,7 @@
                                    VerticalAlignment="Center"
                                    FontSize="12"
                                    Foreground="#C7D8E5"
-                                   Text="ESC 키로 종료" />
+                                   Text="{Binding DiagramUpdatedLabel}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1"
@@ -1012,14 +1112,68 @@
                                    Foreground="#F4FBFF"
                                    Text="{Binding ZoomLevelLabel}" />
                         <Button Style="{StaticResource ExportButtonStyle}"
+                                Margin="0,0,12,0"
                                 Command="{Binding ExitDiagramFullScreenCommand}"
-                                Content="종료"
+                                Content="전체화면 종료"
                                 ToolTip="전체화면을 종료합니다. ESC 키로도 종료할 수 있습니다." />
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,0,12,0"
+                                    VerticalAlignment="Center"
+                                    ToolTip="도면 전체 회전">
+                            <TextBlock VerticalAlignment="Center"
+                                       Margin="0,0,8,0"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#C7D8E5"
+                                       Text="회전" />
+                            <Border Background="{StaticResource SoftSurfaceBrush}"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                 GroupName="FullScreenRotationSegments"
+                                                 Content="0°"
+                                                 Command="{Binding ResetDiagramRotationCommand}"
+                                                 IsChecked="{Binding IsRotation0Selected, Mode=OneWay}"
+                                                 IsEnabled="{Binding HasDiagramRenderer}"
+                                                 ToolTip="원본 방향" />
+                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                 GroupName="FullScreenRotationSegments"
+                                                 Content="90°"
+                                                 Command="{Binding RotateDiagram90Command}"
+                                                 IsChecked="{Binding IsRotation90Selected, Mode=OneWay}"
+                                                 IsEnabled="{Binding HasDiagramRenderer}"
+                                                 ToolTip="90° 회전" />
+                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                 GroupName="FullScreenRotationSegments"
+                                                 Content="180°"
+                                                 Command="{Binding RotateDiagram180Command}"
+                                                 IsChecked="{Binding IsRotation180Selected, Mode=OneWay}"
+                                                 IsEnabled="{Binding HasDiagramRenderer}"
+                                                 ToolTip="180° 회전" />
+                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
+                                                 GroupName="FullScreenRotationSegments"
+                                                 Content="270°"
+                                                 Command="{Binding RotateDiagram270Command}"
+                                                 IsChecked="{Binding IsRotation270Selected, Mode=OneWay}"
+                                                 IsEnabled="{Binding HasDiagramRenderer}"
+                                                 ToolTip="270° 회전" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Button Style="{StaticResource ExportButtonStyle}"
+                                Content="도면 이미지 저장"
+                                Click="OnSaveFullScreenDiagramImageClick"
+                                IsEnabled="{Binding HasDiagramRenderer}"
+                                ToolTip="현재 전체화면 도면을 PNG 이미지로 저장" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="1"
+            <Grid x:Name="FullScreenDiagramImageCaptureTarget"
+                  Grid.Row="1"
                   Margin="16,14,16,16"
                   Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}">
                 <ContentControl Content="{Binding DiagramRenderer}"
