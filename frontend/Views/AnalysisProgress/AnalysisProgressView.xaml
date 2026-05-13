@@ -151,15 +151,13 @@
                              DataContext="{Binding UserMenu}" />
 
         <!-- =================== 본문 =================== -->
-        <ScrollViewer x:Name="ProgressScrollViewer"
-                      Grid.Row="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Padding="32,24,32,32">
-            <Grid MinHeight="{Binding ActualHeight, ElementName=ProgressScrollViewer}">
-                <Grid Width="{Binding ViewportWidth, ElementName=ProgressScrollViewer}"
-                      MaxWidth="980"
-                      HorizontalAlignment="Center">
+        <Grid x:Name="ProgressContentHost"
+              Grid.Row="1"
+              Margin="32,24,32,32">
+            <Grid Width="{Binding ActualWidth, ElementName=ProgressContentHost}"
+                  MinHeight="{Binding ActualHeight, ElementName=ProgressContentHost}"
+                  MaxWidth="980"
+                  HorizontalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <!-- 페이지 타이틀: "[도면명] 처리 중" -->
@@ -373,8 +371,7 @@
                             Style="{StaticResource DashboardActionButtonStyle}" />
                 </WrapPanel>
                 </Grid>
-                </Grid>
             </Grid>
-        </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

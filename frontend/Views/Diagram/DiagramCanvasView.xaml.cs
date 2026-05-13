@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Media.Animation;
 using frontend.Controls.Diagram;
 using frontend.ViewModels.Diagram;
 
@@ -11,15 +13,29 @@ namespace frontend.Views.Diagram;
 
 public partial class DiagramCanvasView : UserControl
 {
+    private const int RotationAnimationMilliseconds = 180;
+
     private bool _isPanning;
     private bool _isPendingBlankLeftClick;
     private MouseButton? _activePanButton;
     private Point _pendingBlankLeftClickStart;
+    private INotifyPropertyChanged? _observedRenderer;
+    private double _lastRotationAngle;
 
     public DiagramCanvasView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_observedRenderer is not null)
+        {
+            _observedRenderer.PropertyChanged -= OnRendererPropertyChanged;
+            _observedRenderer = null;
+        }
     }
 
     private void OnViewportLoaded(object sender, RoutedEventArgs e)
@@ -235,6 +251,12 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        if (_observedRenderer is not null)
+        {
+            _observedRenderer.PropertyChanged -= OnRendererPropertyChanged;
+            _observedRenderer = null;
+        }
+
         CancelPendingBlankLeftClick();
 
         if (_isPanning)
@@ -242,7 +264,51 @@ public partial class DiagramCanvasView : UserControl
             FinishPan();
         }
 
+        if (e.NewValue is DiagramRendererViewModel renderer)
+        {
+            _observedRenderer = renderer;
+            _observedRenderer.PropertyChanged += OnRendererPropertyChanged;
+            _lastRotationAngle = renderer.RotationAngle;
+            DiagramRotationTransform.Angle = renderer.RotationAngle;
+        }
+
         SyncViewportToViewModel();
+    }
+
+    private void OnRendererPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DiagramRendererViewModel.RotationAngle)
+            && sender is DiagramRendererViewModel renderer)
+        {
+            AnimateDiagramRotation(renderer.RotationAngle);
+        }
+    }
+
+    private void AnimateDiagramRotation(double targetAngle)
+    {
+        double from = _lastRotationAngle;
+        double to = targetAngle;
+        if (Math.Abs(from - 270d) < 0.1d && Math.Abs(to) < 0.1d)
+        {
+            to = 360d;
+        }
+
+        DoubleAnimation animation = new()
+        {
+            From = from,
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(RotationAnimationMilliseconds),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+            FillBehavior = FillBehavior.Stop
+        };
+
+        animation.Completed += (_, _) =>
+        {
+            DiagramRotationTransform.Angle = targetAngle;
+            _lastRotationAngle = targetAngle;
+        };
+
+        DiagramRotationTransform.BeginAnimation(RotateTransform.AngleProperty, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void BeginPendingBlankLeftClick(Point cursor)

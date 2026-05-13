@@ -40,6 +40,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly IDrawingResultService? _drawingResultService;
     private readonly RelayCommand _saveCommand;
     private readonly AsyncRelayCommand _confirmReviewProceedCommand;
+    private readonly AsyncRelayCommand _confirmEditTitleCommand;
     private readonly AsyncRelayCommand _loadRawResultJsonCommand;
     private readonly RelayCommand _createDrawingShareCommand;
     private readonly RelayCommand _toggleShareRequestPanelCommand;
@@ -52,8 +53,10 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly RelayCommand _copyRawResultJsonCommand;
     private readonly RelayCommand _enterDiagramFullScreenCommand;
     private readonly RelayCommand _exitDiagramFullScreenCommand;
+    private readonly RelayCommand _toggleDiagramFullScreenCommand;
     private DiagramRendererViewModel? _diagramRenderer;
     private bool _isEditingTitle;
+    private bool _isUpdatingTitle;
     private string _editedTitle = string.Empty;
     private string _drawingTitleOverride = string.Empty;
     private string _drawingImageSaveStatusMessage = string.Empty;
@@ -122,7 +125,8 @@ public class ResultReviewViewModel : ViewModelBase
         CopyRawResultJsonCommand = _copyRawResultJsonCommand;
 
         StartEditTitleCommand = new RelayCommand(StartEditTitle);
-        ConfirmEditTitleCommand = new RelayCommand(ConfirmEditTitle);
+        _confirmEditTitleCommand = new AsyncRelayCommand(ConfirmEditTitleAsync, CanConfirmEditTitle);
+        ConfirmEditTitleCommand = _confirmEditTitleCommand;
         CancelEditTitleCommand = new RelayCommand(CancelEditTitle);
 
         ZoomInCommand = new RelayCommand(() => DiagramRenderer?.ZoomIn());
@@ -131,11 +135,14 @@ public class ResultReviewViewModel : ViewModelBase
         RotateDiagram90Command = new RelayCommand(() => SetDiagramRotation(90d));
         RotateDiagram180Command = new RelayCommand(() => SetDiagramRotation(180d));
         RotateDiagram270Command = new RelayCommand(() => SetDiagramRotation(270d));
+        RotateDiagramClockwiseCommand = new RelayCommand(RotateDiagramClockwise, () => HasDiagramRenderer);
         ResetDiagramRotationCommand = new RelayCommand(ResetDiagramRotation);
         _enterDiagramFullScreenCommand = new RelayCommand(EnterDiagramFullScreen, CanEnterDiagramFullScreen);
         EnterDiagramFullScreenCommand = _enterDiagramFullScreenCommand;
         _exitDiagramFullScreenCommand = new RelayCommand(ExitDiagramFullScreen, () => IsDiagramFullScreen);
         ExitDiagramFullScreenCommand = _exitDiagramFullScreenCommand;
+        _toggleDiagramFullScreenCommand = new RelayCommand(ToggleDiagramFullScreen, CanToggleDiagramFullScreen);
+        ToggleDiagramFullScreenCommand = _toggleDiagramFullScreenCommand;
 
         _createDrawingShareCommand = new RelayCommand(
             () => _ = SubmitSelectedShareRequestsAsync(),
@@ -193,13 +200,37 @@ public class ResultReviewViewModel : ViewModelBase
     public bool IsEditingTitle
     {
         get => _isEditingTitle;
-        private set => SetProperty(ref _isEditingTitle, value);
+        private set
+        {
+            if (SetProperty(ref _isEditingTitle, value))
+            {
+                _confirmEditTitleCommand.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     public string EditedTitle
     {
         get => _editedTitle;
-        set => SetProperty(ref _editedTitle, value);
+        set
+        {
+            if (SetProperty(ref _editedTitle, value))
+            {
+                _confirmEditTitleCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool IsUpdatingTitle
+    {
+        get => _isUpdatingTitle;
+        private set
+        {
+            if (SetProperty(ref _isUpdatingTitle, value))
+            {
+                _confirmEditTitleCommand.RaiseCanExecuteChanged();
+            }
+        }
     }
 
     public string DisplayUploadDate => Session.Workflow.CurrentDrawingItem?.DisplayCreatedDate ?? "-";
@@ -293,6 +324,8 @@ public class ResultReviewViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasDiagramRenderer));
             OnPropertyChanged(nameof(DiagramAspectRatio));
             NotifyRotationSelectionChanged();
+            _toggleDiagramFullScreenCommand.RaiseCanExecuteChanged();
+            (RotateDiagramClockwiseCommand as RelayCommand)?.RaiseCanExecuteChanged();
             _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
 
             if (!HasDiagramRenderer)
@@ -313,9 +346,18 @@ public class ResultReviewViewModel : ViewModelBase
             {
                 _enterDiagramFullScreenCommand.RaiseCanExecuteChanged();
                 _exitDiagramFullScreenCommand.RaiseCanExecuteChanged();
+                _toggleDiagramFullScreenCommand.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(FullScreenToggleIcon));
+                OnPropertyChanged(nameof(FullScreenToggleToolTip));
             }
         }
     }
+
+    public string FullScreenToggleIcon => IsDiagramFullScreen ? "\uE73F" : "\uE740";
+
+    public string FullScreenToggleToolTip => IsDiagramFullScreen
+        ? "\uC804\uCCB4\uD654\uBA74 \uC885\uB8CC"
+        : "\uC804\uCCB4\uD654\uBA74";
 
     /// <summary>
     /// 도면 scene/page의 가로/세로 비율. 호스트 컨테이너의 동적 높이 계산에 사용된다.
@@ -794,9 +836,11 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand RotateDiagram90Command { get; }
     public ICommand RotateDiagram180Command { get; }
     public ICommand RotateDiagram270Command { get; }
+    public ICommand RotateDiagramClockwiseCommand { get; }
     public ICommand ResetDiagramRotationCommand { get; }
     public ICommand EnterDiagramFullScreenCommand { get; }
     public ICommand ExitDiagramFullScreenCommand { get; }
+    public ICommand ToggleDiagramFullScreenCommand { get; }
     public ICommand CreateDrawingShareCommand { get; }
     public ICommand ToggleShareRequestPanelCommand { get; }
     public ICommand LoadShareCandidatesCommand { get; }
@@ -907,7 +951,14 @@ public class ResultReviewViewModel : ViewModelBase
         IsEditingTitle = true;
     }
 
-    private void ConfirmEditTitle()
+    private bool CanConfirmEditTitle()
+    {
+        return IsEditingTitle
+            && !IsUpdatingTitle
+            && !string.IsNullOrWhiteSpace(EditedTitle);
+    }
+
+    private async Task ConfirmEditTitleAsync()
     {
         string trimmed = (EditedTitle ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(trimmed))
@@ -916,17 +967,52 @@ public class ResultReviewViewModel : ViewModelBase
             return;
         }
 
-        _drawingTitleOverride = trimmed;
-        IsEditingTitle = false;
-        OnPropertyChanged(nameof(DrawingTitle));
-        OnPropertyChanged(nameof(DiagramHeadline));
+        IsUpdatingTitle = true;
+        try
+        {
+            string updatedTitle = trimmed;
+            string drawingId = ResolveCurrentDrawingId();
+            if (_drawingResultService is not null && !string.IsNullOrWhiteSpace(drawingId))
+            {
+                using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
+                updatedTitle = await _drawingResultService.UpdateDrawingTitleAsync(
+                    drawingId,
+                    trimmed,
+                    cts.Token);
+            }
+
+            _drawingTitleOverride = string.IsNullOrWhiteSpace(updatedTitle) ? trimmed : updatedTitle.Trim();
+            IsEditingTitle = false;
+            OnPropertyChanged(nameof(DrawingTitle));
+            OnPropertyChanged(nameof(DiagramHeadline));
+            Session.Notifications.SetStatus("\uB3C4\uBA74 \uC774\uB984\uC744 \uC218\uC815\uD588\uC2B5\uB2C8\uB2E4.");
+        }
+        catch (Exception ex)
+        {
+            Session.Notifications.SetError($"\uB3C4\uBA74 \uC774\uB984\uC744 \uC218\uC815\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. {ex.Message}");
+        }
+        finally
+        {
+            IsUpdatingTitle = false;
+        }
         Session.Notifications.SetStatus("화면 이름을 변경했습니다. (로컬 표시)");
     }
-
     private void CancelEditTitle()
     {
         IsEditingTitle = false;
         EditedTitle = string.Empty;
+    }
+
+    private string ResolveCurrentDrawingId()
+    {
+        string? fromResult = Session.Analysis.AnalysisResult?.DrawingId;
+        if (!string.IsNullOrWhiteSpace(fromResult))
+        {
+            return fromResult.Trim();
+        }
+
+        string? fromItem = Session.Workflow.CurrentDrawingItem?.Id;
+        return string.IsNullOrWhiteSpace(fromItem) ? string.Empty : fromItem.Trim();
     }
 
     private void Export()
@@ -939,6 +1025,11 @@ public class ResultReviewViewModel : ViewModelBase
         return HasDiagramRenderer && IsDiagramHostVisible && !IsDiagramFullScreen;
     }
 
+    private bool CanToggleDiagramFullScreen()
+    {
+        return HasDiagramRenderer && IsDiagramHostVisible;
+    }
+
     private void EnterDiagramFullScreen()
     {
         if (!CanEnterDiagramFullScreen())
@@ -949,9 +1040,30 @@ public class ResultReviewViewModel : ViewModelBase
         IsDiagramFullScreen = true;
     }
 
+    private void ToggleDiagramFullScreen()
+    {
+        if (!CanToggleDiagramFullScreen())
+        {
+            return;
+        }
+
+        IsDiagramFullScreen = !IsDiagramFullScreen;
+    }
+
     private void SetDiagramRotation(double angle)
     {
         DiagramRenderer?.SetRotationAngle(angle);
+    }
+
+    private void RotateDiagramClockwise()
+    {
+        if (DiagramRenderer is null)
+        {
+            return;
+        }
+
+        double nextAngle = (Math.Round(DiagramRenderer.RotationAngle / 90d) * 90d + 90d) % 360d;
+        DiagramRenderer.SetRotationAngle(nextAngle);
     }
 
     private void ResetDiagramRotation()

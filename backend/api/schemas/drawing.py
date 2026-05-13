@@ -194,6 +194,18 @@ class DrawingDetailResponse(BaseModel):
 
 
 # ---------- 도면 목록 아이템 ----------
+class DrawingUpdateRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=240)
+
+    @field_validator("title")
+    @classmethod
+    def _title_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("title must not be blank")
+        return v
+
+
 class DrawingListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
