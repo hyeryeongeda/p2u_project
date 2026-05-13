@@ -622,7 +622,7 @@ public class HomeViewModel : ViewModelBase
                 continue;
             }
 
-            if (item.Progress != 0 || !Guid.TryParse(item.Id, out _))
+            if (!Guid.TryParse(item.Id, out _))
             {
                 continue;
             }
@@ -643,15 +643,19 @@ public class HomeViewModel : ViewModelBase
                     continue;
                 }
 
+                string statusForDisplay = string.IsNullOrWhiteSpace(snapshot.Status)
+                    ? item.Status
+                    : snapshot.Status;
+
                 if (!string.IsNullOrWhiteSpace(snapshot.Status))
                 {
                     item.Status = snapshot.Status;
                 }
 
-                if (snapshot.Progress.HasValue)
-                {
-                    item.Progress = snapshot.Progress.Value;
-                }
+                item.Progress = DrawingProgressNormalizer.NormalizeDisplayProgress(
+                    statusForDisplay,
+                    snapshot.Progress,
+                    fallback: item.Progress);
 
                 RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
                     item.Id,
@@ -697,19 +701,18 @@ public class HomeViewModel : ViewModelBase
             return false;
         }
 
-        if (Session.Analysis.AnalysisProgress <= item.Progress)
+        string statusForDisplay = item.Status;
+        if (IsProcessingDisplayStage(Session.Analysis.AnalysisStage))
         {
-            return false;
-        }
-
-        item.Progress = Session.Analysis.AnalysisProgress;
-        if (Session.Analysis.AnalysisStage is AnalysisProgressStage.Analyzing
-            or AnalysisProgressStage.Preparing
-            or AnalysisProgressStage.RequestingAnalysis)
-        {
-            item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
+            statusForDisplay = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
+            item.Status = statusForDisplay;
             item.CurrentStepText = ResolveStageLabel(Session.Analysis.AnalysisStage);
         }
+
+        item.Progress = DrawingProgressNormalizer.NormalizeDisplayProgress(
+            statusForDisplay,
+            Session.Analysis.AnalysisProgress,
+            fallback: item.Progress);
 
         return true;
     }
@@ -1246,6 +1249,15 @@ public class HomeViewModel : ViewModelBase
     /// <summary>
     /// AnalysisStage → 카드 내부에 표시할 한글 단계 라벨 매핑.
     /// </summary>
+    private static bool IsProcessingDisplayStage(AnalysisProgressStage stage)
+    {
+        return stage is AnalysisProgressStage.Preparing
+            or AnalysisProgressStage.Uploading
+            or AnalysisProgressStage.RequestingAnalysis
+            or AnalysisProgressStage.Analyzing
+            or AnalysisProgressStage.LoadingResult;
+    }
+
     private static string ResolveStageLabel(AnalysisProgressStage stage)
     {
         return stage switch

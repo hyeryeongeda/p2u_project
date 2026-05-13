@@ -716,11 +716,11 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     {
         if (apiProgress.HasValue)
         {
-            int maxProgress = state == AnalysisStatusState.Completed
-                ? StatusCompletedProgress
-                : LoadingResultProgress;
-
-            return Math.Clamp(apiProgress.Value, 0, maxProgress);
+            return DrawingProgressNormalizer.NormalizeDisplayProgress(
+                ToApiStatusValue(state),
+                apiProgress.Value,
+                completedMaxProgress: StatusCompletedProgress,
+                incompleteMaxProgress: LoadingResultProgress);
         }
 
         return state switch
@@ -730,6 +730,18 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisStatusState.Completed => StatusCompletedProgress,
             AnalysisStatusState.Failed => FailedProgress,
             _ => 0
+        };
+    }
+
+    private static string ToApiStatusValue(AnalysisStatusState state)
+    {
+        return state switch
+        {
+            AnalysisStatusState.Pending => DrawingStatusMapper.ToApiValue(DrawingStatus.Uploaded),
+            AnalysisStatusState.Running => DrawingStatusMapper.ToApiValue(DrawingStatus.Processing),
+            AnalysisStatusState.Completed => DrawingStatusMapper.ToApiValue(DrawingStatus.Completed),
+            AnalysisStatusState.Failed => DrawingStatusMapper.ToApiValue(DrawingStatus.Failed),
+            _ => string.Empty
         };
     }
 
