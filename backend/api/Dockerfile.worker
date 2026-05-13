@@ -60,8 +60,8 @@ WORKDIR /app
 #    설계 원칙: worker 는 GPU 없는 dev/WSL 환경에서도 동작해야 함 (느려도). 프로덕션만 H200.
 #    → CPU 베이스라인. torch 는 download.pytorch.org/whl/cpu 의 가벼운 CPU wheel(~150MB).
 #      PyPI default torch 는 CUDA 포함 ~900MB 라 dev 머신에 부담 + 한국에서 read timeout 잦음.
-#    GPU 프로덕션 빌드 시 PIP_TORCH_INDEX 를 cu121 로 override:
-#      docker compose build --build-arg PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu121 worker
+#    GPU 프로덕션 빌드 시 PIP_TORCH_INDEX 를 CUDA wheel index 로 override:
+#      docker compose -f docker-compose.yml -f docker-compose.gpu.yml build worker
 #
 #    paddle 미러 분리: 과거엔 --extra-index-url 로 같이 줬는데, pip 가 numpy 등
 #    무거운 일반 휠까지 baidu(베이징) 미러에서 받기 시작하면 한국→중국 회선이 죽어
@@ -76,7 +76,9 @@ COPY api/requirements-worker.txt api/requirements-web.txt ./
 # 2a. 일반 deps + torch CPU wheel (PyPI + pytorch index). paddle 미러는 여기서 제외.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --timeout=600 --retries=5 \
-      --extra-index-url "${PIP_TORCH_INDEX}" \
+      --index-url "${PIP_TORCH_INDEX}" \
+      torch torchvision \
+ && pip install --timeout=600 --retries=5 \
       -r requirements-worker.txt
 
 # 2b. paddlepaddle 본체만 baidu 미러에서. numpy 등 의존성은 2a 에서 이미 설치돼

@@ -83,9 +83,6 @@ services:
       EXEC_V3_DETECT_WEIGHTS: /opt/ai/models/symbol_detect_v9.pt
       EXEC_V3_VALVE_BIN_WEIGHTS: /opt/ai/models/cls_v3_valve_binary.pt
       EXEC_V3_FINE_WEIGHTS: /opt/ai/models/cls_v5_fine.pt
-      # legacy pid_v7 engine 모델 파일.
-      AI_DETECT_WEIGHTS: /opt/ai/models/symbol_detect_v7.pt
-      AI_ESS_WEIGHTS: /opt/ai/models/symbol_essential_v2_yolov8x.pt
       # 빈 문자열이면 CPU. GPU 사용 시 "0" 등으로 변경하고 compose GPU 런타임 설정 필요.
       AI_GPU_DEVICE: ""
       # GPU 빌드 시 override (CPU wheel 위에 덮어씀): https://download.pytorch.org/whl/cu121
