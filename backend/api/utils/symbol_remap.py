@@ -107,6 +107,136 @@ def _resolve_frontend_class(node: dict[str, Any]) -> str | None:
     return None
 
 
+# class_name (소문자) → (type, template_key, symbol_asset_key)
+# v21 / SSAFY 결과에서 MapLegacyNode 가 필요한 template_key 를 미리 부착.
+_CLASS_TO_TEMPLATE: dict[str, tuple[str, str, str]] = {
+    # v21 generic classes
+    "vessel":          ("tank",                "tank",                "tank"),
+    "pump":            ("pump",                "pump",                "pump"),
+    "gate_valve":      ("valve",               "valve",               "valve"),
+    "globe_valve":     ("valve",               "valve",               "valve"),
+    "check_valve":     ("valve",               "valve",               "valve"),
+    "control_valve":   ("valve",               "valve",               "valve"),
+    "instrument":      ("instrument",          "instrument",          ""),
+    # SSAFY/exec_v3 10-class (class_name 소문자 변환 후 매핑)
+    "tank":                    ("tank",                  "tank",                  "tank"),
+    "heater":                  ("heater",                "heater",                "Heaters/Heater_h_gray.png"),
+    "bellows pump":            ("pump",                  "pump",                  "pump"),
+    "bellows_pump":            ("pump",                  "pump",                  "pump"),
+    "normal open air valve":   ("normal-open-air-valve", "valve",                 "valve"),
+    "normal_open_air_valve":   ("normal-open-air-valve", "valve",                 "valve"),
+    "normal close air valve":  ("normal-close-air-valve","valve",                 "valve"),
+    "normal_close_air_valve":  ("normal-close-air-valve","valve",                 "valve"),
+    "4way_value":              ("4way_value",             "valve",                 "Valves/Valve_4way.png"),
+    "3way_value":              ("3way_value",             "valve",                 "Valves/Valve_3way.png"),
+    "chemical filter":         ("chemical-filter",        "filter",                "Filters/Filter.png"),
+    "chemical_filter":         ("chemical-filter",        "filter",                "Filters/Filter.png"),
+    "bubble cutter":           ("bubble-cutter",          "mixer",                 "Mixers/BubbleCutter_h_gray.png"),
+    "bubble_cutter":           ("bubble-cutter",          "mixer",                 "Mixers/BubbleCutter_h_gray.png"),
+    "concentrator":            ("concentrator",           "instrument",            "Sensors/ConcentrationInstrument.png"),
+}
+
+# category → (type, template_key, symbol_asset_key) — class_name 미매핑 시 폴백
+_CATEGORY_TO_TEMPLATE: dict[str, tuple[str, str, str]] = {
+    "VALVE":      ("valve",      "valve",      "valve"),
+    "ROTATING":   ("pump",       "pump",       "pump"),
+    "EQUIPMENT":  ("tank",       "tank",       "tank"),
+    "INSTRUMENT": ("instrument", "instrument", ""),
+}
+
+
+def _assign_template_keys(result: dict[str, Any]) -> dict[str, Any]:
+    """각 노드에 template_key / symbol_asset_key 부착.
+
+    MapLegacyNode 는 dto.TemplateKeySnake 를 최우선으로 사용하므로
+    template_key 가 없으면 renderer 가 type="symbol" 로 처리해 버린다.
+    이미 template_key 가 설정된 노드(pid engine 등)는 건드리지 않는다.
+    """
+    nodes = result.get("nodes")
+    if not nodes:
+        return result
+
+    patched: list[dict[str, Any]] = []
+    for node in nodes:
+        if node.get("template_key"):
+            patched.append(node)
+            continue
+
+        cls_key = (node.get("class_name") or node.get("type") or "").lower()
+        alias = _CLASS_TO_TEMPLATE.get(cls_key)
+        if alias is None:
+            category = (node.get("category") or "").upper()
+            alias = _CATEGORY_TO_TEMPLATE.get(category)
+
+        if alias:
+            out = dict(node)
+            out["type"]             = alias[0]
+            out["template_key"]     = alias[1]
+            if alias[2]:
+                out["symbol_asset_key"] = alias[2]
+            patched.append(out)
+        else:
+            patched.append(node)
+
+    return {**result, "nodes": patched}
+
+
+def _ensure_landscape_scene(result: dict[str, Any]) -> dict[str, Any]:
+    """세로(portrait) 씬을 90° CW 회전해 가로(landscape)로 변환.
+
+    프론트엔드 ShouldApplyInitialLandscapeRotation 은 ContentBounds.H > W 일 때
+    자동으로 +90° 회전을 적용한다. 백엔드에서 미리 데이터를 landscape 로
+    변환해 두면 이 자동 회전이 발동하지 않는다.
+
+    변환 (90° CW, 이미지 좌표계 Y-down):
+        씬  : W_new = H_old,  H_new = W_old
+        노드 : new_x = H_old - old_y - old_h,  new_y = old_x
+               new_w = old_h,                   new_h = old_w
+        파이프 포인트 (px, py) → (H_old - py,  px)
+    """
+    scene = result.get("scene")
+    if not scene:
+        return result
+    H = float(scene.get("height", 0))
+    W = float(scene.get("width", 0))
+    if H <= W or H <= 0 or W <= 0:
+        return result  # 이미 landscape 또는 정방형
+
+    new_scene = {"width": H, "height": W}
+
+    def _rotate_node(node: dict[str, Any]) -> dict[str, Any]:
+        nx = float(node.get("x", 0))
+        ny = float(node.get("y", 0))
+        nw = float(node.get("width", 0))
+        nh = float(node.get("height", 0))
+        out = dict(node)
+        out["x"]      = H - ny - nh
+        out["y"]      = nx
+        out["width"]  = nh
+        out["height"] = nw
+        return out
+
+    def _rotate_segments(segs: list) -> list:
+        rotated = []
+        for seg in segs:
+            if isinstance(seg, (list, tuple)) and len(seg) >= 2:
+                rotated.append([H - float(seg[1]), float(seg[0])])
+            else:
+                rotated.append(seg)
+        return rotated
+
+    new_nodes = [_rotate_node(n) for n in result.get("nodes", [])]
+
+    new_edges = []
+    for edge in result.get("edges", []):
+        e = dict(edge)
+        if "pipe_segments" in e:
+            e["pipe_segments"] = _rotate_segments(e["pipe_segments"])
+        new_edges.append(e)
+
+    return {**result, "scene": new_scene, "nodes": new_nodes, "edges": new_edges}
+
+
 def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
     """SSAFY 39-class 검출 결과를 프론트엔드 10-class 포맷으로 변환.
 
@@ -138,9 +268,9 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
             kept_ids.add(node["id"])
             frontend_class[node["id"]] = cls
 
-    # SSAFY 39-class 모델이 아닌 결과(v21 generic 등)는 그대로 반환
+    # SSAFY 39-class 모델이 아닌 결과(v21 generic 등)는 template_key 만 부착 후 반환
     if not kept_ids:
-        return result
+        return _ensure_landscape_scene(_assign_template_keys(result))
 
     removed_ids: set[str] = {n["id"] for n in nodes} - kept_ids
 
@@ -202,8 +332,8 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
         out["class_index"] = FRONTEND_CLASS_INDEX[cls]
         kept_nodes.append(out)
 
-    return {
+    return _ensure_landscape_scene(_assign_template_keys({
         **result,
         "nodes": kept_nodes,
         "edges": new_edges,
-    }
+    }))

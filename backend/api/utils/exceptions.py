@@ -157,6 +157,13 @@ class UnsupportedFormat(APIException):
         super().__init__(f"Unsupported file format: {ext}")
 
 
+class CorruptUpload(APIException):
+    """업로드된 파일이 손상됐거나 잘린 경우 (422)."""
+    status_code = 422
+    error_code = "CORRUPT_UPLOAD"
+    default_message = "Uploaded file is corrupt or truncated"
+
+
 # ---------- Drawing 도메인 ----------
 class DrawingNoAlreadyExists(APIException):
     status_code = 409
