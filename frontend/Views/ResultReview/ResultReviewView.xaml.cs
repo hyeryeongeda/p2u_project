@@ -256,9 +256,9 @@ public partial class ResultReviewView : UserControl
         }
     }
 
-    private void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
+    private async void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
     {
-        SaveDiagramPdf(DiagramImageCaptureTarget);
+        await SaveDiagramPdfAsync(DiagramImageCaptureTarget);
     }
 
     private async void OnSaveDiagramJsonClick(object sender, RoutedEventArgs e)
@@ -326,7 +326,7 @@ public partial class ResultReviewView : UserControl
         }
     }
 
-    private void SaveDiagramPdf(FrameworkElement? captureTarget)
+    private async Task SaveDiagramPdfAsync(FrameworkElement? captureTarget)
     {
         if (DataContext is not ResultReviewViewModel viewModel)
         {
@@ -357,11 +357,14 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            // PDF는 인쇄용이므로 캡처 전 Light 모드로 전환 후 복원
             DiagramRendererViewModel renderer = viewModel.DiagramRenderer!;
             DiagramBackgroundMode originalMode = renderer.BackgroundMode;
             renderer.SetBackgroundMode(DiagramBackgroundMode.Light);
+
+            // 바인딩 업데이트 → 레이아웃 → 렌더 순으로 dispatcher가 처리하도록 대기
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
             captureTarget!.UpdateLayout();
+
             try
             {
                 SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
