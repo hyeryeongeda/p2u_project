@@ -39,6 +39,99 @@ from utils.exceptions import DwgConversionFailed, DwgConverterUnavailable
 logger = logging.getLogger(__name__)
 
 
+def _strip_sortents_tables(path: Path) -> bool:
+    """Remove LibreDWG SORTENTSTABLE records that ezdxf can reject.
+
+    Some DWG files converted by LibreDWG contain ACAD_SORTENTS/SORTENTSTABLE
+    objects with malformed handle group codes. These tables only preserve draw
+    order, not the model geometry the PID pipeline needs.
+    """
+    raw = path.read_bytes()
+    lines = raw.splitlines(keepends=True)
+    if not lines:
+        return False
+
+    out: list[bytes] = []
+    changed = False
+    in_objects = False
+    i = 0
+    n = len(lines)
+    while i < n:
+        if i + 1 >= n:
+            out.append(lines[i])
+            i += 1
+            continue
+
+        code = lines[i].strip()
+        value = lines[i + 1].strip().upper()
+
+        if code == b"0" and value == b"SECTION":
+            in_objects = (
+                i + 3 < n
+                and lines[i + 2].strip() == b"2"
+                and lines[i + 3].strip().upper() == b"OBJECTS"
+            )
+        elif code == b"0" and value == b"ENDSEC":
+            in_objects = False
+
+        if in_objects and code == b"0" and value in {b"SORTENTSTABLE", b"ACAD_SORTENTS"}:
+            changed = True
+            i += 2
+            while i < n:
+                if lines[i].strip() == b"0":
+                    break
+                i += 2
+            continue
+
+        if in_objects and code == b"3" and value == b"ACAD_SORTENTS":
+            changed = True
+            i += 2
+            if i + 1 < n and lines[i].strip() in {b"330", b"350", b"360"}:
+                i += 2
+            continue
+
+        out.extend(lines[i:i + 2])
+        i += 2
+
+    if changed:
+        path.write_bytes(b"".join(out))
+    return changed
+
+
+def validate_or_repair_dxf(path: Path) -> Path:
+    """Ensure a DXF can be parsed by ezdxf, repairing known LibreDWG output."""
+    try:
+        import ezdxf
+        from ezdxf import recover
+        from ezdxf.lldxf.const import DXFError
+    except Exception as e:  # pragma: no cover - worker image owns this dependency
+        raise DwgConversionFailed(f"ezdxf unavailable for DXF validation: {e}") from e
+
+    try:
+        ezdxf.readfile(str(path))
+        return path
+    except DXFError as first_error:
+        if _strip_sortents_tables(path):
+            logger.info("DXF repair: stripped ACAD_SORTENTS/SORTENTSTABLE from %s", path)
+            try:
+                ezdxf.readfile(str(path))
+                return path
+            except DXFError:
+                pass
+
+        try:
+            doc, _auditor = recover.readfile(str(path))
+            doc.saveas(str(path))
+            logger.info("DXF repair: ezdxf.recover rewrote %s", path)
+            ezdxf.readfile(str(path))
+            return path
+        except Exception as recover_error:
+            raise DwgConversionFailed(
+                f"DXF validation failed: {first_error}; "
+                f"recover failed: {recover_error}"
+            ) from recover_error
+
+
 def is_available() -> bool:
     """dwg2dxf 바이너리가 실행 가능한 위치에 있는지 확인.
 
@@ -114,6 +207,7 @@ def convert(src_dwg: Path, work_dir: Path) -> Path:
             f"no output produced (rc={proc.returncode}); stderr={stderr!r}"
         )
 
+    validate_or_repair_dxf(out_dxf)
     logger.info("dwg2dxf OK: %s → %s (%d bytes)",
                 src_dwg.name, out_dxf.name, out_dxf.stat().st_size)
     return out_dxf
