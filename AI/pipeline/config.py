@@ -143,10 +143,13 @@ def print_env() -> None:
     print(f"  AI_OUTPUT_DIR      = {CFG.output_dir}")
     print(f"  EXEC_V3_MODELS_DIR = {MODELS_DIR}")
     print(f"  v9_detect_weights  = {DETECT_WEIGHTS}  exists={DETECT_WEIGHTS.exists()}")
-    print(f"  v7_detect_weights  = {CFG.detect_weights}  exists={CFG.detect_weights.exists()}")
     print(f"  ess_weights        = {CFG.ess_weights}  exists={CFG.ess_weights.exists()}")
     print(f"  valve_bin_weights  = {CLS_VALVE_BINARY_WEIGHTS}  exists={CLS_VALVE_BINARY_WEIGHTS.exists()}")
     print(f"  fine_weights       = {CLS_FINE_WEIGHTS}  exists={CLS_FINE_WEIGHTS.exists()}")
+
+
+if __name__ == "__main__":
+    print_env()
 
 # ── Stage hyperparameters ─────────────────────
 # A Render
