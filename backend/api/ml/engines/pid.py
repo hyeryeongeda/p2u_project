@@ -117,6 +117,14 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
                 out.setdefault("height", max(0.0, y2 - y1))
             except (TypeError, ValueError):
                 pass
+        # rotation: null/NaN → 0.0 (C# double은 non-nullable)
+        rotation = out.get("rotation")
+        try:
+            out["rotation"] = float(rotation) if rotation is not None else 0.0
+            if out["rotation"] != out["rotation"]:  # NaN check
+                out["rotation"] = 0.0
+        except (TypeError, ValueError):
+            out["rotation"] = 0.0
         nodes.append(out)
     result["nodes"] = nodes
 
