@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using frontend.ViewModels.Diagram;
 using frontend.ViewModels.Workflow;
 using Microsoft.Win32;
 
@@ -356,7 +357,19 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
+            // PDF는 인쇄용이므로 캡처 전 Light 모드로 전환 후 복원
+            DiagramRendererViewModel renderer = viewModel.DiagramRenderer!;
+            DiagramBackgroundMode originalMode = renderer.BackgroundMode;
+            renderer.SetBackgroundMode(DiagramBackgroundMode.Light);
+            captureTarget!.UpdateLayout();
+            try
+            {
+                SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
+            }
+            finally
+            {
+                renderer.SetBackgroundMode(originalMode);
+            }
             viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
         }
         catch (Exception ex)
