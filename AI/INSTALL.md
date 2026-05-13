@@ -112,10 +112,12 @@ AI/
 │   └── overlays/      (.py 파일들)
 ├── lib/
 │   └── sd/  sc/  tm/  pc/   (사이즈 ~수백KB)
-└── models/        (★~350MB)
-    ├── symbol_detect_v7.pt          (~131MB)
-    ├── symbol_cls_v1.pt             (~108MB)
-    └── symbol_essential_v2.pt       (~108MB)
+└── models/        (★~500MB)
+    ├── v21_best.pt
+    ├── symbol_detect_v9.pt
+    ├── symbol_essential_v2_yolov8x.pt
+    ├── cls_v3_valve_binary.pt
+    └── cls_v5_fine.pt
 ```
 
 ## 9. 업그레이드
