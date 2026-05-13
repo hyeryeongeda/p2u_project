@@ -512,9 +512,7 @@ public class HomeViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsDrawingListEmpty));
             OnPropertyChanged(nameof(BulkSelectionState));
             LogFilterTrace();
-            HomeStatusMessage = _allItems.Count == 0
-                ? "No drawings were found."
-                : string.Empty;
+            HomeStatusMessage = string.Empty;
 
             // 목록을 다시 로드한 직후에도 세션의 처리 중 상태가 있으면 즉시 반영.
             SyncProcessingStateFromSession();
