@@ -10,6 +10,20 @@ public sealed class DrawingAccessGrantItem
 
     public string GranteeUserId { get; init; } = string.Empty;
 
+    public string GranteeName { get; init; } = string.Empty;
+
+    public string GranteeDisplayName { get; init; } = string.Empty;
+
+    public string GranteeEmail { get; init; } = string.Empty;
+
+    public string GranteeDepartmentId { get; init; } = string.Empty;
+
+    public string GranteeDepartmentName { get; init; } = string.Empty;
+
+    public string GranteeRole { get; init; } = string.Empty;
+
+    public string GranteePosition { get; init; } = string.Empty;
+
     public string RequestedBy { get; init; } = string.Empty;
 
     public string ApproverUserId { get; init; } = string.Empty;
