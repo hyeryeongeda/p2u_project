@@ -6,7 +6,7 @@
 흐름:
     1) tasks/inference.py 가 drawing.engine 으로 엔진 선택
     2) run_detection() 이 engine.prepare_input() → engine.run() 호출
-    3) backend.json dict 반환 → drawings.result 에 저장
+    3) 엔진 결과 dict 반환 → drawings.result 에 저장
 
 신규 엔진 추가는 ml/engines/__init__.py 의 REGISTRY 에 등록만 하면 됨.
 """
@@ -42,11 +42,11 @@ def run_detection(
     progress_span: int = 90,
     **opts: Any,
 ) -> dict:
-    """드로잉 한 장 분석 → backend.json dict.
+    """드로잉 한 장 분석 → 엔진 결과 dict.
 
     Args:
         source: 업로드된 원본 파일 경로 (PDF/DXF/DWG/PNG/...).
-        out_dir: 산출물 디렉터리 (engine 별 산출물 + 최종 backend.json).
+        out_dir: 산출물 디렉터리 (engine 별 산출물 + 최종 결과 JSON).
         engine: "v21"/"pid"/... None 이면 DEFAULT_ENGINE.
         input_format: "PDF"/"DXF"/"DWG"/... — drawing.input_format 그대로.
         work_dir: 입력 변환 임시 디렉터리. None 이면 out_dir 사용.
@@ -56,7 +56,7 @@ def run_detection(
         progress_offset/span: 외부 task 가 5%(파일변환) 까지 갔다고 가정 → 이 값부터.
 
     Returns:
-        backend.json dict — `{schema_version, scene, nodes, edges, _meta}`.
+        v21 backend.json 또는 pid exec_v3 graph dict.
 
     Raises:
         FileNotFoundError: 입력 파일 없음.

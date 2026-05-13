@@ -29,28 +29,45 @@ async def health():
 def _weights_status() -> dict:
     """엔진 레지스트리의 각 엔진별 weight 파일 가용성.
 
-    모델 디렉터리는 settings.PP_WEIGHTS 의 부모. 각 엔진의 weights_filename 을
-    그 아래에서 stat. 하나라도 존재하면 ready=True (engines 리스트에 개별 상태 포함)."""
+    모델 디렉터리는 settings.PP_WEIGHTS 의 부모. 각 엔진의 weights_filenames 를
+    그 아래에서 파일별로 stat. 필수 weight 가 모두 있는 엔진이 하나라도 있으면 ready=True.
+    """
     from ml.engines import REGISTRY, DEFAULT_ENGINE
 
     models_dir = settings.PP_WEIGHTS.parent
     items: list[dict] = []
     any_available = False
     for eng in REGISTRY.values():
-        p = models_dir / eng.weights_filename
-        exists = p.exists()
+        required = set(eng.required_weights_filenames)
+        files: list[dict] = []
+        for filename in eng.weights_filenames:
+            p = models_dir / filename
+            exists = p.exists()
+            file_info: dict = {
+                "name": filename,
+                "path": str(p),
+                "required": filename in required,
+                "available": exists,
+            }
+            if exists:
+                file_info["size_mb"] = round(p.stat().st_size / (1024 * 1024), 1)
+            else:
+                file_info["reason"] = "file_missing"
+            files.append(file_info)
+
+        required_available = all(
+            file_info["available"]
+            for file_info in files
+            if file_info["required"]
+        )
+        any_available = any_available or required_available
         info: dict = {
             "engine": eng.name,
             "weights": eng.weights_filename,
-            "path": str(p),
-            "available": exists,
+            "weight_files": files,
+            "available": required_available,
             "default": eng.name == DEFAULT_ENGINE,
         }
-        if exists:
-            info["size_mb"] = round(p.stat().st_size / (1024 * 1024), 1)
-            any_available = True
-        else:
-            info["reason"] = "file_missing"
         items.append(info)
 
     return {"available": any_available, "models_dir": str(models_dir), "engines": items}

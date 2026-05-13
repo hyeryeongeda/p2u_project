@@ -30,6 +30,12 @@ class InferenceEngine(Protocol):
     weights_filename: str
     """weight 파일명 (디스플레이/로깅용). 실제 경로는 resolve_weights()."""
 
+    weights_filenames: tuple[str, ...]
+    """이 엔진이 참조하는 weight 파일명 목록. health/readiness 에서 파일별로 확인."""
+
+    required_weights_filenames: tuple[str, ...]
+    """엔진 실행에 필수인 weight 파일명 목록. optional weight 는 제외."""
+
     supported_inputs: set[str]
     """업로드 시 input_format 으로 받을 수 있는 포맷 (대문자). 예: {"PDF","DXF","DWG","PNG","JPG","JPEG","TIFF"}."""
 
@@ -48,10 +54,11 @@ class InferenceEngine(Protocol):
     def run(self, prepared_input: Any, out_dir: Path, *,
             device: str | None = None,
             progress_cb: ProgressCb = None,
+            detail_cb: Any = None,
             progress_offset: int = 5,
             progress_span: int = 90,
             **opts: Any) -> dict:
-        """추론 실행. backend.json 스키마 (schema_version, scene, nodes, edges) dict 반환.
+        """추론 실행. v21 backend.json 또는 pid exec_v3 graph dict 반환.
 
         Raises:
             FileNotFoundError: 입력 파일/모델 weight 누락

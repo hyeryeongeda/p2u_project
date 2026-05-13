@@ -20,26 +20,33 @@ class SceneSize(BaseModel):
 
 
 class SymbolNode(BaseModel):
-    """검출된 도면 심볼(노드). backend.json `nodes[]` 한 항목."""
+    """검출된 도면 심볼(노드).
+
+    v21 backend.json 은 id/x/y/width/height 직접 노출. exec_v3(pid 엔진)는
+    node_id/bbox_px/category 형식. 둘 다 응답으로 통과시키기 위해 핵심 필드는
+    optional 로 두고, extra='allow' 로 bbox_px/fine_class 등 추가 키를 유지한다.
+    """
     model_config = ConfigDict(extra="allow")
-    id: str
-    type: str | None = None          # 항상 "symbol"
-    category: str | None = None      # VALVE / ROTATING / INSTRUMENT / EQUIPMENT / ANNOTATION / FITTING
-    symbol_type: str | None = None   # class_final SCREAMING_SNAKE_CASE (e.g. GATE_VALVE)
-    class_name: str | None = None    # class_final 원본 (내부용)
-    tag: str | None = None           # OCR 인식 태그 번호 (e.g. MV-01)
-    x: float
-    y: float
-    width: float
-    height: float
+    id: str | None = None
+    type: str | None = None
+    category: str | None = None      # VALVE / PUMP / INSTRUMENT / EQUIPMENT / FITTING / ...
+    symbol_type: str | None = None
+    class_name: str | None = None
+    tag: str | None = None
+    x: float | None = None
+    y: float | None = None
+    width: float | None = None
+    height: float | None = None
     rotation: float | None = None
-    confidence: float | None = None  # YOLO 검출 신뢰도 0~1
+    confidence: float | None = None
+    label: str | None = None
 
 
 class ConnectionEdge(BaseModel):
-    """심볼 간 배관/연결선. backend.json `edges[]` 한 항목.
+    """심볼 간 배관/연결선.
 
-    pp 가 방향 추정 미구현 → direction 은 모두 'undirected'.
+    v21 은 source/target 또는 from/to, exec_v3 는 edge_id/from_node/to_node/
+    polyline_px 를 사용하므로 공통 필드만 optional 로 검증하고 나머지는 통과시킨다.
     """
     model_config = ConfigDict(extra="allow")
     id: str | None = None
@@ -59,10 +66,14 @@ class InferenceMeta(BaseModel):
 
 
 class AnalysisResult(BaseModel):
-    """drawings.result JSONB 의 표준 구조."""
+    """drawings.result JSONB 의 표준 구조.
+
+    v21 backend.json 과 exec_v3 graph.json 둘 다 통과. 핵심 필드 nodes/edges 만
+    가볍게 검증하고 image_size_px, groups, stats 등은 extra='allow' 로 유지한다.
+    """
     model_config = ConfigDict(extra="allow", populate_by_name=True)
-    schema_version: str
-    scene: SceneSize
+    schema_version: str | None = None
+    scene: SceneSize | None = None
     nodes: list[SymbolNode] = Field(default_factory=list)
     edges: list[ConnectionEdge] = Field(default_factory=list)
     meta: InferenceMeta | None = Field(default=None, alias="_meta")
@@ -221,5 +232,7 @@ class EngineInfo(BaseModel):
     """ml.engines.list_engines() 결과의 한 항목."""
     name: str                       # "v21"
     weights: str                    # "v21_best.pt"
+    weight_files: list[str] = Field(default_factory=list)
+    required_weight_files: list[str] = Field(default_factory=list)
     supported_inputs: list[str]     # ["DXF","DWG","JPEG","JPG","PDF","PNG","TIF","TIFF"]
     default: bool                   # 이 엔진이 dispatcher 의 default 인지
