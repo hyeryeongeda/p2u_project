@@ -1,7 +1,11 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -195,6 +199,25 @@ public partial class ResultReviewView : UserControl
         SaveDiagramImage(DiagramImageCaptureTarget);
     }
 
+    private void OnExportMenuButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
+    {
+        SaveDiagramPdf(DiagramImageCaptureTarget);
+    }
+
+    private async void OnSaveDiagramJsonClick(object sender, RoutedEventArgs e)
+    {
+        await SaveDiagramJsonAsync();
+    }
+
     private void OnSaveFullScreenDiagramImageClick(object sender, RoutedEventArgs e)
     {
         SaveDiagramImage(FullScreenDiagramImageCaptureTarget);
@@ -251,6 +274,88 @@ public partial class ResultReviewView : UserControl
         catch (Exception ex)
         {
             Debug.WriteLine($"[ResultReview] Diagram image save failed: {ex}");
+            viewModel.NotifyDrawingImageSaveFailed();
+        }
+    }
+
+    private void SaveDiagramPdf(FrameworkElement? captureTarget)
+    {
+        if (DataContext is not ResultReviewViewModel viewModel)
+        {
+            return;
+        }
+
+        if (!viewModel.HasDiagramRenderer || !IsCaptureTargetReady(captureTarget))
+        {
+            viewModel.NotifyDrawingImageSaveUnavailable();
+            return;
+        }
+
+        SaveFileDialog dialog = new()
+        {
+            Title = "도면 PDF 저장",
+            Filter = "PDF 파일 (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            FileName = viewModel.GetDefaultDrawingExportFileName(".pdf")
+        };
+
+        bool? result = dialog.ShowDialog(Window.GetWindow(this));
+        if (result != true)
+        {
+            viewModel.NotifyDrawingImageSaveCanceled();
+            return;
+        }
+
+        try
+        {
+            SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
+            viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ResultReview] Diagram PDF save failed: {ex}");
+            viewModel.NotifyDrawingImageSaveFailed();
+        }
+    }
+
+    private async Task SaveDiagramJsonAsync()
+    {
+        if (DataContext is not ResultReviewViewModel viewModel)
+        {
+            return;
+        }
+
+        if (!await viewModel.EnsureRawResultJsonLoadedAsync())
+        {
+            viewModel.NotifyDrawingImageSaveFailed();
+            return;
+        }
+
+        SaveFileDialog dialog = new()
+        {
+            Title = "도면 JSON 저장",
+            Filter = "JSON 파일 (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = viewModel.GetDefaultDrawingExportFileName(".json")
+        };
+
+        bool? result = dialog.ShowDialog(Window.GetWindow(this));
+        if (result != true)
+        {
+            viewModel.NotifyDrawingImageSaveCanceled();
+            return;
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(dialog.FileName, viewModel.RawResultJson, Encoding.UTF8);
+            viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ResultReview] Diagram JSON save failed: {ex}");
             viewModel.NotifyDrawingImageSaveFailed();
         }
     }
@@ -337,6 +442,72 @@ public partial class ResultReviewView : UserControl
 
     private static void SaveFrameworkElementAsPng(FrameworkElement target, string filePath)
     {
+        RenderTargetBitmap bitmap = RenderFrameworkElement(target);
+
+        PngBitmapEncoder encoder = new();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+        using FileStream stream = new(filePath, FileMode.Create, FileAccess.Write);
+        encoder.Save(stream);
+    }
+
+    private static void SaveFrameworkElementAsPdf(FrameworkElement target, string filePath)
+    {
+        RenderTargetBitmap bitmap = RenderFrameworkElement(target);
+        FormatConvertedBitmap rgbBitmap = new(bitmap, PixelFormats.Rgb24, null, 0);
+        int stride = (rgbBitmap.PixelWidth * rgbBitmap.Format.BitsPerPixel + 7) / 8;
+        byte[] pixels = new byte[stride * rgbBitmap.PixelHeight];
+        rgbBitmap.CopyPixels(pixels, stride, 0);
+
+        using MemoryStream compressedPixels = new();
+        using (DeflateStream deflateStream = new(compressedPixels, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            deflateStream.Write(pixels, 0, pixels.Length);
+        }
+
+        byte[] imageData = compressedPixels.ToArray();
+        double pageWidth = rgbBitmap.PixelWidth * 72d / 96d;
+        double pageHeight = rgbBitmap.PixelHeight * 72d / 96d;
+        string width = FormatPdfNumber(pageWidth);
+        string height = FormatPdfNumber(pageHeight);
+        string content = $"q\n{width} 0 0 {height} 0 0 cm\n/Im0 Do\nQ\n";
+
+        using FileStream stream = new(filePath, FileMode.Create, FileAccess.Write);
+        WriteAscii(stream, "%PDF-1.4\n");
+
+        long[] offsets = new long[6];
+        WritePdfObject(stream, offsets, 1, "<< /Type /Catalog /Pages 2 0 R >>");
+        WritePdfObject(stream, offsets, 2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        WritePdfObject(
+            stream,
+            offsets,
+            3,
+            $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>");
+        WritePdfObject(
+            stream,
+            offsets,
+            4,
+            $"<< /Length {Encoding.ASCII.GetByteCount(content).ToString(CultureInfo.InvariantCulture)} >>\nstream\n{content}endstream");
+
+        offsets[5] = stream.Position;
+        WriteAscii(
+            stream,
+            $"5 0 obj\n<< /Type /XObject /Subtype /Image /Width {rgbBitmap.PixelWidth.ToString(CultureInfo.InvariantCulture)} /Height {rgbBitmap.PixelHeight.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {imageData.Length.ToString(CultureInfo.InvariantCulture)} >>\nstream\n");
+        stream.Write(imageData, 0, imageData.Length);
+        WriteAscii(stream, "\nendstream\nendobj\n");
+
+        long xrefOffset = stream.Position;
+        WriteAscii(stream, "xref\n0 6\n0000000000 65535 f \n");
+        for (int i = 1; i < offsets.Length; i++)
+        {
+            WriteAscii(stream, offsets[i].ToString("0000000000", CultureInfo.InvariantCulture) + " 00000 n \n");
+        }
+
+        WriteAscii(stream, $"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xrefOffset.ToString(CultureInfo.InvariantCulture)}\n%%EOF");
+    }
+
+    private static RenderTargetBitmap RenderFrameworkElement(FrameworkElement target)
+    {
         target.UpdateLayout();
 
         int pixelWidth = (int)Math.Ceiling(target.ActualWidth);
@@ -353,11 +524,23 @@ public partial class ResultReviewView : UserControl
             96,
             PixelFormats.Pbgra32);
         bitmap.Render(target);
+        return bitmap;
+    }
 
-        PngBitmapEncoder encoder = new();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+    private static void WritePdfObject(Stream stream, long[] offsets, int objectNumber, string body)
+    {
+        offsets[objectNumber] = stream.Position;
+        WriteAscii(stream, $"{objectNumber.ToString(CultureInfo.InvariantCulture)} 0 obj\n{body}\nendobj\n");
+    }
 
-        using FileStream stream = new(filePath, FileMode.Create, FileAccess.Write);
-        encoder.Save(stream);
+    private static void WriteAscii(Stream stream, string value)
+    {
+        byte[] bytes = Encoding.ASCII.GetBytes(value);
+        stream.Write(bytes, 0, bytes.Length);
+    }
+
+    private static string FormatPdfNumber(double value)
+    {
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
     }
 }

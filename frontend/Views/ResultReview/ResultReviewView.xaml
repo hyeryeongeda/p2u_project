@@ -90,6 +90,12 @@
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
         </Style>
 
+        <Style x:Key="ExportMenuItemStyle" TargetType="{x:Type MenuItem}">
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+        </Style>
+
         <Style x:Key="RotationSegmentButtonStyle" TargetType="{x:Type RadioButton}">
             <Setter Property="Width" Value="48" />
             <Setter Property="Height" Value="32" />
@@ -375,12 +381,24 @@
                                         </Border>
                                     </StackPanel>
 
-                                    <Button Margin="14,0,0,0"
+                                    <Button x:Name="ExportMenuButton"
+                                            Margin="14,0,0,0"
                                             Style="{StaticResource ExportButtonStyle}"
-                                            Content="도면 이미지 저장"
-                                            Click="OnSaveDiagramImageClick"
+                                            Content="내보내기  ▾"
+                                            Click="OnExportMenuButtonClick"
                                             IsEnabled="{Binding HasDiagramRenderer}"
-                                            ToolTip="현재 렌더링된 도면을 PNG 이미지로 저장" />
+                                            ToolTip="현재 도면을 파일로 내보내기">
+                                        <Button.ContextMenu>
+                                            <ContextMenu ItemContainerStyle="{StaticResource ExportMenuItemStyle}">
+                                                <MenuItem Header="PNG로 저장"
+                                                          Click="OnSaveDiagramImageClick" />
+                                                <MenuItem Header="PDF로 저장"
+                                                          Click="OnSaveDiagramPdfClick" />
+                                                <MenuItem Header="JSON으로 저장"
+                                                          Click="OnSaveDiagramJsonClick" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                 </StackPanel>
                             </Grid>
                         </Border>
