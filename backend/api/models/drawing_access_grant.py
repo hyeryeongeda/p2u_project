@@ -137,6 +137,25 @@ class DrawingAccessGrant(Base):
         foreign_keys=[grantee_user_id],
     )
 
+    @property
+    def grantee_user_name(self) -> str | None:
+        grantee = self.__dict__.get("grantee")
+        return grantee.name if grantee is not None else None
+
+    @property
+    def grantee_user_email(self) -> str | None:
+        grantee = self.__dict__.get("grantee")
+        return grantee.login_id if grantee is not None else None
+
+    @property
+    def grantee_department_name(self) -> str | None:
+        grantee = self.__dict__.get("grantee")
+        if grantee is None:
+            return None
+
+        department = grantee.__dict__.get("department")
+        return department.name if department is not None else None
+
     __table_args__ = (
         CheckConstraint(
             "expires_at IS NULL OR expires_at > created_at",

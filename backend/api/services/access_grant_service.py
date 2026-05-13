@@ -18,6 +18,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from models.department_policy import DepartmentPolicy, DrawingShareMode
 from models.drawing import Drawing
@@ -53,14 +54,26 @@ from utils.exceptions import (
 async def _get_grant_or_404(
     db: AsyncSession, grant_id: uuid.UUID
 ) -> DrawingAccessGrant:
-    grant = await db.get(DrawingAccessGrant, grant_id)
+    grant = await db.get(
+        DrawingAccessGrant,
+        grant_id,
+        options=(
+            selectinload(DrawingAccessGrant.grantee).selectinload(
+                User.department
+            ),
+        ),
+    )
     if grant is None:
         raise NotFound("Grant not found")
     return grant
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: uuid.UUID) -> User:
-    user = await db.get(User, user_id)
+    user = await db.get(
+        User,
+        user_id,
+        options=(selectinload(User.department),),
+    )
     if user is None:
         raise NotFound("User not found")
     return user
@@ -170,13 +183,17 @@ async def _list_team_grant_targets(
     request_grant TEAM 분기와 preview 엔드포인트에서 공유.
     N+1 제거: 멤버 조회 1회 + active grant 일괄 조회 1회 + 거절 이력 일괄 조회 1회.
     """
-    candidates: list[User] = list(await db.scalars(
-        select(User).where(
-            User.status == UserStatus.ACTIVE,
-            User.department_id == owner_dept_id,
-            User.id != owner_id,
+    candidates: list[User] = list(
+        await db.scalars(
+            select(User)
+            .options(selectinload(User.department))
+            .where(
+                User.status == UserStatus.ACTIVE,
+                User.department_id == owner_dept_id,
+                User.id != owner_id,
+            )
         )
-    ))
+    )
     if not candidates:
         return []
 
@@ -482,8 +499,12 @@ async def request_grant(
             await db.rollback()
             raise
 
+        targets_by_id = {target.id: target for target in targets}
         for g in grants:
             await db.refresh(g)
+            grantee = targets_by_id.get(g.grantee_user_id)
+            if grantee is not None:
+                set_committed_value(g, "grantee", grantee)
         return grants
 
     # INDIVIDUAL 모드
@@ -527,6 +548,7 @@ async def request_grant(
         raise
 
     await db.refresh(grant)
+    set_committed_value(grant, "grantee", grantee)
     return [grant]
 
 
@@ -661,7 +683,10 @@ async def list_incoming(
         await db.scalar(select(func.count()).select_from(base.subquery()))
     ) or 0
     rows = await db.scalars(
-        base.order_by(DrawingAccessGrant.created_at.asc())
+        base.options(
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+        )
+        .order_by(DrawingAccessGrant.created_at.asc())
         .offset(skip)
         .limit(limit)
     )
@@ -686,7 +711,10 @@ async def list_outgoing(
         await db.scalar(select(func.count()).select_from(base.subquery()))
     ) or 0
     rows = await db.scalars(
-        base.order_by(DrawingAccessGrant.created_at.desc())
+        base.options(
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+        )
+        .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)
         .limit(limit)
     )
@@ -713,7 +741,10 @@ async def list_for_drawing(
         await db.scalar(select(func.count()).select_from(base.subquery()))
     ) or 0
     rows = await db.scalars(
-        base.order_by(DrawingAccessGrant.created_at.desc())
+        base.options(
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+        )
+        .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)
         .limit(limit)
     )
