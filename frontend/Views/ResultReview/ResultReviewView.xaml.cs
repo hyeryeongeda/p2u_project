@@ -501,20 +501,37 @@ public partial class ResultReviewView : UserControl
     private static void SaveFrameworkElementAsPdf(FrameworkElement target, string filePath)
     {
         RenderTargetBitmap bitmap = RenderFrameworkElement(target);
-        FormatConvertedBitmap rgbBitmap = new(bitmap, PixelFormats.Rgb24, null, 0);
-        int stride = (rgbBitmap.PixelWidth * rgbBitmap.Format.BitsPerPixel + 7) / 8;
-        byte[] pixels = new byte[stride * rgbBitmap.PixelHeight];
-        rgbBitmap.CopyPixels(pixels, stride, 0);
+        int w = bitmap.PixelWidth;
+        int h = bitmap.PixelHeight;
+
+        // Pbgra32(B,G,R,A pre-multiplied) → RGB + 흰 배경 합성
+        // FormatConvertedBitmap은 채널 순서가 잘못 변환되므로 직접 처리.
+        // output_channel = premul_channel + (255 - alpha)  (white compositing)
+        int stride4 = w * 4;
+        byte[] bgra = new byte[stride4 * h];
+        bitmap.CopyPixels(bgra, stride4, 0);
+
+        int stride3 = w * 3;
+        byte[] pixels = new byte[stride3 * h];
+        for (int i = 0; i < w * h; i++)
+        {
+            int s = i * 4;
+            int d = i * 3;
+            byte blend = (byte)(255 - bgra[s + 3]); // 255 - alpha
+            pixels[d]     = (byte)Math.Min(255, bgra[s + 2] + blend); // R
+            pixels[d + 1] = (byte)Math.Min(255, bgra[s + 1] + blend); // G
+            pixels[d + 2] = (byte)Math.Min(255, bgra[s]     + blend); // B
+        }
 
         using MemoryStream compressedPixels = new();
-        using (DeflateStream deflateStream = new(compressedPixels, CompressionLevel.Optimal, leaveOpen: true))
+        using (ZLibStream zlib = new(compressedPixels, CompressionLevel.Optimal, leaveOpen: true))
         {
-            deflateStream.Write(pixels, 0, pixels.Length);
+            zlib.Write(pixels, 0, pixels.Length);
         }
 
         byte[] imageData = compressedPixels.ToArray();
-        double pageWidth = rgbBitmap.PixelWidth * 72d / 96d;
-        double pageHeight = rgbBitmap.PixelHeight * 72d / 96d;
+        double pageWidth = w * 72d / 96d;
+        double pageHeight = h * 72d / 96d;
         string width = FormatPdfNumber(pageWidth);
         string height = FormatPdfNumber(pageHeight);
         string content = $"q\n{width} 0 0 {height} 0 0 cm\n/Im0 Do\nQ\n";
@@ -539,7 +556,7 @@ public partial class ResultReviewView : UserControl
         offsets[5] = stream.Position;
         WriteAscii(
             stream,
-            $"5 0 obj\n<< /Type /XObject /Subtype /Image /Width {rgbBitmap.PixelWidth.ToString(CultureInfo.InvariantCulture)} /Height {rgbBitmap.PixelHeight.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {imageData.Length.ToString(CultureInfo.InvariantCulture)} >>\nstream\n");
+            $"5 0 obj\n<< /Type /XObject /Subtype /Image /Width {w.ToString(CultureInfo.InvariantCulture)} /Height {h.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {imageData.Length.ToString(CultureInfo.InvariantCulture)} >>\nstream\n");
         stream.Write(imageData, 0, imageData.Length);
         WriteAscii(stream, "\nendstream\nendobj\n");
 
