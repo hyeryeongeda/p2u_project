@@ -126,10 +126,9 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
     for node in graph.get("nodes", []) or []:
         fine = node.get("fine_class") or ""
 
-        # bbox_px: exec_v3 파이프라인은 DXF→렌더 시 Y-flip을 적용하지만
-        # 최종 graph.json 좌표는 DXF 원점(Y-up) 기준으로 저장됨.
-        # 프론트 DiagramScene 캔버스는 Y-down(화면 좌표)이므로 반전 필요:
-        #   y_screen = scene_h - y2,  height = y2 - y1
+        # bbox_px: YOLO 검출 좌표는 이미지 픽셀 Y-down (top-left 원점, y↓).
+        # 렌더 PNG 자체가 이미 Y-flip 된 이미지(DXF Y-up→PNG Y-down)이므로
+        # 여기서 추가 반전 없이 그대로 사용한다.
         x, y, w, h = 0.0, 0.0, 0.0, 0.0
         bbox = node.get("bbox_px")
         if isinstance(bbox, list | tuple) and len(bbox) >= 4:
@@ -138,7 +137,7 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
                 w = max(0.0, x2 - x1)
                 h = max(0.0, y2 - y1)
                 x = x1
-                y = (scene_h - y2) if scene_h > 0 else y1
+                y = y1
             except (TypeError, ValueError):
                 pass
 
@@ -201,28 +200,20 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
         from_node = edge.get("from_node") or edge.get("from") or edge.get("source", "")
         to_node = edge.get("to_node") or edge.get("to") or edge.get("target", "")
 
-        # polyline_px → pipe_segments [{x1,y1,x2,y2}, ...] (Y-flip 동일 적용)
+        # polyline_px → pipe_segments [{x1,y1,x2,y2}, ...] (Y-flip 없이 그대로)
         poly = edge.get("polyline_px") or edge.get("pipe_segments") or []
         pipe_segments: list[dict[str, float]] = []
         if isinstance(poly, list) and len(poly) >= 2 and isinstance(poly[0], (list, tuple)):
             for a, b in zip(poly, poly[1:]):
                 try:
-                    ay = (scene_h - float(a[1])) if scene_h > 0 else float(a[1])
-                    by = (scene_h - float(b[1])) if scene_h > 0 else float(b[1])
                     pipe_segments.append({
-                        "x1": float(a[0]), "y1": ay,
-                        "x2": float(b[0]), "y2": by,
+                        "x1": float(a[0]), "y1": float(a[1]),
+                        "x2": float(b[0]), "y2": float(b[1]),
                     })
                 except (TypeError, ValueError, IndexError):
                     continue
         elif isinstance(poly, list) and poly and isinstance(poly[0], dict):
-            if scene_h > 0:
-                pipe_segments = [
-                    {**seg, "y1": scene_h - seg["y1"], "y2": scene_h - seg["y2"]}
-                    for seg in poly
-                ]
-            else:
-                pipe_segments = poly
+            pipe_segments = list(poly)
 
         edges.append({
             "id": edge_id,
