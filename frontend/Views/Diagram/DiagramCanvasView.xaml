@@ -149,6 +149,9 @@
                   RenderTransformOrigin="0,0">
                 <Grid.RenderTransform>
                     <TransformGroup>
+                        <RotateTransform Angle="{Binding RotationAngle}"
+                                         CenterX="{Binding RotationCenterX}"
+                                         CenterY="{Binding RotationCenterY}" />
                         <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
                         <TranslateTransform X="{Binding OffsetX}" Y="{Binding OffsetY}" />
                     </TransformGroup>
