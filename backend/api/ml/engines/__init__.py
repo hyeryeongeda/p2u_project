@@ -38,14 +38,19 @@ def list_engines() -> list[dict]:
 
     예:
         [{"name": "v21", "weights": "v21_best.pt",
+         "weight_files": ["v21_best.pt"],
           "supported_inputs": ["DXF","DWG","JPEG","JPG","PDF","PNG","TIF","TIFF"]},
-         {"name": "pid", "weights": "symbol_detect_v7.pt",
+         {"name": "pid", "weights": "symbol_detect_v9.pt",
+          "weight_files": ["symbol_detect_v9.pt", "symbol_essential_v2_yolov8x.pt",
+                           "cls_v3_valve_binary.pt", "cls_v5_fine.pt"],
           "supported_inputs": ["DWG","DXF"]}]
     """
     return [
         {
             "name": e.name,
             "weights": e.weights_filename,
+            "weight_files": list(e.weights_filenames),
+            "required_weight_files": list(e.required_weights_filenames),
             "supported_inputs": sorted(e.supported_inputs),
             "default": e.name == DEFAULT_ENGINE,
         }

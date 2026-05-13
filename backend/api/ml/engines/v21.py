@@ -38,6 +38,8 @@ STAGE_WEIGHTS: dict[str, int] = {
 class V21Engine:
     name = "v21"
     weights_filename = "v21_best.pt"
+    weights_filenames = (weights_filename,)
+    required_weights_filenames = weights_filenames
     supported_inputs = {"PDF", "DWG", "DXF", "PNG", "JPG", "JPEG", "TIF", "TIFF"}
 
     def supports(self, input_format: str) -> bool:
