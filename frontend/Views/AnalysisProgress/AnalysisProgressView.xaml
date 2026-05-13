@@ -151,28 +151,31 @@
                              DataContext="{Binding UserMenu}" />
 
         <!-- =================== 본문 =================== -->
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer x:Name="ProgressScrollViewer"
+                      Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="32,24,32,32">
-            <Grid MaxWidth="980"
-                  HorizontalAlignment="Stretch">
+            <Grid MinHeight="{Binding ActualHeight, ElementName=ProgressScrollViewer}">
+                <Grid Width="{Binding ViewportWidth, ElementName=ProgressScrollViewer}"
+                      MaxWidth="980"
+                      HorizontalAlignment="Center">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <!-- 페이지 타이틀: "[도면명] 처리 중" -->
                     <RowDefinition Height="40" />
                     <RowDefinition Height="Auto" />
                     <!-- 단계 브레드크럼 -->
-                    <RowDefinition Height="32" />
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="0" />
                     <!-- 진행률(% 텍스트 + 가로 바) -->
-                    <RowDefinition Height="36" />
+                    <RowDefinition Height="0" />
                     <RowDefinition Height="Auto" />
                     <!-- 상태 메시지 -->
                     <RowDefinition Height="Auto" />
                     <!-- 오류 패널 (HasError 일 때만 노출) -->
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="48" />
+                    <RowDefinition Height="0" />
                     <RowDefinition Height="Auto" />
                     <!-- 하단 단일 버튼 -->
                 </Grid.RowDefinitions>
@@ -232,7 +235,19 @@
                 </Border>
 
                 <!-- 진행률(% 텍스트 + 가로 바) -->
-                <Grid Grid.Row="4">
+                <Grid Grid.Row="3"
+                      VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="36" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="48" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="14" />
@@ -246,6 +261,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0"
+                                   Grid.ColumnSpan="2"
+                                   HorizontalAlignment="Center"
                                    FontSize="{StaticResource Font.Title.S}"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource PrimaryTextBrush}"
@@ -262,6 +279,7 @@
                     <!-- 가로 진행률 바 -->
                     <ProgressBar Grid.Row="2"
                                  HorizontalAlignment="Stretch"
+                                 VerticalAlignment="Center"
                                  Minimum="0"
                                  Maximum="100"
                                  IsIndeterminate="{Binding IsProgressIndeterminate}"
@@ -270,15 +288,16 @@
                 </Grid>
 
                 <!-- 상태 메시지 (예: "201개 객체 중 142개 인식됨"). 비어 있을 수 있음. -->
-                <TextBlock Grid.Row="6"
+                <TextBlock Grid.Row="2"
                            Margin="0,4,0,0"
+                           HorizontalAlignment="Center"
                            FontSize="{StaticResource Font.Body.M}"
                            Foreground="{StaticResource MutedTextBrush}"
                            Text="{Binding StatusMessage}"
                            TextWrapping="Wrap" />
 
                 <!-- 오류 패널 (HasError 일 때만 표시) -->
-                <Border Grid.Row="8"
+                <Border Grid.Row="4"
                         Margin="0,24,0,0"
                         Padding="20,16"
                         Background="{StaticResource WhiteBrush}"
@@ -314,13 +333,14 @@
                 </Border>
 
                 <!-- 하단 작업 버튼 -->
-                <WrapPanel Grid.Row="10"
-                           HorizontalAlignment="Center">
+                <WrapPanel Grid.Row="6"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
                     <Button Margin="0,0,10,0"
                             Command="{Binding CancelCommand}"
                             Content="분석 취소">
                         <Button.Style>
-                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource AccentActionButtonStyle}">
+                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource DashboardActionButtonStyle}">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
@@ -352,6 +372,8 @@
                             Content="대시보드로"
                             Style="{StaticResource DashboardActionButtonStyle}" />
                 </WrapPanel>
+                </Grid>
+                </Grid>
             </Grid>
         </ScrollViewer>
     </Grid>
