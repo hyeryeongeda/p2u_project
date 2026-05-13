@@ -12,7 +12,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using frontend.ViewModels.Diagram;
 using frontend.ViewModels.Workflow;
 using Microsoft.Win32;
 
@@ -256,9 +255,9 @@ public partial class ResultReviewView : UserControl
         }
     }
 
-    private async void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
+    private void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
     {
-        await SaveDiagramPdfAsync(DiagramImageCaptureTarget);
+        SaveDiagramPdf(DiagramImageCaptureTarget);
     }
 
     private async void OnSaveDiagramJsonClick(object sender, RoutedEventArgs e)
@@ -326,7 +325,7 @@ public partial class ResultReviewView : UserControl
         }
     }
 
-    private async Task SaveDiagramPdfAsync(FrameworkElement? captureTarget)
+    private void SaveDiagramPdf(FrameworkElement? captureTarget)
     {
         if (DataContext is not ResultReviewViewModel viewModel)
         {
@@ -357,22 +356,7 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            DiagramRendererViewModel renderer = viewModel.DiagramRenderer!;
-            DiagramBackgroundMode originalMode = renderer.BackgroundMode;
-            renderer.SetBackgroundMode(DiagramBackgroundMode.Light);
-
-            // 바인딩 업데이트 → 레이아웃 → 렌더 순으로 dispatcher가 처리하도록 대기
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
-            captureTarget!.UpdateLayout();
-
-            try
-            {
-                SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
-            }
-            finally
-            {
-                renderer.SetBackgroundMode(originalMode);
-            }
+            SaveFrameworkElementAsPdf(captureTarget!, dialog.FileName);
             viewModel.NotifyDrawingImageSaveSucceeded(dialog.FileName);
         }
         catch (Exception ex)
@@ -517,32 +501,37 @@ public partial class ResultReviewView : UserControl
     private static void SaveFrameworkElementAsPdf(FrameworkElement target, string filePath)
     {
         RenderTargetBitmap bitmap = RenderFrameworkElement(target);
+        int w = bitmap.PixelWidth;
+        int h = bitmap.PixelHeight;
 
-        // Pbgra32의 투명 픽셀(alpha=0)은 RGB가 모두 0이라 Rgb24로 변환하면 검정이 됨.
-        // 흰 배경에 합성한 뒤 변환해야 투명 영역이 흰색으로 나온다.
-        DrawingVisual visual = new();
-        using (DrawingContext dc = visual.RenderOpen())
+        // Pbgra32(B,G,R,A pre-multiplied) → RGB + 흰 배경 합성
+        // FormatConvertedBitmap은 채널 순서가 잘못 변환되므로 직접 처리.
+        // output_channel = premul_channel + (255 - alpha)  (white compositing)
+        int stride4 = w * 4;
+        byte[] bgra = new byte[stride4 * h];
+        bitmap.CopyPixels(bgra, stride4, 0);
+
+        int stride3 = w * 3;
+        byte[] pixels = new byte[stride3 * h];
+        for (int i = 0; i < w * h; i++)
         {
-            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight));
-            dc.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelWidth, bitmap.PixelHeight));
+            int s = i * 4;
+            int d = i * 3;
+            byte blend = (byte)(255 - bgra[s + 3]); // 255 - alpha
+            pixels[d]     = (byte)Math.Min(255, bgra[s + 2] + blend); // R
+            pixels[d + 1] = (byte)Math.Min(255, bgra[s + 1] + blend); // G
+            pixels[d + 2] = (byte)Math.Min(255, bgra[s]     + blend); // B
         }
-        RenderTargetBitmap flatBitmap = new(bitmap.PixelWidth, bitmap.PixelHeight, 96, 96, PixelFormats.Pbgra32);
-        flatBitmap.Render(visual);
-
-        FormatConvertedBitmap rgbBitmap = new(flatBitmap, PixelFormats.Rgb24, null, 0);
-        int stride = (rgbBitmap.PixelWidth * rgbBitmap.Format.BitsPerPixel + 7) / 8;
-        byte[] pixels = new byte[stride * rgbBitmap.PixelHeight];
-        rgbBitmap.CopyPixels(pixels, stride, 0);
 
         using MemoryStream compressedPixels = new();
-        using (DeflateStream deflateStream = new(compressedPixels, CompressionLevel.Optimal, leaveOpen: true))
+        using (ZLibStream zlib = new(compressedPixels, CompressionLevel.Optimal, leaveOpen: true))
         {
-            deflateStream.Write(pixels, 0, pixels.Length);
+            zlib.Write(pixels, 0, pixels.Length);
         }
 
         byte[] imageData = compressedPixels.ToArray();
-        double pageWidth = rgbBitmap.PixelWidth * 72d / 96d;
-        double pageHeight = rgbBitmap.PixelHeight * 72d / 96d;
+        double pageWidth = w * 72d / 96d;
+        double pageHeight = h * 72d / 96d;
         string width = FormatPdfNumber(pageWidth);
         string height = FormatPdfNumber(pageHeight);
         string content = $"q\n{width} 0 0 {height} 0 0 cm\n/Im0 Do\nQ\n";
@@ -567,7 +556,7 @@ public partial class ResultReviewView : UserControl
         offsets[5] = stream.Position;
         WriteAscii(
             stream,
-            $"5 0 obj\n<< /Type /XObject /Subtype /Image /Width {rgbBitmap.PixelWidth.ToString(CultureInfo.InvariantCulture)} /Height {rgbBitmap.PixelHeight.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {imageData.Length.ToString(CultureInfo.InvariantCulture)} >>\nstream\n");
+            $"5 0 obj\n<< /Type /XObject /Subtype /Image /Width {w.ToString(CultureInfo.InvariantCulture)} /Height {h.ToString(CultureInfo.InvariantCulture)} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {imageData.Length.ToString(CultureInfo.InvariantCulture)} >>\nstream\n");
         stream.Write(imageData, 0, imageData.Length);
         WriteAscii(stream, "\nendstream\nendobj\n");
 
