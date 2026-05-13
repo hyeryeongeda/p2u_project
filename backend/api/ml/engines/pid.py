@@ -46,6 +46,17 @@ STAGE_WEIGHTS: dict[str, int] = {
 # stdout marker — exec_v3 StageTimer 가 `── [A_render] 시작 ──` 형태 출력.
 _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
+LEGACY_STAGE_WEIGHTS: dict[str, int] = {
+    "m01_render":       7,
+    "m02_detect":      24,
+    "m03_classify":    11,
+    "m04_text_match":   9,
+    "m05_pipe_filter": 20,
+    "m06_pipe_assoc":  20,
+    "m07_export":       9,
+}
+_LEGACY_STAGE_START_RE = re.compile(r"^---\s*(m0\d_\w+)\s*---\s*$")
+
 
 # ---------- 엔진 ----------
 
@@ -243,4 +254,147 @@ class PIDEngine:
         if graph_raw_path.exists():
             meta["graph_raw_path"] = str(graph_raw_path)
         result["_meta"] = meta
+        return result
+
+
+class PIDV7Engine(PIDEngine):
+    """legacy m01~m07 pipeline wrapper for symbol_detect_v7.pt."""
+
+    name = "pid_v7"
+    weights_filename = "symbol_detect_v7.pt"
+    weights_filenames = (
+        weights_filename,
+        "symbol_essential_v2_yolov8x.pt",
+    )
+    required_weights_filenames = weights_filenames
+
+    def run(self, prepared_input: Path, out_dir: Path, *,
+            device: str | None = None,
+            progress_cb: ProgressCb = None,
+            detail_cb: Any = None,
+            progress_offset: int = 5,
+            progress_span: int = 90,
+            weights: Path | None = None,
+            **opts: Any) -> dict:
+        """DXF → legacy v7 graph dict."""
+        from config import settings
+
+        dxf = Path(prepared_input)
+        out_dir = Path(out_dir)
+        if not dxf.exists():
+            raise FileNotFoundError(f"DXF not found: {dxf}")
+
+        ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
+        run_py = ai_pipeline_dir / "run_legacy.py"
+        if not run_py.exists():
+            raise RuntimeError(
+                f"AI legacy pipeline run_legacy.py not found at {run_py}. "
+                "settings.AI_PIPELINE_DIR 를 AI/pipeline 폴더 경로로 설정 필요."
+            )
+
+        ai_root = ai_pipeline_dir.parent
+        python_bin: Path | None = None
+        for candidate in (
+            ai_root / ".venv" / "bin" / "python",
+            ai_root / ".venv" / "Scripts" / "python.exe",
+        ):
+            if candidate.exists():
+                python_bin = candidate
+                break
+        if python_bin is None:
+            logger.warning(
+                "[pid_v7] AI venv not found at %s/.venv — falling back to sys.executable.",
+                ai_root,
+            )
+            python_bin = Path(sys.executable)
+
+        models_dir = Path(os.environ.get("AI_MODELS_DIR", str(settings.PP_WEIGHTS.parent)))
+        env = os.environ.copy()
+        env["AI_OUTPUT_DIR"] = str(out_dir.resolve())
+        env["AI_MODELS_DIR"] = str(models_dir.resolve())
+        env["AI_DETECT_WEIGHTS"] = str(
+            Path(weights).resolve() if weights is not None
+            else (models_dir / self.weights_filename).resolve()
+        )
+        env["AI_ESS_WEIGHTS"] = str((models_dir / "symbol_essential_v2_yolov8x.pt").resolve())
+        if device is not None:
+            if device.startswith("cuda:"):
+                env["AI_GPU_DEVICE"] = device.split(":", 1)[1]
+            elif device == "cpu":
+                env["AI_GPU_DEVICE"] = ""
+
+        run_name = "backend_run"
+        cmd = [
+            str(python_bin), str(run_py),
+            "--dxf", str(dxf),
+            "--name", run_name,
+            "--out-root", str(out_dir.resolve()),
+        ]
+        for k, v in (opts or {}).items():
+            if v is None or v is False:
+                continue
+            cli_key = "--" + k.replace("_", "-")
+            if v is True:
+                cmd.append(cli_key)
+            else:
+                cmd.extend([cli_key, str(v)])
+
+        logger.info("[pid_v7] subprocess: %s", " ".join(cmd))
+
+        elapsed = 0
+        total = sum(LEGACY_STAGE_WEIGHTS.values())
+        assert total > 0, "LEGACY_STAGE_WEIGHTS 가 비어있거나 음수 합"
+        seen_stages: set[str] = set()
+
+        def _emit(stage: str) -> None:
+            nonlocal elapsed
+            if stage in seen_stages:
+                return
+            pct = progress_offset + int(elapsed * progress_span / total)
+            if progress_cb:
+                progress_cb(pct, stage)
+            logger.info("[%s] start (progress=%d%%)", stage, pct)
+            elapsed += LEGACY_STAGE_WEIGHTS.get(stage, 0)
+            seen_stages.add(stage)
+
+        proc = subprocess.Popen(
+            cmd, env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+
+        log_lines: list[str] = []
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            log_lines.append(line.rstrip())
+            m = _LEGACY_STAGE_START_RE.match(line.strip())
+            if m:
+                _emit(m.group(1))
+
+        rc = proc.wait()
+        if rc != 0:
+            tail = "\n".join(log_lines[-40:])
+            raise RuntimeError(f"AI legacy pipeline run_legacy.py failed (rc={rc}):\n{tail}")
+
+        graph_path = out_dir / run_name / "07_graph" / "graph.json"
+        if not graph_path.exists():
+            tail = "\n".join(log_lines[-40:])
+            raise RuntimeError(f"AI legacy pipeline wrote no graph.json at {graph_path}:\n{tail}")
+
+        graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        n_nodes = len(graph.get("nodes", []))
+        n_edges = len(graph.get("edges", []))
+        n_groups = len(graph.get("groups", []))
+
+        result = dict(graph)
+        result["_meta"] = {
+            "engine": self.name,
+            "model": Path(self.weights_filename).stem,
+            "device": device,
+            "line_source": "dxf_vector",
+            "totals": {"symbols": n_nodes, "edges": n_edges, "groups": n_groups},
+            "graph_path": str(graph_path),
+        }
         return result

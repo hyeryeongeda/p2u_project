@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
-from .pid import PIDEngine
+from .pid import PIDEngine, PIDV7Engine
 from .v21 import V21Engine
 
 # 엔진 인스턴스 — worker 내에서 재사용.
@@ -16,6 +16,7 @@ from .v21 import V21Engine
 REGISTRY: dict[str, InferenceEngine] = {
     V21Engine.name: V21Engine(),
     PIDEngine.name: PIDEngine(),
+    PIDV7Engine.name: PIDV7Engine(),
 }
 
 DEFAULT_ENGINE = V21Engine.name
@@ -43,6 +44,9 @@ def list_engines() -> list[dict]:
          {"name": "pid", "weights": "symbol_detect_v9.pt",
           "weight_files": ["symbol_detect_v9.pt", "symbol_essential_v2_yolov8x.pt",
                            "cls_v3_valve_binary.pt", "cls_v5_fine.pt"],
+          "supported_inputs": ["DWG","DXF"]},
+         {"name": "pid_v7", "weights": "symbol_detect_v7.pt",
+          "weight_files": ["symbol_detect_v7.pt", "symbol_essential_v2_yolov8x.pt"],
           "supported_inputs": ["DWG","DXF"]}]
     """
     return [
@@ -62,6 +66,7 @@ __all__ = [
     "InferenceEngine",
     "ProgressCb",
     "UnsupportedInputFormat",
+    "PIDV7Engine",
     "REGISTRY",
     "DEFAULT_ENGINE",
     "get_engine",

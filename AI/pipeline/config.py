@@ -10,6 +10,8 @@ DXF 입력은 run.py 의 --dxf 인자로 받음.
 from __future__ import annotations
 
 import os
+import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -19,8 +21,39 @@ RUNS_DIR = HERE / "runs"
 
 # ── 외부 의존 (env var 가능) ───────────────────
 GS_AI = HERE.parent
+LEGACY_LIB_ROOT = GS_AI / "lib"
 DEFAULT_MODELS = GS_AI / "models"
 DEFAULT_QWEN = GS_AI / "models" / "qwen3.6-27b"
+
+
+def _load_dotenv() -> None:
+    """AI/.env 파일이 있으면 환경변수로 로드한다."""
+    f = GS_AI / ".env"
+    if not f.exists():
+        return
+    for line in f.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if "${" in v:
+            for tk, tv in os.environ.items():
+                v = v.replace(f"${{{tk}}}", tv)
+        os.environ.setdefault(k, v)
+
+
+def _bootstrap_legacy_lib_paths() -> None:
+    """legacy v7(m01~m07) stages 가 쓰는 AI/lib/* 모듈 경로를 노출한다."""
+    for sub in ("sd", "sc", "tm", "pc"):
+        p = LEGACY_LIB_ROOT / sub
+        if str(p) not in sys.path:
+            sys.path.insert(0, str(p))
+
+
+_load_dotenv()
+_bootstrap_legacy_lib_paths()
 
 MODELS_DIR = Path(os.environ.get("EXEC_V3_MODELS_DIR", str(DEFAULT_MODELS)))
 QWEN_DIR = Path(os.environ.get("EXEC_V3_QWEN_DIR", str(DEFAULT_QWEN)))
@@ -57,6 +90,63 @@ elif _gpu_env == "":
 else:
     GPU_DEVICE = f"cuda:{_gpu_env}"
     GPU_INDEX = _gpu_env
+
+
+# ── legacy v7 호환 설정 ───────────────────────
+LEGACY_OUTPUT_DIR = Path(os.environ.get("AI_OUTPUT_DIR", str(GS_AI / "runs")))
+LEGACY_DETECT_WEIGHTS = Path(os.environ.get(
+    "AI_DETECT_WEIGHTS",
+    str(MODELS_DIR / "symbol_detect_v7.pt"),
+))
+LEGACY_CLS_WEIGHTS = Path(os.environ.get(
+    "AI_CLS_WEIGHTS",
+    str(MODELS_DIR / "symbol_cls_v1.pt"),
+))
+LEGACY_ESS_WEIGHTS = Path(os.environ.get(
+    "AI_ESS_WEIGHTS",
+    str(MODELS_DIR / "symbol_essential_v2_yolov8x.pt"),
+))
+
+
+@dataclass(frozen=True)
+class Config:
+    gpu_device: str
+    output_dir: Path
+    models_dir: Path
+    detect_weights: Path
+    cls_weights: Path
+    ess_weights: Path
+
+    def env_for_subprocess(self) -> dict:
+        env = os.environ.copy()
+        env["CUDA_VISIBLE_DEVICES"] = self.gpu_device
+        return env
+
+    def apply_gpu_to_current_process(self) -> None:
+        os.environ["CUDA_VISIBLE_DEVICES"] = self.gpu_device
+
+
+CFG = Config(
+    gpu_device=GPU_INDEX,
+    output_dir=LEGACY_OUTPUT_DIR.resolve(),
+    models_dir=MODELS_DIR.resolve(),
+    detect_weights=LEGACY_DETECT_WEIGHTS.resolve(),
+    cls_weights=LEGACY_CLS_WEIGHTS.resolve(),
+    ess_weights=LEGACY_ESS_WEIGHTS.resolve(),
+)
+
+
+def print_env() -> None:
+    print("[AI pipeline config]")
+    print(f"  PIPELINE_ROOT      = {HERE}")
+    print(f"  AI_GPU_DEVICE      = {CFG.gpu_device}")
+    print(f"  AI_OUTPUT_DIR      = {CFG.output_dir}")
+    print(f"  EXEC_V3_MODELS_DIR = {MODELS_DIR}")
+    print(f"  v9_detect_weights  = {DETECT_WEIGHTS}  exists={DETECT_WEIGHTS.exists()}")
+    print(f"  v7_detect_weights  = {CFG.detect_weights}  exists={CFG.detect_weights.exists()}")
+    print(f"  ess_weights        = {CFG.ess_weights}  exists={CFG.ess_weights.exists()}")
+    print(f"  valve_bin_weights  = {CLS_VALVE_BINARY_WEIGHTS}  exists={CLS_VALVE_BINARY_WEIGHTS.exists()}")
+    print(f"  fine_weights       = {CLS_FINE_WEIGHTS}  exists={CLS_FINE_WEIGHTS.exists()}")
 
 # ── Stage hyperparameters ─────────────────────
 # A Render
