@@ -453,7 +453,7 @@
                         <Border Grid.Row="2"
                                 x:Name="DiagramHostBorder"
                                 Margin="20,20,20,20"
-                                MinHeight="420"
+                                MinHeight="320"
                                 MaxHeight="1400"
                                 Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
                                 BorderBrush="{StaticResource CardBorderBrush}"

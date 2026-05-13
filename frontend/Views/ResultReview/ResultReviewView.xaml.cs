@@ -19,9 +19,10 @@ namespace frontend.Views.ResultReview;
 
 public partial class ResultReviewView : UserControl
 {
-    private const double DiagramHostMinHeight = 420d;
+    private const double DiagramHostMinHeight = 320d;
     private const double DiagramHostMaxHeight = 1400d;
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
+    private const double DiagramHostVisibleBottomMargin = 28d;
 
     private INotifyPropertyChanged? _observedViewModel;
     private Window? _hostWindow;
@@ -39,6 +40,7 @@ public partial class ResultReviewView : UserControl
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         AttachWindowPreviewKeyDown();
+        ScheduleDiagramHostHeightUpdate();
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -79,9 +81,16 @@ public partial class ResultReviewView : UserControl
         }
 
         if (e.PropertyName == nameof(ResultReviewViewModel.IsDiagramFullScreen)
-            && DataContext is ResultReviewViewModel { IsDiagramFullScreen: true })
+            && DataContext is ResultReviewViewModel viewModel)
         {
-            ScheduleFullScreenFitToScreen();
+            if (viewModel.IsDiagramFullScreen)
+            {
+                ScheduleFullScreenFitToScreen();
+            }
+            else
+            {
+                ScheduleDiagramHostHeightUpdate();
+            }
         }
     }
 
@@ -99,6 +108,7 @@ public partial class ResultReviewView : UserControl
         if (_hostWindow is not null)
         {
             _hostWindow.PreviewKeyDown += OnHostWindowPreviewKeyDown;
+            _hostWindow.SizeChanged += OnHostWindowSizeChanged;
         }
     }
 
@@ -107,7 +117,16 @@ public partial class ResultReviewView : UserControl
         if (_hostWindow is not null)
         {
             _hostWindow.PreviewKeyDown -= OnHostWindowPreviewKeyDown;
+            _hostWindow.SizeChanged -= OnHostWindowSizeChanged;
             _hostWindow = null;
+        }
+    }
+
+    private void OnHostWindowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged || e.HeightChanged)
+        {
+            ScheduleDiagramHostHeightUpdate();
         }
     }
 
@@ -183,7 +202,17 @@ public partial class ResultReviewView : UserControl
         }
 
         double targetHeight = width / aspectRatio;
-        targetHeight = Math.Clamp(targetHeight, DiagramHostMinHeight, DiagramHostMaxHeight);
+        double visibleHeight = ResolveVisibleDiagramHostHeight(border);
+        if (visibleHeight > 0d)
+        {
+            double minHeight = Math.Min(DiagramHostMinHeight, visibleHeight);
+            double maxHeight = Math.Min(DiagramHostMaxHeight, Math.Max(minHeight, visibleHeight));
+            targetHeight = Math.Clamp(targetHeight, minHeight, maxHeight);
+        }
+        else
+        {
+            targetHeight = Math.Clamp(targetHeight, DiagramHostMinHeight, DiagramHostMaxHeight);
+        }
 
         double currentHeight = double.IsNaN(border.Height) ? border.ActualHeight : border.Height;
         if (Math.Abs(currentHeight - targetHeight) <= DiagramHostHeightChangeEpsilon)
@@ -192,6 +221,24 @@ public partial class ResultReviewView : UserControl
         }
 
         border.Height = targetHeight;
+    }
+
+    private double ResolveVisibleDiagramHostHeight(FrameworkElement host)
+    {
+        if (ActualHeight <= 0d)
+        {
+            return double.NaN;
+        }
+
+        try
+        {
+            Point topLeft = host.TransformToAncestor(this).Transform(new Point(0d, 0d));
+            return Math.Max(1d, ActualHeight - topLeft.Y - DiagramHostVisibleBottomMargin);
+        }
+        catch (InvalidOperationException)
+        {
+            return double.NaN;
+        }
     }
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)

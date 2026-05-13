@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -24,6 +25,7 @@ public enum DiagramBackgroundMode
 public sealed class DiagramRendererViewModel : ObservableObject
 {
     private const double MinZoom = 0.02d;
+    private const double MinFitZoom = 0.001d;
     private const double MaxZoom = 6d;
     private const double ZoomStepFactor = 1.12d;
     private const double ZoomChangeEpsilon = 0.0001d;
@@ -35,16 +37,17 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaximumReasonableAspectRatio = 8d;
     private const double MinimumMeaningfulSceneDimension = 1d;
 
-    // Fit 시 컨테이너 100% 영역 대비 잘라낼 패딩 비율.
-    // 실제 QA에서 라벨/스트로크/회전 후 가장자리가 타이트하게 잘리는 문제가 있어 최소 여백을 보수적으로 둔다.
-    private const double FitViewportPaddingRatio = 0.02d;
-    private const double FitViewportPaddingMin = 32d;
-    private const double FitViewportPaddingMax = 72d;
+    // Fit은 잘림 방지가 최우선이되, toolbar 아래의 실제 viewport를 최대한 활용하도록 여백을 제한한다.
+    private const double FitViewportPaddingRatio = 0.035d;
+    private const double FitViewportPaddingMin = 24d;
+    private const double FitViewportPaddingMax = 48d;
     private const double FitAspectPriorityTolerance = 1.08d;
     private const double SceneContentAspectDivergenceRatio = 1.35d;
-    private const double RenderSurfacePadding = 96d;
-    private const double ContentBoundsExtraPadding = 20d;
-    private const double ContentFitSafePadding = 32d;
+    private const double SymbolVisualMargin = 12d;
+    private const double LineStrokeVisualMargin = 8d;
+    private const double SelectionOutlineVisualMargin = 10d;
+    private const double LabelVisualMargin = 16d;
+    private const double AnnotationVisualMargin = 8d;
 
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
@@ -125,13 +128,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         ApplyAdaptiveRenderingState();
 
-        RawContentBounds = ComputeSourceContentBounds();
-        RenderWidth = Math.Max(1d, RawContentBounds.Width + (RenderSurfacePadding * 2d));
-        RenderHeight = Math.Max(1d, RawContentBounds.Height + (RenderSurfacePadding * 2d));
-        ContentTranslateX = -RawContentBounds.X + RenderSurfacePadding;
-        ContentTranslateY = -RawContentBounds.Y + RenderSurfacePadding;
-        EffectiveContentBounds = new Rect(RenderSurfacePadding, RenderSurfacePadding, RawContentBounds.Width, RawContentBounds.Height);
-        ContentBounds = BuildFitContentBounds(EffectiveContentBounds, RenderWidth, RenderHeight);
+        RawGeometryBounds = ComputeSourceContentBounds(includeVisualInflation: false);
+        RawContentBounds = ComputeSourceContentBounds(includeVisualInflation: true);
+        VisualInflatedBounds = RawContentBounds;
+        RenderWidth = Math.Max(1d, RawContentBounds.Width);
+        RenderHeight = Math.Max(1d, RawContentBounds.Height);
+        ContentTranslateX = -RawContentBounds.X;
+        ContentTranslateY = -RawContentBounds.Y;
+        EffectiveContentBounds = new Rect(0d, 0d, RenderWidth, RenderHeight);
+        ContentBounds = EffectiveContentBounds;
+        LogBoundsOutlierDiagnostics();
 
         if (ShouldApplyInitialLandscapeRotation(ContentBounds))
         {
@@ -146,7 +152,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
     /// </summary>
     private Rect ContentBounds { get; }
 
+    public Rect RawGeometryBounds { get; }
+
     public Rect RawContentBounds { get; }
+
+    public Rect VisualInflatedBounds { get; }
 
     public Rect EffectiveContentBounds { get; }
 
@@ -178,9 +188,19 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public double ContentTranslateY { get; }
 
-    public double RotationCenterX => ContentBounds.X + (ContentBounds.Width / 2d);
+    public double RotationBoundsTranslateX => NormalizeRotation(RotationAngle) switch
+    {
+        90d => ContentBounds.Height,
+        180d => ContentBounds.Width,
+        _ => 0d
+    };
 
-    public double RotationCenterY => ContentBounds.Y + (ContentBounds.Height / 2d);
+    public double RotationBoundsTranslateY => NormalizeRotation(RotationAngle) switch
+    {
+        180d => ContentBounds.Height,
+        270d => ContentBounds.Width,
+        _ => 0d
+    };
 
     private Brush OriginalBackgroundBrush { get; }
 
@@ -287,6 +307,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
             if (SetProperty(ref _rotationAngle, normalized))
             {
                 OnPropertyChanged(nameof(RotationLabel));
+                OnPropertyChanged(nameof(RotationBoundsTranslateX));
+                OnPropertyChanged(nameof(RotationBoundsTranslateY));
                 OnPropertyChanged(nameof(ContentAspectRatio));
                 OnPropertyChanged(nameof(SceneAspectRatio));
                 OnPropertyChanged(nameof(DiagnosticsSummary));
@@ -678,7 +700,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         {
             // 콘텐츠 정보가 없으면 기본 줌 1.0으로 두고 뷰포트 중앙에 위치시킨다.
             _lastFitScale = 1d;
-            SetCamera(1d, _viewportWidth / 2d, _viewportHeight / 2d);
+            SetFitCamera(1d, _viewportWidth / 2d, _viewportHeight / 2d);
             return;
         }
 
@@ -691,7 +713,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         // 2) 종횡비(Aspect Ratio)를 유지하면서 컨테이너에 contain되도록 두 비율 중 더 작은 쪽을 채택.
         //    fitZoom * bounds.Width  <= availableWidth
         //    fitZoom * bounds.Height <= availableHeight
-        double fitZoom = ClampZoom(ResolveInitialFitZoom(bounds, availableWidth, availableHeight));
+        double fitZoom = ClampFitZoom(ResolveInitialFitZoom(bounds, availableWidth, availableHeight));
         _lastFitScale = fitZoom;
 
         // 3) 콘텐츠 바운딩 박스 중심점(월드 좌표)을 뷰포트 정중앙으로 이동시키는 오프셋을 산출.
@@ -709,16 +731,262 @@ public sealed class DiagramRendererViewModel : ObservableObject
         centeredOffsetX = Math.Round(centeredOffsetX * 2d) / 2d;
         centeredOffsetY = Math.Round(centeredOffsetY * 2d) / 2d;
 
-        SetCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+        SetFitCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+
+        Rect actualLocalBounds = UnionBounds(ContentBounds, ComputeActualVisualLocalBounds());
+        Rect actualViewBounds = BuildRotatedViewportBounds(actualLocalBounds);
+        if (HasUsableBounds(actualViewBounds) && !AreClose(bounds, actualViewBounds))
+        {
+            (double actualHorizontalPadding, double actualVerticalPadding) = ResolveFitPadding(actualViewBounds, _viewportWidth, _viewportHeight);
+            double actualAvailableWidth = Math.Max(1d, _viewportWidth - (actualHorizontalPadding * 2d));
+            double actualAvailableHeight = Math.Max(1d, _viewportHeight - (actualVerticalPadding * 2d));
+
+            fitZoom = ClampFitZoom(ResolveInitialFitZoom(actualViewBounds, actualAvailableWidth, actualAvailableHeight));
+            _lastFitScale = fitZoom;
+
+            double actualCenterX = actualViewBounds.X + (actualViewBounds.Width / 2d);
+            double actualCenterY = actualViewBounds.Y + (actualViewBounds.Height / 2d);
+            centeredOffsetX = (_viewportWidth / 2d) - (actualCenterX * fitZoom);
+            centeredOffsetY = (_viewportHeight / 2d) - (actualCenterY * fitZoom);
+            centeredOffsetX = Math.Round(centeredOffsetX * 2d) / 2d;
+            centeredOffsetY = Math.Round(centeredOffsetY * 2d) / 2d;
+            bounds = actualViewBounds;
+
+            SetFitCamera(fitZoom, centeredOffsetX, centeredOffsetY);
+        }
+
+        LogFitComputation(bounds, fitZoom, centeredOffsetX, centeredOffsetY);
     }
 
-    private Rect ViewContentBounds => BuildRotatedBounds(
-        ContentBounds,
-        RotationAngle,
-        RotationCenterX,
-        RotationCenterY);
+    private Rect ViewContentBounds => BuildRotatedViewportBounds(ContentBounds);
 
-    private Rect ComputeSourceContentBounds()
+    private Rect BuildRotatedViewportBounds(Rect localBounds)
+    {
+        if (!HasUsableBounds(localBounds))
+        {
+            return localBounds;
+        }
+
+        Point[] corners =
+        [
+            TransformLocalPoint(localBounds.Left, localBounds.Top),
+            TransformLocalPoint(localBounds.Right, localBounds.Top),
+            TransformLocalPoint(localBounds.Right, localBounds.Bottom),
+            TransformLocalPoint(localBounds.Left, localBounds.Bottom)
+        ];
+
+        double minX = corners.Min(point => point.X);
+        double minY = corners.Min(point => point.Y);
+        double maxX = corners.Max(point => point.X);
+        double maxY = corners.Max(point => point.Y);
+
+        return new Rect(minX, minY, Math.Max(1d, maxX - minX), Math.Max(1d, maxY - minY));
+    }
+
+    private Point TransformLocalPoint(double x, double y)
+    {
+        return NormalizeRotation(RotationAngle) switch
+        {
+            90d => new Point(ContentBounds.Height - y, x),
+            180d => new Point(ContentBounds.Width - x, ContentBounds.Height - y),
+            270d => new Point(y, ContentBounds.Width - x),
+            _ => new Point(x, y)
+        };
+    }
+
+    private Rect ComputeActualVisualLocalBounds()
+    {
+        Rect bounds = Rect.Empty;
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(node.DisplayStrokeThickness, node.DisplayBorderThickness)
+                + SymbolVisualMargin
+                + SelectionOutlineVisualMargin;
+            bounds.Union(BuildRotatedRectBounds(
+                node.DisplayX + ContentTranslateX,
+                node.DisplayY + ContentTranslateY,
+                Math.Max(1d, node.DisplayWidth),
+                Math.Max(1d, node.DisplayHeight),
+                node.Rotation,
+                padding));
+
+            if (node.LabelVisibility == Visibility.Visible && !string.IsNullOrWhiteSpace(node.DisplayLabel))
+            {
+                double labelWidth = Math.Max(node.LabelMaxWidth, EstimateAnnotationWidth(node.DisplayLabel, node.DisplayLabelFontSize));
+                double labelHeight = Math.Max(node.DisplayLabelFontSize * 2.4d, 1d);
+                double centerX = node.DisplayX + (node.DisplayWidth / 2d) + ContentTranslateX;
+                bounds.Union(new Rect(
+                    centerX - (labelWidth / 2d) - LabelVisualMargin,
+                    node.DisplayY + node.DisplayHeight + 8d + ContentTranslateY - LabelVisualMargin,
+                    labelWidth + (LabelVisualMargin * 2d),
+                    labelHeight + 36d + (LabelVisualMargin * 2d)));
+            }
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(0d, edge.DisplayStrokeThickness / 2d)
+                + LineStrokeVisualMargin
+                + SelectionOutlineVisualMargin;
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                bounds.Union(BuildSegmentBounds(
+                    segment.X1 + ContentTranslateX,
+                    segment.Y1 + ContentTranslateY,
+                    segment.X2 + ContentTranslateX,
+                    segment.Y2 + ContentTranslateY,
+                    padding));
+            }
+        }
+
+        foreach (DiagramPanelViewModel panel in Panels)
+        {
+            if (panel.Visibility == Visibility.Visible)
+            {
+                bounds.Union(new Rect(
+                    panel.X + ContentTranslateX - SymbolVisualMargin,
+                    panel.Y + ContentTranslateY - SymbolVisualMargin,
+                    Math.Max(1d, panel.Width) + (SymbolVisualMargin * 2d),
+                    Math.Max(1d, panel.Height) + (SymbolVisualMargin * 2d)));
+            }
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            if (annotation.Visibility != Visibility.Visible || annotation.DisplayVisibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double width = annotation.Width > 0d
+                ? annotation.Width
+                : EstimateAnnotationWidth(annotation.DisplayText, annotation.DisplayFontSize);
+            double height = annotation.Height > 0d
+                ? annotation.Height
+                : Math.Max(annotation.DisplayFontSize * 1.4d, 1d);
+            bounds.Union(new Rect(
+                annotation.X + ContentTranslateX - AnnotationVisualMargin,
+                annotation.Y + ContentTranslateY - AnnotationVisualMargin,
+                width + (AnnotationVisualMargin * 2d),
+                height + (AnnotationVisualMargin * 2d)));
+        }
+
+        return bounds.IsEmpty ? ContentBounds : bounds;
+    }
+
+    private static Rect BuildRotatedRectBounds(double x, double y, double width, double height, double rotation, double padding)
+    {
+        double normalizedPadding = Math.Max(0d, padding);
+        if (Math.Abs(rotation % 360d) < ZoomChangeEpsilon)
+        {
+            return new Rect(
+                x - normalizedPadding,
+                y - normalizedPadding,
+                Math.Max(1d, width + (normalizedPadding * 2d)),
+                Math.Max(1d, height + (normalizedPadding * 2d)));
+        }
+
+        double radians = rotation * Math.PI / 180d;
+        double cos = Math.Cos(radians);
+        double sin = Math.Sin(radians);
+        double centerX = x + (width / 2d);
+        double centerY = y + (height / 2d);
+        Point[] corners =
+        [
+            Rotate(x, y),
+            Rotate(x + width, y),
+            Rotate(x + width, y + height),
+            Rotate(x, y + height)
+        ];
+
+        double minX = corners.Min(point => point.X) - normalizedPadding;
+        double minY = corners.Min(point => point.Y) - normalizedPadding;
+        double maxX = corners.Max(point => point.X) + normalizedPadding;
+        double maxY = corners.Max(point => point.Y) + normalizedPadding;
+
+        return new Rect(minX, minY, Math.Max(1d, maxX - minX), Math.Max(1d, maxY - minY));
+
+        Point Rotate(double px, double py)
+        {
+            double dx = px - centerX;
+            double dy = py - centerY;
+            return new Point(
+                centerX + (dx * cos) - (dy * sin),
+                centerY + (dx * sin) + (dy * cos));
+        }
+    }
+
+    private static Rect BuildSegmentBounds(double x1, double y1, double x2, double y2, double padding)
+    {
+        double normalizedPadding = Math.Max(0d, padding);
+        double minX = Math.Min(x1, x2) - normalizedPadding;
+        double minY = Math.Min(y1, y2) - normalizedPadding;
+        double maxX = Math.Max(x1, x2) + normalizedPadding;
+        double maxY = Math.Max(y1, y2) + normalizedPadding;
+
+        return new Rect(minX, minY, Math.Max(1d, maxX - minX), Math.Max(1d, maxY - minY));
+    }
+
+    private static Rect UnionBounds(Rect first, Rect second)
+    {
+        if (!HasUsableBounds(first))
+        {
+            return second;
+        }
+
+        if (!HasUsableBounds(second))
+        {
+            return first;
+        }
+
+        first.Union(second);
+        return first;
+    }
+
+    private static bool AreClose(Rect first, Rect second)
+    {
+        const double epsilon = 0.5d;
+        return Math.Abs(first.X - second.X) <= epsilon
+            && Math.Abs(first.Y - second.Y) <= epsilon
+            && Math.Abs(first.Width - second.Width) <= epsilon
+            && Math.Abs(first.Height - second.Height) <= epsilon;
+    }
+
+    private void LogFitComputation(Rect bounds, double zoom, double offsetX, double offsetY)
+    {
+        double finalWidth = bounds.Width * zoom;
+        double finalHeight = bounds.Height * zoom;
+        double finalLeft = offsetX + (bounds.X * zoom);
+        double finalTop = offsetY + (bounds.Y * zoom);
+        Rect actualLocalBounds = ComputeActualVisualLocalBounds();
+        Rect actualViewBounds = BuildRotatedViewportBounds(actualLocalBounds);
+        double actualDeltaX = Math.Max(0d, Math.Abs(actualViewBounds.X - bounds.X));
+        double actualDeltaY = Math.Max(0d, Math.Abs(actualViewBounds.Y - bounds.Y));
+        double actualDeltaWidth = Math.Max(0d, Math.Abs(actualViewBounds.Width - bounds.Width));
+        double actualDeltaHeight = Math.Max(0d, Math.Abs(actualViewBounds.Height - bounds.Height));
+        bool contains = finalLeft >= -0.5d
+            && finalTop >= -0.5d
+            && finalLeft + finalWidth <= _viewportWidth + 0.5d
+            && finalTop + finalHeight <= _viewportHeight + 0.5d;
+
+        Debug.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"[DiagramFit] viewportActual={_viewportWidth:0.##}x{_viewportHeight:0.##}, rawGeometryBounds={RawGeometryBounds.X:0.##},{RawGeometryBounds.Y:0.##},{RawGeometryBounds.Right:0.##},{RawGeometryBounds.Bottom:0.##}, visualInflatedBounds={VisualInflatedBounds.X:0.##},{VisualInflatedBounds.Y:0.##},{VisualInflatedBounds.Width:0.##}x{VisualInflatedBounds.Height:0.##}, rawMinMax={RawContentBounds.X:0.##},{RawContentBounds.Y:0.##},{RawContentBounds.Right:0.##},{RawContentBounds.Bottom:0.##}, normalized={ContentBounds.Width:0.##}x{ContentBounds.Height:0.##}, rotation={RotationAngle:0}, rotated={bounds.X:0.##},{bounds.Y:0.##},{bounds.Width:0.##}x{bounds.Height:0.##}, zoom={zoom:0.####}, offset={offsetX:0.##},{offsetY:0.##}, finalRect={finalLeft:0.##},{finalTop:0.##},{finalWidth:0.##}x{finalHeight:0.##}, insideViewport={contains}, actualVisualBounds={actualViewBounds.X:0.##},{actualViewBounds.Y:0.##},{actualViewBounds.Width:0.##}x{actualViewBounds.Height:0.##}, actualVsFitDelta={actualDeltaX:0.##},{actualDeltaY:0.##},{actualDeltaWidth:0.##},{actualDeltaHeight:0.##}"));
+    }
+
+    private Rect ComputeSourceContentBounds(bool includeVisualInflation)
     {
         double minX = double.PositiveInfinity;
         double minY = double.PositiveInfinity;
@@ -806,13 +1074,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
             double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
             double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
+            double labelPadding = includeVisualInflation ? LabelVisualMargin : 0d;
             double centerX = node.X + (node.Width / 2d);
             IncludeRect(
                 centerX - (labelWidth / 2d),
                 node.Y + node.Height + 8d,
                 labelWidth,
                 labelHeight + 36d,
-                ContentBoundsExtraPadding);
+                labelPadding);
         }
 
         foreach (DiagramNodeViewModel node in Nodes)
@@ -824,7 +1093,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
             double width = Math.Max(0d, node.Width);
             double height = Math.Max(0d, node.Height);
-            double padding = Math.Max(node.StrokeThickness, node.BorderThickness) + ContentBoundsExtraPadding;
+            double padding = includeVisualInflation
+                ? Math.Max(node.StrokeThickness, node.BorderThickness) + SymbolVisualMargin + SelectionOutlineVisualMargin
+                : 0d;
             IncludeRotatedRect(node.X, node.Y, width, height, node.Rotation, padding);
             IncludeNodeLabel(node);
         }
@@ -838,7 +1109,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
             double width = Math.Max(0d, panel.Width);
             double height = Math.Max(0d, panel.Height);
-            IncludeRect(panel.X, panel.Y, width, height, panel.BorderThickness + ContentBoundsExtraPadding);
+            double padding = includeVisualInflation
+                ? panel.BorderThickness + SymbolVisualMargin
+                : 0d;
+            IncludeRect(panel.X, panel.Y, width, height, padding);
         }
 
         foreach (DiagramEdgeViewModel edge in Edges)
@@ -848,7 +1122,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
                 continue;
             }
 
-            double padding = Math.Max(0d, edge.StrokeThickness / 2d) + ContentBoundsExtraPadding;
+            double padding = includeVisualInflation
+                ? Math.Max(0d, edge.StrokeThickness / 2d) + LineStrokeVisualMargin + SelectionOutlineVisualMargin
+                : 0d;
 
             foreach (DiagramSegment segment in edge.Segments)
             {
@@ -873,7 +1149,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
                 ? annotation.Height
                 : Math.Max(annotation.FontSize * 1.4d, 1d);
 
-            IncludeRect(annotation.X, annotation.Y, width, height, ContentBoundsExtraPadding);
+            IncludeRect(annotation.X, annotation.Y, width, height, includeVisualInflation ? AnnotationVisualMargin : 0d);
         }
 
         // 콘텐츠가 비어 있으면 scene이 선언한 (0,0)-(SceneWidth, SceneHeight)로 폴백.
@@ -891,6 +1167,175 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (height0 <= 0d) { height0 = 1d; }
 
         return new Rect(minX, minY, width0, height0);
+    }
+
+    private void LogBoundsOutlierDiagnostics()
+    {
+        IReadOnlyList<BoundsContributor> contributors = BuildBoundsContributors();
+        if (contributors.Count == 0 || !HasUsableBounds(VisualInflatedBounds))
+        {
+            Debug.WriteLine("[DiagramOutlier] no displayable contributors");
+            return;
+        }
+
+        double centerX = VisualInflatedBounds.X + (VisualInflatedBounds.Width / 2d);
+        double centerY = VisualInflatedBounds.Y + (VisualInflatedBounds.Height / 2d);
+        IEnumerable<BoundsContributor> ranked = contributors
+            .OrderByDescending(item =>
+            {
+                double itemCenterX = item.Bounds.X + (item.Bounds.Width / 2d);
+                double itemCenterY = item.Bounds.Y + (item.Bounds.Height / 2d);
+                double distanceX = Math.Abs(itemCenterX - centerX) / Math.Max(1d, VisualInflatedBounds.Width);
+                double distanceY = Math.Abs(itemCenterY - centerY) / Math.Max(1d, VisualInflatedBounds.Height);
+                double sideImpact = ResolveSideImpactScore(item.Bounds, VisualInflatedBounds);
+                return distanceX + distanceY + sideImpact;
+            })
+            .Take(10);
+
+        Debug.WriteLine(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"[DiagramOutlier] rawBounds={RawGeometryBounds.X:0.##},{RawGeometryBounds.Y:0.##},{RawGeometryBounds.Width:0.##}x{RawGeometryBounds.Height:0.##}, visualInflatedBounds={VisualInflatedBounds.X:0.##},{VisualInflatedBounds.Y:0.##},{VisualInflatedBounds.Width:0.##}x{VisualInflatedBounds.Height:0.##}, contributors={contributors.Count}"));
+
+        int index = 1;
+        foreach (BoundsContributor contributor in ranked)
+        {
+            Debug.WriteLine(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"[DiagramOutlier] #{index} id={contributor.Id}, type={contributor.Type}, category={contributor.Category}, bbox={contributor.Bounds.X:0.##},{contributor.Bounds.Y:0.##},{contributor.Bounds.Width:0.##}x{contributor.Bounds.Height:0.##}, label={contributor.IsLabel}, edge={contributor.IsEdge}, direction={ResolveBoundsDirection(contributor.Bounds, VisualInflatedBounds)}"));
+            index++;
+        }
+    }
+
+    private IReadOnlyList<BoundsContributor> BuildBoundsContributors()
+    {
+        List<BoundsContributor> contributors = [];
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(node.StrokeThickness, node.BorderThickness)
+                + SymbolVisualMargin
+                + SelectionOutlineVisualMargin;
+            contributors.Add(new BoundsContributor(
+                node.Id,
+                "node",
+                node.TemplateKind,
+                BuildRotatedRectBounds(node.X, node.Y, Math.Max(1d, node.Width), Math.Max(1d, node.Height), node.Rotation, padding),
+                false,
+                false));
+
+            if (!string.IsNullOrWhiteSpace(node.Label))
+            {
+                double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
+                double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
+                double centerX = node.X + (node.Width / 2d);
+                contributors.Add(new BoundsContributor(
+                    node.Id + ":label",
+                    "label",
+                    node.TemplateKind,
+                    new Rect(
+                        centerX - (labelWidth / 2d) - LabelVisualMargin,
+                        node.Y + node.Height + 8d - LabelVisualMargin,
+                        labelWidth + (LabelVisualMargin * 2d),
+                        labelHeight + 36d + (LabelVisualMargin * 2d)),
+                    true,
+                    false));
+            }
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            Rect edgeBounds = Rect.Empty;
+            double padding = Math.Max(0d, edge.StrokeThickness / 2d) + LineStrokeVisualMargin + SelectionOutlineVisualMargin;
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                edgeBounds.Union(BuildSegmentBounds(segment.X1, segment.Y1, segment.X2, segment.Y2, padding));
+            }
+
+            if (!edgeBounds.IsEmpty)
+            {
+                contributors.Add(new BoundsContributor(edge.Id, "edge", edge.RouteType, edgeBounds, false, true));
+            }
+        }
+
+        foreach (DiagramPanelViewModel panel in Panels)
+        {
+            if (panel.Visibility == Visibility.Visible)
+            {
+                contributors.Add(new BoundsContributor(
+                    panel.Id,
+                    "panel",
+                    panel.Title,
+                    new Rect(
+                        panel.X - SymbolVisualMargin,
+                        panel.Y - SymbolVisualMargin,
+                        Math.Max(1d, panel.Width) + (SymbolVisualMargin * 2d),
+                        Math.Max(1d, panel.Height) + (SymbolVisualMargin * 2d)),
+                    false,
+                    false));
+            }
+        }
+
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            if (annotation.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double width = annotation.Width > 0d
+                ? annotation.Width
+                : EstimateAnnotationWidth(annotation.Text, annotation.FontSize);
+            double height = annotation.Height > 0d
+                ? annotation.Height
+                : Math.Max(annotation.FontSize * 1.4d, 1d);
+            contributors.Add(new BoundsContributor(
+                annotation.Id,
+                "annotation",
+                "text",
+                new Rect(
+                    annotation.X - AnnotationVisualMargin,
+                    annotation.Y - AnnotationVisualMargin,
+                    width + (AnnotationVisualMargin * 2d),
+                    height + (AnnotationVisualMargin * 2d)),
+                true,
+                false));
+        }
+
+        return contributors;
+    }
+
+    private static double ResolveSideImpactScore(Rect itemBounds, Rect fullBounds)
+    {
+        const double epsilon = 0.5d;
+        double score = 0d;
+        if (Math.Abs(itemBounds.Left - fullBounds.Left) <= epsilon) { score += 1d; }
+        if (Math.Abs(itemBounds.Top - fullBounds.Top) <= epsilon) { score += 1d; }
+        if (Math.Abs(itemBounds.Right - fullBounds.Right) <= epsilon) { score += 1d; }
+        if (Math.Abs(itemBounds.Bottom - fullBounds.Bottom) <= epsilon) { score += 1d; }
+        return score;
+    }
+
+    private static string ResolveBoundsDirection(Rect itemBounds, Rect fullBounds)
+    {
+        const double epsilon = 0.5d;
+        List<string> directions = [];
+        if (Math.Abs(itemBounds.Left - fullBounds.Left) <= epsilon) { directions.Add("left"); }
+        if (Math.Abs(itemBounds.Top - fullBounds.Top) <= epsilon) { directions.Add("top"); }
+        if (Math.Abs(itemBounds.Right - fullBounds.Right) <= epsilon) { directions.Add("right"); }
+        if (Math.Abs(itemBounds.Bottom - fullBounds.Bottom) <= epsilon) { directions.Add("bottom"); }
+        return directions.Count == 0 ? "none" : string.Join("/", directions);
     }
 
     private static double EstimateAnnotationWidth(string text, double fontSize)
@@ -941,9 +1386,21 @@ public sealed class DiagramRendererViewModel : ObservableObject
         OffsetY = clampedOffset.Y;
     }
 
+    private void SetFitCamera(double zoom, double offsetX, double offsetY)
+    {
+        Zoom = ClampFitZoom(zoom);
+        OffsetX = offsetX;
+        OffsetY = offsetY;
+    }
+
     private static double ClampZoom(double value)
     {
         return Math.Clamp(value, MinZoom, MaxZoom);
+    }
+
+    private static double ClampFitZoom(double value)
+    {
+        return Math.Clamp(value, MinFitZoom, MaxZoom);
     }
 
     private static double ResolveAspectRatio(double width, double height, double fallback)
@@ -1110,28 +1567,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return Math.Clamp(value, min, max);
     }
 
-    private static Rect BuildFitContentBounds(Rect bounds, double renderWidth, double renderHeight)
-    {
-        if (!HasUsableBounds(bounds))
-        {
-            return bounds;
-        }
-
-        double rightLimit = Math.Max(renderWidth, bounds.Right);
-        double bottomLimit = Math.Max(renderHeight, bounds.Bottom);
-        double left = Math.Max(0d, bounds.Left - ContentFitSafePadding);
-        double top = Math.Max(0d, bounds.Top - ContentFitSafePadding);
-        double right = Math.Min(rightLimit, bounds.Right + ContentFitSafePadding);
-        double bottom = Math.Min(bottomLimit, bounds.Bottom + ContentFitSafePadding);
-
-        if (right <= left || bottom <= top)
-        {
-            return bounds;
-        }
-
-        return new Rect(left, top, right - left, bottom - top);
-    }
-
     private static bool ShouldApplyInitialLandscapeRotation(Rect bounds)
     {
         return HasUsableBounds(bounds)
@@ -1175,45 +1610,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
         double normalized = NormalizeRotation(angle);
         return Math.Abs(normalized - 90d) < ZoomChangeEpsilon
             || Math.Abs(normalized - 270d) < ZoomChangeEpsilon;
-    }
-
-    private static Rect BuildRotatedBounds(Rect bounds, double angle, double centerX, double centerY)
-    {
-        if (!HasUsableBounds(bounds))
-        {
-            return bounds;
-        }
-
-        double normalized = NormalizeRotation(angle);
-        if (Math.Abs(normalized) < ZoomChangeEpsilon)
-        {
-            return bounds;
-        }
-
-        double radians = normalized * Math.PI / 180d;
-        double cos = Math.Cos(radians);
-        double sin = Math.Sin(radians);
-
-        Point p1 = RotatePoint(bounds.Left, bounds.Top);
-        Point p2 = RotatePoint(bounds.Right, bounds.Top);
-        Point p3 = RotatePoint(bounds.Right, bounds.Bottom);
-        Point p4 = RotatePoint(bounds.Left, bounds.Bottom);
-
-        double minX = Math.Min(Math.Min(p1.X, p2.X), Math.Min(p3.X, p4.X));
-        double minY = Math.Min(Math.Min(p1.Y, p2.Y), Math.Min(p3.Y, p4.Y));
-        double maxX = Math.Max(Math.Max(p1.X, p2.X), Math.Max(p3.X, p4.X));
-        double maxY = Math.Max(Math.Max(p1.Y, p2.Y), Math.Max(p3.Y, p4.Y));
-
-        return new Rect(minX, minY, Math.Max(1d, maxX - minX), Math.Max(1d, maxY - minY));
-
-        Point RotatePoint(double x, double y)
-        {
-            double dx = x - centerX;
-            double dy = y - centerY;
-            return new Point(
-                centerX + (dx * cos) - (dy * sin),
-                centerY + (dx * sin) + (dy * cos));
-        }
     }
 
     public void CancelFlowHighlight()
@@ -1686,6 +2082,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
             OffsetX,
             OffsetY);
     }
+
+    private sealed record BoundsContributor(
+        string Id,
+        string Type,
+        string Category,
+        Rect Bounds,
+        bool IsLabel,
+        bool IsEdge);
 }
 
 public enum DiagramFitMode
