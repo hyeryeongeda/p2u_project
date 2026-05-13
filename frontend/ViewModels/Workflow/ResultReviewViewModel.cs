@@ -115,7 +115,7 @@ public class ResultReviewViewModel : ViewModelBase
         ConfirmReviewProceedCommand = _confirmReviewProceedCommand;
         CancelReviewProceedCommand = new RelayCommand(CancelReviewProceedConfirmation);
         ExportCommand = new RelayCommand(Export);
-        _loadRawResultJsonCommand = new AsyncRelayCommand(LoadRawResultJsonAsync, () => !IsLoadingRawResultJson);
+        _loadRawResultJsonCommand = new AsyncRelayCommand(() => LoadRawResultJsonAsync(), () => !IsLoadingRawResultJson);
         LoadRawResultJsonCommand = _loadRawResultJsonCommand;
         CloseRawResultJsonCommand = new RelayCommand(CloseRawResultJsonPanel);
         _copyRawResultJsonCommand = new RelayCommand(CopyRawResultJson, () => HasRawResultJson);
@@ -1016,22 +1016,28 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string GetDefaultDrawingImageFileName()
     {
+        return GetDefaultDrawingExportFileName(".png");
+    }
+
+    public string GetDefaultDrawingExportFileName(string extension)
+    {
         string? sourceFileName = FirstNotEmpty(
             Session.Workflow.SelectedDrawingFile?.FileName,
             Session.Workflow.CurrentDrawingItem?.FileName,
             Session.Workflow.CurrentDrawingItem?.SourceFile);
+        string normalizedExtension = NormalizeExportExtension(extension);
 
         if (!string.IsNullOrWhiteSpace(sourceFileName))
         {
             string baseName = Path.GetFileNameWithoutExtension(sourceFileName.Trim());
-            return $"{SanitizeFileName(baseName)}-result.png";
+            return $"{SanitizeFileName(baseName)}-result{normalizedExtension}";
         }
 
         string drawingId = FirstNotEmpty(
             Session.Analysis.AnalysisResult?.DrawingId,
             Session.Workflow.CurrentDrawingItem?.Id) ?? "drawing";
 
-        return $"pid-result-{SanitizeFileName(drawingId)}.png";
+        return $"pid-result-{SanitizeFileName(drawingId)}{normalizedExtension}";
     }
 
     public void NotifyDrawingImageSaveUnavailable()
@@ -1042,21 +1048,21 @@ public class ResultReviewViewModel : ViewModelBase
 
     public void NotifyDrawingImageSaveCanceled()
     {
-        DrawingImageSaveStatusMessage = "도면 이미지 저장을 취소했습니다.";
+        DrawingImageSaveStatusMessage = "도면 파일 저장을 취소했습니다.";
         DrawingImageSaveErrorMessage = string.Empty;
     }
 
     public void NotifyDrawingImageSaveSucceeded(string filePath)
     {
         string fileName = Path.GetFileName(filePath);
-        DrawingImageSaveStatusMessage = $"{fileName} 파일로 도면 이미지를 저장했습니다.";
+        DrawingImageSaveStatusMessage = $"{fileName} 파일로 도면을 저장했습니다.";
         DrawingImageSaveErrorMessage = string.Empty;
     }
 
     public void NotifyDrawingImageSaveFailed()
     {
         DrawingImageSaveStatusMessage = string.Empty;
-        DrawingImageSaveErrorMessage = "도면 이미지 저장에 실패했습니다. 저장 위치를 확인한 뒤 다시 시도해 주세요.";
+        DrawingImageSaveErrorMessage = "도면 파일 저장에 실패했습니다. 저장 위치를 확인한 뒤 다시 시도해 주세요.";
     }
 
     private void ClearDrawingImageSaveFeedback()
@@ -1073,9 +1079,23 @@ public class ResultReviewViewModel : ViewModelBase
         IsRawResultJsonPanelVisible = false;
     }
 
-    private async Task LoadRawResultJsonAsync()
+    public async Task<bool> EnsureRawResultJsonLoadedAsync()
     {
-        IsRawResultJsonPanelVisible = true;
+        if (HasRawResultJson)
+        {
+            return true;
+        }
+
+        await LoadRawResultJsonAsync(showPanel: false);
+        return HasRawResultJson;
+    }
+
+    private async Task LoadRawResultJsonAsync(bool showPanel = true)
+    {
+        if (showPanel)
+        {
+            IsRawResultJsonPanelVisible = true;
+        }
         RawResultJsonStatusMessage = "분석 결과 원본 JSON을 확인합니다.";
         RawResultJsonErrorMessage = string.Empty;
 
@@ -2591,6 +2611,12 @@ public class ResultReviewViewModel : ViewModelBase
         char[] invalidChars = Path.GetInvalidFileNameChars();
         string sanitized = new(trimmed.Select(ch => invalidChars.Contains(ch) ? '-' : ch).ToArray());
         return string.IsNullOrWhiteSpace(sanitized) ? "drawing" : sanitized;
+    }
+
+    private static string NormalizeExportExtension(string extension)
+    {
+        string normalized = string.IsNullOrWhiteSpace(extension) ? ".png" : extension.Trim();
+        return normalized.StartsWith(".", StringComparison.Ordinal) ? normalized : "." + normalized;
     }
 
     private static double Clamp(double value)
