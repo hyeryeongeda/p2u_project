@@ -25,9 +25,11 @@ from sqlalchemy import (
     Index,
     Text,
     func,
+    inspect,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm.attributes import NO_VALUE
 
 from models.base import Base
 
@@ -136,6 +138,32 @@ class DrawingAccessGrant(Base):
     grantee: Mapped["User"] = relationship(  # noqa: F821
         foreign_keys=[grantee_user_id],
     )
+
+    def _loaded_grantee(self):
+        grantee = inspect(self).attrs.grantee.loaded_value
+        return None if grantee is NO_VALUE else grantee
+
+    @property
+    def grantee_user_name(self) -> str | None:
+        grantee = self._loaded_grantee()
+        return grantee.name if grantee is not None else None
+
+    @property
+    def grantee_user_email(self) -> str | None:
+        grantee = self._loaded_grantee()
+        return grantee.login_id if grantee is not None else None
+
+    @property
+    def grantee_department_name(self) -> str | None:
+        grantee = self._loaded_grantee()
+        if grantee is None:
+            return None
+
+        department = inspect(grantee).attrs.department.loaded_value
+        if department is NO_VALUE:
+            return None
+
+        return department.name if department is not None else None
 
     __table_args__ = (
         CheckConstraint(
