@@ -1880,16 +1880,48 @@ public class ResultReviewViewModel : ViewModelBase
 
     private static SharedUserListItem MapSharedUserItem(DrawingAccessGrantItem grant)
     {
+        string userId = NormalizeText(grant.GranteeUserId) ?? string.Empty;
+
         return new SharedUserListItem
         {
             GrantId = grant.Id,
-            UserName = grant.GranteeUserId,
-            DepartmentName = string.Empty,
+            UserId = userId,
+            ShortUserId = AbbreviateUuid(userId) ?? string.Empty,
+            DisplayName = FirstNonUuid(grant.GranteeDisplayName) ?? string.Empty,
+            UserName = FirstNonUuid(grant.GranteeName, grant.GranteeEmail, userId) ?? string.Empty,
+            Email = NormalizeText(grant.GranteeEmail) ?? string.Empty,
+            DepartmentName = NormalizeText(grant.GranteeDepartmentName) ?? string.Empty,
             AccessScope = grant.Scope,
             SharedUntil = grant.ExpiresAt,
             Status = ResolveGrantStatusLabel(grant.Status),
             CanRevoke = grant.CanRevoke
         };
+    }
+
+    private static string? FirstNonUuid(params string?[] values)
+    {
+        return values
+            .Select(NormalizeText)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && !IsUuidText(value));
+    }
+
+    private static bool IsUuidText(string? value)
+    {
+        string? normalized = NormalizeText(value);
+        return !string.IsNullOrWhiteSpace(normalized) && Guid.TryParse(normalized, out _);
+    }
+
+    private static string? AbbreviateUuid(string? value)
+    {
+        string? normalized = NormalizeText(value);
+        if (string.IsNullOrWhiteSpace(normalized) || !Guid.TryParse(normalized, out _))
+        {
+            return null;
+        }
+
+        return normalized.Length <= 12
+            ? normalized
+            : $"{normalized[..8]}...{normalized[^4..]}";
     }
 
     private static string ResolveGrantStatusLabel(string? status)
@@ -2752,7 +2784,15 @@ public class ResultReviewViewModel : ViewModelBase
     {
         public string GrantId { get; init; } = string.Empty;
 
+        public string UserId { get; init; } = string.Empty;
+
+        public string ShortUserId { get; init; } = string.Empty;
+
+        public string DisplayName { get; init; } = string.Empty;
+
         public string UserName { get; init; } = string.Empty;
+
+        public string Email { get; init; } = string.Empty;
 
         public string DepartmentName { get; init; } = string.Empty;
 
@@ -2764,7 +2804,34 @@ public class ResultReviewViewModel : ViewModelBase
 
         public bool CanRevoke { get; init; }
 
-        public string DisplayUserName => string.IsNullOrWhiteSpace(UserName) ? "공유 대상 미확인" : UserName;
+        public string DisplayUserName
+        {
+            get
+            {
+                string? displayName = ResultReviewViewModel.FirstNonUuid(DisplayName);
+                if (!string.IsNullOrWhiteSpace(displayName))
+                {
+                    return displayName;
+                }
+
+                string? userName = ResultReviewViewModel.FirstNonUuid(UserName);
+                if (!string.IsNullOrWhiteSpace(userName))
+                {
+                    return userName;
+                }
+
+                string? email = NormalizeText(Email);
+                if (!string.IsNullOrWhiteSpace(email) && !ResultReviewViewModel.IsUuidText(email))
+                {
+                    return email;
+                }
+
+                string? shortUserId = NormalizeText(ShortUserId);
+                return string.IsNullOrWhiteSpace(shortUserId)
+                    ? "사용자 정보 없음"
+                    : $"사용자 {shortUserId}";
+            }
+        }
 
         public string DisplayMeta
         {

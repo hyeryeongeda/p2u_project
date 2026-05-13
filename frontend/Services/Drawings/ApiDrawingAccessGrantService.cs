@@ -144,6 +144,19 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             Id = value.Id ?? string.Empty,
             DrawingId = value.DrawingId ?? string.Empty,
             GranteeUserId = value.GranteeUserId ?? string.Empty,
+            GranteeName = FirstNotEmpty(value.GranteeName, value.UserName, value.Name, value.TargetUserName) ?? string.Empty,
+            GranteeDisplayName = FirstNotEmpty(value.GranteeDisplayName, value.DisplayName) ?? string.Empty,
+            GranteeEmail = FirstNotEmpty(value.GranteeEmail, value.Email, value.TargetUserEmail) ?? string.Empty,
+            GranteeDepartmentId = FirstNotEmpty(
+                value.GranteeDepartmentId,
+                ReadDepartmentField(value.Department, "id", "department_id")) ?? string.Empty,
+            GranteeDepartmentName = FirstNotEmpty(
+                value.GranteeDepartmentName,
+                value.DepartmentName,
+                value.TargetDepartmentName,
+                ReadDepartmentField(value.Department, "name", "department_name")) ?? string.Empty,
+            GranteeRole = FirstNotEmpty(value.GranteeRole, value.GranteePosition) ?? string.Empty,
+            GranteePosition = value.GranteePosition ?? string.Empty,
             RequestedBy = value.RequestedBy ?? string.Empty,
             ApproverUserId = value.ApproverUserId ?? string.Empty,
             Status = value.Status ?? string.Empty,
@@ -181,6 +194,46 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             out DateTime dateTime)
             ? dateTime
             : null;
+    }
+
+    private static string? FirstNotEmpty(params string?[] values)
+    {
+        return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
+    }
+
+    private static string? ReadDepartmentField(JsonElement? department, params string[] names)
+    {
+        if (department is null)
+        {
+            return null;
+        }
+
+        if (department.Value.ValueKind == JsonValueKind.String)
+        {
+            return department.Value.GetString();
+        }
+
+        if (department.Value.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (string name in names)
+        {
+            foreach (JsonProperty property in department.Value.EnumerateObject())
+            {
+                if (!string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                return property.Value.ValueKind == JsonValueKind.String
+                    ? property.Value.GetString()
+                    : property.Value.ToString();
+            }
+        }
+
+        return null;
     }
 
     private sealed class DrawingGrantListResponseDto
@@ -359,6 +412,54 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
 
         [JsonPropertyName("grantee_user_id")]
         public string? GranteeUserId { get; init; }
+
+        [JsonPropertyName("grantee_name")]
+        public string? GranteeName { get; init; }
+
+        [JsonPropertyName("grantee_display_name")]
+        public string? GranteeDisplayName { get; init; }
+
+        [JsonPropertyName("grantee_email")]
+        public string? GranteeEmail { get; init; }
+
+        [JsonPropertyName("grantee_department_id")]
+        public string? GranteeDepartmentId { get; init; }
+
+        [JsonPropertyName("grantee_department_name")]
+        public string? GranteeDepartmentName { get; init; }
+
+        [JsonPropertyName("grantee_role")]
+        public string? GranteeRole { get; init; }
+
+        [JsonPropertyName("grantee_position")]
+        public string? GranteePosition { get; init; }
+
+        [JsonPropertyName("display_name")]
+        public string? DisplayName { get; init; }
+
+        [JsonPropertyName("user_name")]
+        public string? UserName { get; init; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; init; }
+
+        [JsonPropertyName("email")]
+        public string? Email { get; init; }
+
+        [JsonPropertyName("department_name")]
+        public string? DepartmentName { get; init; }
+
+        [JsonPropertyName("department")]
+        public JsonElement? Department { get; init; }
+
+        [JsonPropertyName("target_user_name")]
+        public string? TargetUserName { get; init; }
+
+        [JsonPropertyName("target_user_email")]
+        public string? TargetUserEmail { get; init; }
+
+        [JsonPropertyName("target_department_name")]
+        public string? TargetDepartmentName { get; init; }
 
         [JsonPropertyName("requested_by")]
         public string? RequestedBy { get; init; }
