@@ -26,6 +26,7 @@ from schemas.drawing import (
     DrawingResultMetaResponse,
     DrawingResultResponse,
     DrawingStatusResponse,
+    DrawingUpdateRequest,
     DrawingUploadResponse,
     EngineInfo,
     RunAnalysisRequest,
@@ -56,6 +57,23 @@ async def list_inference_engines():
     from ml.engines import list_engines
     items = [EngineInfo(**e).model_dump(mode="json") for e in list_engines()]
     return ok({"items": items, "total": len(items)})
+
+
+@router.patch("/{drawing_id}", summary="도면 이름 수정")
+async def update_drawing(
+    drawing_id: uuid.UUID,
+    payload: DrawingUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    drawing = await drawing_service.update_drawing_title(
+        db,
+        drawing_id,
+        current_user,
+        payload.title,
+    )
+    data = DrawingDetailResponse.model_validate(drawing).model_dump(mode="json")
+    return ok(data, message="Drawing updated")
 
 
 # ---------- 업로드 ----------

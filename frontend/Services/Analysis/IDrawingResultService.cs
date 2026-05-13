@@ -13,4 +13,9 @@ public interface IDrawingResultService
     Task<string> GetRawAnalysisResultJsonAsync(
         string drawingId,
         CancellationToken cancellationToken = default);
+
+    Task<string> UpdateDrawingTitleAsync(
+        string drawingId,
+        string title,
+        CancellationToken cancellationToken = default);
 }

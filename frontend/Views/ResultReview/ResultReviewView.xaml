@@ -76,11 +76,11 @@
         </Style>
 
         <Style x:Key="ZoomToolButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
         </Style>
 
         <Style x:Key="ExportButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
@@ -88,6 +88,55 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style x:Key="ViewerToolbarIconButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+        </Style>
+
+        <Style x:Key="ViewerToolbarToggleButtonStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SoftSurfaceBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2F3F58" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2F3F58" />
+                                <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="ExportMenuItemStyle" TargetType="{x:Type MenuItem}">
@@ -175,7 +224,18 @@
         </Grid.RowDefinitions>
 
         <shell:AppHeaderView Grid.Row="0"
-                             DataContext="{Binding UserMenu}" />
+                             DataContext="{Binding UserMenu}">
+            <shell:AppHeaderView.Style>
+                <Style TargetType="{x:Type shell:AppHeaderView}">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding DataContext.IsDiagramFullScreen, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </shell:AppHeaderView.Style>
+        </shell:AppHeaderView>
 
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
@@ -219,6 +279,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <Border Grid.Row="0"
@@ -243,17 +304,89 @@
                                                FontSize="16"
                                                FontWeight="Bold"
                                                Foreground="{StaticResource PrimaryTextBrush}"
-                                               Text="{Binding DiagramHeadline}" />
-                                    <Border Margin="12,0,0,0"
-                                            Padding="10,4"
-                                            CornerRadius="999"
-                                            Background="{StaticResource NavyActionBrush}"
-                                            VerticalAlignment="Center">
-                                        <TextBlock FontSize="11"
-                                                   FontWeight="Bold"
-                                                   Foreground="{StaticResource WhiteBrush}"
-                                                   Text="AUTO" />
-                                    </Border>
+                                               Text="{Binding DiagramHeadline}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBox Width="280"
+                                             Margin="10,0,0,0"
+                                             Text="{Binding EditedTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.Style>
+                                            <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource InlineTitleEditTextBoxStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                    <Button Margin="10,0,0,0"
+                                            Command="{Binding StartEditTitleCommand}"
+                                            ToolTip="도면 이름 수정">
+                                        <Button.Style>
+                                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ViewerToolbarIconButtonStyle}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Setter Property="Width" Value="36" />
+                                                <Setter Property="Height" Value="36" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <TextBlock Text="&#xE70F;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="15" />
+                                    </Button>
+                                    <Button Margin="8,0,0,0"
+                                            Command="{Binding ConfirmEditTitleCommand}"
+                                            ToolTip="저장">
+                                        <Button.Style>
+                                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ViewerToolbarIconButtonStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Setter Property="Width" Value="36" />
+                                                <Setter Property="Height" Value="36" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <TextBlock Text="&#xE73E;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="15" />
+                                    </Button>
+                                    <Button Margin="6,0,0,0"
+                                            Command="{Binding CancelEditTitleCommand}"
+                                            ToolTip="취소">
+                                        <Button.Style>
+                                            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ViewerToolbarIconButtonStyle}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Setter Property="Width" Value="36" />
+                                                <Setter Property="Height" Value="36" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsEditingTitle}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <TextBlock Text="&#xE711;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="15" />
+                                    </Button>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1"
@@ -263,123 +396,6 @@
                                                FontSize="12"
                                                Foreground="{StaticResource MutedTextBrush}"
                                                Text="{Binding DiagramUpdatedLabel}" />
-
-                                    <StackPanel Orientation="Horizontal"
-                                                Margin="16,0,0,0"
-                                                VerticalAlignment="Center"
-                                                ToolTip="Diagram background mode">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Margin="0,0,8,0"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                                   Text="BG" />
-                                        <ComboBox Width="136"
-                                                  Height="36"
-                                                  VerticalContentAlignment="Center"
-                                                  ItemsSource="{Binding DiagramBackgroundModes}"
-                                                  DisplayMemberPath="DisplayName"
-                                                  SelectedValuePath="Mode"
-                                                  SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  IsEnabled="{Binding HasDiagramRenderer}"
-                                                  ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
-                                    </StackPanel>
-
-                                    <StackPanel Orientation="Horizontal"
-                                                Margin="16,0,0,0"
-                                                VerticalAlignment="Center">
-                                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                                Command="{Binding ResetZoomCommand}"
-                                                ToolTip="전체 도면 맞춤">
-                                            <TextBlock Text="&#xE72C;"
-                                                       FontFamily="Segoe MDL2 Assets"
-                                                       FontSize="14"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
-                                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                                Margin="6,0,0,0"
-                                                Command="{Binding ZoomInCommand}"
-                                                ToolTip="확대">
-                                            <TextBlock Text="&#xE710;"
-                                                       FontFamily="Segoe MDL2 Assets"
-                                                       FontSize="14"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
-                                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                                Margin="6,0,0,0"
-                                                Command="{Binding ZoomOutCommand}"
-                                                ToolTip="Zoom out">
-                                            <TextBlock Text="&#xE738;"
-                                                       FontFamily="Segoe MDL2 Assets"
-                                                       FontSize="14"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Margin="8,0,0,0"
-                                                   MinWidth="48"
-                                                   TextAlignment="Right"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource PrimaryTextBrush}"
-                                                   Text="{Binding ZoomLevelLabel}" />
-                                        <Button Margin="14,0,0,0"
-                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                                Command="{Binding EnterDiagramFullScreenCommand}"
-                                                Content="전체화면"
-                                                IsEnabled="{Binding HasDiagramRenderer}"
-                                                ToolTip="도면을 크게 봅니다. 전체화면에서는 ESC로 종료할 수 있습니다." />
-                                    </StackPanel>
-
-                                    <StackPanel Orientation="Horizontal"
-                                                Margin="10,0,0,0"
-                                                VerticalAlignment="Center"
-                                                ToolTip="도면 전체 회전">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Margin="0,0,8,0"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                                   Text="회전" />
-                                        <Border Background="{StaticResource SoftSurfaceBrush}"
-                                                BorderBrush="{StaticResource CardBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="6"
-                                                Padding="2">
-                                            <StackPanel Orientation="Horizontal">
-                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                             GroupName="ResultRotationSegments"
-                                                             Content="0°"
-                                                             Command="{Binding ResetDiagramRotationCommand}"
-                                                             IsChecked="{Binding IsRotation0Selected, Mode=OneWay}"
-                                                             IsEnabled="{Binding HasDiagramRenderer}"
-                                                             ToolTip="원본 방향" />
-                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                             GroupName="ResultRotationSegments"
-                                                             Content="90°"
-                                                             Command="{Binding RotateDiagram90Command}"
-                                                             IsChecked="{Binding IsRotation90Selected, Mode=OneWay}"
-                                                             IsEnabled="{Binding HasDiagramRenderer}"
-                                                             ToolTip="90° 회전" />
-                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                             GroupName="ResultRotationSegments"
-                                                             Content="180°"
-                                                             Command="{Binding RotateDiagram180Command}"
-                                                             IsChecked="{Binding IsRotation180Selected, Mode=OneWay}"
-                                                             IsEnabled="{Binding HasDiagramRenderer}"
-                                                             ToolTip="180° 회전" />
-                                                <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                             GroupName="ResultRotationSegments"
-                                                             Content="270°"
-                                                             Command="{Binding RotateDiagram270Command}"
-                                                             IsChecked="{Binding IsRotation270Selected, Mode=OneWay}"
-                                                             IsEnabled="{Binding HasDiagramRenderer}"
-                                                             ToolTip="270° 회전" />
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
 
                                     <Button x:Name="ExportMenuButton"
                                             Margin="14,0,0,0"
@@ -404,6 +420,117 @@
                         </Border>
 
                         <Border Grid.Row="1"
+                                Padding="20,14"
+                                Background="{StaticResource WhiteBrush}"
+                                BorderThickness="0">
+                            <Grid>
+                                <Border HorizontalAlignment="Left"
+                                        Background="{StaticResource WhiteBrush}"
+                                        BorderBrush="{StaticResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        VerticalAlignment="Center"
+                                        ToolTip="도면 모드">
+                                    <StackPanel Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <TextBlock VerticalAlignment="Center"
+                                                   Margin="14,0,10,0"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   Text="도면 모드" />
+                                        <Border Width="1"
+                                                Height="18"
+                                                Background="{StaticResource CardBorderBrush}" />
+                                        <ComboBox Width="136"
+                                                  Height="42"
+                                                  Margin="10,0,0,0"
+                                                  BorderThickness="0"
+                                                  VerticalContentAlignment="Center"
+                                                  ItemsSource="{Binding DiagramBackgroundModes}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  SelectedValuePath="Mode"
+                                                  SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding HasDiagramRenderer}"
+                                                  ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Orientation="Horizontal"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center">
+                                    <Button Style="{StaticResource ViewerToolbarIconButtonStyle}"
+                                            Command="{Binding RotateDiagramClockwiseCommand}"
+                                            IsEnabled="{Binding HasDiagramRenderer}"
+                                            ToolTip="도면을 90°씩 회전">
+                                        <TextBlock Text="&#xE72C;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="18" />
+                                    </Button>
+
+                                    <Border Margin="18,0,0,0"
+                                            Background="{StaticResource WhiteBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                                    Command="{Binding ZoomOutCommand}"
+                                                    IsEnabled="{Binding HasDiagramRenderer}"
+                                                    ToolTip="축소">
+                                                <TextBlock Text="&#xE738;"
+                                                           FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="15" />
+                                            </Button>
+                                            <Separator Width="1"
+                                                       Margin="0,9"
+                                                       Background="{StaticResource CardBorderBrush}" />
+                                            <Button Width="72"
+                                                    Height="44"
+                                                    Padding="0"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Command="{Binding ResetZoomCommand}"
+                                                    IsEnabled="{Binding HasDiagramRenderer}"
+                                                    Cursor="Hand"
+                                                    ToolTip="초기 배율로 재설정">
+                                                <TextBlock Text="{Binding ZoomLevelLabel}"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource SecondaryTextBrush}" />
+                                            </Button>
+                                            <Separator Width="1"
+                                                       Margin="0,9"
+                                                       Background="{StaticResource CardBorderBrush}" />
+                                            <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                                    Command="{Binding ZoomInCommand}"
+                                                    IsEnabled="{Binding HasDiagramRenderer}"
+                                                    ToolTip="확대">
+                                                <TextBlock Text="&#xE710;"
+                                                           FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="15" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Separator Width="1"
+                                               Margin="18,8"
+                                               Background="{StaticResource CardBorderBrush}" />
+
+                                    <ToggleButton Style="{StaticResource ViewerToolbarToggleButtonStyle}"
+                                                  Command="{Binding ToggleDiagramFullScreenCommand}"
+                                                  IsChecked="{Binding IsDiagramFullScreen, Mode=OneWay}"
+                                                  IsEnabled="{Binding HasDiagramRenderer}"
+                                                  ToolTip="{Binding FullScreenToggleToolTip}">
+                                        <TextBlock Text="{Binding FullScreenToggleIcon}"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="18" />
+                                    </ToggleButton>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="2"
                                 Margin="20,12,20,0"
                                 Padding="12,10"
                                 Background="{StaticResource SoftSurfaceBrush}"
@@ -450,7 +577,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Row="2"
+                        <Border Grid.Row="3"
                                 x:Name="DiagramHostBorder"
                                 Margin="20,20,20,20"
                                 MinHeight="320"
@@ -1092,95 +1219,69 @@
                                       IsEnabled="{Binding HasDiagramRenderer}"
                                       ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
                         </StackPanel>
-                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                Command="{Binding ResetZoomCommand}"
-                                ToolTip="도면을 화면에 맞춥니다.">
+                        <Button Style="{StaticResource ViewerToolbarIconButtonStyle}"
+                                Margin="0,0,12,0"
+                                Command="{Binding RotateDiagramClockwiseCommand}"
+                                IsEnabled="{Binding HasDiagramRenderer}"
+                                ToolTip="도면을 90°씩 회전">
                             <TextBlock Text="&#xE72C;"
                                        FontFamily="Segoe MDL2 Assets"
-                                       FontSize="14"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
+                                       FontSize="18" />
                         </Button>
-                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                Margin="6,0,0,0"
-                                Command="{Binding ZoomInCommand}"
-                                ToolTip="확대">
-                            <TextBlock Text="&#xE710;"
+                        <Border Margin="0,0,12,0"
+                                Background="{StaticResource WhiteBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                        Command="{Binding ZoomOutCommand}"
+                                        IsEnabled="{Binding HasDiagramRenderer}"
+                                        ToolTip="축소">
+                                    <TextBlock Text="&#xE738;"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="15" />
+                                </Button>
+                                <Separator Width="1"
+                                           Margin="0,9"
+                                           Background="{StaticResource CardBorderBrush}" />
+                                <Button Width="72"
+                                        Height="44"
+                                        Padding="0"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Command="{Binding ResetZoomCommand}"
+                                        IsEnabled="{Binding HasDiagramRenderer}"
+                                        Cursor="Hand"
+                                        ToolTip="초기 배율로 재설정">
+                                    <TextBlock Text="{Binding ZoomLevelLabel}"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource SecondaryTextBrush}" />
+                                </Button>
+                                <Separator Width="1"
+                                           Margin="0,9"
+                                           Background="{StaticResource CardBorderBrush}" />
+                                <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                        Command="{Binding ZoomInCommand}"
+                                        IsEnabled="{Binding HasDiagramRenderer}"
+                                        ToolTip="확대">
+                                    <TextBlock Text="&#xE710;"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="15" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <ToggleButton Style="{StaticResource ViewerToolbarToggleButtonStyle}"
+                                      Margin="0,0,12,0"
+                                      Command="{Binding ToggleDiagramFullScreenCommand}"
+                                      IsChecked="{Binding IsDiagramFullScreen, Mode=OneWay}"
+                                      IsEnabled="{Binding HasDiagramRenderer}"
+                                      ToolTip="{Binding FullScreenToggleToolTip}">
+                            <TextBlock Text="{Binding FullScreenToggleIcon}"
                                        FontFamily="Segoe MDL2 Assets"
-                                       FontSize="14"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Button>
-                        <Button Style="{StaticResource ZoomToolButtonStyle}"
-                                Margin="6,0,0,0"
-                                Command="{Binding ZoomOutCommand}"
-                                ToolTip="축소">
-                            <TextBlock Text="&#xE738;"
-                                       FontFamily="Segoe MDL2 Assets"
-                                       FontSize="14"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Button>
-                        <TextBlock VerticalAlignment="Center"
-                                   Margin="8,0,12,0"
-                                   MinWidth="48"
-                                   TextAlignment="Right"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="#F4FBFF"
-                                   Text="{Binding ZoomLevelLabel}" />
-                        <Button Style="{StaticResource ExportButtonStyle}"
-                                Margin="0,0,12,0"
-                                Command="{Binding ExitDiagramFullScreenCommand}"
-                                Content="전체화면 종료"
-                                ToolTip="전체화면을 종료합니다. ESC 키로도 종료할 수 있습니다." />
-                        <StackPanel Orientation="Horizontal"
-                                    Margin="0,0,12,0"
-                                    VerticalAlignment="Center"
-                                    ToolTip="도면 전체 회전">
-                            <TextBlock VerticalAlignment="Center"
-                                       Margin="0,0,8,0"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       Foreground="#C7D8E5"
-                                       Text="회전" />
-                            <Border Background="{StaticResource SoftSurfaceBrush}"
-                                    BorderBrush="{StaticResource CardBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
-                                    Padding="2">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                 GroupName="FullScreenRotationSegments"
-                                                 Content="0°"
-                                                 Command="{Binding ResetDiagramRotationCommand}"
-                                                 IsChecked="{Binding IsRotation0Selected, Mode=OneWay}"
-                                                 IsEnabled="{Binding HasDiagramRenderer}"
-                                                 ToolTip="원본 방향" />
-                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                 GroupName="FullScreenRotationSegments"
-                                                 Content="90°"
-                                                 Command="{Binding RotateDiagram90Command}"
-                                                 IsChecked="{Binding IsRotation90Selected, Mode=OneWay}"
-                                                 IsEnabled="{Binding HasDiagramRenderer}"
-                                                 ToolTip="90° 회전" />
-                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                 GroupName="FullScreenRotationSegments"
-                                                 Content="180°"
-                                                 Command="{Binding RotateDiagram180Command}"
-                                                 IsChecked="{Binding IsRotation180Selected, Mode=OneWay}"
-                                                 IsEnabled="{Binding HasDiagramRenderer}"
-                                                 ToolTip="180° 회전" />
-                                    <RadioButton Style="{StaticResource RotationSegmentButtonStyle}"
-                                                 GroupName="FullScreenRotationSegments"
-                                                 Content="270°"
-                                                 Command="{Binding RotateDiagram270Command}"
-                                                 IsChecked="{Binding IsRotation270Selected, Mode=OneWay}"
-                                                 IsEnabled="{Binding HasDiagramRenderer}"
-                                                 ToolTip="270° 회전" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                                       FontSize="18" />
+                        </ToggleButton>
                         <Button Style="{StaticResource ExportButtonStyle}"
                                 Content="도면 이미지 저장"
                                 Click="OnSaveFullScreenDiagramImageClick"

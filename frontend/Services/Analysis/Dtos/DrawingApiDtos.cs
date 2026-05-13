@@ -47,6 +47,30 @@ internal sealed record DrawingRunRequestDto(
     [property: JsonPropertyName("pipeline_route")] string PipelineRoute,
     [property: JsonPropertyName("engine")] string Engine);
 
+internal sealed record DrawingUpdateRequestDto(
+    [property: JsonPropertyName("title")] string Title);
+
+internal sealed class DrawingUpdateResponseDto
+{
+    [JsonPropertyName("original_filename")]
+    public string? OriginalFilenameSnake { get; init; }
+
+    [JsonPropertyName("originalFilename")]
+    public string? OriginalFilename { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("data")]
+    public JsonElement? Data { get; init; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; init; }
+}
+
 internal sealed class DrawingRunResponseDto
 {
     [JsonPropertyName("status")]

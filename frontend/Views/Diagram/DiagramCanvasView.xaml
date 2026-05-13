@@ -149,7 +149,8 @@
                   RenderTransformOrigin="0,0">
                 <Grid.RenderTransform>
                     <TransformGroup>
-                        <RotateTransform Angle="{Binding RotationAngle}" />
+                        <RotateTransform x:Name="DiagramRotationTransform"
+                                         Angle="{Binding RotationAngle}" />
                         <TranslateTransform X="{Binding RotationBoundsTranslateX}"
                                             Y="{Binding RotationBoundsTranslateY}" />
                         <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
