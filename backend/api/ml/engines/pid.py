@@ -83,95 +83,154 @@ def _load_json_if_exists(path: Path) -> dict[str, Any]:
         return {}
 
 
+# fine_class → (NodeType, TemplateKey, SymbolAssetKey) — DiagramSymbolAliasMapper 값과 동일하게 유지
+_FINE_CLASS_ALIAS: dict[str, tuple[str, str, str]] = {
+    "Normal_Open_Air_Valve":  ("normal-open-air-valve", "valve",      "valve"),
+    "Normal_Close_Air_Valve": ("normal-close-air-valve", "valve",     "valve"),
+    "Bellows_Pump":           ("pump",                  "pump",       "pump"),
+    "Tank":                   ("tank",                  "tank",       "tank"),
+    "Heater":                 ("heater",                "heater",     "Heaters/Heater_h_gray.png"),
+    "Chemical_Filter":        ("chemical-filter",       "filter",     "Filters/Filter.png"),
+    "Bubble_Cutter":          ("bubble-cutter",         "mixer",      "Mixers/BubbleCutter_h_gray.png"),
+    "Concentrator":           ("concentrator",          "instrument", "Sensors/ConcentrationInstrument.png"),
+    "4way_Valve":             ("4way_value",            "valve",      "Valves/Valve_4way.png"),
+    "3way_Valve":             ("3way_value",            "valve",      "Valves/Valve_3way.png"),
+}
+
+
 def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any]) -> dict[str, Any]:
-    """Augment exec_v3 graph.json with backend-common fields.
+    """exec_v3 graph.json → DiagramScene contract format (schema_version 0.4).
 
-    The AI graph keeps native fields such as bbox_px/polyline_px. Backend overlay
-    and API schemas also understand scene, id/x/y/width/height and pipe_segments,
-    so add those without removing the native data.
+    Produces the same structure as v21 backend.json so the frontend uses the
+    DiagramScene rendering path.  Native AiGraph fields (image_size_px, bbox_px,
+    polyline_px) are consumed during transformation and not forwarded to the output.
     """
-    result = dict(graph)
+    result: dict[str, Any] = {}
+    result["schema_version"] = "0.4"
 
-    image_size = result.get("image_size_px") or render_meta.get("image_size_px")
-    if image_size and "scene" not in result:
+    if graph.get("_meta"):
+        result["_meta"] = graph["_meta"]
+
+    image_size = graph.get("image_size_px") or render_meta.get("image_size_px")
+    scene_h = 0
+    if image_size:
         try:
-            result["scene"] = {"width": int(image_size[0]), "height": int(image_size[1])}
+            scene_h = int(image_size[1])
+            result["scene"] = {"width": int(image_size[0]), "height": scene_h}
         except (TypeError, ValueError, IndexError):
             pass
-    if render_meta.get("dxf_bbox") and "dxf_bbox" not in result:
+    if render_meta.get("dxf_bbox"):
         result["dxf_bbox"] = render_meta["dxf_bbox"]
 
     nodes: list[dict[str, Any]] = []
-    for node in result.get("nodes", []) or []:
-        out = dict(node)
-        out.setdefault("id", out.get("node_id"))
-        out.setdefault("label", out.get("matched_tag_text") or out.get("tag"))
+    for node in graph.get("nodes", []) or []:
+        fine = node.get("fine_class") or ""
 
-        # fine_class → class_name / class_final (프론트 DiagramSymbolAliasMapper가 class_final 검색)
-        fine = out.get("fine_class") or ""
-        out.setdefault("class_name", fine)
-        out.setdefault("class_final", fine)
-
-        # symbol_type: fine_class → UPPER_SNAKE (v21 backend.json 포맷 맞춤)
-        if "symbol_type" not in out and fine:
-            out["symbol_type"] = re.sub(r"[\s\-]+", "_", fine).upper()
-
-        # confidence: fine_conf → category_conf 순서로 채움
-        if "confidence" not in out:
-            conf_raw = out.get("fine_conf") or out.get("category_conf")
-            if conf_raw is not None:
-                try:
-                    out["confidence"] = round(float(conf_raw), 4)
-                except (TypeError, ValueError):
-                    pass
-
-        # type 정규화: text_symbol / dangling_text_symbol → "symbol"
-        # (실질 심볼이므로 프론트가 category 기반으로 렌더링하도록 통일)
-        if out.get("type") in ("dangling_text_symbol", "text_symbol"):
-            out["type"] = "symbol"
-
-        bbox = out.get("bbox_px")
+        # bbox_px: exec_v3 파이프라인은 DXF→렌더 시 Y-flip을 적용하지만
+        # 최종 graph.json 좌표는 DXF 원점(Y-up) 기준으로 저장됨.
+        # 프론트 DiagramScene 캔버스는 Y-down(화면 좌표)이므로 반전 필요:
+        #   y_screen = scene_h - y2,  height = y2 - y1
+        x, y, w, h = 0.0, 0.0, 0.0, 0.0
+        bbox = node.get("bbox_px")
         if isinstance(bbox, list | tuple) and len(bbox) >= 4:
             try:
                 x1, y1, x2, y2 = (float(v) for v in bbox[:4])
-                out.setdefault("x", x1)
-                out.setdefault("y", y1)
-                out.setdefault("width", max(0.0, x2 - x1))
-                out.setdefault("height", max(0.0, y2 - y1))
+                w = max(0.0, x2 - x1)
+                h = max(0.0, y2 - y1)
+                x = x1
+                y = (scene_h - y2) if scene_h > 0 else y1
             except (TypeError, ValueError):
                 pass
-        # rotation: null/NaN → 0.0 (C# double은 non-nullable)
-        rotation = out.get("rotation")
+
+        # rotation: null/NaN → 0.0
+        rotation_raw = node.get("rotation")
         try:
-            out["rotation"] = float(rotation) if rotation is not None else 0.0
-            if out["rotation"] != out["rotation"]:  # NaN check
-                out["rotation"] = 0.0
+            rotation = float(rotation_raw) if rotation_raw is not None else 0.0
+            if rotation != rotation:  # NaN
+                rotation = 0.0
         except (TypeError, ValueError):
-            out["rotation"] = 0.0
+            rotation = 0.0
+
+        # confidence: fine_conf 우선, category_conf 대체
+        confidence: float | None = None
+        conf_raw = node.get("fine_conf") or node.get("category_conf")
+        if conf_raw is not None:
+            try:
+                confidence = round(float(conf_raw), 4)
+            except (TypeError, ValueError):
+                pass
+
+        # symbol_type: fine_class → UPPER_SNAKE
+        symbol_type = re.sub(r"[\s\-]+", "_", fine).upper() if fine else None
+
+        # template_key / symbol_asset_key: DiagramSymbolAliasMapper 매핑 값으로 직접 설정
+        # MapLegacyNode → ResolveLegacyTemplateKey 가 dto.TemplateKeySnake 를 최우선 사용
+        alias = _FINE_CLASS_ALIAS.get(fine)
+        node_type    = alias[0] if alias else "symbol"
+        template_key = alias[1] if alias else "generic"
+        asset_key    = alias[2] if alias else ""
+
+        category = node.get("category") or node.get("fe_category") or ""
+        tag = node.get("matched_tag_text") or node.get("tag")
+
+        out: dict[str, Any] = {
+            "id": node.get("node_id") or node.get("id"),
+            "type": node_type,
+            "template_key": template_key,
+            "symbol_asset_key": asset_key,
+            "category": category,
+            "symbol_type": symbol_type,
+            "tag": tag,
+            "label": tag,
+            "x": x,
+            "y": y,
+            "width": w,
+            "height": h,
+            "rotation": rotation,
+        }
+        if confidence is not None:
+            out["confidence"] = confidence
+        # None/빈문자 필드 제거 (JSON 출력 정리)
+        out = {k: v for k, v in out.items() if v is not None and v != ""}
         nodes.append(out)
     result["nodes"] = nodes
 
     edges: list[dict[str, Any]] = []
-    for edge in result.get("edges", []) or []:
-        out = dict(edge)
-        out.setdefault("id", out.get("edge_id"))
-        out.setdefault("source", out.get("from_node"))
-        out.setdefault("target", out.get("to_node"))
-        out.setdefault("from", out.get("from_node"))
-        out.setdefault("to", out.get("to_node"))
-        out.setdefault("direction", "undirected")
-        poly = out.get("polyline_px") or []
-        if "pipe_segments" not in out and isinstance(poly, list) and len(poly) >= 2:
-            segments: list[dict[str, float]] = []
+    for i, edge in enumerate(graph.get("edges", []) or []):
+        edge_id = edge.get("edge_id") or edge.get("id") or f"E_{i:04d}"
+        from_node = edge.get("from_node") or edge.get("from") or edge.get("source", "")
+        to_node = edge.get("to_node") or edge.get("to") or edge.get("target", "")
+
+        # polyline_px → pipe_segments [{x1,y1,x2,y2}, ...] (Y-flip 동일 적용)
+        poly = edge.get("polyline_px") or edge.get("pipe_segments") or []
+        pipe_segments: list[dict[str, float]] = []
+        if isinstance(poly, list) and len(poly) >= 2 and isinstance(poly[0], (list, tuple)):
             for a, b in zip(poly, poly[1:]):
                 try:
-                    x1, y1 = float(a[0]), float(a[1])
-                    x2, y2 = float(b[0]), float(b[1])
+                    ay = (scene_h - float(a[1])) if scene_h > 0 else float(a[1])
+                    by = (scene_h - float(b[1])) if scene_h > 0 else float(b[1])
+                    pipe_segments.append({
+                        "x1": float(a[0]), "y1": ay,
+                        "x2": float(b[0]), "y2": by,
+                    })
                 except (TypeError, ValueError, IndexError):
                     continue
-                segments.append({"x1": x1, "y1": y1, "x2": x2, "y2": y2})
-            out["pipe_segments"] = segments
-        edges.append(out)
+        elif isinstance(poly, list) and poly and isinstance(poly[0], dict):
+            if scene_h > 0:
+                pipe_segments = [
+                    {**seg, "y1": scene_h - seg["y1"], "y2": scene_h - seg["y2"]}
+                    for seg in poly
+                ]
+            else:
+                pipe_segments = poly
+
+        edges.append({
+            "id": edge_id,
+            "from": from_node,
+            "to": to_node,
+            "pipe_segments": pipe_segments,
+            "direction": edge.get("direction", "undirected"),
+        })
     result["edges"] = edges
 
     return result
