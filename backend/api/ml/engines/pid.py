@@ -106,7 +106,30 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
         out = dict(node)
         out.setdefault("id", out.get("node_id"))
         out.setdefault("label", out.get("matched_tag_text") or out.get("tag"))
-        out.setdefault("class_name", out.get("fine_class"))
+
+        # fine_class → class_name / class_final (프론트 DiagramSymbolAliasMapper가 class_final 검색)
+        fine = out.get("fine_class") or ""
+        out.setdefault("class_name", fine)
+        out.setdefault("class_final", fine)
+
+        # symbol_type: fine_class → UPPER_SNAKE (v21 backend.json 포맷 맞춤)
+        if "symbol_type" not in out and fine:
+            out["symbol_type"] = re.sub(r"[\s\-]+", "_", fine).upper()
+
+        # confidence: fine_conf → category_conf 순서로 채움
+        if "confidence" not in out:
+            conf_raw = out.get("fine_conf") or out.get("category_conf")
+            if conf_raw is not None:
+                try:
+                    out["confidence"] = round(float(conf_raw), 4)
+                except (TypeError, ValueError):
+                    pass
+
+        # type 정규화: text_symbol / dangling_text_symbol → "symbol"
+        # (실질 심볼이므로 프론트가 category 기반으로 렌더링하도록 통일)
+        if out.get("type") in ("dangling_text_symbol", "text_symbol"):
+            out["type"] = "symbol"
+
         bbox = out.get("bbox_px")
         if isinstance(bbox, list | tuple) and len(bbox) >= 4:
             try:
