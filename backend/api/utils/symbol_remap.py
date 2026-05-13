@@ -118,6 +118,13 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
         변환된 result dict — nodes 는 10-class 소속 심볼만, edges 는 재배선 완료.
         nodes[].class_name, nodes[].class_index 필드가 추가된다.
     """
+    # exec_v3 pid engines already emit a topology graph with stitched
+    # polyline geometry. The 39-class raster remapper would rebuild edges and
+    # drop that geometry, so leave pid results intact.
+    engine = ((result.get("_meta") or {}).get("engine") or "").lower()
+    if engine == "pid":
+        return result
+
     nodes: list[dict[str, Any]] = result.get("nodes", [])
     edges: list[dict[str, Any]] = result.get("edges", [])
 

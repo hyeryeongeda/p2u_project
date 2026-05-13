@@ -1,12 +1,29 @@
 from logging.config import fileConfig
+from pathlib import Path
+import sys
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
 
+# Ensure Alembic resolves the app-local modules before any installed package
+# or namespace package named "models".
+APP_DIR = Path(__file__).resolve().parents[1]
+APP_DIR_STR = str(APP_DIR)
+if APP_DIR_STR not in sys.path:
+    sys.path.insert(0, APP_DIR_STR)
+
 from config import settings
-from models import Base  # noqa: F401  (User, Drawing 등 metadata 등록)
+from models.base import Base
+
+# Import ORM modules explicitly so their tables are registered on Base.metadata.
+from models import department  # noqa: F401
+from models import department_manager  # noqa: F401
+from models import department_policy  # noqa: F401
+from models import drawing  # noqa: F401
+from models import drawing_access_grant  # noqa: F401
+from models import user  # noqa: F401
 
 config = context.config
 

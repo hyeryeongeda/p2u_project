@@ -1,0 +1,6 @@
+# worker-baked-gpu-nomodels override
+# ../AI:/opt/ai 마운트에서 모델 제공 (host에 AI/ 디렉토리 필요)
+# 실행: docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.baked-nomodels.yml up -d
+services:
+  worker:
+    image: worker-baked-gpu-nomodels

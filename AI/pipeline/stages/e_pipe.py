@@ -54,7 +54,7 @@ def _polyline_length(pts) -> float:
 def run(render_out: dict, detect_out: dict, text_out: dict, out_dir: Path) -> dict:
     with StageTimer("E_pipe") as _:
         out_dir.mkdir(parents=True, exist_ok=True)
-        dxf_path = Path(render_out["dxf_path"])
+        dxf_path = Path(render_out["dxf_path"]).expanduser().resolve()
         info = _info_from_meta(Path(render_out["meta_color"]))
         symbols = detect_out["detections"]
         texts = text_out["texts"]

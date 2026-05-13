@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-import ezdxf
+from ..common.dxf import read_dxf
 
 # exec_v3 자체 dxf_render (semes/symbol_detect 의 카피)
 from ..render.dxf_render import FullRenderInfo, dxf_bbox_to_px, dxf_point_to_px
@@ -47,7 +47,7 @@ def _estimate_text_bbox_dxf(insert_xy, text: str, height: float, width_hint: flo
 
 def extract_texts(dxf_path: Path, info: FullRenderInfo) -> list[dict]:
     """DXF 에서 TEXT/MTEXT 추출 → 픽셀 bbox 부여."""
-    doc = ezdxf.readfile(str(dxf_path))
+    doc = read_dxf(dxf_path)
     msp = doc.modelspace()
     out = []
 

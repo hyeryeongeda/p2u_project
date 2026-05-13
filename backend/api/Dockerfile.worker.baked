@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1.7
+FROM backend-worker:latest
+
+WORKDIR /app
+
+ARG AI_TORCH_INDEX=https://download.pytorch.org/whl/cpu
+
+# Refresh code from the monorepo root build context.
+COPY backend/api/ /app/
+COPY AI/ /opt/ai/
+COPY backend/api/scripts/setup_ai_venv.sh /usr/local/bin/setup_ai_venv.sh
+COPY backend/api/scripts/worker_entrypoint.sh /usr/local/bin/worker_entrypoint.sh
+
+RUN sed -i 's/\r$//' /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh \
+ && chmod +x /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh
+
+ENV PYTHONPATH=/app:/app/inference_kits/pid_extract/src \
+    MPLBACKEND=Agg \
+    AI_PIPELINE_DIR=/opt/ai/pipeline \
+    AI_MODELS_DIR=/opt/ai/models \
+    EXEC_V3_MODELS_DIR=/opt/ai/models \
+    EXEC_V3_DETECT_WEIGHTS=/opt/ai/models/symbol_detect_v9.pt \
+    EXEC_V3_VALVE_BIN_WEIGHTS=/opt/ai/models/cls_v3_valve_binary.pt \
+    EXEC_V3_FINE_WEIGHTS=/opt/ai/models/cls_v5_fine.pt \
+    AI_VENV_DIR=/opt/ai_venv \
+    AI_VENV_SETUP=0 \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    rm -rf /opt/ai/.venv "$AI_VENV_DIR" \
+ && uv venv "$AI_VENV_DIR" \
+ && UV_LINK_MODE=copy uv pip install --python "$AI_VENV_DIR/bin/python" \
+      --index-url "$AI_TORCH_INDEX" \
+      torch torchvision \
+ && UV_LINK_MODE=copy uv pip install --python "$AI_VENV_DIR/bin/python" -r /opt/ai/requirements.txt \
+ && { sha256sum /opt/ai/requirements.txt; printf 'AI_TORCH_INDEX=%s\n' "$AI_TORCH_INDEX"; } \
+      | sha256sum | cut -c1-16 > "$AI_VENV_DIR/.installed_marker" \
+ && "$AI_VENV_DIR/bin/python" - <<'PY'
+import importlib
+
+for name in (
+    "torch",
+    "torchvision",
+    "ultralytics",
+    "ezdxf",
+    "cv2",
+    "numpy",
+    "scipy",
+    "PIL",
+    "matplotlib",
+    "polars",
+    "yaml",
+    "requests",
+):
+    importlib.import_module(name)
+PY
+
+ENTRYPOINT ["/usr/local/bin/worker_entrypoint.sh"]
+CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]

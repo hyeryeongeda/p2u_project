@@ -357,12 +357,22 @@ def run(render_out: dict, pipe_out: dict, classify_out: dict, out_dir: Path) -> 
         save_json(out_json, {
             # frontend 판별 (LooksLikeAiGraphResult) 에 필요 — 누락 시 legacy 경로로 빠짐
             "image_size_px": render_out["image_size_px"],
+            "scene": {
+                "width": int(render_out["image_size_px"][0]),
+                "height": int(render_out["image_size_px"][1]),
+            },
+            "dxf_bbox": render_out.get("dxf_bbox"),
             **graph,
             "stats": stats,
         })
         # 디버깅용 원본 graph (full nodes + edges) 별도 보존.
         save_json(out_dir / "graph_raw.json", {
             "image_size_px": render_out["image_size_px"],
+            "scene": {
+                "width": int(render_out["image_size_px"][0]),
+                "height": int(render_out["image_size_px"][1]),
+            },
+            "dxf_bbox": render_out.get("dxf_bbox"),
             **graph_raw,
             "stats": stats,
         })

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import ezdxf
+from ..common.dxf import read_dxf
 
 # exec_v3 자체 dxf_render
 from ..render.dxf_render import FullRenderInfo, dxf_point_to_px
@@ -96,7 +96,7 @@ def collect_lines(dxf_path: Path, info: FullRenderInfo,
     if arc_mode is None:
         arc_mode = "jump" if arc_as_jump else "polyline"
     assert arc_mode in {"jump", "polyline", "drop"}
-    doc = ezdxf.readfile(str(dxf_path))
+    doc = read_dxf(dxf_path)
     msp = doc.modelspace()
 
     out: list[LineRecord] = []

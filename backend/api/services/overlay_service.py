@@ -49,6 +49,10 @@ _PALETTE: dict[str, tuple[int, int, int]] = {
     "rotating":   (140, 86, 75),
     "fitting":    (197, 176, 213),
     "annotation": (152, 223, 138),
+    "tank":       (188, 189, 34),
+    "pump":       (140, 86, 75),
+    "other":      (127, 127, 127),
+    "symbol":     (31, 119, 180),
 }
 _DEFAULT_COLOR = (200, 0, 200)
 
@@ -296,7 +300,9 @@ def _draw_annotations(img, result: dict, *, engine: str | None,
         if bbox is None:
             continue
         x1, y1, x2, y2 = bbox
-        cls = (n.get("type") or "annotation").lower()
+        cls = (n.get("type") or n.get("category") or "annotation").lower()
+        if cls not in _PALETTE and n.get("category"):
+            cls = str(n.get("category")).lower()
         color = _PALETTE.get(cls, _DEFAULT_COLOR)
         draw.rectangle([x1, y1, x2, y2], outline=color, width=line_width)
 
