@@ -17,6 +17,7 @@ from models.drawing import Drawing, DrawingStatus
 from models.user import User
 from utils.exceptions import (
     AnalysisInProgressConflict,
+    CorruptUpload,
     DrawingNoAlreadyExists,
     FileTooLarge,
     NotCancellable,
@@ -24,6 +25,21 @@ from utils.exceptions import (
     ResourceForbidden,
     UnsupportedFormat,
 )
+
+def _validate_pdf_bytes(content: bytes) -> None:
+    """업로드된 PDF 바이트가 온전한지 검사.
+
+    - %PDF- 헤더 없음 → PDF 가 아닌 파일
+    - %%EOF 마커 없음 → 업로드 중 잘렸거나 생성 실패
+    Acrobat/RFC 32000 기준: %%EOF 는 파일 끝 1 KiB 이내에 있어야 함.
+    """
+    if not content.startswith(b"%PDF-"):
+        raise CorruptUpload("uploaded file is not a valid PDF (missing %PDF- header)")
+    if b"%%EOF" not in content[-1024:]:
+        raise CorruptUpload(
+            "uploaded PDF is truncated or corrupt (%%EOF marker not found near end of file)"
+        )
+
 
 _EXT_TO_FORMAT = {
     ".pdf": "PDF",
@@ -147,6 +163,10 @@ async def upload_drawing(
     max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
     if len(content) > max_bytes:
         raise FileTooLarge(f"File too large (max {settings.MAX_UPLOAD_SIZE_MB}MB)")
+
+    # 2.5) PDF 무결성 검사 — 잘린 파일이 저장되는 것을 조기에 차단
+    if ext == ".pdf":
+        _validate_pdf_bytes(content)
 
     # 3) drawing_no 결정 및 중복 검사
     if drawing_no:

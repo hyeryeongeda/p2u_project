@@ -294,9 +294,22 @@ async def download_file(
     path = Path(drawing.source_file)
     if not path.exists():
         raise NotFound("File no longer exists on disk")
+    _MEDIA_TYPES = {
+        ".pdf":  "application/pdf",
+        ".png":  "image/png",
+        ".jpg":  "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".tif":  "image/tiff",
+        ".tiff": "image/tiff",
+        ".dxf":  "application/dxf",
+        ".dwg":  "application/acad",
+    }
+    media_type = _MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(
         path,
+        media_type=media_type,
         filename=f"{drawing.drawing_no}{path.suffix}",
+        headers={"Content-Length": str(path.stat().st_size)},
     )
 
 
