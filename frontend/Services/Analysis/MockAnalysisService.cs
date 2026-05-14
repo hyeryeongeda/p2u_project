@@ -19,16 +19,23 @@ public class MockAnalysisService : IAnalysisService
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
-        return await UploadAndAnalyzeAsync(drawingFile, progressCallback, simulateFailure, cancellationToken);
+        return await UploadAndAnalyzeAsync(
+            drawingFile,
+            progressCallback,
+            simulateFailure,
+            cancellationToken,
+            analysisModelKey);
     }
 
     public async Task<AnalysisResult> UploadAndAnalyzeAsync(
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);
@@ -96,7 +103,8 @@ public class MockAnalysisService : IAnalysisService
         string drawingId,
         string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
         return ResumeAnalysisAsync(drawingId, progressCallback, cancellationToken);
     }

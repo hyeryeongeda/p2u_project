@@ -23,6 +23,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int StatusCompletedProgress = 95;
     private const int CompletedProgress = 100;
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
+    private const string DefaultAnalysisModelKey = "default";
+    private const string V21AnalysisModelKey = "v21";
+    private const string PidAnalysisModelKey = "pid";
 
     private readonly ApiClient _apiClient;
     private readonly IAuthTokenProvider? _authTokenProvider;
@@ -50,16 +53,23 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
-        return await UploadAndAnalyzeAsync(drawingFile, progressCallback, simulateFailure, cancellationToken);
+        return await UploadAndAnalyzeAsync(
+            drawingFile,
+            progressCallback,
+            simulateFailure,
+            cancellationToken,
+            analysisModelKey);
     }
 
     public async Task<AnalysisResult> UploadAndAnalyzeAsync(
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);
@@ -142,7 +152,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             "run-request",
             ("drawing_id", drawingId));
 
-        DrawingRunRequestDto runRequest = CreateRunRequest(drawingFile.Extension);
+        DrawingRunRequestDto runRequest = CreateRunRequest(drawingFile.Extension, analysisModelKey);
 
         await ExecuteAsync(
             DrawingApiOperation.Run,
@@ -161,7 +171,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     "run-request-body",
                     ("drawing_id", drawingId),
                     ("pipeline_route", runRequest.PipelineRoute),
-                    ("engine", runRequest.Engine));
+                    ("engine", runRequest.Engine),
+                    ("analysis_model", NormalizeAnalysisModelKey(analysisModelKey) ?? DefaultAnalysisModelKey));
                 return _apiClient.PostJsonAsync<DrawingRunRequestDto, DrawingRunResponseDto>(
                     path,
                     runRequest,
@@ -235,7 +246,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         string drawingId,
         string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(drawingId);
         ArgumentNullException.ThrowIfNull(progressCallback);
@@ -247,7 +259,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             ("drawing_id", drawingId),
             ("input_format", inputFormat));
 
-        DrawingRunRequestDto runRequest = CreateRunRequest(inputFormat);
+        DrawingRunRequestDto runRequest = CreateRunRequest(inputFormat, analysisModelKey);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.RequestingAnalysis,
@@ -272,7 +284,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     "run-request-body",
                     ("drawing_id", drawingId),
                     ("pipeline_route", runRequest.PipelineRoute),
-                    ("engine", runRequest.Engine));
+                    ("engine", runRequest.Engine),
+                    ("analysis_model", NormalizeAnalysisModelKey(analysisModelKey) ?? DefaultAnalysisModelKey));
                 return _apiClient.PostJsonAsync<DrawingRunRequestDto, DrawingRunResponseDto>(
                     path,
                     runRequest,
@@ -757,7 +770,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return "unknown";
     }
 
-    private static DrawingRunRequestDto CreateRunRequest(string inputFormatOrExtension)
+    private static DrawingRunRequestDto CreateRunRequest(string inputFormatOrExtension, string? analysisModelKey = null)
     {
         string pipelineRoute = NormalizeInputFormat(inputFormatOrExtension);
         if (string.IsNullOrWhiteSpace(pipelineRoute))
@@ -767,7 +780,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
         return new DrawingRunRequestDto(
             pipelineRoute,
-            ResolveEngine(pipelineRoute));
+            ResolveEngine(pipelineRoute, analysisModelKey));
     }
 
     private static string NormalizeInputFormat(string? inputFormatOrExtension)
@@ -780,14 +793,44 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return inputFormatOrExtension.Trim().TrimStart('.').ToLowerInvariant();
     }
 
-    private static string ResolveEngine(string pipelineRoute)
+    private static string ResolveEngine(string pipelineRoute, string? analysisModelKey = null)
     {
+        string? requestedModelKey = NormalizeAnalysisModelKey(analysisModelKey);
+        if (requestedModelKey == V21AnalysisModelKey)
+        {
+            return V21AnalysisModelKey;
+        }
+
+        if (requestedModelKey == PidAnalysisModelKey && IsPidSupportedInput(pipelineRoute))
+        {
+            return PidAnalysisModelKey;
+        }
+
         return pipelineRoute switch
         {
-            "dwg" or "dxf" => "pid",
-            "pdf" => "v21",
-            _ => "v21"
+            "dwg" or "dxf" => PidAnalysisModelKey,
+            "pdf" => V21AnalysisModelKey,
+            _ => V21AnalysisModelKey
         };
+    }
+
+    private static string? NormalizeAnalysisModelKey(string? analysisModelKey)
+    {
+        if (string.IsNullOrWhiteSpace(analysisModelKey))
+        {
+            return null;
+        }
+
+        string normalized = analysisModelKey.Trim().ToLowerInvariant();
+        return normalized == DefaultAnalysisModelKey
+            ? null
+            : normalized;
+    }
+
+    private static bool IsPidSupportedInput(string pipelineRoute)
+    {
+        return string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
     }
 
     private static AnalysisStatusState ParseStatus(string status)

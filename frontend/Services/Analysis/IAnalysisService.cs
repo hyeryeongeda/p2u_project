@@ -11,13 +11,15 @@ public interface IAnalysisService
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null);
 
     Task<AnalysisResult> UploadAndAnalyzeAsync(
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null);
 
     Task<AnalysisResult> ResumeAnalysisAsync(
         string drawingId,
@@ -28,7 +30,8 @@ public interface IAnalysisService
         string drawingId,
         string inputFormat,
         Action<AnalysisProgressUpdate> progressCallback,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? analysisModelKey = null);
 
     Task<AnalysisResult> OpenExistingDrawingAsync(
         string drawingId,
