@@ -42,16 +42,13 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly AsyncRelayCommand _confirmReviewProceedCommand;
     private readonly AsyncRelayCommand _confirmEditTitleCommand;
     private readonly AsyncRelayCommand _loadRawResultJsonCommand;
-    private readonly RelayCommand _createDrawingShareCommand;
-    private readonly RelayCommand _toggleShareRequestPanelCommand;
-    private readonly AsyncRelayCommand _loadShareCandidatesCommand;
-    private readonly AsyncRelayCommand _searchShareCandidatesCommand;
-    private readonly AsyncRelayCommand _reloadShareCandidatesCommand;
+    // 도면 공유 박스 — 명령 필드.
+    //  • _submitSelectedShareRequestsCommand : 선택한 후보들에게 일괄 공유 요청 (POST /grants)
+    //  • _reloadShareCandidatesCommand       : '다시 불러오기' 버튼이 호출 (수동 재시도)
+    //  • _cancelShareRequestCommand          : 대기 중인 grant 의 '요청 취소' 버튼 (DELETE /grants/{id})
     private readonly RelayCommand _submitSelectedShareRequestsCommand;
-    private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
+    private readonly AsyncRelayCommand _reloadShareCandidatesCommand;
     private readonly RelayCommand<DrawingShareParticipant> _cancelShareRequestCommand;
-    private readonly RelayCommand _confirmRevokeShareCommand;
-    private readonly RelayCommand _cancelRevokeShareCommand;
     private readonly RelayCommand _copyRawResultJsonCommand;
     private readonly RelayCommand _enterDiagramFullScreenCommand;
     private readonly RelayCommand _exitDiagramFullScreenCommand;
@@ -71,12 +68,8 @@ public class ResultReviewViewModel : ViewModelBase
     private bool _isLoadingRawResultJson;
     private string _sharePanelStatusMessage = string.Empty;
     private string _sharePanelErrorMessage = string.Empty;
-    private string _shareDurationDaysText = string.Empty;
-    private string _shareCandidateSearchKeyword = string.Empty;
     private bool _isLoadingSharedUsers;
-    private bool _isShareRequestPanelOpen;
     private bool _isLoadingShareCandidates;
-    private SharedUserListItem? _pendingRevokeShareItem;
     private IReadOnlyList<DrawingAccessGrantItem> _currentDrawingGrants = Array.Empty<DrawingAccessGrantItem>();
     // 마지막 GetShareCandidates API 호출이 반환한 원본 행 수(필터 전).
     // ShareCandidatesDiagnosticMessage 에서 빈 목록 사유를 구체적으로 안내하기 위해 보관한다.
@@ -153,46 +146,24 @@ public class ResultReviewViewModel : ViewModelBase
         _toggleDiagramFullScreenCommand = new RelayCommand(ToggleDiagramFullScreen, CanToggleDiagramFullScreen);
         ToggleDiagramFullScreenCommand = _toggleDiagramFullScreenCommand;
 
-        _createDrawingShareCommand = new RelayCommand(
-            () => _ = SubmitSelectedShareRequestsAsync(),
-            () => CanCreateDrawingShare);
-        CreateDrawingShareCommand = _createDrawingShareCommand;
-        _toggleShareRequestPanelCommand = new RelayCommand(ToggleShareRequestPanel, () => CanCreateDrawingShare);
-        ToggleShareRequestPanelCommand = _toggleShareRequestPanelCommand;
-        _loadShareCandidatesCommand = new AsyncRelayCommand(() => LoadShareCandidatesAsync(), () => CanLoadShareCandidates);
-        LoadShareCandidatesCommand = _loadShareCandidatesCommand;
-        _searchShareCandidatesCommand = new AsyncRelayCommand(() => LoadShareCandidatesAsync(), () => CanLoadShareCandidates);
-        SearchShareCandidatesCommand = _searchShareCandidatesCommand;
-        // 수동 재시도: 진단 메시지 옆에 노출되는 '다시 불러오기' 버튼이 호출한다.
-        // CanLoadShareCandidates 가 false 여도 IsLoadingShareCandidates 만 아니면 시도하도록 별도 명령으로 분리.
-        _reloadShareCandidatesCommand = new AsyncRelayCommand(
-            () => LoadShareCandidatesAsync(),
-            () => !IsLoadingShareCandidates);
-        ReloadShareCandidatesCommand = _reloadShareCandidatesCommand;
+        // 도면 공유 박스 — 명령 초기화.
         _submitSelectedShareRequestsCommand = new RelayCommand(
             () => _ = SubmitSelectedShareRequestsAsync(),
             () => CanCreateDrawingShare);
         SubmitSelectedShareRequestsCommand = _submitSelectedShareRequestsCommand;
 
-        _revokeShareCommand = new RelayCommand<SharedUserListItem>(
-            ShowRevokeShareConfirmation,
-            CanStartRevokeShare);
-        RevokeShareCommand = _revokeShareCommand;
+        // 수동 재시도('다시 불러오기' 버튼): CanCreateDrawingShare 가 false 여도
+        // IsLoadingShareCandidates 만 아니면 시도하도록 별도 권한 평가.
+        _reloadShareCandidatesCommand = new AsyncRelayCommand(
+            () => LoadShareCandidatesAsync(),
+            () => !IsLoadingShareCandidates);
+        ReloadShareCandidatesCommand = _reloadShareCandidatesCommand;
 
+        // 대기 중인 공유 요청(PENDING) '요청 취소' 버튼: 백엔드 DELETE /api/v1/grants/{id} 호출.
         _cancelShareRequestCommand = new RelayCommand<DrawingShareParticipant>(
             participant => _ = CancelShareRequestAsync(participant),
             CanCancelShareRequest);
         CancelShareRequestCommand = _cancelShareRequestCommand;
-
-        _confirmRevokeShareCommand = new RelayCommand(
-            () => _ = ConfirmRevokeShareAsync(),
-            () => IsConfirmingShareRevoke && !IsLoadingSharedUsers);
-        ConfirmRevokeShareCommand = _confirmRevokeShareCommand;
-
-        _cancelRevokeShareCommand = new RelayCommand(
-            CancelRevokeShareConfirmation,
-            () => IsConfirmingShareRevoke && !IsLoadingSharedUsers);
-        CancelRevokeShareCommand = _cancelRevokeShareCommand;
     }
 
     public UserMenuContext UserMenu { get; }
@@ -768,41 +739,6 @@ public class ResultReviewViewModel : ViewModelBase
 
     public string SelectedShareCandidateCountText => $"{SelectedShareCandidateCount}명 선택";
 
-    public string ShareDurationDaysText
-    {
-        get => _shareDurationDaysText;
-        set
-        {
-            if (SetProperty(ref _shareDurationDaysText, value ?? string.Empty))
-            {
-                _createDrawingShareCommand.RaiseCanExecuteChanged();
-                _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
-            }
-        }
-    }
-
-    public string ShareCandidateSearchKeyword
-    {
-        get => _shareCandidateSearchKeyword;
-        set => SetProperty(ref _shareCandidateSearchKeyword, value ?? string.Empty);
-    }
-
-    public bool IsShareRequestPanelOpen
-    {
-        get => _isShareRequestPanelOpen;
-        private set
-        {
-            if (SetProperty(ref _isShareRequestPanelOpen, value))
-            {
-                OnPropertyChanged(nameof(ShareRequestPanelButtonText));
-            }
-        }
-    }
-
-    public string ShareRequestPanelButtonText => IsShareRequestPanelOpen
-        ? "공유 요청 닫기"
-        : "도면 공유 요청";
-
     public bool IsLoadingShareCandidates
     {
         get => _isLoadingShareCandidates;
@@ -879,19 +815,6 @@ public class ResultReviewViewModel : ViewModelBase
         (Session.Analysis.AnalysisResult is not null || Session.Workflow.CurrentDrawingItem is not null)
         && CanManageCurrentDrawingShare;
 
-    public bool IsConfirmingShareRevoke => _pendingRevokeShareItem is not null;
-
-    public string PendingRevokeShareTitle => "공유 권한 회수";
-
-    public string PendingRevokeShareMessage => "이 사용자의 도면 접근 권한을 회수합니다. 회수 후에는 다시 공유 요청을 승인해야 접근할 수 있습니다.";
-
-    public string PendingRevokeShareSummary =>
-        _pendingRevokeShareItem is null
-            ? string.Empty
-            : $"{_pendingRevokeShareItem.DisplayUserName} · {_pendingRevokeShareItem.DisplayMeta}";
-
-    public string PendingRevokeSharePrimaryText => "회수";
-
     public ICommand GoToDashboardCommand { get; }
     public ICommand GoToUploadCommand { get; }
     public ICommand ConfirmAccessDeniedCommand { get; }
@@ -916,16 +839,10 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand EnterDiagramFullScreenCommand { get; }
     public ICommand ExitDiagramFullScreenCommand { get; }
     public ICommand ToggleDiagramFullScreenCommand { get; }
-    public ICommand CreateDrawingShareCommand { get; }
-    public ICommand ToggleShareRequestPanelCommand { get; }
-    public ICommand LoadShareCandidatesCommand { get; }
-    public ICommand SearchShareCandidatesCommand { get; }
-    public ICommand ReloadShareCandidatesCommand { get; }
+    // 도면 공유 박스 공개 명령 (XAML 바인딩 대상).
     public ICommand SubmitSelectedShareRequestsCommand { get; }
-    public ICommand RevokeShareCommand { get; }
+    public ICommand ReloadShareCandidatesCommand { get; }
     public ICommand CancelShareRequestCommand { get; }
-    public ICommand ConfirmRevokeShareCommand { get; }
-    public ICommand CancelRevokeShareCommand { get; }
 
     public override void OnNavigatedTo()
     {
@@ -934,7 +851,6 @@ public class ResultReviewViewModel : ViewModelBase
         ClearDrawingImageSaveFeedback();
         IsReviewProceedConfirmationVisible = false;
         IsDiagramFullScreen = false;
-        ClearRevokeShareConfirmation();
         // 권한 거부 안내는 진입 시점에는 초기화한다. 호출 측에서 진입 직후
         // NotifyAccessDenied(...) 를 호출해 401/403 결과를 다시 설정할 수 있다.
         ClearAccessDenied();
@@ -1015,11 +931,6 @@ public class ResultReviewViewModel : ViewModelBase
             or nameof(AuthState.CurrentUserId)
             or nameof(AuthState.DepartmentId))
         {
-            if (!CanRevokeDrawingShare)
-            {
-                ClearRevokeShareConfirmation();
-            }
-
             RaiseSharePanelStateChanged();
 
             // /api/v1/users/me 가 늦게 도착해 DepartmentId 가 뒤늦게 채워지는 경우,
@@ -1913,14 +1824,16 @@ public class ResultReviewViewModel : ViewModelBase
                && _drawingAccessGrantService.SupportsMutations;
     }
 
+    /// <summary>
+    /// 대기 중인 공유 요청(PENDING)을 취소한다.
+    /// 백엔드: DELETE /api/v1/grants/{grant_id}
+    /// - PENDING 상태에서는 도면 소유자 또는 원 요청자가 호출 가능 → 200/204 응답
+    /// - APPROVED 상태였다면 회수 (회수 흐름과 동일 API)
+    /// - REJECTED/REVOKED 상태면 409 GRANT_NOT_APPROVED 응답 (= 이미 종료된 요청)
+    /// </summary>
     private async Task CancelShareRequestAsync(DrawingShareParticipant? participant)
     {
-        if (!CanCancelShareRequest(participant))
-        {
-            return;
-        }
-
-        if (participant is null)
+        if (!CanCancelShareRequest(participant) || participant is null)
         {
             return;
         }
@@ -1930,13 +1843,23 @@ public class ResultReviewViewModel : ViewModelBase
         SharePanelStatusMessage = "공유 요청을 취소하는 중입니다.";
         try
         {
+            // frontend 가 알고 있는 grant.Status 도 함께 기록한다.
+            // 백엔드 GET 응답에서 받은 status 와 DELETE 핸들러가 보는 status 사이의 불일치를 잡기 위함.
+            DrawingAccessGrantItem? cachedGrant = _currentDrawingGrants
+                .FirstOrDefault(g => string.Equals(g.Id, participant.GrantId, StringComparison.OrdinalIgnoreCase));
+            string cachedStatus = cachedGrant?.Status ?? "(no cached grant)";
+            string requestedBy = cachedGrant?.RequestedBy ?? "(unknown)";
+
+            Debug.WriteLine(
+                $"[ResultReview] CancelShareRequest sending DELETE: " +
+                $"grantId='{participant.GrantId}', userId='{participant.UserId}', " +
+                $"displayName='{participant.DisplayName}', " +
+                $"isOwner={IsCurrentDrawingOwner}, currentUserId='{Session.Auth.CurrentUserId}', " +
+                $"frontendKnownStatus='{cachedStatus}', requestedBy='{requestedBy}'");
+
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
             await _drawingAccessGrantService.RevokeGrantAsync(participant.GrantId, cts.Token);
             await RefreshSharedUsersAsync();
-            if (IsShareRequestPanelOpen)
-            {
-                await LoadShareCandidatesAsync(allowWhileSubmitting: true);
-            }
             SharePanelStatusMessage = $"{participant.DisplayName}님에 대한 공유 요청을 취소했습니다.";
             Session.Notifications.SetStatus(SharePanelStatusMessage);
         }
@@ -1946,8 +1869,17 @@ public class ResultReviewViewModel : ViewModelBase
             SharePanelErrorMessage = "공유 요청 취소 시간이 초과되었습니다.";
             Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
         }
+        catch (ApiException apiEx)
+        {
+            Debug.WriteLine(
+                $"[ResultReview] CancelShareRequest failed: status={apiEx.StatusCode}, body={apiEx.ResponseBody}");
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 취소하지 못했습니다.", apiEx);
+            Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
+        }
         catch (Exception ex)
         {
+            Debug.WriteLine($"[ResultReview] CancelShareRequest unexpected error: {ex}");
             SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 취소하지 못했습니다.", ex);
             Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
@@ -1959,25 +1891,17 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    private void ToggleShareRequestPanel()
+    /// <summary>
+    /// 같은 팀(부서) 공유 후보 목록을 백엔드에서 가져와 ShareCandidates 컬렉션을 채운다.
+    /// 진입 트리거:
+    ///  1) RefreshSharedUsersAsync 종료 후 (CanCreateDrawingShare 면)
+    ///  2) AuthState.DepartmentId 가 늦게 도착했을 때 OnSessionPropertyChanged
+    ///  3) 사용자가 '다시 불러오기' 버튼을 누를 때 (ReloadShareCandidatesCommand)
+    /// </summary>
+    private async Task LoadShareCandidatesAsync()
     {
-        IsShareRequestPanelOpen = !IsShareRequestPanelOpen;
-        SharePanelErrorMessage = string.Empty;
-        SharePanelStatusMessage = string.Empty;
-
-        if (IsShareRequestPanelOpen)
-        {
-            _ = LoadShareCandidatesAsync();
-        }
-    }
-
-    private async Task LoadShareCandidatesAsync(bool allowWhileSubmitting = false)
-    {
-        if (!CanLoadShareCandidates
-            && !(allowWhileSubmitting
-                 && _drawingAccessGrantService.SupportsMutations
-                 && IsCurrentDrawingOwner
-                 && !IsLoadingShareCandidates))
+        // 권한/상태가 안 맞으면 바로 종료. 단, 로딩 중이 아닌 한 수동 재시도는 통과한다(IsLoadingShareCandidates 체크).
+        if (!CanLoadShareCandidates && IsLoadingShareCandidates)
         {
             return;
         }
@@ -2009,12 +1933,13 @@ public class ResultReviewViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            // 검색 키워드 UI 가 제거됐기 때문에 빈 문자열로 호출 → 백엔드는 부서 전체 목록을 반환.
             IReadOnlyList<UserDirectoryItem> candidates =
                 await _userDirectoryService.GetShareCandidatesAsync(
                     departmentId,
                     Session.Auth.DepartmentName,
                     drawingId,
-                    ShareCandidateSearchKeyword,
+                    keyword: string.Empty,
                     cts.Token);
 
             // 진단 로그: 백엔드에서 받아온 원본 결과 수와 필터 통과 수를 함께 기록한다.
@@ -2024,7 +1949,6 @@ public class ResultReviewViewModel : ViewModelBase
             Debug.WriteLine(
                 $"[ResultReview] ShareCandidates fetched: " +
                 $"departmentId='{departmentId}', drawingId='{drawingId}', " +
-                $"keyword='{ShareCandidateSearchKeyword}', " +
                 $"rawCount={candidates.Count}, afterRoleFilter={filteredCount}, " +
                 $"rawRoles=[{string.Join(",", candidates.Select(c => c.Role))}]");
 
@@ -2092,11 +2016,8 @@ public class ResultReviewViewModel : ViewModelBase
             }
         }
 
-        if (!TryParseShareDuration(out int? durationDays, out string? durationError))
-        {
-            SharePanelErrorMessage = durationError ?? "공유 기간을 확인해 주세요.";
-            return;
-        }
+        // 공유 기간은 백엔드 기본값(부서 정책)에 위임 — 별도 UI 입력 없음.
+        int? durationDays = null;
 
         IsLoadingSharedUsers = true;
         SharePanelErrorMessage = string.Empty;
@@ -2128,17 +2049,13 @@ public class ResultReviewViewModel : ViewModelBase
 
             if (succeeded.Count > 0)
             {
+                // 공유 현황 갱신 — RefreshSharedUsersAsync 가 후속으로 LoadShareCandidatesAsync 도 자동 호출.
                 await RefreshSharedUsersAsync();
                 ClearShareCandidateSelection();
-                if (IsShareRequestPanelOpen)
-                {
-                    await LoadShareCandidatesAsync(allowWhileSubmitting: true);
-                }
             }
 
             if (failedResults.Count == 0)
             {
-                ShareDurationDaysText = string.Empty;
                 SharePanelStatusMessage = $"{succeeded.Count}명에게 공유 요청을 보냈습니다.";
                 Session.Notifications.SetStatus(SharePanelStatusMessage);
             }
@@ -2166,14 +2083,6 @@ public class ResultReviewViewModel : ViewModelBase
             IsLoadingSharedUsers = false;
             RaiseSharePanelStateChanged();
         }
-    }
-    private bool CanStartRevokeShare(SharedUserListItem? item)
-    {
-        return item is not null
-            && item.CanRevoke
-            && CanRevokeDrawingShare
-            && !IsLoadingSharedUsers
-            && !IsConfirmingShareRevoke;
     }
 
     private ShareCandidateUserViewModel MapShareCandidate(UserDirectoryItem item)
@@ -2298,28 +2207,6 @@ public class ResultReviewViewModel : ViewModelBase
             || normalized.StartsWith("PENDING", StringComparison.OrdinalIgnoreCase);
     }
 
-    private bool TryParseShareDuration(out int? durationDays, out string? errorMessage)
-    {
-        durationDays = null;
-        errorMessage = null;
-
-        if (string.IsNullOrWhiteSpace(ShareDurationDaysText))
-        {
-            return true;
-        }
-
-        if (!int.TryParse(ShareDurationDaysText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-            || parsed < 1
-            || parsed > 36500)
-        {
-            errorMessage = "공유 기간은 비워두거나 1~36500 사이의 일수로 입력해 주세요.";
-            return false;
-        }
-
-        durationDays = parsed;
-        return true;
-    }
-
     private void ClearShareCandidateSelection()
     {
         foreach (ShareCandidateUserViewModel candidate in ShareCandidates)
@@ -2334,95 +2221,7 @@ public class ResultReviewViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(SelectedShareCandidateCount));
         OnPropertyChanged(nameof(SelectedShareCandidateCountText));
-        _createDrawingShareCommand.RaiseCanExecuteChanged();
         _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
-    }
-
-    private void ShowRevokeShareConfirmation(SharedUserListItem? item)
-    {
-        if (!CanStartRevokeShare(item))
-        {
-            Session.Notifications.SetStatus("공유 권한을 회수할 수 없습니다.");
-            return;
-        }
-
-        _pendingRevokeShareItem = item;
-        SharePanelErrorMessage = string.Empty;
-        SharePanelStatusMessage = "회수할 공유 권한을 확인해 주세요.";
-        RaiseRevokeShareConfirmationStateChanged();
-        RaiseSharePanelStateChanged();
-    }
-
-    private async Task ConfirmRevokeShareAsync()
-    {
-        SharedUserListItem? item = _pendingRevokeShareItem;
-        ClearRevokeShareConfirmation();
-        await RevokeShareAsync(item);
-    }
-
-    private void CancelRevokeShareConfirmation()
-    {
-        ClearRevokeShareConfirmation();
-        SharePanelStatusMessage = "공유 권한 회수를 취소했습니다.";
-        RaiseSharePanelStateChanged();
-    }
-
-    private void ClearRevokeShareConfirmation()
-    {
-        if (_pendingRevokeShareItem is null)
-        {
-            RaiseRevokeShareConfirmationStateChanged();
-            return;
-        }
-
-        _pendingRevokeShareItem = null;
-        RaiseRevokeShareConfirmationStateChanged();
-    }
-
-    private async Task RevokeShareAsync(SharedUserListItem? item)
-    {
-        if (item is null || !CanRevokeDrawingShare || !item.CanRevoke)
-        {
-            SharePanelErrorMessage = "공유 권한을 회수할 수 없습니다.";
-            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(item.GrantId))
-        {
-            SharePanelErrorMessage = "공유 권한 정보가 부족해 회수할 수 없습니다.";
-            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
-            return;
-        }
-
-        IsLoadingSharedUsers = true;
-        SharePanelErrorMessage = string.Empty;
-        SharePanelStatusMessage = "공유 권한을 회수하는 중입니다.";
-        try
-        {
-            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-            await _drawingAccessGrantService.RevokeGrantAsync(item.GrantId, cts.Token);
-            await RefreshSharedUsersAsync();
-            SharePanelStatusMessage = $"{item.DisplayUserName}님의 공유 권한을 회수했습니다.";
-            Session.Notifications.SetStatus(SharePanelStatusMessage);
-        }
-        catch (OperationCanceledException)
-        {
-            SharePanelStatusMessage = string.Empty;
-            SharePanelErrorMessage = "공유 권한 회수 요청 시간이 초과되었습니다.";
-            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
-        }
-        catch (Exception ex)
-        {
-            SharePanelStatusMessage = string.Empty;
-            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 권한을 회수하지 못했습니다.", ex);
-            Session.Notifications.SetStatus("공유 권한 회수에 실패했습니다.");
-        }
-        finally
-        {
-            IsLoadingSharedUsers = false;
-            RaiseSharePanelStateChanged();
-        }
     }
 
     private void RaiseSharePanelStateChanged()
@@ -2439,42 +2238,19 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedShareCandidateCountText));
         OnPropertyChanged(nameof(IsLoadingSharedUsers));
         OnPropertyChanged(nameof(IsLoadingShareCandidates));
-        OnPropertyChanged(nameof(IsShareRequestPanelOpen));
-        OnPropertyChanged(nameof(ShareRequestPanelButtonText));
         OnPropertyChanged(nameof(SharePanelStatusMessage));
         OnPropertyChanged(nameof(HasSharePanelStatusMessage));
         OnPropertyChanged(nameof(SharePanelErrorMessage));
         OnPropertyChanged(nameof(HasSharePanelErrorMessage));
-        OnPropertyChanged(nameof(ShareDurationDaysText));
-        OnPropertyChanged(nameof(ShareCandidateSearchKeyword));
         OnPropertyChanged(nameof(IsCurrentDrawingOwner));
         OnPropertyChanged(nameof(CanManageCurrentDrawingShare));
         OnPropertyChanged(nameof(CanCreateDrawingShare));
         OnPropertyChanged(nameof(CanLoadShareCandidates));
         OnPropertyChanged(nameof(CanRevokeDrawingShare));
         OnPropertyChanged(nameof(CanViewDrawingSharePanel));
-        _createDrawingShareCommand.RaiseCanExecuteChanged();
-        _toggleShareRequestPanelCommand.RaiseCanExecuteChanged();
-        _loadShareCandidatesCommand.RaiseCanExecuteChanged();
-        _searchShareCandidatesCommand.RaiseCanExecuteChanged();
         _reloadShareCandidatesCommand.RaiseCanExecuteChanged();
         _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
-        _revokeShareCommand.RaiseCanExecuteChanged();
         _cancelShareRequestCommand.RaiseCanExecuteChanged();
-        _confirmRevokeShareCommand.RaiseCanExecuteChanged();
-        _cancelRevokeShareCommand.RaiseCanExecuteChanged();
-    }
-
-    private void RaiseRevokeShareConfirmationStateChanged()
-    {
-        OnPropertyChanged(nameof(IsConfirmingShareRevoke));
-        OnPropertyChanged(nameof(PendingRevokeShareTitle));
-        OnPropertyChanged(nameof(PendingRevokeShareMessage));
-        OnPropertyChanged(nameof(PendingRevokeShareSummary));
-        OnPropertyChanged(nameof(PendingRevokeSharePrimaryText));
-        _revokeShareCommand.RaiseCanExecuteChanged();
-        _confirmRevokeShareCommand.RaiseCanExecuteChanged();
-        _cancelRevokeShareCommand.RaiseCanExecuteChanged();
     }
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
@@ -2684,6 +2460,15 @@ public class ResultReviewViewModel : ViewModelBase
             : summary;
     }
 
+    /// <summary>
+    /// 도면 공유 mutation(요청 생성/취소/회수) 실패 응답을 사용자용 한 줄 메시지로 변환한다.
+    /// 백엔드 명세(DELETE /api/v1/grants/{id}):
+    ///   - 404: grant 없음
+    ///   - 409 GRANT_NOT_APPROVED: 이미 종료(REJECTED/REVOKED)된 grant
+    ///   - 409 (기타): 생성 시 이미 활성 grant 있음 (POST 케이스)
+    ///   - 403: 권한 없음 (owner 또는 원 요청자 아님)
+    ///   - 422: 입력값 오류
+    /// </summary>
     private static string BuildSharePanelMutationErrorMessage(string prefix, Exception exception)
     {
         if (exception is ApiException grantPolicyException
@@ -2696,15 +2481,40 @@ public class ResultReviewViewModel : ViewModelBase
         {
             return apiException.StatusCode switch
             {
-                HttpStatusCode.Forbidden => $"{prefix} 이 도면의 공유 권한이 없습니다.",
-                HttpStatusCode.NotFound => $"{prefix} 도면 또는 공유 요청을 찾을 수 없습니다.",
-                (HttpStatusCode)409 => $"{prefix} 이미 활성화된 공유 요청이 있을 수 있습니다.",
+                HttpStatusCode.Forbidden => $"{prefix} 도면 소유자 또는 원 요청자만 처리할 수 있습니다.",
+                HttpStatusCode.NotFound => $"{prefix} 도면 또는 공유 요청을 찾을 수 없습니다. 페이지를 새로고침해 주세요.",
+                (HttpStatusCode)409 => ResolveConflictMessage(prefix, apiException.ResponseBody),
                 (HttpStatusCode)422 => $"{prefix} 사용자 ID 또는 공유 기간을 확인해 주세요.",
                 _ => $"{prefix} 서버 응답을 확인해 주세요. ({(int)apiException.StatusCode})"
             };
         }
 
         return $"{prefix} {exception.Message}";
+    }
+
+    /// <summary>
+    /// 409 응답의 body 를 보고 의미를 좁혀 안내한다.
+    /// - GRANT_NOT_APPROVED → 이미 종료된 grant (REJECTED/REVOKED).
+    /// - GRANT_ALREADY_EXISTS 등 → 중복 활성 grant (생성 시).
+    /// - 그 외 → 일반 conflict 안내.
+    /// </summary>
+    private static string ResolveConflictMessage(string prefix, string responseBody)
+    {
+        if (!string.IsNullOrWhiteSpace(responseBody))
+        {
+            if (responseBody.Contains("GRANT_NOT_APPROVED", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{prefix} 이미 종료된(거절 또는 회수) 공유 요청입니다. 페이지를 새로고침하면 최신 상태로 갱신됩니다.";
+            }
+
+            if (responseBody.Contains("GRANT_ALREADY_EXISTS", StringComparison.OrdinalIgnoreCase)
+                || responseBody.Contains("ALREADY_GRANTED", StringComparison.OrdinalIgnoreCase))
+            {
+                return $"{prefix} 이미 활성화된 공유 요청이 있습니다.";
+            }
+        }
+
+        return $"{prefix} 서버 상태와 충돌이 발생했습니다. 페이지를 새로고침해 주세요.";
     }
 
     private static bool ContainsGrantPolicyError(string responseBody)

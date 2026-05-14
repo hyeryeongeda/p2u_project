@@ -1494,56 +1494,6 @@
             </Border>
         </Grid>
 
-        <Grid Grid.RowSpan="2"
-              Panel.ZIndex="20"
-              Background="#80000000"
-              Visibility="{Binding IsConfirmingShareRevoke, Converter={StaticResource BoolToVisibilityConverter}}">
-            <Border Width="440"
-                    MaxWidth="520"
-                    Padding="24"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Background="{StaticResource WhiteBrush}"
-                    BorderBrush="{StaticResource CardBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                <StackPanel>
-                    <TextBlock FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource PrimaryTextBrush}"
-                               Text="{Binding PendingRevokeShareTitle}" />
-                    <TextBlock Margin="0,12,0,0"
-                               FontSize="13"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               Text="{Binding PendingRevokeShareMessage}"
-                               TextWrapping="Wrap" />
-                    <Border Margin="0,16,0,0"
-                            Padding="14,12"
-                            Background="{StaticResource SoftSurfaceBrush}"
-                            BorderBrush="{StaticResource CardBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6">
-                        <TextBlock FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource PrimaryTextBrush}"
-                                   Text="{Binding PendingRevokeShareSummary}"
-                                   TextWrapping="Wrap" />
-                    </Border>
-
-                    <WrapPanel Margin="0,22,0,0"
-                               HorizontalAlignment="Right">
-                        <Button Margin="0,0,8,0"
-                                Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                Command="{Binding CancelRevokeShareCommand}"
-                                Content="취소" />
-                        <Button Style="{StaticResource ExportButtonStyle}"
-                                Command="{Binding ConfirmRevokeShareCommand}"
-                                Content="{Binding PendingRevokeSharePrimaryText}" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
-
         <!--
             도면 접근 권한 안내 팝업
             - AccessDenialReason = NoPermission(403) 또는 Expired(401) 인 동안 노출된다.
