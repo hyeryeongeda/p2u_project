@@ -1555,6 +1555,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         IsLoadingSharedUsers = true;
+        bool grantsLoaded = false;
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
@@ -1568,15 +1569,8 @@ public class ResultReviewViewModel : ViewModelBase
             }
 
             RebuildShareParticipants(grants);
-
             SharePanelStatusMessage = string.Empty;
-
-            // 도면 공유 박스의 우측 '공유 요청' 영역은 항상 노출되므로,
-            // 공유 현황 갱신과 함께 후보 목록도 함께 새로고침한다.
-            if (CanCreateDrawingShare)
-            {
-                _ = LoadShareCandidatesAsync(allowWhileSubmitting: true);
-            }
+            grantsLoaded = true;
         }
         catch (OperationCanceledException)
         {
@@ -1593,6 +1587,14 @@ public class ResultReviewViewModel : ViewModelBase
             IsLoadingSharedUsers = false;
             RaiseSharePanelStateChanged();
         }
+
+        // 도면 공유 박스의 우측 '공유 요청' 영역은 항상 노출되므로,
+        // 공유 현황 갱신이 끝난 뒤(=IsLoadingSharedUsers 해제 후)에 후보 목록도 함께 새로고침한다.
+        // (finally 안에서 호출하면 IsLoadingSharedUsers 가 true 라 CanCreateDrawingShare 가 항상 false 가 됨)
+        if (grantsLoaded && CanCreateDrawingShare)
+        {
+            await LoadShareCandidatesAsync();
+        }
     }
 
     /// <summary>
@@ -1603,20 +1605,23 @@ public class ResultReviewViewModel : ViewModelBase
     {
         ShareParticipants.Clear();
 
-        DrawingShareParticipant? ownerParticipant = BuildOwnerParticipant();
+        string? currentUserId = Session.Auth.CurrentUserId?.Trim();
+
+        // 1) 임시 리스트에 (소유자 → 승인 → 대기) 순서로 모은다.
+        List<DrawingShareParticipant> buffer = new();
+
+        DrawingShareParticipant? ownerParticipant = BuildOwnerParticipant(currentUserId);
         if (ownerParticipant is not null)
         {
-            ShareParticipants.Add(ownerParticipant);
+            buffer.Add(ownerParticipant);
         }
 
         foreach (DrawingAccessGrantItem grant in grants
                      .Where(g => string.Equals(g.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
                      .OrderBy(g => g.ApprovedAt ?? g.CreatedAt))
         {
-            ShareParticipants.Add(BuildApprovedParticipant(grant));
+            buffer.Add(BuildApprovedParticipant(grant, currentUserId));
         }
-
-        string? currentUserId = Session.Auth.CurrentUserId?.Trim();
 
         foreach (DrawingAccessGrantItem grant in grants
                      .Where(g =>
@@ -1624,11 +1629,30 @@ public class ResultReviewViewModel : ViewModelBase
                           || string.Equals(g.Status, "PENDING_CHIEF", StringComparison.OrdinalIgnoreCase)))
                      .OrderBy(g => g.CreatedAt))
         {
-            ShareParticipants.Add(BuildPendingParticipant(grant, currentUserId));
+            buffer.Add(BuildPendingParticipant(grant, currentUserId));
+        }
+
+        // 2) 본인(IsCurrentUser)을 최상단으로 끌어올린다. 본인이 여러 자리(소유자 + 다른 grant)에 있다면
+        //    소유자 항목만 유지하기 위해 처음 만나는 본인 1건만 핀하고 동일 UserId 중복은 제거한다.
+        DrawingShareParticipant? selfPin = buffer.FirstOrDefault(p => p.IsCurrentUser);
+        if (selfPin is not null)
+        {
+            buffer.Remove(selfPin);
+            // 동일 사용자 ID 가 다른 status 로 한 번 더 들어와 있으면 중복 제거 (Owner+Approved 동시 등).
+            buffer.RemoveAll(p =>
+                !string.IsNullOrWhiteSpace(p.UserId)
+                && !string.IsNullOrWhiteSpace(selfPin.UserId)
+                && string.Equals(p.UserId.Trim(), selfPin.UserId.Trim(), StringComparison.OrdinalIgnoreCase));
+            buffer.Insert(0, selfPin);
+        }
+
+        foreach (DrawingShareParticipant participant in buffer)
+        {
+            ShareParticipants.Add(participant);
         }
     }
 
-    private DrawingShareParticipant? BuildOwnerParticipant()
+    private DrawingShareParticipant? BuildOwnerParticipant(string? currentUserId)
     {
         DrawingListItem? drawing = Session.Workflow.CurrentDrawingItem;
         if (drawing is null)
@@ -1636,7 +1660,6 @@ public class ResultReviewViewModel : ViewModelBase
             return null;
         }
 
-        string? currentUserId = Session.Auth.CurrentUserId;
         bool isMe = !string.IsNullOrWhiteSpace(drawing.OwnerId)
                     && !string.IsNullOrWhiteSpace(currentUserId)
                     && string.Equals(drawing.OwnerId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -1660,12 +1683,16 @@ public class ResultReviewViewModel : ViewModelBase
         };
     }
 
-    private DrawingShareParticipant BuildApprovedParticipant(DrawingAccessGrantItem grant)
+    private DrawingShareParticipant BuildApprovedParticipant(DrawingAccessGrantItem grant, string? currentUserId)
     {
         string displayName = ResolveGranteeDisplayName(grant);
         string department = FirstNonEmpty(grant.GranteeDepartmentName, "부서 정보 없음");
         DateTime referenceTime = grant.ApprovedAt ?? grant.CreatedAt;
         string relative = FormatRelativeTime(referenceTime);
+
+        bool isMe = !string.IsNullOrWhiteSpace(grant.GranteeUserId)
+                    && !string.IsNullOrWhiteSpace(currentUserId)
+                    && string.Equals(grant.GranteeUserId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
 
         return new DrawingShareParticipant
         {
@@ -1674,7 +1701,7 @@ public class ResultReviewViewModel : ViewModelBase
             UserId = NormalizeText(grant.GranteeUserId) ?? string.Empty,
             DisplayName = displayName,
             DepartmentName = department,
-            IsCurrentUser = false,
+            IsCurrentUser = isMe,
             AvatarText = ResolveAvatarInitial(displayName),
             SubtitleSuffix = relative,
             CanCancel = false
@@ -1716,6 +1743,10 @@ public class ResultReviewViewModel : ViewModelBase
                                  && !string.IsNullOrWhiteSpace(currentUserId)
                                  && string.Equals(grant.RequestedBy.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase)));
 
+        bool isMe = !string.IsNullOrWhiteSpace(grant.GranteeUserId)
+                    && !string.IsNullOrWhiteSpace(currentUserId)
+                    && string.Equals(grant.GranteeUserId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
         return new DrawingShareParticipant
         {
             Kind = DrawingShareParticipant.ParticipantKind.Pending,
@@ -1723,7 +1754,7 @@ public class ResultReviewViewModel : ViewModelBase
             UserId = NormalizeText(grant.GranteeUserId) ?? string.Empty,
             DisplayName = displayName,
             DepartmentName = department,
-            IsCurrentUser = false,
+            IsCurrentUser = isMe,
             AvatarText = ResolveAvatarInitial(displayName),
             SubtitleSuffix = suffix,
             CanCancel = canCancel
@@ -1907,6 +1938,16 @@ public class ResultReviewViewModel : ViewModelBase
                     ShareCandidateSearchKeyword,
                     cts.Token);
 
+            // 진단 로그: 백엔드에서 받아온 원본 결과 수와 필터 통과 수를 함께 기록한다.
+            // 0명이 노출될 때 ① API 응답 자체가 비었는지 ② role 필터에서 모두 걸러졌는지를 구분할 수 있다.
+            int filteredCount = candidates.Count(ShouldShowShareCandidate);
+            Debug.WriteLine(
+                $"[ResultReview] ShareCandidates fetched: " +
+                $"departmentId='{departmentId}', drawingId='{drawingId}', " +
+                $"keyword='{ShareCandidateSearchKeyword}', " +
+                $"rawCount={candidates.Count}, afterRoleFilter={filteredCount}, " +
+                $"rawRoles=[{string.Join(",", candidates.Select(c => c.Role))}]");
+
             foreach (ShareCandidateUserViewModel candidate in candidates
                          .Where(ShouldShowShareCandidate)
                          .Select(MapShareCandidate)
@@ -1915,9 +1956,17 @@ public class ResultReviewViewModel : ViewModelBase
                 ShareCandidates.Add(candidate);
             }
 
-            SharePanelStatusMessage = ShareCandidates.Count == 0
-                ? "공유 요청 가능한 같은 부서 직원이 없습니다."
-                : "공유할 직원을 선택해 주세요.";
+            if (ShareCandidates.Count == 0)
+            {
+                // 원인을 사용자에게도 한 줄로 안내한다.
+                SharePanelStatusMessage = candidates.Count == 0
+                    ? "같은 팀의 공유 후보를 백엔드에서 받지 못했습니다."
+                    : "팀원이 있지만 공유 가능한 권한(엔지니어) 사용자가 없습니다.";
+            }
+            else
+            {
+                SharePanelStatusMessage = "공유할 직원을 선택해 주세요.";
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1926,6 +1975,7 @@ public class ResultReviewViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            Debug.WriteLine($"[ResultReview] ShareCandidates load failed: {ex}");
             SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
         }
