@@ -134,15 +134,18 @@ P2U는 P&ID 도면 파일을 업로드하면 백엔드 분석 파이프라인과
 
 ```mermaid
 flowchart LR
-    User["WPF Client\nP&ID AutoUI"] --> API["FastAPI\n/api/v1"]
-    API --> DB["PostgreSQL\nusers, departments, drawings, grants"]
-    API --> Redis["Redis\nsession/cache/result backend"]
+    User["WPF Client\nP&ID AutoUI"] --> API["FastAPI\n/api/v1\n(Dockerfile.web)"]
+    API --> DB["PostgreSQL\nusers, departments, drawings,\ngrants, drawings.result(JSONB)"]
+    API --> Redis["Redis\nsession + progress\n(분석 결과 본체는 저장 X)"]
     API --> MQ["RabbitMQ\nCelery broker"]
-    MQ --> Worker["Celery Worker\nanalysis task"]
+    MQ --> Worker["Celery Worker\nanalysis + overlay task\n(Dockerfile.worker, ML 풀스택)"]
     Worker --> AI["AI Pipeline\nrender/detect/classify/OCR/graph"]
-    Worker --> Files["File Storage\nuploads/results"]
-    Worker --> DB
+    Worker --> Files["File Storage\nbackups/drawings, backups/results"]
+    Worker -->|"진행률 (0~100, 1h TTL)"| Redis
+    Worker -->|"최종 결과 (JSONB, 영구)"| DB
     API --> Files
+    Flower["Flower\nCelery 모니터 UI"] --> MQ
+    Flower --> Redis
 ```
 
 ### 분석 파이프라인
@@ -199,38 +202,55 @@ frontend/
 
 ```text
 backend/
-├── docker-compose.yml
+├── docker-compose.yml              # 6 컨테이너 (api/flower/worker/db/redis/rabbitmq)
+├── docker-compose.override.yml     # 로컬 dev 오버라이드 (선택)
+├── docker-compose.gpu.yml          # GPU 노드용 오버라이드 (CUDA wheel + nvidia runtime)
 ├── .env.example
-├── models/                  # AI weight mount 대상
 └── api/
-    ├── alembic/             # DB migration
-    ├── dependencies/        # 인증/권한 dependency
-    ├── inference_kits/      # 추론 kit
-    ├── ml/                  # inference dispatcher/runtime
-    ├── models/              # SQLAlchemy model
-    ├── routers/             # FastAPI router
-    ├── schemas/             # Pydantic schema
-    ├── services/            # 도메인 서비스
-    ├── tasks/               # Celery task
-    ├── utils/               # 응답/예외/보안 유틸
+    ├── Dockerfile.web              # FastAPI / Flower 용 — ML 의존성 없음 (가벼움)
+    ├── Dockerfile.worker           # Celery worker 용 — torch + paddle + LibreDWG 풀스택
+    ├── alembic/                    # DB migration
+    ├── alembic.ini
+    ├── dependencies/               # 인증/권한 dependency
+    ├── inference_kits/             # pp(=pid_extract) 등 번들된 추론 kit
+    ├── ml/                         # inference dispatcher / engine selection
+    ├── models/                     # SQLAlchemy model (drawings, users, …)
+    ├── routers/                    # FastAPI router
+    ├── schemas/                    # Pydantic schema
+    ├── services/                   # 도메인 서비스
+    ├── tasks/                      # Celery task (inference, overlay, health, example)
+    ├── scripts/                    # worker_entrypoint.sh, setup_ai_venv.sh
+    ├── utils/                      # 응답/예외/보안/진행률 유틸
     ├── main.py
+    ├── celery_app.py
+    ├── config.py
+    ├── database.py
     ├── requirements-web.txt
     └── requirements-worker.txt
 ```
+
+> AI weight (`.pt`) 는 `backend/` 가 아니라 **저장소 루트의 `AI/models/`** 에 있고, worker 컨테이너에 `../AI:/opt/ai` 로 마운트된다 (api 컨테이너에는 `../AI/models:/opt/ai/models:ro` read-only).
 
 ### AI
 
 ```text
 AI/
-└── exec_v1/
-    ├── run.py               # DXF 분석 entry point
-    ├── config.py            # 환경 변수 및 모델 경로 로딩
-    ├── stages/              # m01_render ~ m07_export 단계
-    ├── tools/               # graph 변환 도구
-    ├── _pkg/                # bundled detection/classification/text/pipe libs
-    ├── requirements.txt
-    ├── README.md
-    └── INSTALL.md
+├── README.md
+├── INSTALL.md
+├── .env.example
+├── requirements.txt
+├── pipeline/                # entry point + stage orchestration
+│   ├── run.py               # 단일 entry point (--dxf …)
+│   ├── config.py            # 환경 변수 로딩 + sys.path 부트스트랩
+│   ├── stages/              # m01_render ~ m07_graph 단계
+│   └── overlays/
+├── lib/                     # 모듈별 핵심 라이브러리
+│   ├── sd/                  # symbol_detect
+│   ├── sc/                  # symbol_classify
+│   ├── tm/                  # text_match
+│   └── pc/                  # pipe_connection
+├── models/                  # YOLO .pt (gitignore)
+└── runs/                    # 산출물 (gitignore)
 ```
 
 ## Getting Started
@@ -308,25 +328,42 @@ docker compose up --build
 | PostgreSQL | `localhost:5433` |
 | Redis | `localhost:6379` |
 
-### AI 파이프라인 단독 실행
+### Backend GPU 노드에서 기동
+
+GPU 가 있는 워커 노드에서는 `docker-compose.gpu.yml` 을 함께 얹어 CUDA wheel + NVIDIA runtime 으로 worker 를 띄웁니다.
 
 ```bash
-cd AI/exec_v1
+cd backend
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+```
+
+CPU dev 머신에서는 base compose 만으로 자동 fallback (느리지만 정상 동작).
+
+> **첫 부팅**: worker 컨테이너가 `setup_ai_venv.sh` 로 `/opt/ai/.venv` 를 idempotent 하게 생성합니다. 첫 boot 은 수 분 걸리고, 이후엔 requirements 해시 비교로 skip 되어 빠르게 기동.
+
+### AI 파이프라인 단독 실행
+
+backend 스택을 거치지 않고 DXF 한 장을 직접 돌려보고 싶을 때:
+
+```bash
+cd AI
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python run.py --dxf path/to/sample.dxf
+python pipeline/run.py --dxf path/to/sample.dxf
 ```
 
-Windows PowerShell에서는 가상환경 활성화 명령이 다릅니다.
+Windows PowerShell:
 
 ```powershell
-cd AI\exec_v1
+cd AI
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python run.py --dxf path\to\sample.dxf
+python pipeline\run.py --dxf path\to\sample.dxf
 ```
+
+산출물은 `AI/runs/<name>/` 에 m01_render ~ m07_graph 까지 단계별로 떨어집니다. 최종 통합 결과는 `07_graph/graph.json`. 자세한 옵션은 [AI/README.md](./AI/README.md) 참고.
 
 ## 환경 변수
 
@@ -392,18 +429,49 @@ RABBITMQ_PASSWORD=change_me
 
 ### AI / Worker
 
+추론은 worker 컨테이너 내부에서 직접 실행합니다 (외부 GPU 서비스 의존 없음). 모든 weight 는 host `AI/models/` 에 통합되어 worker 에 마운트됩니다.
+
+**엔진 / 모델 경로**
+
 | 변수명 | 설명 |
 | :-- | :-- |
-| `PP_WEIGHTS` | v21 엔진 기본 weight 경로 (default `/opt/ai/models/v21_best.pt`) |
-| `AI_PIPELINE_DIR` | `AI/pipeline` mount 경로 (pid 엔진 entry) |
+| `PP_WEIGHTS` | v21 엔진 기본 weight (default `/opt/ai/models/v21_best.pt`) |
+| `AI_PIPELINE_DIR` | pid 엔진 (`AI/pipeline`) mount 경로 (default `/opt/ai/pipeline`) |
 | `AI_MODELS_DIR` | YOLO `.pt` 디렉터리 (default `/opt/ai/models`) |
-| `AI_DETECT_WEIGHTS` | 심볼 검출 모델 path |
-| `AI_CLS_WEIGHTS` | 심볼 분류 모델 path |
-| `AI_ESS_WEIGHTS` | essential 분류 모델 path |
-| `AI_GPU_DEVICE` | 사용할 CUDA device index (없으면 cpu) |
-| `AI_OUTPUT_DIR` | AI 실행 산출물 저장 경로 |
+| `EXEC_V3_MODELS_DIR` | exec_v3 (connect) 모델 루트 (default `/opt/ai/models`) |
+| `EXEC_V3_DETECT_WEIGHTS` | exec_v3 심볼 검출 (default `symbol_detect_v9.pt`) |
+| `EXEC_V3_VALVE_BIN_WEIGHTS` | exec_v3 valve binary 분류 (default `cls_v3_valve_binary.pt`) |
+| `EXEC_V3_FINE_WEIGHTS` | exec_v3 fine 분류 (default `cls_v5_fine.pt`) |
+| `AI_GPU_DEVICE` | CUDA device index (빈 문자열 = CPU) |
+| `AI_TORCH_INDEX` | torch wheel index. GPU 빌드 시 `https://download.pytorch.org/whl/cu121` 등으로 override |
+
+**Worker 동시성 / 리소스**
+
+| 변수명 | 설명 |
+| :-- | :-- |
+| `WORKER_CONCURRENCY` | Celery worker concurrency (default `auto`) |
+| `WORKER_GPU_MEM_PER_PROCESS_MB` | GPU 환경에서 프로세스당 메모리 예약 (default 6000) |
+| `WORKER_MAX_CONCURRENCY` | 상한 (default 8) |
+| `WORKER_PREFETCH_MULTIPLIER` | Celery prefetch (default 1 — 긴 task 공정 분배) |
+
+**DWG → DXF 변환 (LibreDWG, worker 컨테이너에 빌드되어 있음)**
+
+| 변수명 | 설명 |
+| :-- | :-- |
+| `LIBREDWG_BIN` | `dwg2dxf` 실행 경로 (default `dwg2dxf`) |
+| `LIBREDWG_TIMEOUT_SECONDS` | 변환 타임아웃 (default 60) |
+| `LIBREDWG_OUTPUT_VERSION` | r12/r14/r2000/r2004/r2007/r2010/r2013 또는 비워두면 입력 버전 유지 |
+
+**Dummy 추론 (실제 ML 붙기 전 진행률 시뮬)**
+
+| 변수명 | 설명 |
+| :-- | :-- |
+| `USE_DUMMY_INFERENCE` | `true` 시 worker 가 14초 동안 진행률만 시뮬, stub 결과 저장 |
+| `DUMMY_INFERENCE_SLEEP` | dummy 모드 step 당 sleep (default 0.2초) |
 
 ## 주요 API
+
+전체 명세는 backend 기동 후 [Swagger UI](http://localhost:18000/docs) 에서 확인. 아래는 자주 쓰는 엔드포인트만.
 
 | Domain | Method / Path | 설명 |
 | :-- | :-- | :-- |
@@ -414,21 +482,28 @@ RABBITMQ_PASSWORD=change_me
 | User | `GET /api/v1/users/me` | 내 정보 조회 |
 | Department | `GET /api/v1/departments` | 부서 목록 조회 |
 | Admin | `GET /api/v1/admin/users/pending` | 가입 대기 사용자 조회 |
+| Drawing | `GET /api/v1/drawings/engines` | 추론 엔진 목록 / input_format 호환 매트릭스 |
 | Drawing | `POST /api/v1/drawings/upload` | 도면 업로드 |
-| Drawing | `POST /api/v1/drawings/{drawing_id}/run` | 분석 실행 |
-| Drawing | `GET /api/v1/drawings/{drawing_id}/status` | 분석 진행 상태 조회 |
+| Drawing | `POST /api/v1/drawings/{drawing_id}/run` | 분석 실행 (큐 적재) |
+| Drawing | `GET /api/v1/drawings/{drawing_id}/status` | 진행 상태 + 진행률 조회 (polling) |
 | Drawing | `GET /api/v1/drawings/{drawing_id}/result` | 분석 결과 조회 |
-| Drawing | `GET /api/v1/drawings/{drawing_id}/result/download` | 분석 결과 JSON 다운로드 |
+| Drawing | `GET /api/v1/drawings/{drawing_id}/result/meta` | 결과 메타만 조회 (페이로드 절약) |
+| Drawing | `GET /api/v1/drawings/{drawing_id}/result/download` | 결과 JSON 파일 다운로드 |
+| Drawing | `GET /api/v1/drawings/{drawing_id}/file` | 원본 파일 다운로드 |
+| Drawing | `DELETE /api/v1/drawings/{drawing_id}` | 도면 hard delete |
+| Drawing | `PATCH /api/v1/drawings/{drawing_id}` | 도면 이름 수정 |
 | Grant | `GET /api/v1/grants/incoming` | 승인할 권한 요청 목록 |
 | Grant | `PATCH /api/v1/grants/{grant_id}/approve` | 권한 요청 승인 |
 
 ## 프로젝트 산출물
 
-- [Frontend 코드 구조 분석](./docs/frontend-code-map.md)
+- [Onboarding 문서](./docs/onboarding.md)
 - [Frontend 개발 환경 문서](./frontend/README.md)
-- [AI exec_v1 README](./AI/exec_v1/README.md)
-- [AI exec_v1 설치 문서](./AI/exec_v1/INSTALL.md)
-- Swagger UI: 백엔드 실행 후 `http://localhost:18000/docs`
+- [AI 파이프라인 README](./AI/README.md)
+- [AI 파이프라인 설치 문서](./AI/INSTALL.md)
+- Swagger UI: backend 실행 후 `http://localhost:18000/docs`
+- RabbitMQ Management: `http://localhost:15672`
+- Flower (Celery 모니터): `http://localhost:15555`
 
 ## 팀원
 
