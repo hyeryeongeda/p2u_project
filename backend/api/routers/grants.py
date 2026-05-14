@@ -4,7 +4,8 @@
 - GET    /grants/outgoing           : 내가 요청한 grant 목록
 - PATCH  /grants/{grant_id}/approve
 - PATCH  /grants/{grant_id}/reject
-- DELETE /grants/{grant_id}         : 회수 (owner/admin)
+- DELETE /grants/{grant_id}         : 회수/취소
+                                       APPROVED → owner 회수, PENDING_* → owner/요청자 취소
 
 도면 단위 조작(요청 생성/도면별 목록)은 routers/drawings.py 에 위치.
 """
@@ -112,11 +113,17 @@ async def reject(
     return ok(_to_response(grant), message="Grant rejected")
 
 
-@router.delete("/{grant_id}", summary="grant 회수 (owner/admin)")
+@router.delete("/{grant_id}", summary="grant 회수/취소")
 async def revoke(
     grant_id: uuid.UUID,
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """활성 grant 종료.
+
+    - APPROVED 회수: drawing owner 만.
+    - PENDING_LEAD/PENDING_CHIEF 취소: drawing owner 또는 원 요청자.
+    - 이미 종료(REJECTED/REVOKED): 409 (`GRANT_NOT_APPROVED`).
+    """
     await access_grant_service.revoke_grant(db, current_user, grant_id)
     return no_content()
