@@ -14,11 +14,15 @@ namespace frontend.Services.Analysis;
 
 internal static class RenderDiagnosticsLogger
 {
+    private const string DiagnosticsEnabledEnvironmentVariable = "PID_RENDER_DIAGNOSTICS";
     private static readonly object SyncRoot = new();
+    private static readonly Lazy<bool> s_isEnabled = new(ResolveIsEnabled);
     private static readonly string LogFilePath = Path.Combine(
         Path.GetTempPath(),
         "PIDAutoUI",
         "render-diagnostics.log");
+
+    public static bool IsEnabled => s_isEnabled.Value;
 
     public static void LogApiModeTrace(
         string? rawUseRealApi,
@@ -31,6 +35,11 @@ internal static class RenderDiagnosticsLogger
         string drawingResultServiceType,
         bool isMockMode)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "ApiModeTrace",
             $"PID_USE_REAL_API.raw={FormatRaw(rawUseRealApi)}, "
@@ -78,6 +87,11 @@ internal static class RenderDiagnosticsLogger
         string mappedStatus,
         bool isVisibleCandidate)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         string normalizedId = string.IsNullOrWhiteSpace(mappedId) ? "empty" : mappedId.Trim();
         Log(
             "DrawingListItemTrace",
@@ -127,6 +141,11 @@ internal static class RenderDiagnosticsLogger
         string statusAfter,
         string result)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "DashboardStatusRefreshTrace",
             $"drawing_id={FormatRaw(drawingId)}, "
@@ -152,6 +171,11 @@ internal static class RenderDiagnosticsLogger
         string? currentRole,
         bool tokenExists)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "DrawingListFetchTrace",
             $"apiMode={apiMode}, "
@@ -178,6 +202,11 @@ internal static class RenderDiagnosticsLogger
         string? currentRole,
         string probableLayer)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "DrawingListHttpErrorTrace",
             $"endpoint={endpoint}, "
@@ -198,6 +227,11 @@ internal static class RenderDiagnosticsLogger
         string searchKeyword,
         int visibleFinalCount)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         string removed = string.Join(
             "|",
             removedItems.Select(item =>
@@ -220,6 +254,11 @@ internal static class RenderDiagnosticsLogger
         int localItemCount,
         string selectedScope)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "DrawingListMergeTrace",
             $"serverItemCount={serverItemCount}, "
@@ -234,6 +273,11 @@ internal static class RenderDiagnosticsLogger
         string operation,
         params (string Name, string? Value)[] ids)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         string idSummary = string.Join(
             ", ",
             ids.Select(id =>
@@ -254,6 +298,11 @@ internal static class RenderDiagnosticsLogger
         string statusCode = "pending",
         bool? tokenExists = null)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "AnalysisEndpointTrace",
             $"source={source}, method={method}, path={path}, drawing_id={FormatRaw(drawingId)}, statusCode={FormatRaw(statusCode)}, tokenExists={(tokenExists.HasValue ? tokenExists.Value.ToString() : "unknown")}, reason={reason}");
@@ -270,6 +319,11 @@ internal static class RenderDiagnosticsLogger
         string navigationTarget,
         string reason)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         string id = item?.Id ?? string.Empty;
         string normalizedId = string.IsNullOrWhiteSpace(id) ? "empty" : id.Trim();
         Log(
@@ -304,6 +358,11 @@ internal static class RenderDiagnosticsLogger
         string displayedStageText,
         string nextNavigationTarget)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "AnalysisLoopTrace",
             $"action={action}, "
@@ -331,6 +390,11 @@ internal static class RenderDiagnosticsLogger
         bool willDeleteRow,
         string note)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "AnalysisCancelTrace",
             $"action={action}, "
@@ -355,6 +419,11 @@ internal static class RenderDiagnosticsLogger
         string? errorBodyPreview,
         bool tokenExists)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "DrawingDeleteTrace",
             $"drawing_id={FormatRaw(drawingId)}, "
@@ -378,6 +447,11 @@ internal static class RenderDiagnosticsLogger
         string displayedStageText,
         bool requestRun)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "AnalysisPollingTrace",
             $"action={action}, "
@@ -399,6 +473,11 @@ internal static class RenderDiagnosticsLogger
         JsonElement root,
         JsonElement payload)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         JsonElement? nodes = FindArray(payload, "nodes", "symbols", "equipment", "detectedSymbols", "detected_symbols");
         JsonElement? edges = FindArray(payload, "edges", "pipes", "lines", "connections");
         JsonElement? imageSize = FindElement(payload, "image_size_px", "imageSizePx", "sceneSize", "size");
@@ -421,6 +500,11 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogMockDocumentDto(string source, DrawingAnalysisDocumentDto dto)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         DrawingAnalysisExtentsDto? extents = dto.Metadata?.DrawingExtents;
         Log(
             "mock-json-load",
@@ -430,6 +514,11 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogAnalysisDocument(string source, AnalysisDocument document)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         AnalysisDrawingExtents extents = document.Metadata.DrawingExtents;
 
         Log(
@@ -442,6 +531,11 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogDiagramScene(string source, DiagramScene scene)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         (double minX, double maxX, double minY, double maxY) = ComputeSceneBounds(scene);
 
         Log(
@@ -459,6 +553,11 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogRendererBinding(string source, DiagramScene scene)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "renderer-binding",
             $"{source}: nodes={scene.Nodes.Count}, edges={scene.Edges.Count}, annotations={scene.Annotations.Count}, "
@@ -495,6 +594,11 @@ internal static class RenderDiagnosticsLogger
         double offsetX,
         double offsetY)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "renderer-viewport",
             $"{source}: viewport=({FormatNumber(viewportWidth)},{FormatNumber(viewportHeight)}), "
@@ -536,6 +640,11 @@ internal static class RenderDiagnosticsLogger
         int annotationCount,
         int panelCount)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log(
             "scene-normalization",
             $"{source}: rawBounds={FormatRect(rawBounds)}, effectiveBounds={FormatRect(effectiveBounds)}, "
@@ -545,11 +654,21 @@ internal static class RenderDiagnosticsLogger
 
     public static void LogSceneWarning(string source, string message)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         Log("diagram-scene-warning", $"{source}: {message}");
     }
 
     private static void Log(string stage, string message)
     {
+        if (!ShouldLog())
+        {
+            return;
+        }
+
         string line = $"{DateTimeOffset.Now:O} [{stage}] {message}";
         Trace.WriteLine(line);
         Debug.WriteLine(line);
@@ -573,6 +692,27 @@ internal static class RenderDiagnosticsLogger
         catch (UnauthorizedAccessException)
         {
         }
+    }
+
+    private static bool ShouldLog()
+    {
+        return IsEnabled;
+    }
+
+    private static bool ResolveIsEnabled()
+    {
+        string? rawValue = Environment.GetEnvironmentVariable(DiagnosticsEnabledEnvironmentVariable);
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return false;
+        }
+
+        string value = rawValue.Trim();
+        return value.Equals("1", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("true", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("yes", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("on", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("debug", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void LogRawNodeSamples(JsonElement? nodes)

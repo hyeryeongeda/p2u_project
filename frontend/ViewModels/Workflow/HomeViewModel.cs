@@ -885,21 +885,48 @@ public class HomeViewModel : ViewModelBase
 
     private bool ShouldIncludeForSelectedScope(DrawingListItem item)
     {
-        bool ownedByCurrentUser = IsOwnedByCurrentUser(item);
-
         if (SelectedDrawingScope == DrawingScope.Department)
         {
-            return !ownedByCurrentUser;
+            return ShouldIncludeForDepartmentScope(item);
         }
 
-        if (string.IsNullOrWhiteSpace(Session.Auth.CurrentUserId))
+        return ShouldIncludeForMineScope(item);
+    }
+
+    private bool ShouldIncludeForMineScope(DrawingListItem item)
+    {
+        if (IsLocalDrawing(item))
+        {
+            return item.Scope == DrawingScope.Mine;
+        }
+
+        if (IsOwnedByCurrentUser(item))
         {
             return true;
         }
 
-        return string.IsNullOrWhiteSpace(item.OwnerId)
-            ? item.Scope == DrawingScope.Mine
-            : ownedByCurrentUser;
+        if (!HasCurrentUserId() || !HasOwnerId(item))
+        {
+            return item.Scope == DrawingScope.Mine;
+        }
+
+        return false;
+    }
+
+    private bool ShouldIncludeForDepartmentScope(DrawingListItem item)
+    {
+        if (IsLocalDrawing(item) || IsOwnedByCurrentUser(item))
+        {
+            return false;
+        }
+
+        if (!HasCurrentUserId() || !HasOwnerId(item))
+        {
+            return item.Scope == DrawingScope.Department;
+        }
+
+        // Visible-scope API responses may omit or mislabel scope; owner id keeps the fallback narrow.
+        return true;
     }
 
     private bool IsOwnedByCurrentUser(DrawingListItem item)
@@ -908,6 +935,16 @@ public class HomeViewModel : ViewModelBase
         return !string.IsNullOrWhiteSpace(currentUserId)
             && !string.IsNullOrWhiteSpace(item.OwnerId)
             && string.Equals(item.OwnerId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool HasCurrentUserId()
+    {
+        return !string.IsNullOrWhiteSpace(Session.Auth.CurrentUserId);
+    }
+
+    private static bool HasOwnerId(DrawingListItem item)
+    {
+        return !string.IsNullOrWhiteSpace(item.OwnerId);
     }
 
     private void LogFilterTrace()

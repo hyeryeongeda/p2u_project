@@ -7,6 +7,15 @@ public static class UserDisplayName
 {
     public const string UnknownUser = "\uC54C \uC218 \uC5C6\uB294 \uC0AC\uC6A9\uC790";
 
+    private enum CandidateKind
+    {
+        HumanText,
+        Email,
+        Preformatted
+    }
+
+    private readonly record struct DisplayNameCandidate(string? Value, CandidateKind Kind);
+
     public static string Resolve(
         string? displayName = null,
         string? name = null,
@@ -16,26 +25,26 @@ public static class UserDisplayName
         string? role = null,
         string? fallback = null)
     {
-        string? humanName = FirstHumanText(displayName, name, username);
-        if (humanName is not null)
+        DisplayNameCandidate[] candidates =
+        [
+            new(displayName, CandidateKind.HumanText),
+            new(name, CandidateKind.HumanText),
+            new(username, CandidateKind.HumanText),
+            new(email, CandidateKind.Email),
+            new(BuildDepartmentRoleDisplay(departmentName, role), CandidateKind.Preformatted),
+            new(fallback, CandidateKind.HumanText)
+        ];
+
+        foreach (DisplayNameCandidate candidate in candidates)
         {
-            return humanName;
+            string? resolved = ResolveCandidate(candidate);
+            if (resolved is not null)
+            {
+                return resolved;
+            }
         }
 
-        string? emailDisplay = ResolveEmailDisplay(email);
-        if (emailDisplay is not null)
-        {
-            return emailDisplay;
-        }
-
-        string departmentRole = JoinNonEmpty(" / ", departmentName, role);
-        if (!string.IsNullOrWhiteSpace(departmentRole))
-        {
-            return departmentRole;
-        }
-
-        string? fallbackText = FirstHumanText(fallback);
-        return fallbackText ?? UnknownUser;
+        return UnknownUser;
     }
 
     public static bool LooksLikeIdentifier(string? value)
@@ -55,25 +64,28 @@ public static class UserDisplayName
         return compact.Length >= 24 && compact.All(Uri.IsHexDigit);
     }
 
-    private static string? FirstHumanText(params string?[] values)
+    private static string? ResolveCandidate(DisplayNameCandidate candidate)
     {
-        foreach (string? value in values)
+        return candidate.Kind switch
         {
-            string? normalized = Normalize(value);
-            if (normalized is null || LooksLikeIdentifier(normalized))
-            {
-                continue;
-            }
+            CandidateKind.HumanText => ResolveHumanText(candidate.Value),
+            CandidateKind.Email => ResolveEmailDisplay(candidate.Value),
+            CandidateKind.Preformatted => Normalize(candidate.Value),
+            _ => null
+        };
+    }
 
-            if (normalized.Contains('@'))
-            {
-                return ResolveEmailDisplay(normalized);
-            }
-
-            return normalized;
+    private static string? ResolveHumanText(string? value)
+    {
+        string? normalized = Normalize(value);
+        if (normalized is null || LooksLikeIdentifier(normalized))
+        {
+            return null;
         }
 
-        return null;
+        return normalized.Contains('@')
+            ? ResolveEmailDisplay(normalized)
+            : normalized;
     }
 
     private static string? ResolveEmailDisplay(string? email)
@@ -90,13 +102,20 @@ public static class UserDisplayName
             : localPart;
     }
 
-    private static string JoinNonEmpty(string separator, params string?[] values)
+    private static string? BuildDepartmentRoleDisplay(string? departmentName, string? role)
     {
-        return string.Join(
-            separator,
-            values
+        string value = string.Join(
+            " / ",
+            new[] { departmentName, role }
                 .Select(Normalize)
-                .Where(value => !string.IsNullOrWhiteSpace(value) && !LooksLikeIdentifier(value)));
+                .Where(IsHumanReadableDisplayName));
+
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    private static bool IsHumanReadableDisplayName(string? value)
+    {
+        return !string.IsNullOrWhiteSpace(value) && !LooksLikeIdentifier(value);
     }
 
     private static string? Normalize(string? value)
