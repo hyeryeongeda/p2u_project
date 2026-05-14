@@ -367,7 +367,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         string? rawNickname,
         string? rawEmail)
     {
-        string? displayName = FirstHumanName(rawAuthorName, rawCreatedByName, rawOwnerName, rawUserName, rawDisplayName, rawNickname);
+        string? displayName = FirstHumanName(rawDisplayName, rawAuthorName, rawCreatedByName, rawOwnerName, rawUserName, rawNickname);
         bool uuidSuppressed = HasSuppressedIdentifier(rawAuthorName, rawCreatedByName, rawOwnerName, rawUserName, rawDisplayName, rawNickname);
 
         if (displayName is not null)
@@ -395,7 +395,7 @@ public sealed class ApiDrawingListService : IDrawingListService
             uuidSuppressed = true;
         }
 
-        return new AuthorDisplayResolution("\uC54C \uC218 \uC5C6\uC74C", uuidSuppressed, CurrentUserFallbackUsed: false);
+        return new AuthorDisplayResolution(UserDisplayName.UnknownUser, uuidSuppressed, CurrentUserFallbackUsed: false);
     }
 
     private string? ResolveCurrentUserDisplayName()
@@ -410,7 +410,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         foreach (string? value in values)
         {
             string? normalized = FirstNotEmpty(value);
-            if (normalized is null || LooksLikeIdentifier(normalized))
+            if (normalized is null || UserDisplayName.LooksLikeIdentifier(normalized))
             {
                 continue;
             }
@@ -428,7 +428,7 @@ public sealed class ApiDrawingListService : IDrawingListService
 
     private static bool HasSuppressedIdentifier(params string?[] values)
     {
-        return values.Any(value => !string.IsNullOrWhiteSpace(value) && LooksLikeIdentifier(value));
+        return values.Any(value => !string.IsNullOrWhiteSpace(value) && UserDisplayName.LooksLikeIdentifier(value));
     }
 
     private static bool LooksLikeIdentifier(string? value)
@@ -439,13 +439,7 @@ public sealed class ApiDrawingListService : IDrawingListService
             return false;
         }
 
-        if (Guid.TryParse(normalized, out _))
-        {
-            return true;
-        }
-
-        string compact = normalized.Replace("-", string.Empty, StringComparison.Ordinal);
-        return compact.Length >= 24 && compact.All(Uri.IsHexDigit);
+        return UserDisplayName.LooksLikeIdentifier(normalized);
     }
 
     private static string? ToEmailDisplayName(string? value)
@@ -457,7 +451,7 @@ public sealed class ApiDrawingListService : IDrawingListService
         }
 
         string localPart = normalized.Split('@', 2)[0].Trim();
-        return string.IsNullOrWhiteSpace(localPart) || LooksLikeIdentifier(localPart)
+        return string.IsNullOrWhiteSpace(localPart) || UserDisplayName.LooksLikeIdentifier(localPart)
             ? null
             : localPart;
     }

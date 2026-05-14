@@ -469,6 +469,9 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSaveFeedback => HasSavingStatus || HasSuccessfulSave || HasSaveErrorMessage;
 
+    public bool ShouldShowResultReviewStatusCard =>
+        Session.Analysis.AnalysisResult is null || HasOverallEmptyResult;
+
     public string ResultReviewStatusTitle
     {
         get
@@ -483,10 +486,6 @@ public class ResultReviewViewModel : ViewModelBase
                 return "표시할 결과 없음";
             }
 
-            if (HasPartialResultNotice)
-            {
-                return "부분 결과 확인 필요";
-            }
 
             return "결과 검토 가능";
         }
@@ -506,10 +505,6 @@ public class ResultReviewViewModel : ViewModelBase
                 return "분석은 완료되었지만 표시할 객체나 연결 관계가 없습니다. 다른 도면으로 다시 업로드 후 분석해 주세요.";
             }
 
-            if (HasPartialResultNotice)
-            {
-                return "일부 결과만 표시됩니다. 화면과 목록을 확인한 뒤 필요한 경우 도면 이미지를 저장해 주세요.";
-            }
 
             return "결과를 확인한 뒤 도면 이미지를 PNG로 저장할 수 있습니다. 서버 결과는 자동 저장되어 결과 목록에서 다시 열 수 있습니다.";
         }
@@ -784,7 +779,7 @@ public class ResultReviewViewModel : ViewModelBase
     public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.Workflow.CurrentDrawingItem);
 
     public bool CanManageCurrentDrawingShare =>
-        IsCurrentDrawingOwner;
+        IsCurrentDrawingOwner || Session.Auth.Permissions.CanManageDrawingAccess;
 
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
@@ -798,7 +793,8 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
-        && IsCurrentDrawingOwner;
+        && CanManageCurrentDrawingShare
+        && Session.Auth.Permissions.CanManageDrawingAccess;
 
     public bool CanViewDrawingSharePanel =>
         (Session.Analysis.AnalysisResult is not null || Session.Workflow.CurrentDrawingItem is not null)
@@ -1624,8 +1620,9 @@ public class ResultReviewViewModel : ViewModelBase
                     cts.Token);
 
             foreach (ShareCandidateUserViewModel candidate in candidates
+                         .Where(ShouldShowShareCandidate)
                          .Select(MapShareCandidate)
-                         .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                         .OrderBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase))
             {
                 ShareCandidates.Add(candidate);
             }
@@ -1780,6 +1777,23 @@ public class ResultReviewViewModel : ViewModelBase
             item.Role,
             disabledReason,
             RaiseShareCandidateSelectionChanged);
+    }
+
+    private bool ShouldShowShareCandidate(UserDirectoryItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.UserId))
+        {
+            return false;
+        }
+
+        string? currentUserId = Session.Auth.CurrentUserId;
+        if (!string.IsNullOrWhiteSpace(currentUserId)
+            && string.Equals(item.UserId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return UserRolePolicy.IsGeneralEmployee(item.Role);
     }
 
     private string ResolveShareCandidateDisabledReason(string userId)
@@ -2019,8 +2033,17 @@ public class ResultReviewViewModel : ViewModelBase
             GrantId = grant.Id,
             UserId = userId,
             ShortUserId = AbbreviateUuid(userId) ?? string.Empty,
-            DisplayName = FirstNonUuid(grant.GranteeDisplayName) ?? string.Empty,
-            UserName = FirstNonUuid(grant.GranteeName, grant.GranteeEmail, userId) ?? string.Empty,
+            DisplayName = UserDisplayName.Resolve(
+                displayName: grant.GranteeDisplayName,
+                name: grant.GranteeName,
+                email: grant.GranteeEmail,
+                departmentName: grant.GranteeDepartmentName,
+                role: grant.GranteeRole),
+            UserName = UserDisplayName.Resolve(
+                name: grant.GranteeName,
+                email: grant.GranteeEmail,
+                departmentName: grant.GranteeDepartmentName,
+                role: grant.GranteeRole),
             Email = NormalizeText(grant.GranteeEmail) ?? string.Empty,
             DepartmentName = NormalizeText(grant.GranteeDepartmentName) ?? string.Empty,
             AccessScope = grant.Scope,
@@ -2039,8 +2062,7 @@ public class ResultReviewViewModel : ViewModelBase
 
     private static bool IsUuidText(string? value)
     {
-        string? normalized = NormalizeText(value);
-        return !string.IsNullOrWhiteSpace(normalized) && Guid.TryParse(normalized, out _);
+        return UserDisplayName.LooksLikeIdentifier(value);
     }
 
     private static string? AbbreviateUuid(string? value)
@@ -2747,6 +2769,7 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoSceneNotice));
         OnPropertyChanged(nameof(HasEndpointResolutionNotice));
         OnPropertyChanged(nameof(HasPartialResultNotice));
+        OnPropertyChanged(nameof(ShouldShowResultReviewStatusCard));
         OnPropertyChanged(nameof(ResultReviewStatusTitle));
         OnPropertyChanged(nameof(ResultReviewStatusMessage));
         OnPropertyChanged(nameof(EmptyResultMessage));
@@ -2903,7 +2926,11 @@ public class ResultReviewViewModel : ViewModelBase
 
         public string DisabledReason { get; }
 
-        public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Email : Name;
+        public string DisplayName => UserDisplayName.Resolve(
+            name: Name,
+            email: Email,
+            departmentName: DepartmentName,
+            role: Role);
 
         public string DisplayText
         {
@@ -2958,16 +2985,9 @@ public class ResultReviewViewModel : ViewModelBase
                     return userName;
                 }
 
-                string? email = NormalizeText(Email);
-                if (!string.IsNullOrWhiteSpace(email) && !ResultReviewViewModel.IsUuidText(email))
-                {
-                    return email;
-                }
-
-                string? shortUserId = NormalizeText(ShortUserId);
-                return string.IsNullOrWhiteSpace(shortUserId)
-                    ? "사용자 정보 없음"
-                    : $"사용자 {shortUserId}";
+                return UserDisplayName.Resolve(
+                    email: Email,
+                    departmentName: DepartmentName);
             }
         }
 
