@@ -48,6 +48,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly AsyncRelayCommand _searchShareCandidatesCommand;
     private readonly RelayCommand _submitSelectedShareRequestsCommand;
     private readonly RelayCommand<SharedUserListItem> _revokeShareCommand;
+    private readonly RelayCommand<DrawingShareParticipant> _cancelShareRequestCommand;
     private readonly RelayCommand _confirmRevokeShareCommand;
     private readonly RelayCommand _cancelRevokeShareCommand;
     private readonly RelayCommand _copyRawResultJsonCommand;
@@ -102,6 +103,7 @@ public class ResultReviewViewModel : ViewModelBase
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
         SharedUsers = new ObservableCollection<SharedUserListItem>();
         ShareCandidates = new ObservableCollection<ShareCandidateUserViewModel>();
+        ShareParticipants = new ObservableCollection<DrawingShareParticipant>();
         DiagramBackgroundModes =
         [
             new DiagramBackgroundModeOption(DiagramBackgroundMode.Default, "Default"),
@@ -163,6 +165,11 @@ public class ResultReviewViewModel : ViewModelBase
             ShowRevokeShareConfirmation,
             CanStartRevokeShare);
         RevokeShareCommand = _revokeShareCommand;
+
+        _cancelShareRequestCommand = new RelayCommand<DrawingShareParticipant>(
+            participant => _ = CancelShareRequestAsync(participant),
+            CanCancelShareRequest);
+        CancelShareRequestCommand = _cancelShareRequestCommand;
 
         _confirmRevokeShareCommand = new RelayCommand(
             () => _ = ConfirmRevokeShareAsync(),
@@ -678,6 +685,18 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool HasSharedUsers => SharedUsers.Count > 0;
 
+    /// <summary>
+    /// 도면 공유 박스 좌측 '공유 현황' 영역에 표시되는 통합 리스트.
+    /// 소유자 + 승인된 공유 사용자 + 본인이 보낸 승인 대기 요청을 한 컬렉션으로 묶는다.
+    /// </summary>
+    public ObservableCollection<DrawingShareParticipant> ShareParticipants { get; }
+
+    public bool HasShareParticipants => ShareParticipants.Count > 0;
+
+    public int ShareParticipantsCount => ShareParticipants.Count;
+
+    public string ShareParticipantsCountText => ShareParticipants.Count.ToString(CultureInfo.InvariantCulture);
+
     public ObservableCollection<ShareCandidateUserViewModel> ShareCandidates { get; }
 
     public bool HasShareCandidates => ShareCandidates.Count > 0;
@@ -788,8 +807,7 @@ public class ResultReviewViewModel : ViewModelBase
         && IsCurrentDrawingOwner;
 
     public bool CanLoadShareCandidates =>
-        CanCreateDrawingShare
-        && IsShareRequestPanelOpen;
+        CanCreateDrawingShare;
 
     public bool CanRevokeDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
@@ -843,6 +861,7 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand SearchShareCandidatesCommand { get; }
     public ICommand SubmitSelectedShareRequestsCommand { get; }
     public ICommand RevokeShareCommand { get; }
+    public ICommand CancelShareRequestCommand { get; }
     public ICommand ConfirmRevokeShareCommand { get; }
     public ICommand CancelRevokeShareCommand { get; }
 
@@ -1514,12 +1533,14 @@ public class ResultReviewViewModel : ViewModelBase
     private async Task RefreshSharedUsersAsync()
     {
         SharedUsers.Clear();
+        ShareParticipants.Clear();
         _currentDrawingGrants = Array.Empty<DrawingAccessGrantItem>();
         SharePanelStatusMessage = string.Empty;
         SharePanelErrorMessage = string.Empty;
 
         if (!CanManageCurrentDrawingShare)
         {
+            RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
             RaiseSharePanelStateChanged();
             return;
         }
@@ -1528,6 +1549,7 @@ public class ResultReviewViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(drawingId))
         {
             SharePanelStatusMessage = "공유 목록을 조회할 도면 ID가 없습니다.";
+            RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
             RaiseSharePanelStateChanged();
             return;
         }
@@ -1545,17 +1567,284 @@ public class ResultReviewViewModel : ViewModelBase
                 SharedUsers.Add(item);
             }
 
-            SharePanelStatusMessage = SharedUsers.Count == 0
-                ? "아직 공유된 사용자가 없습니다."
-                : string.Empty;
+            RebuildShareParticipants(grants);
+
+            SharePanelStatusMessage = string.Empty;
+
+            // 도면 공유 박스의 우측 '공유 요청' 영역은 항상 노출되므로,
+            // 공유 현황 갱신과 함께 후보 목록도 함께 새로고침한다.
+            if (CanCreateDrawingShare)
+            {
+                _ = LoadShareCandidatesAsync(allowWhileSubmitting: true);
+            }
         }
         catch (OperationCanceledException)
         {
             SharePanelErrorMessage = "공유 목록 조회 시간이 초과되었습니다.";
+            RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
         }
         catch (Exception ex)
         {
             SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+            RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
+        }
+        finally
+        {
+            IsLoadingSharedUsers = false;
+            RaiseSharePanelStateChanged();
+        }
+    }
+
+    /// <summary>
+    /// 도면 공유 박스의 '공유 현황' 통합 리스트를 다시 구성한다.
+    /// 첫 항목은 소유자, 그 다음 승인된 공유 사용자, 마지막으로 본인이 요청한 승인 대기 항목을 배치한다.
+    /// </summary>
+    private void RebuildShareParticipants(IReadOnlyList<DrawingAccessGrantItem> grants)
+    {
+        ShareParticipants.Clear();
+
+        DrawingShareParticipant? ownerParticipant = BuildOwnerParticipant();
+        if (ownerParticipant is not null)
+        {
+            ShareParticipants.Add(ownerParticipant);
+        }
+
+        foreach (DrawingAccessGrantItem grant in grants
+                     .Where(g => string.Equals(g.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(g => g.ApprovedAt ?? g.CreatedAt))
+        {
+            ShareParticipants.Add(BuildApprovedParticipant(grant));
+        }
+
+        string? currentUserId = Session.Auth.CurrentUserId?.Trim();
+
+        foreach (DrawingAccessGrantItem grant in grants
+                     .Where(g =>
+                         (string.Equals(g.Status, "PENDING_LEAD", StringComparison.OrdinalIgnoreCase)
+                          || string.Equals(g.Status, "PENDING_CHIEF", StringComparison.OrdinalIgnoreCase)))
+                     .OrderBy(g => g.CreatedAt))
+        {
+            ShareParticipants.Add(BuildPendingParticipant(grant, currentUserId));
+        }
+    }
+
+    private DrawingShareParticipant? BuildOwnerParticipant()
+    {
+        DrawingListItem? drawing = Session.Workflow.CurrentDrawingItem;
+        if (drawing is null)
+        {
+            return null;
+        }
+
+        string? currentUserId = Session.Auth.CurrentUserId;
+        bool isMe = !string.IsNullOrWhiteSpace(drawing.OwnerId)
+                    && !string.IsNullOrWhiteSpace(currentUserId)
+                    && string.Equals(drawing.OwnerId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        string displayName = isMe
+            ? FirstNonEmpty(Session.Auth.CurrentUserName, drawing.OwnerName, "현재 사용자")
+            : FirstNonEmpty(drawing.OwnerName, "소유자 정보 없음");
+
+        string departmentName = FirstNonEmpty(drawing.DepartmentName, isMe ? Session.Auth.DepartmentName : null);
+
+        return new DrawingShareParticipant
+        {
+            Kind = DrawingShareParticipant.ParticipantKind.Owner,
+            UserId = NormalizeText(drawing.OwnerId) ?? string.Empty,
+            DisplayName = displayName,
+            DepartmentName = departmentName,
+            IsCurrentUser = isMe,
+            AvatarText = ResolveAvatarInitial(displayName),
+            SubtitleSuffix = string.Empty,
+            CanCancel = false
+        };
+    }
+
+    private DrawingShareParticipant BuildApprovedParticipant(DrawingAccessGrantItem grant)
+    {
+        string displayName = ResolveGranteeDisplayName(grant);
+        string department = FirstNonEmpty(grant.GranteeDepartmentName, "부서 정보 없음");
+        DateTime referenceTime = grant.ApprovedAt ?? grant.CreatedAt;
+        string relative = FormatRelativeTime(referenceTime);
+
+        return new DrawingShareParticipant
+        {
+            Kind = DrawingShareParticipant.ParticipantKind.Approved,
+            GrantId = grant.Id,
+            UserId = NormalizeText(grant.GranteeUserId) ?? string.Empty,
+            DisplayName = displayName,
+            DepartmentName = department,
+            IsCurrentUser = false,
+            AvatarText = ResolveAvatarInitial(displayName),
+            SubtitleSuffix = relative,
+            CanCancel = false
+        };
+    }
+
+    private DrawingShareParticipant BuildPendingParticipant(DrawingAccessGrantItem grant, string? currentUserId)
+    {
+        string displayName = ResolveGranteeDisplayName(grant);
+        string department = FirstNonEmpty(grant.GranteeDepartmentName, "부서 정보 없음");
+
+        string requesterName = string.Empty;
+        if (!string.IsNullOrWhiteSpace(grant.RequestedBy)
+            && !string.IsNullOrWhiteSpace(currentUserId)
+            && string.Equals(grant.RequestedBy.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            requesterName = FirstNonEmpty(Session.Auth.CurrentUserName, "내 요청");
+        }
+
+        string relative = FormatRelativeTime(grant.CreatedAt);
+
+        // 승인 단계(부서장/상위)에 따라 라벨을 다르게 표시한다.
+        string approverLabel = string.Equals(grant.Status, "PENDING_CHIEF", StringComparison.OrdinalIgnoreCase)
+            ? "상위 승인 대기"
+            : "부서장 승인 대기";
+
+        // SubtitleSuffix: "{요청자} 요청 · {시점} · {승인자 단계}"
+        string suffix = string.Join(" · ", new[]
+        {
+            string.IsNullOrWhiteSpace(requesterName) ? null : $"{requesterName} 요청",
+            string.IsNullOrWhiteSpace(relative) ? null : relative,
+            approverLabel
+        }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+        bool canCancel = _drawingAccessGrantService.SupportsMutations
+                         && !string.IsNullOrWhiteSpace(grant.Id)
+                         && (IsCurrentDrawingOwner
+                             || (!string.IsNullOrWhiteSpace(grant.RequestedBy)
+                                 && !string.IsNullOrWhiteSpace(currentUserId)
+                                 && string.Equals(grant.RequestedBy.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+        return new DrawingShareParticipant
+        {
+            Kind = DrawingShareParticipant.ParticipantKind.Pending,
+            GrantId = grant.Id,
+            UserId = NormalizeText(grant.GranteeUserId) ?? string.Empty,
+            DisplayName = displayName,
+            DepartmentName = department,
+            IsCurrentUser = false,
+            AvatarText = ResolveAvatarInitial(displayName),
+            SubtitleSuffix = suffix,
+            CanCancel = canCancel
+        };
+    }
+
+    private static string ResolveGranteeDisplayName(DrawingAccessGrantItem grant)
+    {
+        return UserDisplayName.Resolve(
+            displayName: grant.GranteeDisplayName,
+            name: grant.GranteeName,
+            email: grant.GranteeEmail,
+            departmentName: grant.GranteeDepartmentName,
+            role: grant.GranteeRole);
+    }
+
+    private static string ResolveAvatarInitial(string? source)
+    {
+        string trimmed = source?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return "?";
+        }
+
+        // 한국어 이름의 경우 일반적으로 성씨 한 글자.
+        return trimmed.Substring(0, 1).ToUpper(CultureInfo.CurrentCulture);
+    }
+
+    private static string FormatRelativeTime(DateTime timestamp)
+    {
+        if (timestamp == default)
+        {
+            return string.Empty;
+        }
+
+        DateTime now = DateTime.UtcNow;
+        DateTime utcTimestamp = timestamp.Kind == DateTimeKind.Utc
+            ? timestamp
+            : timestamp.ToUniversalTime();
+        TimeSpan diff = now - utcTimestamp;
+
+        if (diff.TotalSeconds < 60)
+        {
+            return "방금";
+        }
+        if (diff.TotalMinutes < 60)
+        {
+            return $"{(int)diff.TotalMinutes}분 전";
+        }
+        if (diff.TotalHours < 24)
+        {
+            return $"{(int)diff.TotalHours}시간 전";
+        }
+        if (diff.TotalDays < 7)
+        {
+            return $"{(int)diff.TotalDays}일 전";
+        }
+
+        return timestamp.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    private static string FirstNonEmpty(params string?[] values)
+    {
+        foreach (string? value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+        return string.Empty;
+    }
+
+    private bool CanCancelShareRequest(DrawingShareParticipant? participant)
+    {
+        return participant is not null
+               && participant.Kind == DrawingShareParticipant.ParticipantKind.Pending
+               && participant.CanCancel
+               && !string.IsNullOrWhiteSpace(participant.GrantId)
+               && !IsLoadingSharedUsers
+               && _drawingAccessGrantService.SupportsMutations;
+    }
+
+    private async Task CancelShareRequestAsync(DrawingShareParticipant? participant)
+    {
+        if (!CanCancelShareRequest(participant))
+        {
+            return;
+        }
+
+        if (participant is null)
+        {
+            return;
+        }
+
+        IsLoadingSharedUsers = true;
+        SharePanelErrorMessage = string.Empty;
+        SharePanelStatusMessage = "공유 요청을 취소하는 중입니다.";
+        try
+        {
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+            await _drawingAccessGrantService.RevokeGrantAsync(participant.GrantId, cts.Token);
+            await RefreshSharedUsersAsync();
+            if (IsShareRequestPanelOpen)
+            {
+                await LoadShareCandidatesAsync(allowWhileSubmitting: true);
+            }
+            SharePanelStatusMessage = $"{participant.DisplayName}님에 대한 공유 요청을 취소했습니다.";
+            Session.Notifications.SetStatus(SharePanelStatusMessage);
+        }
+        catch (OperationCanceledException)
+        {
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = "공유 요청 취소 시간이 초과되었습니다.";
+            Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
+        }
+        catch (Exception ex)
+        {
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 취소하지 못했습니다.", ex);
+            Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
         }
         finally
         {
@@ -1581,7 +1870,6 @@ public class ResultReviewViewModel : ViewModelBase
         if (!CanLoadShareCandidates
             && !(allowWhileSubmitting
                  && _drawingAccessGrantService.SupportsMutations
-                 && IsShareRequestPanelOpen
                  && IsCurrentDrawingOwner
                  && !IsLoadingShareCandidates))
         {
@@ -1769,6 +2057,7 @@ public class ResultReviewViewModel : ViewModelBase
     private ShareCandidateUserViewModel MapShareCandidate(UserDirectoryItem item)
     {
         string disabledReason = ResolveShareCandidateDisabledReason(item.UserId);
+        bool isPending = IsCandidatePending(item.UserId);
         return new ShareCandidateUserViewModel(
             item.UserId,
             item.Name,
@@ -1776,7 +2065,21 @@ public class ResultReviewViewModel : ViewModelBase
             item.DepartmentName,
             item.Role,
             disabledReason,
+            isPending,
             RaiseShareCandidateSelectionChanged);
+    }
+
+    private bool IsCandidatePending(string userId)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return false;
+        }
+
+        return _currentDrawingGrants.Any(grant =>
+            !string.IsNullOrWhiteSpace(grant.GranteeUserId)
+            && string.Equals(grant.GranteeUserId.Trim(), userId.Trim(), StringComparison.OrdinalIgnoreCase)
+            && grant.Status?.Trim().StartsWith("PENDING", StringComparison.OrdinalIgnoreCase) == true);
     }
 
     private bool ShouldShowShareCandidate(UserDirectoryItem item)
@@ -1966,6 +2269,9 @@ public class ResultReviewViewModel : ViewModelBase
     private void RaiseSharePanelStateChanged()
     {
         OnPropertyChanged(nameof(HasSharedUsers));
+        OnPropertyChanged(nameof(HasShareParticipants));
+        OnPropertyChanged(nameof(ShareParticipantsCount));
+        OnPropertyChanged(nameof(ShareParticipantsCountText));
         OnPropertyChanged(nameof(HasShareCandidates));
         OnPropertyChanged(nameof(HasNoShareCandidates));
         OnPropertyChanged(nameof(SelectedShareCandidateCount));
@@ -1992,6 +2298,7 @@ public class ResultReviewViewModel : ViewModelBase
         _searchShareCandidatesCommand.RaiseCanExecuteChanged();
         _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
         _revokeShareCommand.RaiseCanExecuteChanged();
+        _cancelShareRequestCommand.RaiseCanExecuteChanged();
         _confirmRevokeShareCommand.RaiseCanExecuteChanged();
         _cancelRevokeShareCommand.RaiseCanExecuteChanged();
     }
@@ -2888,6 +3195,7 @@ public class ResultReviewViewModel : ViewModelBase
             string departmentName,
             string role,
             string disabledReason,
+            bool isPending,
             Action selectionChanged)
         {
             UserId = userId ?? string.Empty;
@@ -2896,7 +3204,28 @@ public class ResultReviewViewModel : ViewModelBase
             DepartmentName = departmentName ?? string.Empty;
             Role = role ?? string.Empty;
             DisabledReason = disabledReason ?? string.Empty;
+            IsPending = isPending;
             _selectionChanged = selectionChanged ?? throw new ArgumentNullException(nameof(selectionChanged));
+        }
+
+        /// <summary>이 후보가 이미 본 도면에 대해 승인 대기 중인 상태인지 여부.</summary>
+        public bool IsPending { get; }
+
+        /// <summary>대기 상태 뱃지 라벨(대기). 비어 있으면 미표시.</summary>
+        public string PendingBadgeText => IsPending ? "대기" : string.Empty;
+
+        /// <summary>아바타에 표시할 한 글자.</summary>
+        public string AvatarText
+        {
+            get
+            {
+                string source = DisplayName;
+                if (string.IsNullOrEmpty(source))
+                {
+                    return "?";
+                }
+                return source.Substring(0, 1).ToUpper(CultureInfo.CurrentCulture);
+            }
         }
 
         public string UserId { get; }
@@ -3006,5 +3335,73 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         public string DisplayStatus => string.IsNullOrWhiteSpace(Status) ? "-" : Status;
+    }
+
+    /// <summary>
+    /// 도면 공유 박스 '공유 현황' 통합 리스트의 한 행을 표현하는 모델.
+    /// 소유자(Owner), 승인된 공유 사용자(Approved), 승인 대기 중인 요청(Pending) 세 종류를 하나의 컬렉션으로 보여준다.
+    /// </summary>
+    public sealed class DrawingShareParticipant
+    {
+        public enum ParticipantKind
+        {
+            Owner,
+            Approved,
+            Pending
+        }
+
+        public ParticipantKind Kind { get; init; }
+
+        public string GrantId { get; init; } = string.Empty;
+
+        public string UserId { get; init; } = string.Empty;
+
+        public string DisplayName { get; init; } = string.Empty;
+
+        public string DepartmentName { get; init; } = string.Empty;
+
+        /// <summary>현재 로그인된 사용자 본인이면 true (이름 옆에 ' · 나' 표기에 활용).</summary>
+        public bool IsCurrentUser { get; init; }
+
+        /// <summary>아바타 원 안에 표시할 한 글자(보통 성씨).</summary>
+        public string AvatarText { get; init; } = "?";
+
+        /// <summary>부서명 뒤에 이어 붙일 보조 문구 (예: '2일 전', '김지훈 요청 · 방금 · 부서장 승인 대기').</summary>
+        public string SubtitleSuffix { get; init; } = string.Empty;
+
+        /// <summary>요청 취소 가능 여부 (Pending 상태에서 소유자 또는 요청자 본인일 때).</summary>
+        public bool CanCancel { get; init; }
+
+        public bool IsOwner => Kind == ParticipantKind.Owner;
+
+        public bool IsApproved => Kind == ParticipantKind.Approved;
+
+        public bool IsPending => Kind == ParticipantKind.Pending;
+
+        public bool HasBadge => IsOwner || IsPending;
+
+        public string BadgeText => Kind switch
+        {
+            ParticipantKind.Owner => "소유자",
+            ParticipantKind.Pending => "승인 대기",
+            _ => string.Empty
+        };
+
+        /// <summary>이름 표시 ('나' 표기 포함).</summary>
+        public string PrimaryNameDisplay => IsCurrentUser
+            ? $"{DisplayName} · 나"
+            : DisplayName;
+
+        /// <summary>부서/시점 등을 조합한 부제 (예: '설계1팀 · 2일 전').</summary>
+        public string SubtitleDisplay
+        {
+            get
+            {
+                string department = string.IsNullOrWhiteSpace(DepartmentName) ? "부서 정보 없음" : DepartmentName;
+                return string.IsNullOrWhiteSpace(SubtitleSuffix)
+                    ? department
+                    : $"{department} · {SubtitleSuffix}";
+            }
+        }
     }
 }
