@@ -1836,14 +1836,41 @@ public class ResultReviewViewModel : ViewModelBase
         };
     }
 
-    private static string ResolveGranteeDisplayName(DrawingAccessGrantItem grant)
+    /// <summary>
+    /// grant 항목에 표시할 사용자 이름을 결정한다.
+    /// 의도적으로 departmentName/role 을 폴백 후보에서 제외한다 — 사용자 이름 자리에
+    /// 부서명("공정기술팀")이 노출되는 회귀를 막기 위함.
+    /// 백엔드가 grantee 이름을 응답에 누락한 경우, 호출 측에서 ShareCandidates 로 보완하거나
+    /// "사용자 정보 없음" 안전 폴백을 사용한다.
+    /// </summary>
+    private string ResolveGranteeDisplayName(DrawingAccessGrantItem grant)
     {
-        return UserDisplayName.Resolve(
+        string resolved = UserDisplayName.Resolve(
             displayName: grant.GranteeDisplayName,
             name: grant.GranteeName,
-            email: grant.GranteeEmail,
-            departmentName: grant.GranteeDepartmentName,
-            role: grant.GranteeRole);
+            email: grant.GranteeEmail);
+
+        if (!string.Equals(resolved, UserDisplayName.UnknownUser, StringComparison.Ordinal))
+        {
+            return resolved;
+        }
+
+        // grant 응답에 이름 필드가 모두 비어 있는 경우 — 같은 도면의 후보 목록에서 UserId 로 역추적.
+        // (방금 공유 요청을 보낸 직후 ShareCandidates 컬렉션에 후보가 그대로 남아 있는 케이스)
+        string? userId = NormalizeText(grant.GranteeUserId);
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            ShareCandidateUserViewModel? matched = ShareCandidates.FirstOrDefault(c =>
+                !string.IsNullOrWhiteSpace(c.UserId)
+                && string.Equals(c.UserId.Trim(), userId, StringComparison.OrdinalIgnoreCase));
+
+            if (matched is not null && !string.IsNullOrWhiteSpace(matched.DisplayName))
+            {
+                return matched.DisplayName;
+            }
+        }
+
+        return "사용자 정보 없음";
     }
 
     private static string ResolveAvatarInitial(string? source)
@@ -2039,6 +2066,15 @@ public class ResultReviewViewModel : ViewModelBase
             // 결과는 ShareCandidatesDiagnosticMessage 와 ShareCandidates 컬렉션으로 노출한다.
             // (SharePanelStatusMessage 는 공유 박스 하단 공통 상태 메시지로만 사용)
             SharePanelStatusMessage = string.Empty;
+
+            // 공유 현황(좌측 리스트)에 표시되는 pending grant 의 이름은
+            // 처음 RebuildShareParticipants 호출 시점엔 ShareCandidates 가 아직 비어 있어
+            // '사용자 정보 없음' 으로 표시될 수 있다. 후보 목록을 채운 직후 다시 빌드해서
+            // UserId 역추적 폴백이 정상 동작하도록 한다.
+            if (_currentDrawingGrants.Count > 0)
+            {
+                RebuildShareParticipants(_currentDrawingGrants);
+            }
         }
         catch (OperationCanceledException)
         {
