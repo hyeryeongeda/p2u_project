@@ -1,0 +1,43 @@
+path: /home/j-k14s306/MJ-AI/v22_work/v22_dataset_full
+train: images/train
+val: images/val
+nc: 38
+names:
+  - 3way_value
+  - 4way_value
+  - ball valve
+  - bellows pump
+  - bubble cutter
+  - check valve
+  - chemical filter
+  - circle
+  - close flow constant valve
+  - close toggle valve
+  - concentrator
+  - damper(air)
+  - diw gun
+  - diw gun 2
+  - flow constant valve
+  - heater
+  - leak detector
+  - level sensor
+  - level sensor 2
+  - level sensor [similar]
+  - normal close air valve
+  - normal close flow value
+  - normal close manual value
+  - normal open air valve
+  - normal open manual value
+  - orifice
+  - pressure transmitter (no alarm)
+  - pt [similar] 2
+  - pt [similar] 3
+  - pt similar
+  - ractangle
+  - supply system
+  - tank
+  - tank heater
+  - toggle valve
+  - trapezoid
+  - triangle
+  - vaccum generator

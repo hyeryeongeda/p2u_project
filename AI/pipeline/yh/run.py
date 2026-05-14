@@ -1,0 +1,92 @@
+#!/usr/bin/env python
+"""yh pipeline entry point — YH-Ai DXF hybrid (INSERT deterministic + AI fallback).
+
+기반: 본 디렉토리 `web/services/hybrid_extract.build_hybrid_structure_from_dxf`.
+    - INSERT block 직접 파싱 (deterministic, P/R/F1 = 1.0)
+    - 옵션 AI fallback: 렌더 PNG 위 v2 YOLO
+
+CLI:
+    python run.py --dxf input.dxf --name run01 --out-root ./out
+    python run.py --dxf input.dxf --name run01 --out-root ./out --enable-ai-fallback
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+
+HERE = Path(__file__).resolve().parent  # AI/pipeline/yh/
+AI_ROOT = HERE.parent.parent             # AI/
+DEFAULT_MODELS_DIR = Path(os.environ.get("EXEC_V3_MODELS_DIR", str(AI_ROOT / "models")))
+DEFAULT_AI_WEIGHTS = DEFAULT_MODELS_DIR / "v2_best.pt"
+
+# yh/ 디렉토리를 sys.path 에 추가 — pid_pipeline 패키지 + web.services import 가능하게
+sys.path.insert(0, str(HERE))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="yh pipeline (DXF hybrid)")
+    ap.add_argument("--dxf", type=Path, required=True, help="입력 DXF 파일")
+    ap.add_argument("--name", default="run", help="출력 폴더 이름")
+    ap.add_argument("--out-root", type=Path, required=True, help="출력 루트")
+    ap.add_argument("--device", default="cuda:0")
+    ap.add_argument("--enable-ai-fallback", action="store_true",
+                    help="deterministic 으로 못 잡은 부분 v2 YOLO 로 보강 (default OFF)")
+    ap.add_argument("--weights", type=Path, default=None,
+                    help=f"AI fallback weights (default: {DEFAULT_AI_WEIGHTS})")
+    ap.add_argument("--render-dpi", type=int, default=450)
+    args = ap.parse_args()
+
+    if not args.dxf.exists():
+        print(f"[yh] DXF not found: {args.dxf}", file=sys.stderr)
+        return 2
+
+    out_dir = args.out_root / args.name
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"── [yh_extract] 시작 ──")
+    print(f"[yh] dxf={args.dxf}")
+    print(f"[yh] out={out_dir}")
+    print(f"[yh] ai_fallback={args.enable_ai_fallback}")
+
+    if args.enable_ai_fallback:
+        weights = args.weights or DEFAULT_AI_WEIGHTS
+        if not weights.exists():
+            print(f"[yh] AI fallback weights not found: {weights} — disabling AI fallback", file=sys.stderr)
+            args.enable_ai_fallback = False
+        else:
+            # image_analyze.DEFAULT_WEIGHTS 를 monkey-patch (또는 사용 시 weights 인자 전달)
+            os.environ["YH_AI_WEIGHTS"] = str(weights)
+
+    # YH 의 hybrid_extract import (sys.path 에 yh/ 추가했으므로 web.services.hybrid_extract 가능)
+    try:
+        from web.services.hybrid_extract import build_hybrid_structure_from_dxf
+    except ImportError as e:
+        print(f"[yh] import failed: {e}", file=sys.stderr)
+        print("[yh] yh/pid_pipeline + yh/web 디렉토리 확인 필요", file=sys.stderr)
+        return 3
+
+    # Build hybrid structure
+    try:
+        result = build_hybrid_structure_from_dxf(
+            args.dxf,
+            render_dpi=args.render_dpi,
+            # 기타 인자는 default (iou_thr, dist_thr_px, yolo_conf, yolo_tile, yolo_overlap)
+        )
+    except Exception as e:
+        print(f"[yh] extraction failed: {type(e).__name__}: {e}", file=sys.stderr)
+        raise
+
+    # 출력 저장
+    graph_path = out_dir / "graph.json"
+    graph_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[yh] wrote {graph_path}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

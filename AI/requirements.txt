@@ -14,3 +14,13 @@ scipy>=1.10
 
 # YOLO inference
 ultralytics>=8.2
+
+# PDF rendering (v23 의 PDF/PNG 입력 처리, handoff unified router 도 사용)
+PyMuPDF>=1.24
+
+# yh-ai pid_pipeline 의존성 (build_hybrid_structure_from_dxf 호출 시 필수)
+pydantic>=2.0       # core/bounding_box.py 의 BaseModel
+shapely>=2.0        # m7_topology
+networkx>=3.0       # m7_topology
+lxml>=5.0           # DEXPI XML 생성
+pandas>=2.0         # m4_symbol
