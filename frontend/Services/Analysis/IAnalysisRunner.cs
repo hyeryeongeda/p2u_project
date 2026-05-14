@@ -29,7 +29,7 @@ public interface IAnalysisRunner
     /// <param name="drawingFile">분석 대상 파일.</param>
     /// <param name="pendingItem">대시보드에 "생성 중/대기 중" 으로 노출할 목록 항목.</param>
     /// <returns>즉시 시작되었으면 true, 큐에 추가되었으면 false.</returns>
-    bool EnqueueOrStart(DrawingFile drawingFile, DrawingListItem pendingItem);
+    bool EnqueueOrStart(DrawingFile drawingFile, DrawingListItem pendingItem, string? analysisModelKey = null);
 
     bool ResumeExisting(DrawingListItem drawingItem, bool requestRun);
 

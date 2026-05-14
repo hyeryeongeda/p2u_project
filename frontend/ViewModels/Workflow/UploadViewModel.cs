@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Input;
 using frontend.Core;
@@ -14,10 +15,20 @@ namespace frontend.ViewModels.Workflow;
 
 public class UploadViewModel : ViewModelBase
 {
+    private const string DefaultAnalysisModelKey = "default";
+    private const string V21AnalysisModelKey = "v21";
+    private const string PidAnalysisModelKey = "pid";
+
     private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
     private static readonly string SupportedFormatsLabel = string.Join(", ", SupportedExtensions)
         .Replace(".", string.Empty, StringComparison.Ordinal)
         .ToUpperInvariant();
+    private static readonly AnalysisModelOption[] SupportedAnalysisModelOptions =
+    [
+        new("기본 모델", DefaultAnalysisModelKey),
+        new("V21 모델", V21AnalysisModelKey),
+        new("도면 벡터 모델", PidAnalysisModelKey)
+    ];
 
     private readonly INavigationService _navigationService;
     private readonly IFileDialogService _fileDialogService;
@@ -26,6 +37,7 @@ public class UploadViewModel : ViewModelBase
     private readonly RelayCommand _replaceFileCommand;
     private readonly RelayCommand _removeFileCommand;
     private readonly RelayCommand _startAnalysisCommand;
+    private string _selectedAnalysisModelKey = DefaultAnalysisModelKey;
 
     public UploadViewModel(
         AppSession session,
@@ -54,6 +66,22 @@ public class UploadViewModel : ViewModelBase
     }
 
     public UserMenuContext UserMenu { get; }
+
+    public IReadOnlyList<AnalysisModelOption> AnalysisModelOptions { get; } = SupportedAnalysisModelOptions;
+
+    public string SelectedAnalysisModelKey
+    {
+        get => _selectedAnalysisModelKey;
+        set
+        {
+            if (SetProperty(ref _selectedAnalysisModelKey, NormalizeAnalysisModelKey(value)))
+            {
+                OnPropertyChanged(nameof(AnalysisModelHelperText));
+            }
+        }
+    }
+
+    public string AnalysisModelHelperText => "도면 특성에 맞는 분석 모델을 선택하세요.";
 
     public string Title => "도면을 올려주세요";
 
@@ -201,6 +229,7 @@ public class UploadViewModel : ViewModelBase
             Session.Workflow.SelectedDrawingFile!,
             Session.Auth.CurrentUserName,
             Session.Auth.CurrentUserId);
+        string? analysisModelKey = ResolveAnalysisModelKeyForRequest(Session.Workflow.SelectedDrawingFile);
         RenderDiagnosticsLogger.LogAnalysisFlowTrace(
             "upload-new",
             pendingItem,
@@ -210,12 +239,12 @@ public class UploadViewModel : ViewModelBase
             willPollStatus: true,
             willFetchResult: true,
             navigationTarget: nameof(AnalysisProgressViewModel),
-            reason: "explicit-file-upload");
+            reason: $"explicit-file-upload;analysis-model={analysisModelKey ?? DefaultAnalysisModelKey}");
         Session.Analysis.PendingDrawings.Insert(0, pendingItem);
 
         // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
         DrawingFile fileToAnalyze = Session.Workflow.SelectedDrawingFile!;
-        bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem);
+        bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem, analysisModelKey);
 
         Session.Notifications.ClearTransient();
 
@@ -361,6 +390,48 @@ public class UploadViewModel : ViewModelBase
             string.Equals(supported, extension, StringComparison.OrdinalIgnoreCase));
     }
 
+    private string? ResolveAnalysisModelKeyForRequest(DrawingFile? drawingFile)
+    {
+        string modelKey = NormalizeAnalysisModelKey(SelectedAnalysisModelKey);
+        if (modelKey == DefaultAnalysisModelKey)
+        {
+            return null;
+        }
+
+        return IsAnalysisModelSupportedForExtension(modelKey, drawingFile?.Extension)
+            ? modelKey
+            : null;
+    }
+
+    private static string NormalizeAnalysisModelKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return DefaultAnalysisModelKey;
+        }
+
+        string normalized = value.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            V21AnalysisModelKey => V21AnalysisModelKey,
+            PidAnalysisModelKey => PidAnalysisModelKey,
+            DefaultAnalysisModelKey => DefaultAnalysisModelKey,
+            _ => DefaultAnalysisModelKey
+        };
+    }
+
+    private static bool IsAnalysisModelSupportedForExtension(string modelKey, string? extension)
+    {
+        if (modelKey == V21AnalysisModelKey)
+        {
+            return true;
+        }
+
+        return modelKey == PidAnalysisModelKey
+            && (string.Equals(extension, ".dwg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extension, ".dxf", StringComparison.OrdinalIgnoreCase));
+    }
+
     private void RaiseCommandState()
     {
         _selectFileCommand.RaiseCanExecuteChanged();
@@ -369,3 +440,5 @@ public class UploadViewModel : ViewModelBase
         _startAnalysisCommand.RaiseCanExecuteChanged();
     }
 }
+
+public sealed record AnalysisModelOption(string DisplayName, string Value);
