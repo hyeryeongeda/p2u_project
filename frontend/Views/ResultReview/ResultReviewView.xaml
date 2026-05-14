@@ -962,31 +962,22 @@
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
 
-                                                        <!-- 아바타 -->
+                                                        <!--
+                                                            아바타 (헤더 프로필 카드와 동일 스타일):
+                                                            AccentSoftBrush 배경 + AccentFillDarkBrush 텍스트.
+                                                        -->
                                                         <Border Grid.Column="0"
                                                                 Width="32"
                                                                 Height="32"
                                                                 Margin="0,0,10,0"
                                                                 VerticalAlignment="Center"
+                                                                Background="{StaticResource AccentSoftBrush}"
                                                                 CornerRadius="16">
-                                                            <Border.Style>
-                                                                <Style TargetType="{x:Type Border}">
-                                                                    <Setter Property="Background" Value="#1F3A6C" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsOwner}" Value="True">
-                                                                            <Setter Property="Background" Value="#C97B47" />
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding IsPending}" Value="True">
-                                                                            <Setter Property="Background" Value="#9FB8D1" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Border.Style>
                                                             <TextBlock HorizontalAlignment="Center"
                                                                        VerticalAlignment="Center"
                                                                        FontSize="13"
-                                                                       FontWeight="Bold"
-                                                                       Foreground="#FFFFFF"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource AccentFillDarkBrush}"
                                                                        Text="{Binding AvatarText}" />
                                                         </Border>
 
@@ -1004,24 +995,10 @@
                                                                        TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
 
-                                                        <!-- 우측: 뱃지 / 요청 취소 버튼 -->
+                                                        <!-- 우측: 승인 대기 뱃지 + 요청 취소 버튼 (소유자 뱃지는 디자인 가이드에 따라 제거) -->
                                                         <StackPanel Grid.Column="2"
                                                                     Orientation="Horizontal"
                                                                     VerticalAlignment="Center">
-                                                            <!-- 소유자 뱃지 -->
-                                                            <Border Padding="8,3"
-                                                                    VerticalAlignment="Center"
-                                                                    Background="#FFE4D2"
-                                                                    BorderBrush="#E0A878"
-                                                                    BorderThickness="1"
-                                                                    CornerRadius="999"
-                                                                    Visibility="{Binding IsOwner, Converter={StaticResource BoolToVisibilityConverter}}">
-                                                                <TextBlock FontSize="10"
-                                                                           FontWeight="Bold"
-                                                                           Foreground="#7C4318"
-                                                                           Text="소유자" />
-                                                            </Border>
-
                                                             <!-- 승인 대기 뱃지 -->
                                                             <Border Padding="8,3"
                                                                     VerticalAlignment="Center"
@@ -1095,13 +1072,17 @@
                             <!-- ============================== -->
                             <!-- 우측: 공유 요청                -->
                             <!-- ============================== -->
+                            <!--
+                                패널 자체는 항상 표시한다. 후보가 비어 있는 사유(권한 없음/부서 정보 미도착/팀원 없음)는
+                                ShareCandidatesDiagnosticMessage 로 한 줄 노출하고, 사용자가 직접 재시도할 수 있도록
+                                'ReloadShareCandidatesCommand' 버튼을 두 곳에 둔다.
+                            -->
                             <Border Grid.Column="2"
                                     Padding="16,14"
                                     Background="{StaticResource SoftSurfaceBrush}"
                                     BorderBrush="{StaticResource CardBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
-                                    Visibility="{Binding CanCreateDrawingShare, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    CornerRadius="8">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
@@ -1114,6 +1095,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0"
@@ -1129,11 +1111,21 @@
                                                    Foreground="{StaticResource SecondaryTextBrush}"
                                                    Text="· 공유할 팀원을 선택하세요" />
                                         <TextBlock Grid.Column="2"
+                                                   Margin="0,0,10,0"
                                                    VerticalAlignment="Center"
                                                    FontSize="11"
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource PrimaryTextBrush}"
                                                    Text="{Binding SelectedShareCandidateCountText}" />
+                                        <!-- 다시 불러오기 (수동 재시도) -->
+                                        <Button Grid.Column="3"
+                                                Padding="8,3"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding ReloadShareCandidatesCommand}"
+                                                Content="다시 불러오기"
+                                                FontSize="11"
+                                                ToolTip="팀원 목록을 다시 불러옵니다." />
                                     </Grid>
 
                                     <!-- 후보 리스트 -->
@@ -1144,19 +1136,17 @@
                                             BorderThickness="1"
                                             CornerRadius="6">
                                         <Grid>
-                                            <!-- 로딩 -->
+                                            <!--
+                                                후보 리스트가 비어 있을 때 표시되는 단일 진단 메시지.
+                                                ShareCandidatesDiagnosticMessage 가 상태에 따라 다른 사유를 노출한다
+                                                (로딩 중 / 소유자 아님 / 부서 미도착 / 0건 응답 / 모두 필터링).
+                                            -->
                                             <TextBlock Margin="14,12"
                                                        FontSize="12"
                                                        Foreground="{StaticResource SecondaryTextBrush}"
-                                                       Text="공유 후보를 불러오는 중입니다."
-                                                       Visibility="{Binding IsLoadingShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                                            <!-- 비어 있음 -->
-                                            <TextBlock Margin="14,12"
-                                                       FontSize="12"
-                                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                                       Text="공유 요청 가능한 같은 팀 직원이 없습니다."
-                                                       Visibility="{Binding HasNoShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding ShareCandidatesDiagnosticMessage}"
+                                                       Visibility="{Binding HasShareCandidatesDiagnosticMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                                             <ScrollViewer MaxHeight="260"
                                                           VerticalScrollBarVisibility="Auto"
@@ -1202,28 +1192,19 @@
                                                                         </CheckBox.Style>
                                                                     </CheckBox>
 
-                                                                    <!-- 아바타 -->
+                                                                    <!-- 아바타 (헤더 프로필 카드와 동일 스타일) -->
                                                                     <Border Grid.Column="1"
                                                                             Width="30"
                                                                             Height="30"
                                                                             Margin="0,0,10,0"
                                                                             VerticalAlignment="Center"
+                                                                            Background="{StaticResource AccentSoftBrush}"
                                                                             CornerRadius="15">
-                                                                        <Border.Style>
-                                                                            <Style TargetType="{x:Type Border}">
-                                                                                <Setter Property="Background" Value="#1F3A6C" />
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding IsPending}" Value="True">
-                                                                                        <Setter Property="Background" Value="#9FB8D1" />
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </Border.Style>
                                                                         <TextBlock HorizontalAlignment="Center"
                                                                                    VerticalAlignment="Center"
                                                                                    FontSize="12"
-                                                                                   FontWeight="Bold"
-                                                                                   Foreground="#FFFFFF"
+                                                                                   FontWeight="SemiBold"
+                                                                                   Foreground="{StaticResource AccentFillDarkBrush}"
                                                                                    Text="{Binding AvatarText}" />
                                                                     </Border>
 
@@ -1264,14 +1245,15 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- 하단: 공유 요청 버튼 -->
+                                    <!-- 하단: 공유 요청 버튼 (권한이 없을 땐 비활성화) -->
                                     <Grid Grid.Row="2"
                                           Margin="0,12,0,0">
                                         <Button HorizontalAlignment="Right"
                                                 Padding="14,8"
                                                 Style="{StaticResource ExportButtonStyle}"
                                                 Command="{Binding SubmitSelectedShareRequestsCommand}"
-                                                Content="→ 공유 요청" />
+                                                Content="→ 공유 요청"
+                                                IsEnabled="{Binding CanCreateDrawingShare}" />
                                     </Grid>
                                 </Grid>
                             </Border>
