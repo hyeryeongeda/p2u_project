@@ -627,14 +627,33 @@ async def reject_grant(
 async def revoke_grant(
     db: AsyncSession, actor: User, grant_id: uuid.UUID
 ) -> DrawingAccessGrant:
+    """활성 grant 를 종료 (REVOKED 상태로 전이).
+
+    - APPROVED 회수: drawing owner 만 가능.
+    - PENDING_LEAD/PENDING_CHIEF 취소: drawing owner 또는 원 요청자(requested_by) 가능.
+      매니저 승인 전 요청을 거두는 동작.
+    - REJECTED/REVOKED: 이미 종료 상태이므로 409 (`GRANT_NOT_APPROVED`).
+    """
     grant = await _get_grant_or_404(db, grant_id)
-    if grant.status != DrawingGrantStatus.APPROVED:
+    if grant.status not in ACTIVE_GRANT_STATUSES:
         raise GrantNotApproved()
 
     drawing = await drawing_service.get_drawing_or_404(db, grant.drawing_id)
-    # owner 만 회수 가능. ADMIN 우회 제거.
-    if drawing.user_id != actor.id:
-        raise ResourceForbidden("Only the drawing owner can revoke a grant")
+    is_owner = drawing.user_id == actor.id
+    is_requester = (
+        grant.requested_by is not None and grant.requested_by == actor.id
+    )
+
+    if grant.status == DrawingGrantStatus.APPROVED:
+        # 승인된 grant 의 회수는 owner 만.
+        if not is_owner:
+            raise ResourceForbidden("Only the drawing owner can revoke a grant")
+    else:
+        # PENDING_* 취소: owner 또는 원 요청자.
+        if not (is_owner or is_requester):
+            raise ResourceForbidden(
+                "Only the drawing owner or the requester can cancel this grant"
+            )
 
     grant.status = DrawingGrantStatus.REVOKED
     grant.approver_user_id = actor.id
