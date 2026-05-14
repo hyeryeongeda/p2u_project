@@ -419,74 +419,79 @@
                             </Grid>
                         </Border>
 
+                        <!--
+                            도면 상세 화면 상단 인라인 툴바.
+                            높이 기준: '도면 이름 수정' 버튼(36)·'내보내기' 버튼(ExportButtonStyle, ~36) 과 통일 → 36px.
+                            드롭다운: 전역 FilterComboBoxStyle 사용 (관리자 화면 검색 필터와 동일 스타일).
+                            전체화면 오버레이의 동일 기능 툴바(파일 내 별도 위치)는 기존 크기를 유지한다.
+                        -->
                         <Border Grid.Row="1"
                                 Padding="20,14"
                                 Background="{StaticResource WhiteBrush}"
                                 BorderThickness="0">
                             <Grid>
-                                <Border HorizontalAlignment="Left"
-                                        Background="{StaticResource WhiteBrush}"
-                                        BorderBrush="{StaticResource CardBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="6"
-                                        VerticalAlignment="Center"
-                                        ToolTip="도면 모드">
-                                    <StackPanel Orientation="Horizontal"
-                                                VerticalAlignment="Center">
-                                        <TextBlock VerticalAlignment="Center"
-                                                   Margin="14,0,10,0"
-                                                   FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                                   Text="도면 모드" />
-                                        <Border Width="1"
-                                                Height="18"
-                                                Background="{StaticResource CardBorderBrush}" />
-                                        <ComboBox Width="136"
-                                                  Height="42"
-                                                  Margin="10,0,0,0"
-                                                  BorderThickness="0"
-                                                  VerticalContentAlignment="Center"
-                                                  ItemsSource="{Binding DiagramBackgroundModes}"
-                                                  DisplayMemberPath="DisplayName"
-                                                  SelectedValuePath="Mode"
-                                                  SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                  IsEnabled="{Binding HasDiagramRenderer}"
-                                                  ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
-                                    </StackPanel>
-                                </Border>
+                                <!-- 도면 모드 영역: 라벨 + 공용 FilterComboBoxStyle 드롭다운 -->
+                                <StackPanel HorizontalAlignment="Left"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <TextBlock VerticalAlignment="Center"
+                                               Margin="0,0,10,0"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               Text="도면 모드" />
+                                    <ComboBox Width="150"
+                                              Height="36"
+                                              Style="{StaticResource FilterComboBoxStyle}"
+                                              ItemsSource="{Binding DiagramBackgroundModes}"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValuePath="Mode"
+                                              SelectedValue="{Binding SelectedDiagramBackgroundMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsEnabled="{Binding HasDiagramRenderer}"
+                                              ToolTip="{Binding SelectedDiagramBackgroundModeLabel}" />
+                                </StackPanel>
 
+                                <!--
+                                    우측 액션 버튼들 — 모두 36px 높이로 통일 ('도면 이름 수정'·'내보내기' 와 동일).
+                                    참고: 공유 Style(ViewerToolbarIconButtonStyle/ZoomToolButtonStyle/ViewerToolbarToggleButtonStyle)
+                                    은 전체화면 오버레이에서도 재사용되므로, 인라인 툴바 한정으로
+                                    Width/Height/FontSize 를 인라인 오버라이드한다.
+                                -->
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Center">
                                     <Button Style="{StaticResource ViewerToolbarIconButtonStyle}"
+                                            Width="36"
+                                            Height="36"
                                             Command="{Binding RotateDiagramClockwiseCommand}"
                                             IsEnabled="{Binding HasDiagramRenderer}"
                                             ToolTip="도면을 90°씩 회전">
                                         <TextBlock Text="&#xE72C;"
                                                    FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="18" />
+                                                   FontSize="14" />
                                     </Button>
 
-                                    <Border Margin="18,0,0,0"
+                                    <Border Margin="12,0,0,0"
                                             Background="{StaticResource WhiteBrush}"
                                             BorderBrush="{StaticResource CardBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="6">
                                         <StackPanel Orientation="Horizontal">
                                             <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                                    Width="36"
+                                                    Height="36"
                                                     Command="{Binding ZoomOutCommand}"
                                                     IsEnabled="{Binding HasDiagramRenderer}"
                                                     ToolTip="축소">
                                                 <TextBlock Text="&#xE738;"
                                                            FontFamily="Segoe MDL2 Assets"
-                                                           FontSize="15" />
+                                                           FontSize="12" />
                                             </Button>
                                             <Separator Width="1"
-                                                       Margin="0,9"
+                                                       Margin="0,7"
                                                        Background="{StaticResource CardBorderBrush}" />
-                                            <Button Width="72"
-                                                    Height="44"
+                                            <Button Width="58"
+                                                    Height="36"
                                                     Padding="0"
                                                     Background="Transparent"
                                                     BorderThickness="0"
@@ -495,36 +500,40 @@
                                                     Cursor="Hand"
                                                     ToolTip="초기 배율로 재설정">
                                                 <TextBlock Text="{Binding ZoomLevelLabel}"
-                                                           FontSize="14"
+                                                           FontSize="12"
                                                            FontWeight="SemiBold"
                                                            Foreground="{StaticResource SecondaryTextBrush}" />
                                             </Button>
                                             <Separator Width="1"
-                                                       Margin="0,9"
+                                                       Margin="0,7"
                                                        Background="{StaticResource CardBorderBrush}" />
                                             <Button Style="{StaticResource ZoomToolButtonStyle}"
+                                                    Width="36"
+                                                    Height="36"
                                                     Command="{Binding ZoomInCommand}"
                                                     IsEnabled="{Binding HasDiagramRenderer}"
                                                     ToolTip="확대">
                                                 <TextBlock Text="&#xE710;"
                                                            FontFamily="Segoe MDL2 Assets"
-                                                           FontSize="15" />
+                                                           FontSize="12" />
                                             </Button>
                                         </StackPanel>
                                     </Border>
 
                                     <Separator Width="1"
-                                               Margin="18,8"
+                                               Margin="12,6"
                                                Background="{StaticResource CardBorderBrush}" />
 
                                     <ToggleButton Style="{StaticResource ViewerToolbarToggleButtonStyle}"
+                                                  Width="36"
+                                                  Height="36"
                                                   Command="{Binding ToggleDiagramFullScreenCommand}"
                                                   IsChecked="{Binding IsDiagramFullScreen, Mode=OneWay}"
                                                   IsEnabled="{Binding HasDiagramRenderer}"
                                                   ToolTip="{Binding FullScreenToggleToolTip}">
                                         <TextBlock Text="{Binding FullScreenToggleIcon}"
                                                    FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="18" />
+                                                   FontSize="14" />
                                     </ToggleButton>
                                 </StackPanel>
                             </Grid>
