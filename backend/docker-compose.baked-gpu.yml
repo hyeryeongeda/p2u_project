@@ -43,7 +43,7 @@ services:
     environment: *app_env
 
   worker:
-    image: worker-baked-gpu
+    image: worker-baked:gpu
     command: ["celery", "-A", "celery_app", "worker", "--loglevel=info"]
     depends_on:
       db:
