@@ -36,6 +36,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MinimumReasonableAspectRatio = 0.2d;
     private const double MaximumReasonableAspectRatio = 8d;
     private const double MinimumMeaningfulSceneDimension = 1d;
+    private const double MinimumUsableViewportDimension = 1d;
+    private const double SceneFitMaxDimensionExpansionRatio = 3.5d;
+    private const double SceneFitMaxAreaExpansionRatio = 10d;
+    private const double SupplementalEdgeFitMaxDimensionExpansionRatio = 1.8d;
+    private const double SupplementalEdgeFitMaxAreaExpansionRatio = 4d;
 
     // Fit은 잘림 방지가 최우선이되, toolbar 아래의 실제 viewport를 최대한 활용하도록 여백을 제한한다.
     private const double FitViewportPaddingRatio = 0.035d;
@@ -92,6 +97,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private Brush _frameBorderBrush = DiagramVisualHelper.ToBrush("#24425C", "#24425C");
     private CancellationTokenSource? _flowHighlightCancellationTokenSource;
     private bool _hasAppliedViewportFit;
+    private bool _isInitialFitReady;
     private string _lastFitTrigger = "not-applied";
 
     public DiagramRendererViewModel(DiagramScene scene)
@@ -511,9 +517,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
         private set => SetProperty(ref _fitMode, value);
     }
 
+    public bool IsInitialFitReady
+    {
+        get => _isInitialFitReady;
+        private set => SetProperty(ref _isInitialFitReady, value);
+    }
+
     public void UpdateViewportSize(double viewportWidth, double viewportHeight, string trigger = "viewport")
     {
-        if (viewportWidth <= 0d || viewportHeight <= 0d)
+        if (viewportWidth <= MinimumUsableViewportDimension
+            || viewportHeight <= MinimumUsableViewportDimension)
         {
             return;
         }
@@ -523,18 +536,20 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         ApplyAutomaticLandscapeRotationIfNeeded(viewportWidth, viewportHeight);
 
-        if (FitMode == DiagramFitMode.Fit)
+        if (FitMode == DiagramFitMode.Fit || !IsInitialFitReady)
         {
             string fitTrigger = _hasAppliedViewportFit
                 ? "size-changed:" + trigger
                 : "initial-fit:" + trigger;
             ApplyFitToViewport(fitTrigger);
             _hasAppliedViewportFit = true;
+            IsInitialFitReady = true;
             LogViewport(viewportWidth, viewportHeight);
             return;
         }
 
         SetCamera(Zoom, OffsetX, OffsetY);
+        IsInitialFitReady = true;
         LogViewport(viewportWidth, viewportHeight);
     }
 
@@ -544,7 +559,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         // 컨테이너 크기를 100% 기준으로 콘텐츠를 다시 계산해 중앙 정렬한다.
         FitMode = DiagramFitMode.Fit;
 
-        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        if (_viewportWidth <= MinimumUsableViewportDimension
+            || _viewportHeight <= MinimumUsableViewportDimension)
         {
             // 뷰포트 크기가 아직 측정되지 않은 경우, 다음 SizeChanged에서 자동으로 fit이 적용된다.
             return;
@@ -552,6 +568,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         ApplyFitToViewport("reset");
         _hasAppliedViewportFit = true;
+        IsInitialFitReady = true;
     }
 
     public void SetRotationAngle(double angle)
@@ -605,7 +622,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public void BeginPan(double viewportX, double viewportY)
     {
-        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        if (_viewportWidth <= MinimumUsableViewportDimension
+            || _viewportHeight <= MinimumUsableViewportDimension)
         {
             return;
         }
@@ -716,7 +734,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     private void ApplyFitToViewport(string trigger)
     {
-        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
+        if (_viewportWidth <= MinimumUsableViewportDimension
+            || _viewportHeight <= MinimumUsableViewportDimension)
         {
             return;
         }
@@ -1402,6 +1421,22 @@ public sealed class DiagramRendererViewModel : ObservableObject
             finalFitBounds.Union(nodeBounds);
         }
 
+        if (ShouldIncludeSceneBoundsForFit(sceneBounds, RawContentBounds))
+        {
+            finalFitBounds = UnionBounds(finalFitBounds, sceneBounds);
+            fallback = AppendFitFallback(fallback, "scene-bounds");
+        }
+
+        if (ShouldIncludeSupplementalFitBounds(
+            finalFitBounds,
+            allEdgeBounds,
+            SupplementalEdgeFitMaxDimensionExpansionRatio,
+            SupplementalEdgeFitMaxAreaExpansionRatio))
+        {
+            finalFitBounds = UnionBounds(finalFitBounds, allEdgeBounds);
+            fallback = AppendFitFallback(fallback, "all-visible-edge-bounds");
+        }
+
         return new DiagramFitBoundsSnapshot(
             sceneBounds,
             nodeBounds,
@@ -1505,6 +1540,69 @@ public sealed class DiagramRendererViewModel : ObservableObject
         double width = SceneWidth > 0d && double.IsFinite(SceneWidth) ? SceneWidth : RawContentBounds.Width;
         double height = SceneHeight > 0d && double.IsFinite(SceneHeight) ? SceneHeight : RawContentBounds.Height;
         return new Rect(0d, 0d, Math.Max(1d, width), Math.Max(1d, height));
+    }
+
+    private bool ShouldIncludeSceneBoundsForFit(Rect sceneBounds, Rect referenceBounds)
+    {
+        if (SceneWidth <= MinimumMeaningfulSceneDimension
+            || SceneHeight <= MinimumMeaningfulSceneDimension
+            || !HasUsableBounds(sceneBounds)
+            || !IsReasonableAspectRatio(sceneBounds.Width / sceneBounds.Height))
+        {
+            return false;
+        }
+
+        if (!HasUsableBounds(referenceBounds))
+        {
+            return true;
+        }
+
+        double sceneMargin = Math.Max(24d, Math.Max(sceneBounds.Width, sceneBounds.Height) * 0.08d);
+        Rect expandedSceneBounds = InflateBounds(sceneBounds, sceneMargin);
+        if (!expandedSceneBounds.IntersectsWith(referenceBounds))
+        {
+            return false;
+        }
+
+        return ShouldIncludeSupplementalFitBounds(
+            referenceBounds,
+            sceneBounds,
+            SceneFitMaxDimensionExpansionRatio,
+            SceneFitMaxAreaExpansionRatio);
+    }
+
+    private static bool ShouldIncludeSupplementalFitBounds(
+        Rect baseBounds,
+        Rect supplementalBounds,
+        double maxDimensionExpansionRatio,
+        double maxAreaExpansionRatio)
+    {
+        if (!HasUsableBounds(supplementalBounds))
+        {
+            return false;
+        }
+
+        if (!HasUsableBounds(baseBounds))
+        {
+            return true;
+        }
+
+        Rect expandedBounds = UnionBounds(baseBounds, supplementalBounds);
+        double widthExpansion = expandedBounds.Width / Math.Max(baseBounds.Width, 1d);
+        double heightExpansion = expandedBounds.Height / Math.Max(baseBounds.Height, 1d);
+        double areaExpansion = (expandedBounds.Width * expandedBounds.Height)
+            / Math.Max(baseBounds.Width * baseBounds.Height, 1d);
+
+        return widthExpansion <= maxDimensionExpansionRatio
+            && heightExpansion <= maxDimensionExpansionRatio
+            && areaExpansion <= maxAreaExpansionRatio;
+    }
+
+    private static string AppendFitFallback(string current, string suffix)
+    {
+        return string.IsNullOrWhiteSpace(current)
+            ? suffix
+            : current + "+" + suffix;
     }
 
     private static Rect InflateBounds(Rect bounds, double amount)
@@ -2519,6 +2617,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             _fitBoundsSnapshot.Fallback,
             _lastFitTrigger,
             _lastFitScale,
+            IsInitialFitReady,
             Nodes.Count,
             Edges.Count,
             Annotations.Count,

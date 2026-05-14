@@ -586,6 +586,7 @@ internal static class RenderDiagnosticsLogger
         string fitBoundsFallback,
         string fitTrigger,
         double fitScale,
+        bool isInitialFitReady,
         int nodeCount,
         int edgeCount,
         int annotationCount,
@@ -611,6 +612,7 @@ internal static class RenderDiagnosticsLogger
             + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
             + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
+            + $"initialFitReady={isInitialFitReady}, "
             + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, panels={panelCount}, "
             + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)})");
         Log(
@@ -622,6 +624,7 @@ internal static class RenderDiagnosticsLogger
             + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
             + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
+            + $"initialFitReady={isInitialFitReady}, "
             + $"initialZoom={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"currentZoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"offsetX={FormatNumber(offsetX)}, offsetY={FormatNumber(offsetY)}, "
