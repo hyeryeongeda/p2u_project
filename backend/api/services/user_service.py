@@ -162,6 +162,7 @@ async def list_department_members(
     *,
     department_id: uuid.UUID,
     exclude_user_id: uuid.UUID | None = None,
+    role: UserRole | None = None,
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[User], int]:
@@ -171,6 +172,7 @@ async def list_department_members(
     이메일 마스킹은 라우터에서 caller 의 본부와 비교해 결정.
 
     exclude_user_id: 보통 caller 자기 자신 제외용. 필요 없으면 None.
+    role: 지정 시 해당 역할(admin/manager/engineer)만 필터링.
     """
     base = (
         select(User)
@@ -179,6 +181,8 @@ async def list_department_members(
     )
     if exclude_user_id is not None:
         base = base.where(User.id != exclude_user_id)
+    if role is not None:
+        base = base.where(User.role == role)
     total = (await db.scalar(select(func.count()).select_from(base.subquery()))) or 0
     result = await db.scalars(
         base.options(selectinload(User.department))

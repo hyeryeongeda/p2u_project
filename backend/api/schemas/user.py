@@ -128,6 +128,7 @@ class UserSearchItem(BaseModel):
     login_id: str
     login_id_masked: bool = False
     name: str
+    role: UserRole | None = None
     department: DepartmentBriefResponse | None = None
 
 

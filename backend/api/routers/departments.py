@@ -220,6 +220,9 @@ async def remove_manager(
 @router.get("/{dept_id}/members", summary="부서 멤버 목록")
 async def list_department_members(
     dept_id: uuid.UUID,
+    role: UserRole | None = Query(
+        None, description="역할 필터 (admin/manager/engineer)"
+    ),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
@@ -230,12 +233,15 @@ async def list_department_members(
     이메일 노출 정책은 /users/search 와 동일 (하이브리드):
       - caller 와 같은 본부면 평문, 외부 본부면 마스킹.
       - admin 은 항상 평문.
+
+    role 쿼리 파라미터 지정 시 해당 역할만 필터링.
     """
     await department_service.ensure_exists(db, dept_id)
     items, total = await user_service.list_department_members(
         db,
         department_id=dept_id,
         exclude_user_id=current_user.id,
+        role=role,
         skip=skip,
         limit=limit,
     )
@@ -258,6 +264,7 @@ async def list_department_members(
                 login_id=login_id,
                 login_id_masked=not same_division,
                 name=u.name,
+                role=u.role,
                 department=None,  # 부서별 조회라 dept 필드 중복 — 생략
             ).model_dump(mode="json")
         )
