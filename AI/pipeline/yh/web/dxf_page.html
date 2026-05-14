@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSAFY P&ID — DXF 전용 파이프라인</title>
+<!--
+  Zero-base DXF-only flow with 4 views over one parsed result:
+    📋 표(Table)            per-asset rows with tag source
+    🎨 UI 렌더링(Canvas)    UI_ICON images placed at extracted coordinates
+    🕸 연결 그래프(Graph)    Cytoscape network of Connected_object links
+    📄 JSON                 raw response
+
+  Also: multi-file batch upload and DEXPI-flavoured XML export.
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<style>
+  :root {
+    --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
+    --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+         min-height:100vh; display:flex; flex-direction:column; }
+  header {
+    padding:16px 24px; border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg,#0d1117,#141922);
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  header h1 { margin:0; font-size:20px; letter-spacing:-0.01em; }
+  header .badge {
+    background:var(--green); color:white; padding:3px 8px; border-radius:10px;
+    font-size:11px; font-weight:600;
+  }
+  header .subtitle { color:var(--muted); font-size:12px; margin-left:auto; }
+
+  main { flex:1; padding:20px 24px; max-width:1600px; margin:0 auto;
+         width:100%; min-width:0; }
+  /* prevent horizontal scroll when contents overflow on narrow viewports */
+  body { overflow-x:hidden; }
+  /* responsive: stack samples row + collapse cards on narrow */
+  @media (max-width: 720px) {
+    main { padding:14px; }
+    .drop { padding:24px 14px; }
+    .cards { grid-template-columns:repeat(2, 1fr) !important; }
+  }
+
+  .drop {
+    /* IMPORTANT: <label> is inline by default — without `display:block`
+       the dashed border wraps each child inline-box separately and the
+       drop zone visually fragments. */
+    display:block; width:100%;
+    border:2px dashed var(--border); border-radius:12px;
+    background:var(--panel); padding:40px 20px; text-align:center;
+    transition:all 0.2s; cursor:pointer;
+  }
+  .drop:hover, .drop.hover {
+    border-color:var(--accent); background:#1a2433; transform:translateY(-1px);
+  }
+  .drop .big { font-size:32px; margin-bottom:8px; }
+  .drop .prompt { font-size:16px; font-weight:600; margin-bottom:4px; }
+  .drop .hint { color:var(--muted); font-size:12px; }
+  .drop input[type=file] { display:none; }
+
+  .samples-row {
+    display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center;
+  }
+  .samples-row .label {
+    font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em;
+  }
+  .samples-row button {
+    background:var(--panel); border:1px solid var(--border); color:var(--text);
+    padding:5px 12px; border-radius:14px; cursor:pointer; font-size:12px;
+  }
+  .samples-row button:hover { border-color:var(--accent); color:var(--accent); }
+
+  .status {
+    margin-top:14px; padding:12px 16px; border-radius:8px; background:var(--panel);
+    border:1px solid var(--border); display:none;
+  }
+  .status.show { display:block; }
+  .status.error { border-color:var(--red); color:#ffb4b4; }
+  .status.success { border-color:var(--green); }
+  .spinner {
+    display:inline-block; width:14px; height:14px; border:2px solid var(--muted);
+    border-top-color:var(--accent); border-radius:50%;
+    animation:spin 0.8s linear infinite; vertical-align:middle; margin-right:8px;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .result { margin-top:20px; display:none; }
+  .result.show { display:block; }
+
+  .cards {
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));
+    gap:10px; margin-bottom:16px;
+  }
+  .card {
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:12px 14px;
+  }
+  .card .k { color:var(--muted); font-size:10px; letter-spacing:0.04em;
+             text-transform:uppercase; margin-bottom:3px;}
+  .card .v { font-size:22px; font-weight:700; color:var(--text); }
+  .card .v.green  { color:var(--green); }
+  .card .v.amber  { color:var(--amber); }
+  .card .v.blue   { color:var(--accent); }
+
+  .tabs {
+    display:flex; gap:2px; border-bottom:1px solid var(--border); margin-bottom:14px;
+  }
+  .tab {
+    padding:10px 16px; background:none; border:0; cursor:pointer;
+    color:var(--muted); font-size:13px; border-bottom:2px solid transparent;
+    font-weight:600; transition:color 0.12s;
+  }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+
+  .panel {
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:16px 20px; margin-bottom:16px;
+  }
+  .panel h2 {
+    margin:0 0 10px; font-size:12px; color:var(--muted); font-weight:700;
+    letter-spacing:0.06em; text-transform:uppercase;
+    border-bottom:1px solid var(--border); padding-bottom:6px;
+  }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  table th, table td { text-align:left; padding:6px 10px; border-bottom:1px solid #21262d; }
+  table th { color:var(--muted); font-weight:600; font-size:11px;
+             text-transform:uppercase; letter-spacing:0.04em; }
+  table td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  table td.tag { font-family:ui-monospace, Menlo, monospace; color:#79c0ff; }
+  table td.src { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  table td.src.attrib { color:var(--green); }
+  table td.src.text_proximity { color:var(--amber); }
+
+  .downloads { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;}
+  .downloads button {
+    background:var(--accent); color:white; border:0; padding:8px 14px;
+    border-radius:6px; cursor:pointer; font-weight:600; font-size:12px;
+  }
+  .downloads button:hover { background:#79c0ff; }
+  .downloads button.outline {
+    background:transparent; color:var(--accent); border:1px solid var(--accent);
+  }
+
+  /* Canvas UI rendering */
+  #uiCanvas {
+    width:100%; background:#0d1117; border:1px solid var(--border);
+    border-radius:6px; display:block;
+  }
+  .ui-controls {
+    display:flex; gap:14px; flex-wrap:wrap; align-items:center;
+    margin-bottom:10px; padding:10px 14px;
+    background:var(--panel); border:1px solid var(--border); border-radius:6px;
+  }
+  .ui-controls label { display:flex; align-items:center; gap:6px; font-size:12px; }
+  .ui-controls input[type="range"] { width:120px; }
+
+  /* Cytoscape */
+  #cyto { width:100%; height:620px; background:#0d1117;
+          border:1px solid var(--border); border-radius:6px; }
+
+  pre.json {
+    background:#0d1117; border:1px solid var(--border); border-radius:6px;
+    padding:12px; font:11px/1.5 ui-monospace, Menlo, monospace;
+    overflow:auto; max-height:620px;
+    color:#c9d1d9;
+  }
+  .key { color:#79c0ff; } .str { color:#a5d6ff; }
+  .num { color:#f2cc60; } .bool { color:#ff7b72; }
+
+  /* Batch upload table */
+  .batch-row { display:grid; grid-template-columns:1fr auto; gap:8px;
+               align-items:center; padding:6px 0;
+               border-bottom:1px solid #21262d; font-size:12px;}
+
+  footer {
+    padding:12px 24px; border-top:1px solid var(--border); color:var(--muted);
+    font-size:11px; text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SSAFY P&amp;ID · DXF 전용 파이프라인</h1>
+  <span class="badge">v2.0 DXF-only</span>
+  <span class="subtitle">DXF → JSON / XML / DEXPI · UI 자동 렌더링 + 연결 그래프</span>
+</header>
+
+<main>
+  <label class="drop" id="drop">
+    <div class="big">📐</div>
+    <div class="prompt">DXF 파일을 드래그하거나 클릭해서 선택하세요</div>
+    <div class="hint">단일 파일은 바로 분석 · 여러 파일 선택 시 일괄 모드</div>
+    <input type="file" id="file" accept=".dxf" multiple>
+  </label>
+
+  <div class="samples-row">
+    <span class="label">등록된 샘플:</span>
+    <button data-sample="ssafy_dwg_1">학습용 (1)</button>
+    <button data-sample="ssafy_dwg_2">학습용 (2)</button>
+    <button data-sample="ssafy_dwg_3">학습용 (3)</button>
+    <button data-sample="ssafy_symbol_legend">Symbol 범례</button>
+  </div>
+
+  <!-- Mode toggle: INSERT-only vs Hybrid (DXF + AI on rendered drawing) -->
+  <div class="samples-row" style="margin-top:8px;">
+    <span class="label">분석 모드:</span>
+    <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
+      <input type="radio" name="mode" value="insert" checked> INSERT 전용 (빠름, 100% 정확 단 INSERT만)
+    </label>
+    <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
+      <input type="radio" name="mode" value="hybrid"> 하이브리드 (INSERT + AI · LINE 심볼까지 잡음)
+    </label>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="result" id="result">
+    <div class="cards" id="cards"></div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-pane="pane-table">📋 자산 표</button>
+      <button class="tab" data-pane="pane-ui">🎨 UI 렌더링</button>
+      <button class="tab" data-pane="pane-graph">🕸 연결 그래프</button>
+      <button class="tab" data-pane="pane-json">📄 JSON</button>
+    </div>
+
+    <!-- Tab: Asset table -->
+    <div class="tab-pane active" id="pane-table">
+      <div class="panel">
+        <h2>추출된 자산 (asset)</h2>
+        <div style="max-height:480px; overflow:auto;">
+          <table id="tbl">
+            <thead><tr>
+              <th>#</th><th>심볼 종류</th><th>태그</th><th>태그 출처</th>
+              <th>위치 (x, y)</th><th>연결된 상대</th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="downloads">
+          <button id="dlJson">⬇ JSON</button>
+          <button id="dlXml" class="outline">⬇ XML</button>
+          <button id="dlDexpi" class="outline">⬇ DEXPI XML</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: UI rendering -->
+    <div class="tab-pane" id="pane-ui">
+      <div class="ui-controls">
+        <label><input type="checkbox" id="optShowLabels" checked> 태그 표시</label>
+        <label><input type="checkbox" id="optShowConnections" checked> 연결선 표시</label>
+        <label><input type="checkbox" id="optShowGrid"> 배경 격자</label>
+        <label>아이콘 크기 <input type="range" id="optIconSize" min="16" max="96" value="36"><span id="optIconSizeVal">36</span>px</label>
+        <button id="saveCanvas" class="outline"
+                style="background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;">
+          ⬇ PNG 저장
+        </button>
+      </div>
+      <canvas id="uiCanvas" width="1600" height="900"></canvas>
+    </div>
+
+    <!-- Tab: Connection graph -->
+    <div class="tab-pane" id="pane-graph">
+      <div class="panel" style="padding:10px 14px;">
+        <h2 style="border:none; padding-bottom:0; margin-bottom:6px;">
+          연결 관계 네트워크 — 휠 줌, 드래그 이동
+        </h2>
+        <div id="cyto"></div>
+      </div>
+    </div>
+
+    <!-- Tab: JSON -->
+    <div class="tab-pane" id="pane-json">
+      <div class="panel">
+        <h2>원본 JSON 응답</h2>
+        <pre class="json" id="raw"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch result panel -->
+  <div class="panel" id="batchPanel" style="display:none;">
+    <h2>다중 파일 일괄 분석 결과</h2>
+    <div id="batchBody"></div>
+  </div>
+
+</main>
+
+<footer>
+  DXF → ezdxf 파싱 → INSERT / TEXT / LINE / LWPOLYLINE / ATTRIB → M7 그래프 → JSON / XML / DEXPI<br>
+  업로드된 파일은 요청 처리 직후 서버에서 삭제 (대외비 정책 준수).
+</footer>
+
+<script>
+  // ==================================================================
+  // Elements
+  // ==================================================================
+  const drop       = document.getElementById('drop');
+  const fileInput  = document.getElementById('file');
+  const status     = document.getElementById('status');
+  const result     = document.getElementById('result');
+  const batchPanel = document.getElementById('batchPanel');
+  const uiCanvas   = document.getElementById('uiCanvas');
+  const ctx        = uiCanvas.getContext('2d');
+
+  let lastStructure = null;
+  let lastFilename  = null;
+  let lastSampleId  = null;  // for server-side format re-download
+  let iconMapping   = {};
+  let iconImages    = new Map();
+
+  // ==================================================================
+  // Icon mapping (load once)
+  // ==================================================================
+  fetch('/api/ssafy/icon_mapping').then(r => r.json()).then(d => {
+    iconMapping = d.mapping || {};
+  }).catch(() => { iconMapping = {}; });
+
+  function iconUrl(model) {
+    const f = iconMapping[model];
+    return f ? `/api/ssafy/icons/${encodeURIComponent(f)}` : null;
+  }
+  function preloadIcons(models) {
+    const unique = [...new Set(models.filter(m => iconMapping[m]))];
+    return Promise.all(unique.map(m => {
+      if (iconImages.has(m)) return Promise.resolve();
+      return new Promise(res => {
+        const img = new Image();
+        img.onload  = () => { iconImages.set(m, img); res(); };
+        img.onerror = () => { res(); };
+        img.src = iconUrl(m);
+      });
+    }));
+  }
+
+  // ==================================================================
+  // Drop / click / sample-button wiring
+  // ==================================================================
+  ['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => {
+    ev.preventDefault(); drop.classList.add('hover');
+  }));
+  ['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => {
+    ev.preventDefault(); drop.classList.remove('hover');
+  }));
+  drop.addEventListener('drop', e => {
+    const files = [...(e.dataTransfer?.files || [])];
+    if (files.length === 1) analyze(files[0]);
+    else if (files.length > 1) batchAnalyze(files);
+  });
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => {
+    const files = [...(e.target.files || [])];
+    if (files.length === 1) analyze(files[0]);
+    else if (files.length > 1) batchAnalyze(files);
+  });
+  document.querySelectorAll('[data-sample]').forEach(b => {
+    b.addEventListener('click', () => analyzeSample(b.dataset.sample));
+  });
+
+  // ==================================================================
+  // Single-file analysis
+  // ==================================================================
+  function setStatus(html, kind) {
+    status.className = 'status show' + (kind ? ' ' + kind : '');
+    status.innerHTML = html;
+  }
+
+  function getMode() {
+    const r = document.querySelector('input[name="mode"]:checked');
+    return r ? r.value : 'insert';
+  }
+  function endpointFor(mode) {
+    return mode === 'hybrid' ? '/api/dxf/hybrid_analyze' : '/api/dxf/analyze';
+  }
+
+  async function analyze(file) {
+    if (!file.name.toLowerCase().endsWith('.dxf')) {
+      setStatus(`⚠ .dxf 파일만 지원합니다: ${file.name}`, 'error'); return;
+    }
+    result.classList.remove('show');
+    batchPanel.style.display = 'none';
+    const mode = getMode();
+    const modeLabel = mode === 'hybrid' ? '하이브리드 (INSERT + AI)' : 'INSERT 전용';
+    setStatus(`<span class="spinner"></span> <b>${file.name}</b> 분석 중… (모드: ${modeLabel})`);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const t0 = performance.now();
+      const r = await fetch(endpointFor(mode), { method: 'POST', body: fd });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json();
+      lastStructure = d;
+      lastFilename  = file.name;
+      lastSampleId  = null;
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      const ai = d.counts && d.counts.assets_ai_inferred
+        ? ` (AI 추가 ${d.counts.assets_ai_inferred}개)` : '';
+      setStatus(
+        `✅ <b>${file.name}</b> — ${secs}초 · 자산 ${d.objects.length}개${ai} · 모드: ${modeLabel}`,
+        'success',
+      );
+      await renderResult(d);
+    } catch (e) {
+      setStatus(`❌ ${e.message || e}`, 'error');
+    }
+  }
+
+  async function analyzeSample(sampleId) {
+    result.classList.remove('show');
+    batchPanel.style.display = 'none';
+    const mode = getMode();
+    const modeLabel = mode === 'hybrid' ? '하이브리드 (INSERT + AI)' : 'INSERT 전용';
+    setStatus(`<span class="spinner"></span> 등록 샘플 <b>${sampleId}</b> 분석 중… (모드: ${modeLabel})`);
+    try {
+      const t0 = performance.now();
+      // Sample-by-id endpoint always runs the standard pipeline; for
+      // hybrid mode we re-fetch the .dxf bytes from the registered
+      // path-equivalent uploads dir instead. As a simpler shortcut we
+      // just hit the upload endpoint with a fresh FormData containing
+      // the registered file path? — no, the browser can't read server
+      // files. So use sample endpoint for INSERT, and hybrid endpoint
+      // we leave to the drag-and-drop / file picker path.
+      const sampleEndpoint = mode === 'hybrid'
+        ? `/api/dxf/sample_hybrid/${sampleId}`
+        : `/api/dxf/sample/${sampleId}`;
+      const r = await fetch(sampleEndpoint, { method: 'POST' });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json();
+      lastStructure = d;
+      lastFilename  = sampleId + '.dxf';
+      lastSampleId  = sampleId;
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      const ai = d.counts && d.counts.assets_ai_inferred
+        ? ` (AI 추가 ${d.counts.assets_ai_inferred}개)` : '';
+      setStatus(`✅ 샘플 ${sampleId} — ${secs}초 · 자산 ${d.objects.length}개${ai}`, 'success');
+      await renderResult(d);
+    } catch (e) {
+      setStatus(`❌ ${e.message || e}`, 'error');
+    }
+  }
+
+  // ==================================================================
+  // Batch analysis
+  // ==================================================================
+  async function batchAnalyze(files) {
+    result.classList.remove('show');
+    setStatus(`<span class="spinner"></span> ${files.length}개 파일 일괄 분석 중…`);
+
+    const fd = new FormData();
+    for (const f of files) fd.append('files', f);
+    try {
+      const r = await fetch('/api/dxf/batch', { method: 'POST', body: fd });
+      if (!r.ok) throw new Error(await r.text());
+      const d = await r.json();
+      setStatus(`✅ 일괄 분석 완료 — 총 자산 ${d.total_assets}개 (태그 ${d.total_tagged}개)`, 'success');
+      renderBatch(d);
+    } catch (e) {
+      setStatus(`❌ ${e.message || e}`, 'error');
+    }
+  }
+
+  function renderBatch(d) {
+    batchPanel.style.display = 'block';
+    const rows = d.results.map((r, i) => {
+      if (r.error) {
+        return `<div class="batch-row">
+          <div><b>${i+1}.</b> ${escapeHtml(r.filename)}</div>
+          <div style="color:var(--red)">❌ ${escapeHtml(r.error)}</div>
+        </div>`;
+      }
+      const pct = r.assets ? Math.round(100 * r.tagged / r.assets) : 0;
+      return `<div class="batch-row">
+        <div><b>${i+1}.</b> ${escapeHtml(r.filename)}</div>
+        <div>
+          자산 <b>${r.assets}</b>개 · 태그 <b style="color:var(--green)">${r.tagged}</b> (${pct}%) ·
+          ATTRIB <b>${r.attrib_direct}</b> · ${(r.elapsed_ms/1000).toFixed(1)}초
+        </div>
+      </div>`;
+    }).join('');
+    document.getElementById('batchBody').innerHTML = `
+      <div style="margin-bottom:8px; color:var(--muted); font-size:12px;">
+        파일 수: <b style="color:var(--text)">${d.batch_size}</b> ·
+        총 자산: <b style="color:var(--green)">${d.total_assets}</b> ·
+        태그된 자산: <b style="color:var(--accent)">${d.total_tagged}</b>
+      </div>
+      ${rows}
+    `;
+  }
+
+  // ==================================================================
+  // Result rendering
+  // ==================================================================
+  async function renderResult(d) {
+    result.classList.add('show');
+    const counts = d.counts || {};
+    const objs = d.objects || [];
+    const withText = objs.filter(o => o.text_associated).length;
+    const withAttrib = objs.filter(o => o.tag_source === 'attrib').length;
+    const textPct = objs.length ? (100 * withText / objs.length) : 0;
+    const cards = [
+      { k:'추출된 심볼', v: counts.raw_symbols ?? 0, cls:'blue' },
+      { k:'글자',       v: counts.raw_texts ?? 0 },
+      { k:'배관선',     v: counts.raw_lines ?? 0 },
+      { k:'자산',       v: objs.length, cls:'green' },
+      { k:'태그 매칭',  v: `${textPct.toFixed(0)}%`, cls: textPct >= 80 ? 'green' : 'amber' },
+      { k:'ATTRIB 직접', v: withAttrib },
+      { k:'처리 시간',  v: `${(d.elapsed_ms/1000).toFixed(2)}s` },
+    ];
+    document.getElementById('cards').innerHTML = cards.map(c => `
+      <div class="card"><div class="k">${c.k}</div>
+        <div class="v ${c.cls||''}">${c.v}</div></div>
+    `).join('');
+
+    // Table
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = objs.slice(0, 800).map((o, i) => {
+      const src = o.tag_source || '-';
+      const srcLabel = src === 'attrib' ? 'ATTRIB (직접)'
+                     : src === 'text_proximity' ? '근접매칭' : '-';
+      return `<tr>
+        <td class="num">${i+1}</td>
+        <td>${escapeHtml(o.Model)}</td>
+        <td class="tag">${escapeHtml(o.text_associated || '') || '—'}</td>
+        <td class="src ${src}">${srcLabel}</td>
+        <td class="num">(${Math.round(o.Location.x)}, ${Math.round(o.Location.y)})</td>
+        <td>${escapeHtml((o.Connected_object||[]).join(', ') || '—')}</td>
+      </tr>`;
+    }).join('');
+    if (objs.length > 800) {
+      tbody.innerHTML += `<tr><td colspan=6 style="color:var(--muted); text-align:center;">
+        … ${objs.length - 800}개 생략 (JSON 다운로드로 전체 확인)
+      </td></tr>`;
+    }
+
+    document.getElementById('raw').innerHTML = highlightJson(d);
+
+    // Preload icons needed for this structure, then paint UI canvas
+    await preloadIcons(objs.map(o => o.Model));
+    drawUiCanvas();
+    renderCytoscape();
+  }
+
+  // ==================================================================
+  // UI Canvas rendering (D)
+  // ==================================================================
+  function drawUiCanvas() {
+    if (!lastStructure) return;
+    const d = lastStructure;
+    const W = d.image?.width || 2400;
+    const H = d.image?.height || 3400;
+    const maxW = 1600, maxH = 900;
+    const scale = Math.min(maxW / W, maxH / H);
+    const cw = Math.round(W * scale);
+    const ch = Math.round(H * scale);
+    uiCanvas.width = cw; uiCanvas.height = ch;
+
+    ctx.fillStyle = '#0d1117';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const showGrid = document.getElementById('optShowGrid').checked;
+    const showLabels = document.getElementById('optShowLabels').checked;
+    const showConns = document.getElementById('optShowConnections').checked;
+    const iconSize = parseInt(document.getElementById('optIconSize').value, 10);
+
+    if (showGrid) {
+      ctx.strokeStyle = '#1f2630';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < cw; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+      }
+      for (let y = 0; y < ch; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+      }
+    }
+
+    const objs = d.objects || [];
+    const byModelXY = new Map();   // (model, nearest location) → quick lookup for connections
+
+    // Draw connection lines first (underlayer)
+    if (showConns) {
+      ctx.strokeStyle = 'rgba(88, 166, 255, 0.35)';
+      ctx.lineWidth = 1.2;
+      for (const o of objs) {
+        const sx = o.Location.x * scale;
+        const sy = o.Location.y * scale;
+        for (const target of (o.Connected_object || [])) {
+          // find nearest asset of matching Model
+          let best = null, bestD = Infinity;
+          for (const q of objs) {
+            if (q.Model !== target || q === o) continue;
+            const d2 = (q.Location.x - o.Location.x) ** 2 + (q.Location.y - o.Location.y) ** 2;
+            if (d2 < bestD) { bestD = d2; best = q; }
+          }
+          if (best) {
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(best.Location.x * scale, best.Location.y * scale);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // Draw icons
+    const half = iconSize / 2;
+    for (const o of objs) {
+      const cx = o.Location.x * scale;
+      const cy = o.Location.y * scale;
+      const img = iconImages.get(o.Model);
+      if (img) {
+        ctx.drawImage(img, cx - half, cy - half, iconSize, iconSize);
+      } else {
+        // Fallback: coloured square
+        ctx.fillStyle = '#58a6ff';
+        ctx.globalAlpha = 0.6;
+        ctx.fillRect(cx - half, cy - half, iconSize, iconSize);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#79c0ff';
+        ctx.strokeRect(cx - half, cy - half, iconSize, iconSize);
+      }
+
+      if (showLabels) {
+        const tag = o.text_associated || o.Model;
+        ctx.font = `600 ${Math.max(9, iconSize * 0.32)}px -apple-system, sans-serif`;
+        const m = ctx.measureText(tag);
+        const tx = cx - m.width / 2;
+        const ty = cy + half + Math.max(9, iconSize * 0.32);
+        // Text background
+        ctx.fillStyle = 'rgba(13,17,23,0.82)';
+        ctx.fillRect(tx - 3, ty - Math.max(9, iconSize * 0.32) + 1, m.width + 6,
+                    Math.max(9, iconSize * 0.32) + 3);
+        ctx.fillStyle = '#79c0ff';
+        ctx.fillText(tag, tx, ty);
+      }
+    }
+
+    // Legend
+    const counts = d.counts || {};
+    ctx.font = '11px -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(139,148,158,0.9)';
+    ctx.fillText(
+      `자산 ${objs.length}개 · 원본 캔버스 ${W}×${H} · 표시 배율 ${(scale*100).toFixed(0)}%`,
+      10, ch - 10,
+    );
+  }
+  ['optShowLabels','optShowConnections','optShowGrid'].forEach(id =>
+    document.getElementById(id).addEventListener('change', drawUiCanvas));
+  const iconSizeSlider = document.getElementById('optIconSize');
+  iconSizeSlider.addEventListener('input', () => {
+    document.getElementById('optIconSizeVal').textContent = iconSizeSlider.value;
+    drawUiCanvas();
+  });
+  document.getElementById('saveCanvas').addEventListener('click', () => {
+    const url = uiCanvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url; a.download = `${baseName()}_ui.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  // ==================================================================
+  // Cytoscape connection graph (C1)
+  // ==================================================================
+  let cy;
+  function renderCytoscape() {
+    if (!lastStructure) return;
+    const objs = lastStructure.objects || [];
+    const nodes = objs.map((o, i) => ({
+      data: {
+        id: `n${i}`,
+        label: (o.text_associated || o.Model),
+        model: o.Model,
+        tag: o.text_associated || '',
+        degree: (o.Connected_object || []).length,
+      }
+    }));
+    // For edges, we match each "Connected_object" target back to the
+    // closest asset of that Model within the scene.
+    const edges = [];
+    objs.forEach((o, i) => {
+      for (const target of (o.Connected_object || [])) {
+        let best = -1, bestD = Infinity;
+        objs.forEach((q, j) => {
+          if (j === i || q.Model !== target) return;
+          const d2 = (q.Location.x - o.Location.x) ** 2 + (q.Location.y - o.Location.y) ** 2;
+          if (d2 < bestD) { bestD = d2; best = j; }
+        });
+        if (best >= 0) {
+          edges.push({ data: { id: `e${i}-${best}`, source: `n${i}`, target: `n${best}` } });
+        }
+      }
+    });
+
+    if (cy) cy.destroy();
+    cy = cytoscape({
+      container: document.getElementById('cyto'),
+      elements: { nodes, edges },
+      style: [
+        { selector: 'node', style: {
+            'label': 'data(label)',
+            'font-size': 10, 'font-weight': 600,
+            'color': '#fff',
+            'background-color': '#21262d', 'border-color': '#58a6ff', 'border-width': 2,
+            'shape': 'round-rectangle',
+            'width': 'mapData(degree, 0, 8, 48, 96)',
+            'height': 34, 'padding': 4,
+            'text-valign': 'center', 'text-halign': 'center',
+        }},
+        { selector: "node[model ^= 'MV(NC']", style: { 'border-color': '#f85149' } },
+        { selector: "node[model ^= 'MV(NO']", style: { 'border-color': '#3fb950' } },
+        { selector: "node[model ^= 'ACV']",   style: { 'border-color': '#d29922' } },
+        { selector: "node[model ^= 'GATE']",  style: { 'border-color': '#8b949e' } },
+        { selector: "node[model ^= 'ESH_si_']", style: { 'background-color': '#3d2a70', 'border-color': '#a371f7'} },
+        { selector: "node[degree > 3]",       style: { 'border-width': 3 } },
+        { selector: 'edge', style: {
+            'width': 1.5, 'line-color': 'rgba(88,166,255,0.6)', 'curve-style': 'bezier',
+            'target-arrow-shape': 'triangle', 'target-arrow-color': 'rgba(88,166,255,0.6)',
+            'arrow-scale': 0.8,
+        }},
+      ],
+      layout: { name: 'cose', animate: true, nodeRepulsion: 8000,
+                idealEdgeLength: 80, padding: 10 },
+      minZoom: 0.3, maxZoom: 3, wheelSensitivity: 0.25,
+    });
+  }
+
+  // ==================================================================
+  // Tab switching
+  // ==================================================================
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.pane).classList.add('active');
+      // Layouts need fit after being un-hidden
+      if (btn.dataset.pane === 'pane-graph' && cy) cy.fit(null, 30);
+      if (btn.dataset.pane === 'pane-ui') drawUiCanvas();
+    });
+  });
+
+  // ==================================================================
+  // Downloads
+  // ==================================================================
+  function baseName() {
+    if (lastFilename) return lastFilename.replace(/\.dxf$/i, '').replace(/\s+/g, '_');
+    return 'dxf_structure';
+  }
+  function triggerDownload(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  document.getElementById('dlJson').addEventListener('click', () => {
+    if (!lastStructure) return;
+    triggerDownload(
+      new Blob([JSON.stringify(lastStructure, null, 2)], { type:'application/json' }),
+      `${baseName()}.json`);
+  });
+  async function dlFromServer(format) {
+    if (!lastSampleId && !lastFilename) return;
+    // For re-export in xml/dexpi we re-hit the server. For uploads we
+    // don't have the source file, so we pass the existing sampleId OR
+    // tell user to use the sample endpoint.
+    if (lastSampleId) {
+      const url = `/api/dxf/sample/${lastSampleId}?format=${format}`;
+      const r = await fetch(url, { method: 'POST' });
+      const text = await r.text();
+      triggerDownload(new Blob([text], { type:'application/xml' }),
+                      `${baseName()}_${format}.xml`);
+    } else {
+      alert(`${format.toUpperCase()} 다운로드는 파일을 다시 선택해주세요 (서버 재처리 필요)`);
+    }
+  }
+  document.getElementById('dlXml').addEventListener('click', () => dlFromServer('xml'));
+  document.getElementById('dlDexpi').addEventListener('click', () => dlFromServer('dexpi'));
+
+  // ==================================================================
+  // Helpers
+  // ==================================================================
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => (
+      {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function highlightJson(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    return escapeHtml(json)
+      .replace(/("[\w_]+"):/g, '<span class="key">$1</span>:')
+      .replace(/: (".*?")/g,  ': <span class="str">$1</span>')
+      .replace(/: (-?\d+\.?\d*)/g, ': <span class="num">$1</span>')
+      .replace(/: (true|false|null)/g, ': <span class="bool">$1</span>');
+  }
+</script>
+
+</body>
+</html>

@@ -73,7 +73,7 @@ def associate(polylines: list[dict], symbols: list[list[float]],
     use_ports = symbol_classes is not None
     ports_per_sym: list = []
     if use_ports:
-        from .symbol_ports import bbox_4ports, class_aware_ports
+        from symbol_ports import bbox_4ports, class_aware_ports  # type: ignore
         for i, b in enumerate(symbols):
             cls = symbol_classes[i] if i < len(symbol_classes) else None
             conf = (symbol_class_conf[i] if symbol_class_conf and i < len(symbol_class_conf) else 1.0)
