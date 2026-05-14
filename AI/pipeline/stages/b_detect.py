@@ -1,4 +1,8 @@
-"""Stage B — YOLO v9 inference (tile + global NMS)."""
+"""Stage B — YOLO v9 inference (tile + full-image downsample + global NMS).
+
+타일 패스는 작은 심볼용, 풀 이미지 다운샘플 패스는 tile 보다 큰 객체 (대형 탱크/장비) 용.
+글로벌 NMS 가 두 패스 결과를 통합한다.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -51,6 +55,27 @@ def run(render_out: dict, out_dir: Path) -> dict:
                 for b in res.boxes.xyxy.cpu().numpy():
                     all_boxes.append([float(b[0]) + x0, float(b[1]) + y0,
                                       float(b[2]) + x0, float(b[3]) + y0])
+
+        # Full-image downsample pass — tile 보다 큰 객체 (대형 Tank/장비) 는 어느 타일에도
+        # 온전히 안 들어가 위 루프가 못 잡음. 풀 이미지를 tile 크기로 축소해 한 번 더 추론.
+        scale = min(tile / W, tile / H)
+        sw, sh = max(1, int(W * scale)), max(1, int(H * scale))
+        small = img.resize((sw, sh))
+        canvas = Image.new("RGB", (tile, tile), (255, 255, 255))
+        canvas.paste(small, (0, 0))
+        res = model(canvas, conf=C.DETECT_CONF, iou=C.DETECT_IOU,
+                    imgsz=tile, device=C.GPU_DEVICE, verbose=False)[0]
+        # 작은 박스는 타일 패스가 더 정확. tile 의 60% 이하 (원본 좌표) 면 버림 —
+        # 거대 객체 (탱크/장비) 만 풀-패스에서 살린다.
+        min_side_orig = tile * 0.6
+        n_full = 0
+        for b in res.boxes.xyxy.cpu().numpy():
+            x1, y1, x2, y2 = (float(v) / scale for v in b)
+            if (x2 - x1) < min_side_orig and (y2 - y1) < min_side_orig:
+                continue
+            all_boxes.append([x1, y1, x2, y2])
+            n_full += 1
+        print(f"  full-pass added: {n_full}")
 
         # Global NMS
         all_boxes.sort(key=lambda b: -(b[2] - b[0]) * (b[3] - b[1]))
