@@ -112,6 +112,8 @@ public sealed class ApiUserDirectoryService : IUserDirectoryService
         [JsonPropertyName("name")]
         public string? Name { get; init; }
 
+        // 백엔드 응답 schema: role 은 소문자(admin/manager/engineer) 로 직렬화되어 옴.
+        // /api/v1/departments/{dept_id}/members 응답도 동일 필드명을 사용한다.
         [JsonPropertyName("role")]
         public string? Role { get; init; }
 

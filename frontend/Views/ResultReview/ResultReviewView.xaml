@@ -1072,13 +1072,17 @@
                             <!-- ============================== -->
                             <!-- 우측: 공유 요청                -->
                             <!-- ============================== -->
+                            <!--
+                                패널 자체는 항상 표시한다. 후보가 비어 있는 사유(권한 없음/부서 정보 미도착/팀원 없음)는
+                                ShareCandidatesDiagnosticMessage 로 한 줄 노출하고, 사용자가 직접 재시도할 수 있도록
+                                'ReloadShareCandidatesCommand' 버튼을 두 곳에 둔다.
+                            -->
                             <Border Grid.Column="2"
                                     Padding="16,14"
                                     Background="{StaticResource SoftSurfaceBrush}"
                                     BorderBrush="{StaticResource CardBorderBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
-                                    Visibility="{Binding CanCreateDrawingShare, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    CornerRadius="8">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
@@ -1091,6 +1095,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0"
@@ -1106,11 +1111,21 @@
                                                    Foreground="{StaticResource SecondaryTextBrush}"
                                                    Text="· 공유할 팀원을 선택하세요" />
                                         <TextBlock Grid.Column="2"
+                                                   Margin="0,0,10,0"
                                                    VerticalAlignment="Center"
                                                    FontSize="11"
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource PrimaryTextBrush}"
                                                    Text="{Binding SelectedShareCandidateCountText}" />
+                                        <!-- 다시 불러오기 (수동 재시도) -->
+                                        <Button Grid.Column="3"
+                                                Padding="8,3"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding ReloadShareCandidatesCommand}"
+                                                Content="다시 불러오기"
+                                                FontSize="11"
+                                                ToolTip="팀원 목록을 다시 불러옵니다." />
                                     </Grid>
 
                                     <!-- 후보 리스트 -->
@@ -1121,19 +1136,17 @@
                                             BorderThickness="1"
                                             CornerRadius="6">
                                         <Grid>
-                                            <!-- 로딩 -->
+                                            <!--
+                                                후보 리스트가 비어 있을 때 표시되는 단일 진단 메시지.
+                                                ShareCandidatesDiagnosticMessage 가 상태에 따라 다른 사유를 노출한다
+                                                (로딩 중 / 소유자 아님 / 부서 미도착 / 0건 응답 / 모두 필터링).
+                                            -->
                                             <TextBlock Margin="14,12"
                                                        FontSize="12"
                                                        Foreground="{StaticResource SecondaryTextBrush}"
-                                                       Text="공유 후보를 불러오는 중입니다."
-                                                       Visibility="{Binding IsLoadingShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                                            <!-- 비어 있음 -->
-                                            <TextBlock Margin="14,12"
-                                                       FontSize="12"
-                                                       Foreground="{StaticResource SecondaryTextBrush}"
-                                                       Text="공유 요청 가능한 같은 팀 직원이 없습니다."
-                                                       Visibility="{Binding HasNoShareCandidates, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding ShareCandidatesDiagnosticMessage}"
+                                                       Visibility="{Binding HasShareCandidatesDiagnosticMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                                             <ScrollViewer MaxHeight="260"
                                                           VerticalScrollBarVisibility="Auto"
@@ -1232,14 +1245,15 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- 하단: 공유 요청 버튼 -->
+                                    <!-- 하단: 공유 요청 버튼 (권한이 없을 땐 비활성화) -->
                                     <Grid Grid.Row="2"
                                           Margin="0,12,0,0">
                                         <Button HorizontalAlignment="Right"
                                                 Padding="14,8"
                                                 Style="{StaticResource ExportButtonStyle}"
                                                 Command="{Binding SubmitSelectedShareRequestsCommand}"
-                                                Content="→ 공유 요청" />
+                                                Content="→ 공유 요청"
+                                                IsEnabled="{Binding CanCreateDrawingShare}" />
                                     </Grid>
                                 </Grid>
                             </Border>
