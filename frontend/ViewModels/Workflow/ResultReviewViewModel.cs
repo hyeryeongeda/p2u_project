@@ -2219,8 +2219,43 @@ public class ResultReviewViewModel : ViewModelBase
         }
 
         // role 정책 (A): 관리자/팀장 제외, 엔지니어만 공유 후보로 노출.
-        // 백엔드 응답 schema 에 role 필드가 포함된다는 전제(소문자 'admin'/'manager'/'engineer').
-        return UserRolePolicy.IsGeneralEmployee(item.Role);
+        // 백엔드 응답 schema 에 role 이 채워 오면(소문자 'admin'/'manager'/'engineer')
+        // IsGeneralEmployee 가 ADMIN/MANAGER 를 정확히 걸러 낸다 — 이것이 정상 경로.
+        if (!string.IsNullOrWhiteSpace(item.Role))
+        {
+            return UserRolePolicy.IsGeneralEmployee(item.Role);
+        }
+
+        // [임시 폴백] 백엔드가 /api/v1/departments/{id}/members 응답에 role 을 아직 안 보낼 때.
+        // 이름이 '팀장' 또는 '부서장' 으로 끝나는 계정은 관리자로 간주해 제외.
+        // (실제 사람 이름은 '팀장'/'부서장' 으로 끝나지 않는 한국 조직 관행에 기반)
+        // 백엔드가 role 을 정상 송출하기 시작하면 이 폴백은 자동으로 우회되며,
+        // IsGeneralEmployee 의 엄격한 ADMIN/MANAGER 제외가 그대로 동작한다.
+        // TODO: 백엔드가 role 을 안정적으로 응답에 포함시키면 본 폴백 블록 제거.
+        if (LooksLikeTeamLeadName(item.Name))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 임시: 이름이 '팀장'/'부서장' 으로 끝나는 계정을 관리자로 간주하기 위한 휴리스틱.
+    /// role 필드가 비어 있는 백엔드 응답에 대한 폴백 분기에서만 사용한다.
+    /// </summary>
+    private static bool LooksLikeTeamLeadName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        string trimmed = name.Trim();
+        return trimmed.EndsWith("팀장", StringComparison.Ordinal)
+            || trimmed.EndsWith("부서장", StringComparison.Ordinal)
+            || trimmed.EndsWith("팀장님", StringComparison.Ordinal)
+            || trimmed.EndsWith("부서장님", StringComparison.Ordinal);
     }
 
     private string ResolveShareCandidateDisabledReason(string userId)
