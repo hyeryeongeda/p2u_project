@@ -142,11 +142,22 @@
               PreviewMouseUp="OnViewportPreviewMouseUp"
               PreviewMouseWheel="OnViewportPreviewMouseWheel"
               SizeChanged="OnViewportSizeChanged">
-            <Grid Width="{Binding RenderWidth}"
+            <Grid x:Name="DiagramContentRoot"
+                  Width="{Binding RenderWidth}"
                   Height="{Binding RenderHeight}"
                   HorizontalAlignment="Left"
                   VerticalAlignment="Top"
                   RenderTransformOrigin="0,0">
+                <Grid.Style>
+                    <Style TargetType="{x:Type Grid}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsInitialFitReady}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.RenderTransform>
                     <TransformGroup>
                         <RotateTransform x:Name="DiagramRotationTransform"
@@ -277,6 +288,31 @@
                     </Canvas>
                 </Canvas>
             </Grid>
+
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Padding="16,10"
+                    Background="#CC0B1F2F"
+                    BorderBrush="#668FD8F5"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    IsHitTestVisible="False"
+                    Panel.ZIndex="90">
+                <Border.Style>
+                    <Style TargetType="{x:Type Border}">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsInitialFitReady}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="도면을 화면에 맞추는 중..."
+                           Foreground="#F4FBFF"
+                           FontSize="13"
+                           FontWeight="SemiBold" />
+            </Border>
 
             <Border HorizontalAlignment="Left"
                     VerticalAlignment="Bottom"

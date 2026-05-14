@@ -15,6 +15,7 @@ namespace frontend.Views.Diagram;
 public partial class DiagramCanvasView : UserControl
 {
     private const int RotationAnimationMilliseconds = 180;
+    private const double MinimumUsableViewportDimension = 1d;
 
     private bool _isPanning;
     private bool _isPendingBlankLeftClick;
@@ -379,7 +380,8 @@ public partial class DiagramCanvasView : UserControl
 
     private void SyncViewportToViewModel(double viewportWidth, double viewportHeight, string reason)
     {
-        if (viewportWidth <= 0d || viewportHeight <= 0d)
+        if (viewportWidth <= MinimumUsableViewportDimension
+            || viewportHeight <= MinimumUsableViewportDimension)
         {
             return;
         }
