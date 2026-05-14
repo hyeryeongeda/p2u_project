@@ -475,6 +475,17 @@ internal static class RenderDiagnosticsLogger
         double renderHeight,
         Rect rawContentBounds,
         Rect effectiveContentBounds,
+        Rect sceneBounds,
+        Rect nodeBounds,
+        Rect allEdgeBounds,
+        Rect connectedEdgeBounds,
+        Rect fitCandidateBounds,
+        Rect finalFitUsedBounds,
+        int excludedEdgeCount,
+        int excludedSegmentCount,
+        string exclusionReasonCounts,
+        string fitBoundsFallback,
+        string fitTrigger,
         double fitScale,
         int nodeCount,
         int edgeCount,
@@ -490,12 +501,22 @@ internal static class RenderDiagnosticsLogger
             + $"scene=({FormatNumber(sceneWidth)},{FormatNumber(sceneHeight)}), "
             + $"render=({FormatNumber(renderWidth)},{FormatNumber(renderHeight)}), "
             + $"rawBounds={FormatRect(rawContentBounds)}, effectiveBounds={FormatRect(effectiveContentBounds)}, "
+            + $"sceneBounds={FormatRect(sceneBounds)}, nodeBounds={FormatRect(nodeBounds)}, "
+            + $"allEdgeBounds={FormatRect(allEdgeBounds)}, connectedEdgeBounds={FormatRect(connectedEdgeBounds)}, "
+            + $"fitCandidateBounds={FormatRect(fitCandidateBounds)}, finalFitUsedBounds={FormatRect(finalFitUsedBounds)}, "
+            + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
+            + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, panels={panelCount}, "
             + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)})");
         Log(
             "ViewportSummary",
             $"{source}: viewportWidth={FormatNumber(viewportWidth)}, viewportHeight={FormatNumber(viewportHeight)}, "
+            + $"sceneBounds={FormatRect(sceneBounds)}, nodeBounds={FormatRect(nodeBounds)}, "
+            + $"allEdgeBounds={FormatRect(allEdgeBounds)}, connectedEdgeBounds={FormatRect(connectedEdgeBounds)}, "
+            + $"fitCandidateBounds={FormatRect(fitCandidateBounds)}, finalFitUsedBounds={FormatRect(finalFitUsedBounds)}, "
+            + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
+            + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"initialZoom={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"currentZoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, "
@@ -644,6 +665,7 @@ internal static class RenderDiagnosticsLogger
     {
         Rect nodeBounds = ComputeNodeBounds(scene.Nodes);
         Rect edgeBounds = ComputeEdgeBounds(scene.Edges);
+        Rect connectedEdgeBounds = ComputeConnectedEdgeBounds(scene.Edges);
         Rect annotationBounds = ComputeAnnotationBounds(scene.Annotations);
         Rect finalBounds = ComputeUnion(nodeBounds, edgeBounds, annotationBounds, ComputePanelBounds(scene.Panels));
         bool edgeOverExpands = !edgeBounds.IsEmpty
@@ -652,7 +674,9 @@ internal static class RenderDiagnosticsLogger
 
         Log(
             "BoundsSummary",
-            $"{source}: nodeBounds={FormatRect(nodeBounds)}, edgeBounds={FormatRect(edgeBounds)}, "
+            $"{source}: sceneBounds={FormatRect(new Rect(0d, 0d, scene.Width, scene.Height))}, "
+            + $"nodeBounds={FormatRect(nodeBounds)}, edgeBounds={FormatRect(edgeBounds)}, "
+            + $"connectedEdgeBounds={FormatRect(connectedEdgeBounds)}, "
             + $"annotationBounds={FormatRect(annotationBounds)}, finalContentBounds={FormatRect(finalBounds)}, "
             + $"edgeOverExpandsBounds={edgeOverExpands}");
     }
@@ -1077,6 +1101,29 @@ internal static class RenderDiagnosticsLogger
         Rect bounds = Rect.Empty;
         foreach (DiagramEdge edge in edges)
         {
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                double minX = Math.Min(segment.X1, segment.X2);
+                double minY = Math.Min(segment.Y1, segment.Y2);
+                double width = Math.Abs(segment.X2 - segment.X1);
+                double height = Math.Abs(segment.Y2 - segment.Y1);
+                bounds.Union(new Rect(minX, minY, width, height));
+            }
+        }
+
+        return bounds;
+    }
+
+    private static Rect ComputeConnectedEdgeBounds(IReadOnlyList<DiagramEdge> edges)
+    {
+        Rect bounds = Rect.Empty;
+        foreach (DiagramEdge edge in edges)
+        {
+            if (string.IsNullOrWhiteSpace(edge.From) || string.IsNullOrWhiteSpace(edge.To))
+            {
+                continue;
+            }
+
             foreach (DiagramSegment segment in edge.Segments)
             {
                 double minX = Math.Min(segment.X1, segment.X2);

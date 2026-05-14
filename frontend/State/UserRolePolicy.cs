@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace frontend.State;
 
@@ -14,6 +15,8 @@ public static class UserRolePolicy
     public const string Admin = "ADMIN";
     public const string Manager = "MANAGER";
     public const string Engineer = "ENGINEER";
+    public const string User = "USER";
+    public const string Employee = "EMPLOYEE";
 
     public static bool IsAdmin(string? role)
     {
@@ -22,12 +25,31 @@ public static class UserRolePolicy
 
     public static bool IsManager(string? role)
     {
-        return EqualsRole(role, Manager);
+        return MatchesAnyRole(
+            role,
+            Manager,
+            "TEAM_LEAD",
+            "TEAMLEAD",
+            "TEAM_LEADER",
+            "LEAD",
+            "TEAM_MANAGER",
+            "DEPARTMENT_MANAGER",
+            "DEPT_MANAGER");
     }
 
     public static bool IsEngineer(string? role)
     {
-        return EqualsRole(role, Engineer);
+        return MatchesAnyRole(role, Engineer, User, Employee, "TEAM_MEMBER", "MEMBER", "STAFF");
+    }
+
+    public static bool IsGeneralEmployee(string? role)
+    {
+        return IsEngineer(role) && !IsAdmin(role) && !IsManager(role);
+    }
+
+    private static bool MatchesAnyRole(string? role, params string[] expectedRoles)
+    {
+        return expectedRoles.Any(expected => EqualsRole(role, expected));
     }
 
     private static bool EqualsRole(string? role, string expected)

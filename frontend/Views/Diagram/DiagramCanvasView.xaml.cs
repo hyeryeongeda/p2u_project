@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using frontend.Controls.Diagram;
 using frontend.ViewModels.Diagram;
 
@@ -21,6 +22,8 @@ public partial class DiagramCanvasView : UserControl
     private Point _pendingBlankLeftClickStart;
     private INotifyPropertyChanged? _observedRenderer;
     private double _lastRotationAngle;
+    private bool _viewportSyncQueued;
+    private string _pendingViewportSyncReason = "layout";
 
     public DiagramCanvasView()
     {
@@ -40,7 +43,7 @@ public partial class DiagramCanvasView : UserControl
 
     private void OnViewportLoaded(object sender, RoutedEventArgs e)
     {
-        SyncViewportToViewModel();
+        QueueViewportSync("loaded");
     }
 
     private void OnViewportSizeChanged(object sender, SizeChangedEventArgs e)
@@ -50,7 +53,7 @@ public partial class DiagramCanvasView : UserControl
             return;
         }
 
-        SyncViewportToViewModel(e.NewSize.Width, e.NewSize.Height);
+        QueueViewportSync("size-changed");
     }
 
     private void OnViewportPreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -272,7 +275,7 @@ public partial class DiagramCanvasView : UserControl
             DiagramRotationTransform.Angle = renderer.RotationAngle;
         }
 
-        SyncViewportToViewModel();
+        QueueViewportSync("data-context-changed");
     }
 
     private void OnRendererPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -351,16 +354,39 @@ public partial class DiagramCanvasView : UserControl
         }
     }
 
-    private void SyncViewportToViewModel()
+    private void QueueViewportSync(string reason)
     {
-        SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight);
+        _pendingViewportSyncReason = reason;
+        if (_viewportSyncQueued)
+        {
+            return;
+        }
+
+        _viewportSyncQueued = true;
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                _viewportSyncQueued = false;
+                SyncViewportToViewModel(_pendingViewportSyncReason);
+            }),
+            DispatcherPriority.Loaded);
     }
 
-    private void SyncViewportToViewModel(double viewportWidth, double viewportHeight)
+    private void SyncViewportToViewModel(string reason)
     {
+        SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight, reason);
+    }
+
+    private void SyncViewportToViewModel(double viewportWidth, double viewportHeight, string reason)
+    {
+        if (viewportWidth <= 0d || viewportHeight <= 0d)
+        {
+            return;
+        }
+
         if (DataContext is DiagramRendererViewModel renderer)
         {
-            renderer.UpdateViewportSize(viewportWidth, viewportHeight);
+            renderer.UpdateViewportSize(viewportWidth, viewportHeight, reason);
         }
     }
 

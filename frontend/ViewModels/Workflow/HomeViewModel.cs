@@ -478,7 +478,9 @@ public class HomeViewModel : ViewModelBase
             //    (서버 응답이 늦어도 사용자에겐 즉시 보이도록.)
             foreach (DrawingListItem pending in Session.Analysis.PendingDrawings)
             {
-                if (pending.Scope == SelectedDrawingScope && IsMergeablePendingDrawing(pending))
+                if (pending.Scope == SelectedDrawingScope
+                    && IsMergeablePendingDrawing(pending)
+                    && ShouldIncludeForSelectedScope(pending))
                 {
                     AddDrawingItem(pending);
                 }
@@ -496,7 +498,10 @@ public class HomeViewModel : ViewModelBase
                 {
                     continue;
                 }
-                AddDrawingItem(item);
+                if (ShouldIncludeForSelectedScope(item))
+                {
+                    AddDrawingItem(item);
+                }
             }
 
             RenderDiagnosticsLogger.LogDrawingListMergeTrace(
@@ -539,7 +544,9 @@ public class HomeViewModel : ViewModelBase
         {
             foreach (DrawingListItem newItem in e.NewItems.OfType<DrawingListItem>())
             {
-                if (newItem.Scope != SelectedDrawingScope || !IsMergeablePendingDrawing(newItem))
+                if (newItem.Scope != SelectedDrawingScope
+                    || !IsMergeablePendingDrawing(newItem)
+                    || !ShouldIncludeForSelectedScope(newItem))
                 {
                     continue;
                 }
@@ -874,6 +881,33 @@ public class HomeViewModel : ViewModelBase
         string search = _searchText.Trim();
         return item.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
             || item.DisplayAuthorLabel.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool ShouldIncludeForSelectedScope(DrawingListItem item)
+    {
+        bool ownedByCurrentUser = IsOwnedByCurrentUser(item);
+
+        if (SelectedDrawingScope == DrawingScope.Department)
+        {
+            return !ownedByCurrentUser;
+        }
+
+        if (string.IsNullOrWhiteSpace(Session.Auth.CurrentUserId))
+        {
+            return true;
+        }
+
+        return string.IsNullOrWhiteSpace(item.OwnerId)
+            ? item.Scope == DrawingScope.Mine
+            : ownedByCurrentUser;
+    }
+
+    private bool IsOwnedByCurrentUser(DrawingListItem item)
+    {
+        string? currentUserId = Session.Auth.CurrentUserId;
+        return !string.IsNullOrWhiteSpace(currentUserId)
+            && !string.IsNullOrWhiteSpace(item.OwnerId)
+            && string.Equals(item.OwnerId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private void LogFilterTrace()

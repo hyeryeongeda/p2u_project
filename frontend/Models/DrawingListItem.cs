@@ -86,12 +86,9 @@ public class DrawingListItem : ObservableObject
     {
         get
         {
-            if (!string.IsNullOrWhiteSpace(OwnerName))
-            {
-                return OwnerName.Trim();
-            }
-
-            return "\uC54C \uC218 \uC5C6\uC74C";
+            return UserDisplayName.Resolve(
+                displayName: OwnerName,
+                departmentName: DepartmentName);
         }
     }
 

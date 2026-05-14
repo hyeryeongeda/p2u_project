@@ -48,6 +48,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double SelectionOutlineVisualMargin = 10d;
     private const double LabelVisualMargin = 16d;
     private const double AnnotationVisualMargin = 8d;
+    private const double FitZeroLengthSegmentTolerance = 0.5d;
+    private const double FitDisconnectedShortEdgeRatio = 0.012d;
+    private const double FitDisconnectedOuterBandRatio = 0.06d;
+    private const double FitDisconnectedNodeInflateRatio = 0.08d;
+    private const double FitDisconnectedNodeInflateMin = 48d;
+    private const double FitFrameToleranceRatio = 0.035d;
 
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
@@ -74,6 +80,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private double _lastFitScale = 1d;
     private readonly IReadOnlyDictionary<string, DiagramEdgeViewModel> _edgesById;
     private readonly IReadOnlyDictionary<string, DiagramNodeViewModel> _nodesById;
+    private readonly ISet<DiagramEdgeViewModel> _fitIncludedEdges = new HashSet<DiagramEdgeViewModel>();
+    private readonly DiagramFitBoundsSnapshot _fitBoundsSnapshot;
     private string _hoveredEdgeId = string.Empty;
     private string _hoveredNodeId = string.Empty;
     private string _selectedEdgeId = string.Empty;
@@ -83,6 +91,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private Brush _frameBackgroundBrush = DiagramVisualHelper.ToBrush("#091B2A", "#091B2A");
     private Brush _frameBorderBrush = DiagramVisualHelper.ToBrush("#24425C", "#24425C");
     private CancellationTokenSource? _flowHighlightCancellationTokenSource;
+    private bool _hasAppliedViewportFit;
+    private string _lastFitTrigger = "not-applied";
 
     public DiagramRendererViewModel(DiagramScene scene)
     {
@@ -130,6 +140,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         RawGeometryBounds = ComputeSourceContentBounds(includeVisualInflation: false);
         RawContentBounds = ComputeSourceContentBounds(includeVisualInflation: true);
+        _fitBoundsSnapshot = ComputeFitBoundsSnapshot(includeVisualInflation: true);
+        foreach (DiagramEdgeViewModel edge in _fitBoundsSnapshot.IncludedEdges)
+        {
+            _fitIncludedEdges.Add(edge);
+        }
+
         VisualInflatedBounds = RawContentBounds;
         RenderWidth = Math.Max(1d, RawContentBounds.Width);
         RenderHeight = Math.Max(1d, RawContentBounds.Height);
@@ -137,9 +153,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
         ContentTranslateY = -RawContentBounds.Y;
         EffectiveContentBounds = new Rect(0d, 0d, RenderWidth, RenderHeight);
         ContentBounds = EffectiveContentBounds;
+        FitSourceBounds = _fitBoundsSnapshot.FinalFitBounds;
+        FitContentBounds = TranslateBoundsToContent(_fitBoundsSnapshot.FinalFitBounds);
         LogBoundsOutlierDiagnostics();
 
-        if (ShouldApplyInitialLandscapeRotation(ContentBounds))
+        if (ShouldApplyInitialLandscapeRotation(FitContentBounds))
         {
             _rotationAngle = 90d;
             _hasAppliedAutomaticLandscapeRotation = true;
@@ -159,6 +177,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     public Rect VisualInflatedBounds { get; }
 
     public Rect EffectiveContentBounds { get; }
+
+    public Rect FitSourceBounds { get; }
+
+    public Rect FitContentBounds { get; }
 
     /// <summary>
     /// 실제 도면 콘텐츠의 가로/세로 비율 (Width / Height).
@@ -489,7 +511,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         private set => SetProperty(ref _fitMode, value);
     }
 
-    public void UpdateViewportSize(double viewportWidth, double viewportHeight)
+    public void UpdateViewportSize(double viewportWidth, double viewportHeight, string trigger = "viewport")
     {
         if (viewportWidth <= 0d || viewportHeight <= 0d)
         {
@@ -503,7 +525,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         if (FitMode == DiagramFitMode.Fit)
         {
-            ApplyFitToViewport();
+            string fitTrigger = _hasAppliedViewportFit
+                ? "size-changed:" + trigger
+                : "initial-fit:" + trigger;
+            ApplyFitToViewport(fitTrigger);
+            _hasAppliedViewportFit = true;
             LogViewport(viewportWidth, viewportHeight);
             return;
         }
@@ -524,7 +550,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        ApplyFitToViewport();
+        ApplyFitToViewport("reset");
+        _hasAppliedViewportFit = true;
     }
 
     public void SetRotationAngle(double angle)
@@ -687,13 +714,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
         SetCamera(zoom, offsetX, offsetY);
     }
 
-    private void ApplyFitToViewport()
+    private void ApplyFitToViewport(string trigger)
     {
         if (_viewportWidth <= 0d || _viewportHeight <= 0d)
         {
             return;
         }
 
+        _lastFitTrigger = trigger;
         Rect bounds = ViewContentBounds;
 
         if (!HasUsableBounds(bounds))
@@ -733,7 +761,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         SetFitCamera(fitZoom, centeredOffsetX, centeredOffsetY);
 
-        Rect actualLocalBounds = UnionBounds(ContentBounds, ComputeActualVisualLocalBounds());
+        Rect actualLocalBounds = UnionBounds(FitContentBounds, ComputeActualFitVisualLocalBounds());
         Rect actualViewBounds = BuildRotatedViewportBounds(actualLocalBounds);
         if (HasUsableBounds(actualViewBounds) && !AreClose(bounds, actualViewBounds))
         {
@@ -758,7 +786,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
         LogFitComputation(bounds, fitZoom, centeredOffsetX, centeredOffsetY);
     }
 
-    private Rect ViewContentBounds => BuildRotatedViewportBounds(ContentBounds);
+    private Rect ViewContentBounds => BuildRotatedViewportBounds(FitContentBounds);
+
+    private Rect ViewRenderBounds => BuildRotatedViewportBounds(ContentBounds);
 
     private Rect BuildRotatedViewportBounds(Rect localBounds)
     {
@@ -885,6 +915,70 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return bounds.IsEmpty ? ContentBounds : bounds;
     }
 
+    private Rect ComputeActualFitVisualLocalBounds()
+    {
+        Rect bounds = Rect.Empty;
+
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(node.DisplayStrokeThickness, node.DisplayBorderThickness)
+                + SymbolVisualMargin
+                + SelectionOutlineVisualMargin;
+            bounds.Union(BuildRotatedRectBounds(
+                node.DisplayX + ContentTranslateX,
+                node.DisplayY + ContentTranslateY,
+                Math.Max(1d, node.DisplayWidth),
+                Math.Max(1d, node.DisplayHeight),
+                node.Rotation,
+                padding));
+
+            if (node.LabelVisibility == Visibility.Visible && !string.IsNullOrWhiteSpace(node.DisplayLabel))
+            {
+                double labelWidth = Math.Max(node.LabelMaxWidth, EstimateAnnotationWidth(node.DisplayLabel, node.DisplayLabelFontSize));
+                double labelHeight = Math.Max(node.DisplayLabelFontSize * 2.4d, 1d);
+                double centerX = node.DisplayX + (node.DisplayWidth / 2d) + ContentTranslateX;
+                bounds.Union(new Rect(
+                    centerX - (labelWidth / 2d) - LabelVisualMargin,
+                    node.DisplayY + node.DisplayHeight + 8d + ContentTranslateY - LabelVisualMargin,
+                    labelWidth + (LabelVisualMargin * 2d),
+                    labelHeight + 36d + (LabelVisualMargin * 2d)));
+            }
+        }
+
+        foreach (DiagramEdgeViewModel edge in _fitIncludedEdges)
+        {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = Math.Max(0d, edge.DisplayStrokeThickness / 2d)
+                + LineStrokeVisualMargin
+                + SelectionOutlineVisualMargin;
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                if (IsZeroLengthSegment(segment))
+                {
+                    continue;
+                }
+
+                bounds.Union(BuildSegmentBounds(
+                    segment.X1 + ContentTranslateX,
+                    segment.Y1 + ContentTranslateY,
+                    segment.X2 + ContentTranslateX,
+                    segment.Y2 + ContentTranslateY,
+                    padding));
+            }
+        }
+
+        return bounds.IsEmpty ? FitContentBounds : bounds;
+    }
+
     private static Rect BuildRotatedRectBounds(double x, double y, double width, double height, double rotation, double padding)
     {
         double normalizedPadding = Math.Max(0d, padding);
@@ -983,7 +1077,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         Debug.WriteLine(
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"[DiagramFit] viewportActual={_viewportWidth:0.##}x{_viewportHeight:0.##}, rawGeometryBounds={RawGeometryBounds.X:0.##},{RawGeometryBounds.Y:0.##},{RawGeometryBounds.Right:0.##},{RawGeometryBounds.Bottom:0.##}, visualInflatedBounds={VisualInflatedBounds.X:0.##},{VisualInflatedBounds.Y:0.##},{VisualInflatedBounds.Width:0.##}x{VisualInflatedBounds.Height:0.##}, rawMinMax={RawContentBounds.X:0.##},{RawContentBounds.Y:0.##},{RawContentBounds.Right:0.##},{RawContentBounds.Bottom:0.##}, normalized={ContentBounds.Width:0.##}x{ContentBounds.Height:0.##}, rotation={RotationAngle:0}, rotated={bounds.X:0.##},{bounds.Y:0.##},{bounds.Width:0.##}x{bounds.Height:0.##}, zoom={zoom:0.####}, offset={offsetX:0.##},{offsetY:0.##}, finalRect={finalLeft:0.##},{finalTop:0.##},{finalWidth:0.##}x{finalHeight:0.##}, insideViewport={contains}, actualVisualBounds={actualViewBounds.X:0.##},{actualViewBounds.Y:0.##},{actualViewBounds.Width:0.##}x{actualViewBounds.Height:0.##}, actualVsFitDelta={actualDeltaX:0.##},{actualDeltaY:0.##},{actualDeltaWidth:0.##},{actualDeltaHeight:0.##}"));
+                $"[DiagramFit] trigger={_lastFitTrigger}, viewportActual={_viewportWidth:0.##}x{_viewportHeight:0.##}, sceneBounds={FormatRect(_fitBoundsSnapshot.SceneBounds)}, nodeBounds={FormatRect(_fitBoundsSnapshot.NodeBounds)}, allEdgeBounds={FormatRect(_fitBoundsSnapshot.AllEdgeBounds)}, connectedEdgeBounds={FormatRect(_fitBoundsSnapshot.ConnectedEdgeBounds)}, fitCandidateBounds={FormatRect(_fitBoundsSnapshot.FitCandidateBounds)}, finalFitUsedBounds={FormatRect(_fitBoundsSnapshot.FinalFitBounds)}, fitFallback={_fitBoundsSnapshot.Fallback}, excludedEdges={_fitBoundsSnapshot.ExcludedEdgeCount}, excludedSegments={_fitBoundsSnapshot.ExcludedSegmentCount}, exclusionReasons=[{FormatReasonCounts(_fitBoundsSnapshot.ExclusionReasonCounts)}], rawGeometryBounds={RawGeometryBounds.X:0.##},{RawGeometryBounds.Y:0.##},{RawGeometryBounds.Right:0.##},{RawGeometryBounds.Bottom:0.##}, visualInflatedBounds={VisualInflatedBounds.X:0.##},{VisualInflatedBounds.Y:0.##},{VisualInflatedBounds.Width:0.##}x{VisualInflatedBounds.Height:0.##}, rawMinMax={RawContentBounds.X:0.##},{RawContentBounds.Y:0.##},{RawContentBounds.Right:0.##},{RawContentBounds.Bottom:0.##}, normalized={ContentBounds.Width:0.##}x{ContentBounds.Height:0.##}, rotation={RotationAngle:0}, rotated={bounds.X:0.##},{bounds.Y:0.##},{bounds.Width:0.##}x{bounds.Height:0.##}, zoom={zoom:0.####}, offset={offsetX:0.##},{offsetY:0.##}, finalRect={finalLeft:0.##},{finalTop:0.##},{finalWidth:0.##}x{finalHeight:0.##}, insideViewport={contains}, actualVisualBounds={actualViewBounds.X:0.##},{actualViewBounds.Y:0.##},{actualViewBounds.Width:0.##}x{actualViewBounds.Height:0.##}, actualVsFitDelta={actualDeltaX:0.##},{actualDeltaY:0.##},{actualDeltaWidth:0.##},{actualDeltaHeight:0.##}"));
     }
 
     private Rect ComputeSourceContentBounds(bool includeVisualInflation)
@@ -1167,6 +1261,323 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (height0 <= 0d) { height0 = 1d; }
 
         return new Rect(minX, minY, width0, height0);
+    }
+
+    private DiagramFitBoundsSnapshot ComputeFitBoundsSnapshot(bool includeVisualInflation)
+    {
+        // Backend-provided process/visual bounds can be prioritized here when the DTO contract is added.
+        Rect sceneBounds = BuildSceneBounds();
+        Rect nodeBounds = ComputeNodeFitBounds(includeVisualInflation);
+        Rect allEdgeBounds = Rect.Empty;
+        Rect connectedEdgeBounds = Rect.Empty;
+        Rect frameEdgeBounds = Rect.Empty;
+        Rect filteredEdgeBounds = Rect.Empty;
+        List<DiagramEdgeViewModel> includedEdges = [];
+        Dictionary<string, int> reasonCounts = new(StringComparer.Ordinal);
+        int excludedEdgeCount = 0;
+        int excludedSegmentCount = 0;
+        double sceneLongSide = Math.Max(Math.Max(sceneBounds.Width, sceneBounds.Height), Math.Max(RenderWidth, RenderHeight));
+        double shortEdgeLength = Math.Max(8d, sceneLongSide * FitDisconnectedShortEdgeRatio);
+        Rect expandedNodeBounds = InflateBounds(
+            nodeBounds,
+            Math.Max(FitDisconnectedNodeInflateMin, sceneLongSide * FitDisconnectedNodeInflateRatio));
+        Rect fitCandidateBounds = Rect.Empty;
+
+        if (HasUsableBounds(nodeBounds))
+        {
+            fitCandidateBounds.Union(nodeBounds);
+        }
+
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            if (edge.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            EdgeFitGeometry geometry = BuildEdgeFitGeometry(edge, includeVisualInflation);
+            if (HasUsableBounds(geometry.AllBounds))
+            {
+                allEdgeBounds.Union(geometry.AllBounds);
+            }
+
+            excludedSegmentCount += geometry.ZeroLengthSegmentCount;
+
+            if (edge.Segments.Count == 0)
+            {
+                excludedEdgeCount++;
+                AddReason(reasonCounts, "empty-segments");
+                continue;
+            }
+
+            if (!HasUsableBounds(geometry.NonZeroBounds))
+            {
+                excludedEdgeCount++;
+                AddReason(reasonCounts, "zero-length-only");
+                continue;
+            }
+
+            bool isConnected = !string.IsNullOrWhiteSpace(edge.From)
+                && !string.IsNullOrWhiteSpace(edge.To);
+            bool hasEmptyEndpoints = string.IsNullOrWhiteSpace(edge.From)
+                && string.IsNullOrWhiteSpace(edge.To);
+            if (isConnected)
+            {
+                connectedEdgeBounds.Union(geometry.NonZeroBounds);
+                fitCandidateBounds.Union(geometry.NonZeroBounds);
+                includedEdges.Add(edge);
+                continue;
+            }
+
+            if (IsFrameAroundNodeBounds(geometry.NonZeroBounds, nodeBounds, sceneLongSide))
+            {
+                frameEdgeBounds.Union(geometry.NonZeroBounds);
+                fitCandidateBounds.Union(geometry.NonZeroBounds);
+                includedEdges.Add(edge);
+                continue;
+            }
+
+            bool hasNodes = HasUsableBounds(nodeBounds);
+            bool nearProcessNodes = hasNodes && geometry.NonZeroBounds.IntersectsWith(expandedNodeBounds);
+            bool exteriorSmall = IsExteriorSmallDisconnectedEdge(geometry.NonZeroBounds, sceneBounds, sceneLongSide);
+            bool shortDisconnected = geometry.TotalNonZeroLength <= shortEdgeLength;
+
+            if (hasNodes && !nearProcessNodes)
+            {
+                excludedEdgeCount++;
+                AddReason(reasonCounts, hasEmptyEndpoints
+                    ? exteriorSmall ? "empty-endpoints-outer-decoration" : "empty-endpoints-outside-node-area"
+                    : exteriorSmall ? "outer-disconnected-decoration" : "disconnected-outside-node-area");
+                continue;
+            }
+
+            if (shortDisconnected)
+            {
+                excludedEdgeCount++;
+                AddReason(reasonCounts, hasEmptyEndpoints ? "empty-endpoints-short" : "short-disconnected");
+                continue;
+            }
+
+            if (exteriorSmall)
+            {
+                excludedEdgeCount++;
+                AddReason(reasonCounts, hasEmptyEndpoints ? "empty-endpoints-outer-decoration" : "outer-disconnected-decoration");
+                continue;
+            }
+
+            filteredEdgeBounds.Union(geometry.NonZeroBounds);
+            fitCandidateBounds.Union(geometry.NonZeroBounds);
+            includedEdges.Add(edge);
+        }
+
+        Rect finalFitBounds = fitCandidateBounds;
+        string fallback = "node-connected-frame-filtered-edge";
+
+        if (!HasUsableBounds(finalFitBounds))
+        {
+            finalFitBounds = filteredEdgeBounds;
+            fallback = "filtered-edge";
+        }
+
+        if (!HasUsableBounds(finalFitBounds))
+        {
+            finalFitBounds = allEdgeBounds;
+            fallback = "all-edge";
+        }
+
+        if (!HasUsableBounds(finalFitBounds))
+        {
+            finalFitBounds = RawContentBounds;
+            fallback = "render-bounds";
+        }
+
+        if (!HasUsableBounds(finalFitBounds))
+        {
+            finalFitBounds = sceneBounds;
+            fallback = "scene";
+        }
+
+        if (HasUsableBounds(nodeBounds))
+        {
+            finalFitBounds.Union(nodeBounds);
+        }
+
+        return new DiagramFitBoundsSnapshot(
+            sceneBounds,
+            nodeBounds,
+            allEdgeBounds,
+            connectedEdgeBounds,
+            fitCandidateBounds,
+            finalFitBounds,
+            excludedEdgeCount,
+            excludedSegmentCount,
+            reasonCounts,
+            includedEdges,
+            fallback);
+    }
+
+    private Rect ComputeNodeFitBounds(bool includeVisualInflation)
+    {
+        Rect bounds = Rect.Empty;
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = includeVisualInflation
+                ? Math.Max(node.StrokeThickness, node.BorderThickness) + SymbolVisualMargin + SelectionOutlineVisualMargin
+                : 0d;
+            bounds.Union(BuildRotatedRectBounds(
+                node.X,
+                node.Y,
+                Math.Max(1d, node.Width),
+                Math.Max(1d, node.Height),
+                node.Rotation,
+                padding));
+
+            if (!string.IsNullOrWhiteSpace(node.Label))
+            {
+                double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
+                double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
+                double labelPadding = includeVisualInflation ? LabelVisualMargin : 0d;
+                double centerX = node.X + (node.Width / 2d);
+                bounds.Union(new Rect(
+                    centerX - (labelWidth / 2d) - labelPadding,
+                    node.Y + node.Height + 8d - labelPadding,
+                    labelWidth + (labelPadding * 2d),
+                    labelHeight + 36d + (labelPadding * 2d)));
+            }
+        }
+
+        return bounds;
+    }
+
+    private EdgeFitGeometry BuildEdgeFitGeometry(DiagramEdgeViewModel edge, bool includeVisualInflation)
+    {
+        Rect allBounds = Rect.Empty;
+        Rect nonZeroBounds = Rect.Empty;
+        double padding = includeVisualInflation
+            ? Math.Max(0d, edge.StrokeThickness / 2d) + LineStrokeVisualMargin + SelectionOutlineVisualMargin
+            : 0d;
+        int zeroLengthSegmentCount = 0;
+        double totalNonZeroLength = 0d;
+
+        foreach (DiagramSegment segment in edge.Segments)
+        {
+            Rect segmentBounds = BuildSegmentBounds(segment.X1, segment.Y1, segment.X2, segment.Y2, padding);
+            if (HasUsableBounds(segmentBounds))
+            {
+                allBounds.Union(segmentBounds);
+            }
+
+            double length = GetSegmentLength(segment);
+            if (length <= FitZeroLengthSegmentTolerance)
+            {
+                zeroLengthSegmentCount++;
+                continue;
+            }
+
+            totalNonZeroLength += length;
+            nonZeroBounds.Union(segmentBounds);
+        }
+
+        return new EdgeFitGeometry(allBounds, nonZeroBounds, zeroLengthSegmentCount, totalNonZeroLength);
+    }
+
+    private Rect TranslateBoundsToContent(Rect bounds)
+    {
+        if (!HasUsableBounds(bounds))
+        {
+            return ContentBounds;
+        }
+
+        return new Rect(
+            bounds.X + ContentTranslateX,
+            bounds.Y + ContentTranslateY,
+            Math.Max(1d, bounds.Width),
+            Math.Max(1d, bounds.Height));
+    }
+
+    private Rect BuildSceneBounds()
+    {
+        double width = SceneWidth > 0d && double.IsFinite(SceneWidth) ? SceneWidth : RawContentBounds.Width;
+        double height = SceneHeight > 0d && double.IsFinite(SceneHeight) ? SceneHeight : RawContentBounds.Height;
+        return new Rect(0d, 0d, Math.Max(1d, width), Math.Max(1d, height));
+    }
+
+    private static Rect InflateBounds(Rect bounds, double amount)
+    {
+        if (!HasUsableBounds(bounds))
+        {
+            return Rect.Empty;
+        }
+
+        double padding = Math.Max(0d, amount);
+        return new Rect(
+            bounds.X - padding,
+            bounds.Y - padding,
+            bounds.Width + (padding * 2d),
+            bounds.Height + (padding * 2d));
+    }
+
+    private static bool IsFrameAroundNodeBounds(Rect edgeBounds, Rect nodeBounds, double sceneLongSide)
+    {
+        if (!HasUsableBounds(edgeBounds) || !HasUsableBounds(nodeBounds))
+        {
+            return false;
+        }
+
+        double tolerance = Math.Max(16d, sceneLongSide * FitFrameToleranceRatio);
+        bool wrapsNodes = edgeBounds.Left <= nodeBounds.Left + tolerance
+            && edgeBounds.Top <= nodeBounds.Top + tolerance
+            && edgeBounds.Right >= nodeBounds.Right - tolerance
+            && edgeBounds.Bottom >= nodeBounds.Bottom - tolerance;
+        bool meaningfullyLarger = edgeBounds.Width >= nodeBounds.Width * 1.08d
+            || edgeBounds.Height >= nodeBounds.Height * 1.08d;
+
+        return wrapsNodes && meaningfullyLarger;
+    }
+
+    private static bool IsExteriorSmallDisconnectedEdge(Rect edgeBounds, Rect sceneBounds, double sceneLongSide)
+    {
+        if (!HasUsableBounds(edgeBounds) || !HasUsableBounds(sceneBounds))
+        {
+            return false;
+        }
+
+        double horizontalBand = Math.Max(24d, sceneBounds.Width * FitDisconnectedOuterBandRatio);
+        double verticalBand = Math.Max(24d, sceneBounds.Height * FitDisconnectedOuterBandRatio);
+        bool nearExterior = edgeBounds.Left <= sceneBounds.Left + horizontalBand
+            || edgeBounds.Right >= sceneBounds.Right - horizontalBand
+            || edgeBounds.Top <= sceneBounds.Top + verticalBand
+            || edgeBounds.Bottom >= sceneBounds.Bottom - verticalBand;
+        double longSide = Math.Max(edgeBounds.Width, edgeBounds.Height);
+        double areaRatio = (edgeBounds.Width * edgeBounds.Height)
+            / Math.Max(1d, sceneBounds.Width * sceneBounds.Height);
+
+        return nearExterior
+            && longSide <= Math.Max(48d, sceneLongSide * 0.12d)
+            && areaRatio <= 0.025d;
+    }
+
+    private static bool IsZeroLengthSegment(DiagramSegment segment)
+    {
+        return GetSegmentLength(segment) <= FitZeroLengthSegmentTolerance;
+    }
+
+    private static double GetSegmentLength(DiagramSegment segment)
+    {
+        double dx = segment.X2 - segment.X1;
+        double dy = segment.Y2 - segment.Y1;
+        return Math.Sqrt((dx * dx) + (dy * dy));
+    }
+
+    private static void AddReason(IDictionary<string, int> reasonCounts, string reason)
+    {
+        reasonCounts.TryGetValue(reason, out int count);
+        reasonCounts[reason] = count + 1;
     }
 
     private void LogBoundsOutlierDiagnostics()
@@ -1529,7 +1940,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return new Point(offsetX, offsetY);
         }
 
-        Rect bounds = ViewContentBounds;
+        Rect bounds = ViewRenderBounds;
 
         double clampedOffsetX = ClampAxis(offsetX, bounds.X, bounds.Width, zoom, _viewportWidth);
         double clampedOffsetY = ClampAxis(offsetY, bounds.Y, bounds.Height, zoom, _viewportHeight);
@@ -1578,7 +1989,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (_hasUserSelectedRotation
             || _hasAppliedAutomaticLandscapeRotation
             || viewportWidth <= viewportHeight
-            || !ShouldApplyInitialLandscapeRotation(ContentBounds))
+            || !ShouldApplyInitialLandscapeRotation(FitContentBounds))
         {
             return;
         }
@@ -2024,7 +2435,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         return string.Format(
             CultureInfo.InvariantCulture,
-            "zoom={0:0.####}, labelDetail={1}, nodeLabelPolicy={2}, symbolDisplayScale={3:0.####}, nodes={4}, defaultNodes={5}, hiddenLabels={6}, minimizedLabels={7}, annotations={8}, hiddenAnnotations={9}, edges={10}, segments={11}, danglingEdges={12}, templates=[{13}], labelPrefixes=[{14}]",
+            "zoom={0:0.####}, labelDetail={1}, nodeLabelPolicy={2}, symbolDisplayScale={3:0.####}, nodes={4}, defaultNodes={5}, hiddenLabels={6}, minimizedLabels={7}, annotations={8}, hiddenAnnotations={9}, edges={10}, segments={11}, danglingEdges={12}, fitBounds={13}, excludedFitEdges={14}, excludedFitSegments={15}, fitReasons=[{16}], templates=[{17}], labelPrefixes=[{18}]",
             Zoom,
             LabelDetailLevel,
             ResolveLabelPolicyDescription(LabelDetailLevel),
@@ -2038,6 +2449,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
             Edges.Count,
             segmentCount,
             danglingEdgeCount,
+            FormatRect(_fitBoundsSnapshot.FinalFitBounds),
+            _fitBoundsSnapshot.ExcludedEdgeCount,
+            _fitBoundsSnapshot.ExcludedSegmentCount,
+            FormatReasonCounts(_fitBoundsSnapshot.ExclusionReasonCounts),
             templateCounts,
             labelPrefixCounts);
     }
@@ -2061,6 +2476,25 @@ public sealed class DiagramRendererViewModel : ObservableObject
                 .Select(item => $"{item.Name}:{item.Count.ToString(CultureInfo.InvariantCulture)}"));
     }
 
+    private static string FormatReasonCounts(IReadOnlyDictionary<string, int> counts)
+    {
+        return string.Join(
+            ", ",
+            counts
+                .OrderByDescending(item => item.Value)
+                .ThenBy(item => item.Key, StringComparer.Ordinal)
+                .Select(item => $"{item.Key}:{item.Value.ToString(CultureInfo.InvariantCulture)}"));
+    }
+
+    private static string FormatRect(Rect rect)
+    {
+        return rect.IsEmpty
+            ? "empty"
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{rect.X:0.##},{rect.Y:0.##},{rect.Width:0.##}x{rect.Height:0.##}");
+    }
+
     private void LogViewport(double viewportWidth, double viewportHeight)
     {
         RenderDiagnosticsLogger.LogRendererViewport(
@@ -2073,6 +2507,17 @@ public sealed class DiagramRendererViewModel : ObservableObject
             RenderHeight,
             RawContentBounds,
             EffectiveContentBounds,
+            _fitBoundsSnapshot.SceneBounds,
+            _fitBoundsSnapshot.NodeBounds,
+            _fitBoundsSnapshot.AllEdgeBounds,
+            _fitBoundsSnapshot.ConnectedEdgeBounds,
+            _fitBoundsSnapshot.FitCandidateBounds,
+            _fitBoundsSnapshot.FinalFitBounds,
+            _fitBoundsSnapshot.ExcludedEdgeCount,
+            _fitBoundsSnapshot.ExcludedSegmentCount,
+            FormatReasonCounts(_fitBoundsSnapshot.ExclusionReasonCounts),
+            _fitBoundsSnapshot.Fallback,
+            _lastFitTrigger,
             _lastFitScale,
             Nodes.Count,
             Edges.Count,
@@ -2090,6 +2535,25 @@ public sealed class DiagramRendererViewModel : ObservableObject
         Rect Bounds,
         bool IsLabel,
         bool IsEdge);
+
+    private sealed record DiagramFitBoundsSnapshot(
+        Rect SceneBounds,
+        Rect NodeBounds,
+        Rect AllEdgeBounds,
+        Rect ConnectedEdgeBounds,
+        Rect FitCandidateBounds,
+        Rect FinalFitBounds,
+        int ExcludedEdgeCount,
+        int ExcludedSegmentCount,
+        IReadOnlyDictionary<string, int> ExclusionReasonCounts,
+        IReadOnlyList<DiagramEdgeViewModel> IncludedEdges,
+        string Fallback);
+
+    private readonly record struct EdgeFitGeometry(
+        Rect AllBounds,
+        Rect NonZeroBounds,
+        int ZeroLengthSegmentCount,
+        double TotalNonZeroLength);
 }
 
 public enum DiagramFitMode

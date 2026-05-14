@@ -518,15 +518,14 @@ public sealed class DrawingGrantRequestItemViewModel
         DrawingDisplay = string.IsNullOrWhiteSpace(DrawingId)
             ? "도면 정보 없음"
             : $"도면 ID: {DrawingId}";
-        GranteeDisplay = string.IsNullOrWhiteSpace(GranteeUserId)
-            ? "대상 사용자 정보 없음"
-            : $"대상 사용자 ID: {GranteeUserId}";
-        RequesterDisplay = string.IsNullOrWhiteSpace(RequestedBy)
-            ? "요청자 정보 없음"
-            : $"요청자 ID: {RequestedBy}";
-        ApproverDisplay = string.IsNullOrWhiteSpace(ApproverUserId)
-            ? "처리자 정보 없음"
-            : $"처리자 ID: {ApproverUserId}";
+        GranteeDisplay = UserDisplayName.Resolve(
+            displayName: item.GranteeDisplayName,
+            name: item.GranteeName,
+            email: item.GranteeEmail,
+            departmentName: item.GranteeDepartmentName,
+            role: item.GranteeRole);
+        RequesterDisplay = ResolveUserReferenceDisplay(RequestedBy);
+        ApproverDisplay = ResolveUserReferenceDisplay(ApproverUserId);
 
         StatusLabel = ResolveStatusLabel(Status);
         ScopeLabel = ResolveScopeLabel(Scope);
@@ -590,6 +589,11 @@ public sealed class DrawingGrantRequestItemViewModel
         return value == DateTime.MinValue
             ? "일시 정보 없음"
             : value.ToString("yyyy-MM-dd HH:mm");
+    }
+
+    private static string ResolveUserReferenceDisplay(string? value)
+    {
+        return UserDisplayName.Resolve(email: value, fallback: value);
     }
 
     private static string ResolveStatusLabel(string? status)

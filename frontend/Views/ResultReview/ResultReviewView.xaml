@@ -640,7 +640,8 @@
                 </Border>
 
                 <Border Margin="0,16,0,0"
-                        Style="{StaticResource DetailCardBorderStyle}">
+                        Style="{StaticResource DetailCardBorderStyle}"
+                        Visibility="{Binding ShouldShowResultReviewStatusCard, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel Margin="20,18">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -661,8 +662,9 @@
                             </StackPanel>
 
                             <WrapPanel Grid.Column="1"
-                                       Margin="18,0,0,0"
-                                       VerticalAlignment="Center">
+                                        Margin="18,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
                                 <Button Margin="0,0,8,0"
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
                                         Command="{Binding SaveCommand}"
@@ -679,7 +681,8 @@
                                 Background="{StaticResource SoftSurfaceBrush}"
                                 BorderBrush="{StaticResource CardBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6">
+                                CornerRadius="6"
+                                Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock FontSize="13"
                                            FontWeight="SemiBold"
@@ -728,7 +731,8 @@
                 </Border>
 
                 <Border Margin="0,16,0,0"
-                        Style="{StaticResource DetailCardBorderStyle}">
+                        Style="{StaticResource DetailCardBorderStyle}"
+                        Visibility="Collapsed">
                     <StackPanel Margin="20,18">
                         <Grid>
                             <Grid.ColumnDefinitions>

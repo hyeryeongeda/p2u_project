@@ -7,6 +7,7 @@ using frontend.Services.Navigation;
 using frontend.State;
 using frontend.ViewModels.Auth;
 using frontend.ViewModels.Workflow;
+using UserDisplayNameHelper = frontend.Models.UserDisplayName;
 
 namespace frontend.ViewModels.Shell;
 
@@ -65,21 +66,8 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.Auth.CurrentUserName;
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return $"{name.Trim()}님";
-            }
-
-            string? identifier = _session.Auth.CurrentUserIdentifier;
-            if (string.IsNullOrWhiteSpace(identifier))
-            {
-                return "사용자";
-            }
-
-            int at = identifier.IndexOf('@');
-            string local = at > 0 ? identifier[..at] : identifier;
-            return $"{local}님";
+            string displayName = ResolveCurrentUserDisplayName();
+            return displayName == UserDisplayNameHelper.UnknownUser ? "사용자" : $"{displayName}님";
         }
     }
 
@@ -88,20 +76,8 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.Auth.CurrentUserName;
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name.Trim();
-            }
-
-            string? identifier = _session.Auth.CurrentUserIdentifier;
-            if (string.IsNullOrWhiteSpace(identifier))
-            {
-                return "사용자";
-            }
-
-            int at = identifier.IndexOf('@');
-            return at > 0 ? identifier[..at] : identifier;
+            string displayName = ResolveCurrentUserDisplayName();
+            return displayName == UserDisplayNameHelper.UnknownUser ? "사용자" : displayName;
         }
     }
 
@@ -154,21 +130,8 @@ public class UserMenuContext : ObservableObject, IDisposable
     {
         get
         {
-            string? name = _session.Auth.CurrentUserName;
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name.Trim()[..1];
-            }
-
-            string? identifier = _session.Auth.CurrentUserIdentifier;
-            if (string.IsNullOrWhiteSpace(identifier))
-            {
-                return "?";
-            }
-
-            int at = identifier.IndexOf('@');
-            string local = at > 0 ? identifier[..at] : identifier;
-            return local.Length > 0 ? local[..1].ToUpperInvariant() : "?";
+            string displayName = ResolveCurrentUserDisplayName();
+            return displayName == UserDisplayNameHelper.UnknownUser ? "?" : displayName[..1].ToUpperInvariant();
         }
     }
 
@@ -262,6 +225,15 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 로고 클릭 시 진입 화면을 NavigationService 의 PostLoginRouter 가 결정한다.
         // 로그인 직후/앱 부팅/로고 클릭 세 경로가 동일한 정책을 사용하므로, 새 role/진입 화면이 추가되어도 본 메서드는 변경하지 않아도 된다.
         _navigationService.NavigateToPostLoginEntry(_session.Auth.Permissions);
+    }
+
+    private string ResolveCurrentUserDisplayName()
+    {
+        return UserDisplayNameHelper.Resolve(
+            name: _session.Auth.CurrentUserName,
+            email: _session.Auth.CurrentUserIdentifier,
+            departmentName: _session.Auth.DepartmentName,
+            role: _session.Auth.CurrentUserRole);
     }
 
     private void Logout()
