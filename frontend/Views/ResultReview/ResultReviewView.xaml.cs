@@ -23,11 +23,15 @@ public partial class ResultReviewView : UserControl
     private const double DiagramHostMaxHeight = 1400d;
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
     private const double DiagramHostVisibleBottomMargin = 28d;
+    private const double MinimumSettledDiagramHostDimension = 100d;
+    private const int MaxInitialDiagramFitAttempts = 4;
 
     private INotifyPropertyChanged? _observedViewModel;
     private Window? _hostWindow;
     private bool _isFullScreenFitScheduled;
+    private bool _isInitialDiagramFitScheduled;
     private int _fullScreenFitRetryCount;
+    private int _initialDiagramFitAttemptCount;
 
     public ResultReviewView()
     {
@@ -57,6 +61,7 @@ public partial class ResultReviewView : UserControl
             _observedViewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
+        ResetInitialDiagramFitState();
         ScheduleDiagramHostHeightUpdate();
     }
 
@@ -73,6 +78,11 @@ public partial class ResultReviewView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ResultReviewViewModel.DiagramRenderer))
+        {
+            ResetInitialDiagramFitState();
+        }
+
         if (e.PropertyName is nameof(ResultReviewViewModel.DiagramRenderer)
             or nameof(ResultReviewViewModel.DiagramAspectRatio)
             or nameof(ResultReviewViewModel.HasDiagramRenderer))
@@ -217,10 +227,12 @@ public partial class ResultReviewView : UserControl
         double currentHeight = double.IsNaN(border.Height) ? border.ActualHeight : border.Height;
         if (Math.Abs(currentHeight - targetHeight) <= DiagramHostHeightChangeEpsilon)
         {
+            ScheduleInitialDiagramFitAfterHostSettled();
             return;
         }
 
         border.Height = targetHeight;
+        ScheduleInitialDiagramFitAfterHostSettled();
     }
 
     private double ResolveVisibleDiagramHostHeight(FrameworkElement host)
@@ -239,6 +251,51 @@ public partial class ResultReviewView : UserControl
         {
             return double.NaN;
         }
+    }
+
+    private void ScheduleInitialDiagramFitAfterHostSettled()
+    {
+        if (_isInitialDiagramFitScheduled
+            || _initialDiagramFitAttemptCount >= MaxInitialDiagramFitAttempts
+            || DataContext is not ResultReviewViewModel { IsDiagramFullScreen: false, DiagramRenderer: { } })
+        {
+            return;
+        }
+
+        _isInitialDiagramFitScheduled = true;
+        _initialDiagramFitAttemptCount++;
+
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        _isInitialDiagramFitScheduled = false;
+                        if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: false, DiagramRenderer: { } renderer }
+                            && IsDiagramHostReady())
+                        {
+                            renderer.RequestViewportSettledFit("diagram-host-settled");
+                        }
+                    }),
+                    DispatcherPriority.ContextIdle);
+            }),
+            DispatcherPriority.Render);
+    }
+
+    private bool IsDiagramHostReady()
+    {
+        Border? border = DiagramHostBorder;
+        return border is not null
+            && border.Visibility == Visibility.Visible
+            && border.ActualWidth >= MinimumSettledDiagramHostDimension
+            && border.ActualHeight >= MinimumSettledDiagramHostDimension;
+    }
+
+    private void ResetInitialDiagramFitState()
+    {
+        _isInitialDiagramFitScheduled = false;
+        _initialDiagramFitAttemptCount = 0;
     }
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)

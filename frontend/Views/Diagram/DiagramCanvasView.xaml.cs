@@ -16,6 +16,8 @@ public partial class DiagramCanvasView : UserControl
 {
     private const int RotationAnimationMilliseconds = 180;
     private const double MinimumUsableViewportDimension = 1d;
+    private const double ViewportSyncChangeThreshold = 2d;
+    private const int MaxPostRenderInitialFitPasses = 4;
 
     private bool _isPanning;
     private bool _isPendingBlankLeftClick;
@@ -24,6 +26,10 @@ public partial class DiagramCanvasView : UserControl
     private INotifyPropertyChanged? _observedRenderer;
     private double _lastRotationAngle;
     private bool _viewportSyncQueued;
+    private bool _postRenderInitialFitQueued;
+    private int _postRenderInitialFitPassCount;
+    private double _lastSyncedViewportWidth;
+    private double _lastSyncedViewportHeight;
     private string _pendingViewportSyncReason = "layout";
 
     public DiagramCanvasView()
@@ -261,6 +267,7 @@ public partial class DiagramCanvasView : UserControl
             _observedRenderer = null;
         }
 
+        ResetViewportSyncState();
         CancelPendingBlankLeftClick();
 
         if (_isPanning)
@@ -368,7 +375,9 @@ public partial class DiagramCanvasView : UserControl
             new Action(() =>
             {
                 _viewportSyncQueued = false;
-                SyncViewportToViewModel(_pendingViewportSyncReason);
+                string reason = _pendingViewportSyncReason;
+                SyncViewportToViewModel(reason);
+                QueuePostRenderInitialFit(reason);
             }),
             DispatcherPriority.Loaded);
     }
@@ -388,8 +397,64 @@ public partial class DiagramCanvasView : UserControl
 
         if (DataContext is DiagramRendererViewModel renderer)
         {
-            renderer.UpdateViewportSize(viewportWidth, viewportHeight, reason);
+            bool hasMeaningfulChange = HasMeaningfulViewportChange(viewportWidth, viewportHeight);
+            if (hasMeaningfulChange || !renderer.IsInitialFitReady)
+            {
+                _lastSyncedViewportWidth = viewportWidth;
+                _lastSyncedViewportHeight = viewportHeight;
+                renderer.UpdateViewportSize(viewportWidth, viewportHeight, reason);
+            }
         }
+    }
+
+    private void QueuePostRenderInitialFit(string reason)
+    {
+        if (_postRenderInitialFitQueued
+            || _postRenderInitialFitPassCount >= MaxPostRenderInitialFitPasses
+            || DataContext is not DiagramRendererViewModel)
+        {
+            return;
+        }
+
+        _postRenderInitialFitQueued = true;
+        _postRenderInitialFitPassCount++;
+
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                string renderReason = "post-render:" + reason;
+                SyncViewportToViewModel(renderReason);
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        _postRenderInitialFitQueued = false;
+                        string idleReason = "context-idle:" + reason;
+                        SyncViewportToViewModel(idleReason);
+
+                        if (DataContext is DiagramRendererViewModel renderer)
+                        {
+                            renderer.RequestViewportSettledFit(idleReason);
+                        }
+                    }),
+                    DispatcherPriority.ContextIdle);
+            }),
+            DispatcherPriority.Render);
+    }
+
+    private bool HasMeaningfulViewportChange(double viewportWidth, double viewportHeight)
+    {
+        return Math.Abs(viewportWidth - _lastSyncedViewportWidth) >= ViewportSyncChangeThreshold
+            || Math.Abs(viewportHeight - _lastSyncedViewportHeight) >= ViewportSyncChangeThreshold;
+    }
+
+    private void ResetViewportSyncState()
+    {
+        _viewportSyncQueued = false;
+        _postRenderInitialFitQueued = false;
+        _postRenderInitialFitPassCount = 0;
+        _lastSyncedViewportWidth = 0d;
+        _lastSyncedViewportHeight = 0d;
     }
 
     private bool HasExceededDragThreshold(Point cursor)
