@@ -881,6 +881,125 @@
 
                 <Border Margin="0,16,0,0"
                         Style="{StaticResource DetailCardBorderStyle}"
+                        Visibility="{Binding CanViewSentShareRequestStatus, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Margin="20,18">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       FontSize="16"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource PrimaryTextBrush}"
+                                       Text="내가 보낸 공유 요청" />
+                            <TextBlock Grid.Column="1"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       Text="승인/거절/보류 상태를 확인합니다." />
+                        </Grid>
+
+                        <ItemsControl Margin="0,12,0,0"
+                                      ItemsSource="{Binding SentShareRequests}">
+                            <ItemsControl.Style>
+                                <Style TargetType="{x:Type ItemsControl}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSentShareRequests}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="14,12"
+                                            Margin="0,0,0,8"
+                                            Background="{StaticResource SoftSurfaceBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding GranteeDisplay}" />
+                                                <TextBlock Margin="0,4,0,0"
+                                                           FontSize="11"
+                                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                                           Text="{Binding RequestTimelineDisplay}" />
+                                            </StackPanel>
+
+                                            <Border Grid.Column="1"
+                                                    Padding="10,4"
+                                                    VerticalAlignment="Center"
+                                                    BorderThickness="1"
+                                                    CornerRadius="999">
+                                                <Border.Style>
+                                                    <Style TargetType="{x:Type Border}">
+                                                        <Setter Property="Background" Value="#F4F6F8" />
+                                                        <Setter Property="BorderBrush" Value="#D7DEE8" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusKind}" Value="Approved">
+                                                                <Setter Property="Background" Value="#EAF7EF" />
+                                                                <Setter Property="BorderBrush" Value="#96D4AA" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusKind}" Value="Rejected">
+                                                                <Setter Property="Background" Value="#FDECEC" />
+                                                                <Setter Property="BorderBrush" Value="#E8A1A1" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusKind}" Value="Pending">
+                                                                <Setter Property="Background" Value="#FFF5EC" />
+                                                                <Setter Property="BorderBrush" Value="#E0A878" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock FontSize="11"
+                                                           FontWeight="Bold"
+                                                           Text="{Binding StatusLabel}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="{x:Type TextBlock}">
+                                                            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="Approved">
+                                                                    <Setter Property="Foreground" Value="#1F7A3A" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="Rejected">
+                                                                    <Setter Property="Foreground" Value="#B42318" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="Pending">
+                                                                    <Setter Property="Foreground" Value="#7C4318" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Margin="0,8,0,0"
+                                   FontSize="12"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   Text="{Binding SentShareRequestStatusMessage}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding HasSentShareRequestStatusMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Margin="0,16,0,0"
+                        Style="{StaticResource DetailCardBorderStyle}"
                         Visibility="{Binding CanViewDrawingSharePanel, Converter={StaticResource BoolToVisibilityConverter}}">
                     <StackPanel Margin="20,18">
                         <Grid>

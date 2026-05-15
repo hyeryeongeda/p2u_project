@@ -2833,13 +2833,13 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private const double AdaptiveZoomFloor = 0.0001d;
     private const double MinimumScreenStrokeThickness = 0.75d;
     private const double MaximumScreenStrokeThickness = 2.4d;
-    private const double OverviewLabelScreenMin = 6d;
-    private const double OverviewLabelScreenMax = 9d;
-    private const double NormalLabelScreenMin = 7d;
-    private const double NormalLabelScreenMax = 10d;
-    private const double DetailLabelScreenMin = 8d;
-    private const double DetailLabelScreenMax = 12d;
-    private const double DefaultTemplateLabelScreenMax = 10d;
+    private const double OverviewLabelScreenMin = 5.5d;
+    private const double OverviewLabelScreenMax = 8d;
+    private const double NormalLabelScreenMin = 6.5d;
+    private const double NormalLabelScreenMax = 9d;
+    private const double DetailLabelScreenMin = 7d;
+    private const double DetailLabelScreenMax = 10.5d;
+    private const double DefaultTemplateLabelScreenMax = 9.5d;
 
     private string _displayLabel = string.Empty;
     private double _displayX;
@@ -3831,10 +3831,10 @@ public sealed class DiagramPanelViewModel
 public sealed class DiagramAnnotationViewModel : ObservableObject
 {
     private const double AdaptiveZoomFloor = 0.0001d;
-    private const double NormalAnnotationScreenMin = 7d;
-    private const double NormalAnnotationScreenMax = 10d;
-    private const double DetailAnnotationScreenMin = 8d;
-    private const double DetailAnnotationScreenMax = 11d;
+    private const double NormalAnnotationScreenMin = 6.5d;
+    private const double NormalAnnotationScreenMax = 9d;
+    private const double DetailAnnotationScreenMin = 7d;
+    private const double DetailAnnotationScreenMax = 10d;
 
     private string _displayText = string.Empty;
     private double _displayFontSize;

@@ -74,11 +74,6 @@
         <Setter Property="CornerRadius" Value="24" />
     </Style>
 
-    <Style x:Key="ProjectThumbnailBorderStyle" TargetType="{x:Type Border}">
-        <Setter Property="Background" Value="{StaticResource ThumbnailSurfaceBrush}" />
-        <Setter Property="CornerRadius" Value="24,24,0,0" />
-    </Style>
-
     <Style x:Key="StatusBadgeBorderStyle" TargetType="{x:Type Border}">
         <Setter Property="Background" Value="{StaticResource StatusCompleteBrush}" />
         <Setter Property="CornerRadius" Value="999" />

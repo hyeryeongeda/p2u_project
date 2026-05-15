@@ -50,7 +50,6 @@
     <Color x:Key="SidebarBadgeColor">#4E63EE</Color>
 
     <Color x:Key="ContentSurfaceColor">#FFFFFF</Color>
-    <Color x:Key="ThumbnailSurfaceColor">#F8FAFD</Color>
     <Color x:Key="DropZoneFillColor">#FBFCFF</Color>
     <Color x:Key="DropZoneBorderColor">#BFD0FF</Color>
     <Color x:Key="AccentFillColor">#4E63EE</Color>
