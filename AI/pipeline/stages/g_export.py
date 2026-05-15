@@ -102,9 +102,15 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
     groups_export = []
     for g, syms in group_syms.items():
         ng = int(g) if isinstance(g, (int, str)) else g
+        members = [i for i, pg in enumerate(poly_pipe_group) if pg == ng]
+        ns = len(syms)
+        gstat = "group_full" if ns >= 2 else ("group_partial" if ns == 1 else "group_orphan")
         groups_export.append({
             "group_id": ng,
-            "n_symbols": len(syms),
+            "status": gstat,
+            "n_pipes": len(members),
+            "n_symbols": ns,
+            "pipe_ids": [f"pipe_{i}" for i in members],
             "symbol_ids": [f"sym_{s}" for s in sorted(syms)],
         })
 
@@ -357,6 +363,7 @@ def run(render_out: dict, pipe_out: dict, classify_out: dict, out_dir: Path) -> 
         save_json(out_json, {
             # frontend 판별 (LooksLikeAiGraphResult) 에 필요 — 누락 시 legacy 경로로 빠짐
             "image_size_px": render_out["image_size_px"],
+            "image_path": Path(render_out["full_classify_png"]).name,
             "scene": {
                 "width": int(render_out["image_size_px"][0]),
                 "height": int(render_out["image_size_px"][1]),
