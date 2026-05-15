@@ -399,7 +399,9 @@ def main():
         nodes_be.append({
             "node_id": s["id"], "type": "symbol",
             "bbox_px": [bb["xmin"], bb["ymin"], bb["xmax"], bb["ymax"]],
-            "class": s["class_final"], "category": "v22_symbol",
+            "class_final": s["class_final"],
+            "category": "OTHER",   # v22는 fine_class 분류 없음 — FE alias mapper가 class_final로 처리
+            "essential": False,    # v22는 PALETTE10 분류 없음
             "tag": s.get("tag"),
         })
     edges_be = []
@@ -408,7 +410,8 @@ def main():
             "edge_id": e["id"], "type": "pipe",
             "polyline_px": e["polyline"],
             "from_node": e["from_node"], "to_node": e["to_node"],
-            "status": e["status"], "graph_reach": e["graph_reach"],
+            "status": e["status"],
+            "group_status": e["graph_reach"],  # graph_reach → group_status (스키마 합의)
             "pipe_group_id": e["pipe_group_id"],
         })
     groups_be = []
@@ -426,15 +429,16 @@ def main():
             "pipe_ids": [pipes_out[i]["id"] for i in polys],
             "symbol_ids": [f"S_{si:04d}" for si in sorted(gs)],
         })
-    backend = {
-        "prefix": args.dxf.stem,
+    graph = {
         "image_size_px": [W, H],
-        "image_path": str(png_path),
+        "image_path": png_path.name,
+        "scene": {"width": W, "height": H},
+        "dxf_bbox": list(info.bbox_dxf),
         "n_nodes": len(nodes_be), "n_edges": len(edges_be), "n_groups": len(groups_be),
         "nodes": nodes_be, "edges": edges_be, "groups": groups_be,
         "stats": metadata["totals"],
     }
-    (args.out / "backend.json").write_text(json.dumps(backend, ensure_ascii=False, indent=2))
+    (args.out / "graph.json").write_text(json.dumps(graph, ensure_ascii=False, indent=2))
 
     log["finished"] = datetime.now().isoformat()
     (args.out / "extract.log").write_text(json.dumps(log, ensure_ascii=False, indent=2))

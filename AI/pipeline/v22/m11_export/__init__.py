@@ -214,14 +214,16 @@ def run(ctx: PipelineContext) -> None:
           f"junctions={n_junctions}  open_ends={n_open_ends}  "
           f"groups={ctx.pu['n_groups']}  orphans={n_orphan_pipes}")
 
-    # backend.json (DiagramScene contract)
+    # graph.json (DiagramScene contract — ai_graph_schema.md 준수)
     nodes_be = []
     for s in sym_records:
         bb = s["bbox"]
         nodes_be.append({
             "node_id": s["id"], "type": "symbol",
             "bbox_px": [bb["xmin"], bb["ymin"], bb["xmax"], bb["ymax"]],
-            "class": s["class_final"], "category": "v22_symbol",
+            "class_final": s["class_final"],
+            "category": "OTHER",   # v22는 fine_class 분류 없음 — FE alias mapper가 class_final로 처리
+            "essential": False,    # v22는 PALETTE10 분류 없음
             "tag": s.get("tag"),
         })
     edges_be = []
@@ -230,7 +232,8 @@ def run(ctx: PipelineContext) -> None:
             "edge_id": e["id"], "type": "pipe",
             "polyline_px": e["polyline"],
             "from_node": e["from_node"], "to_node": e["to_node"],
-            "status": e["status"], "graph_reach": e["graph_reach"],
+            "status": e["status"],
+            "group_status": e["graph_reach"],  # graph_reach → group_status (스키마 합의)
             "pipe_group_id": e["pipe_group_id"],
         })
     groups_be = []
@@ -248,14 +251,15 @@ def run(ctx: PipelineContext) -> None:
             "pipe_ids": [pipes_out[i]["id"] for i in polys],
             "symbol_ids": [f"S_{si:04d}" for si in sorted(gs)],
         })
-    backend = {
-        "prefix": args.dxf.stem,
+    graph = {
         "image_size_px": [ctx.W, ctx.H],
-        "image_path": str(ctx.png_path),
+        "image_path": ctx.png_path.name,
+        "scene": {"width": ctx.W, "height": ctx.H},
+        "dxf_bbox": list(ctx.info.bbox_dxf),
         "n_nodes": len(nodes_be), "n_edges": len(edges_be), "n_groups": len(groups_be),
         "nodes": nodes_be, "edges": edges_be, "groups": groups_be,
         "stats": metadata["totals"],
     }
-    ctx.backend_result = backend
-    (ctx.out_dir / "backend.json").write_text(json.dumps(backend, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[done] backend.json -> {ctx.out_dir / 'backend.json'}")
+    ctx.backend_result = graph
+    (ctx.out_dir / "graph.json").write_text(json.dumps(graph, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[done] graph.json -> {ctx.out_dir / 'graph.json'}")
