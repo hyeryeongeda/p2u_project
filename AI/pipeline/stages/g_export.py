@@ -52,6 +52,7 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
     poly_status = pipe_out["polyline_status"]
     poly_pipe_group = pipe_out["polyline_pipe_group"]
     group_syms = pipe_out["group_symbols"]
+    pipe_text_groups = (pipe_out.get("pipe_text") or {}).get("polyline_group_id") or [None] * len(polylines)
 
     # nodes: classify records 그대로
     sym_to_groups: dict = {}
@@ -96,6 +97,7 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
             "status": status,
             "pipe_group_id": poly_pipe_group[i] if i < len(poly_pipe_group) else None,
             "group_status": poly_status[i] if i < len(poly_status) else None,
+            "logical_group_id": pipe_text_groups[i] if i < len(pipe_text_groups) else None,
         })
 
     # groups
