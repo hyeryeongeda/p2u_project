@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'c:\\Users\\SSAFY\\Desktop\\자율PJT\\S14P31S306\\.codex\\hooks\\troubleshoot-mark.ps1'",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'c:\\Users\\SSAFY\\Desktop\\자율PJT\\S14P31S306\\.codex\\hooks\\troubleshoot-prompt.ps1'",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'c:\\Users\\SSAFY\\Desktop\\자율PJT\\S14P31S306\\.codex\\hooks\\troubleshoot-stop.ps1'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
