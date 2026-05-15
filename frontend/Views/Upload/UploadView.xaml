@@ -146,7 +146,7 @@
 
                             <TextBlock Grid.Row="8"
                                        Style="{StaticResource ProcessingFootnoteTextStyle}"
-                                       Text="파일 유형에 따라 벡터 파싱 / 이미지 인식을 자동으로 선택합니다." />
+                                       Text="백엔드에서 사용 가능한 엔진 기준으로 분석합니다." />
 
                             <StackPanel Grid.Row="10"
                                         Width="360"
@@ -155,11 +155,25 @@
                                            Style="{StaticResource FieldLabelTextStyle}"
                                            Text="분석 모델"
                                            TextAlignment="Center" />
-                                <ComboBox Margin="0,8,0,0"
-                                          ItemsSource="{Binding AnalysisModelOptions}"
-                                          DisplayMemberPath="DisplayName"
-                                          SelectedValuePath="Value"
-                                          SelectedValue="{Binding SelectedAnalysisModelKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Grid Margin="0,8,0,0">
+                                    <ComboBox ItemsSource="{Binding AnalysisModelOptions}"
+                                              DisplayMemberPath="DisplayName"
+                                              SelectedValuePath="EngineKey"
+                                              SelectedValue="{Binding SelectedAnalysisModelKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBox.ItemContainerStyle>
+                                            <Style TargetType="{x:Type ComboBoxItem}">
+                                                <Setter Property="IsEnabled"
+                                                        Value="{Binding IsSelectable}" />
+                                            </Style>
+                                        </ComboBox.ItemContainerStyle>
+                                    </ComboBox>
+                                    <TextBlock Margin="12,0,32,0"
+                                               VerticalAlignment="Center"
+                                               IsHitTestVisible="False"
+                                               Style="{StaticResource SmallSoftTextStyle}"
+                                               Text="{Binding AnalysisModelPlaceholderText}"
+                                               Visibility="{Binding IsAnalysisModelPlaceholderVisible, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                </Grid>
                                 <TextBlock Margin="0,8,0,0"
                                            Style="{StaticResource SmallSoftTextStyle}"
                                            Text="{Binding AnalysisModelHelperText}"
