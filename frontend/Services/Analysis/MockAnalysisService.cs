@@ -20,14 +20,16 @@ public class MockAnalysisService : IAnalysisService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null)
+        string? analysisModelKey = null,
+        string? drawingTitle = null)
     {
         return await UploadAndAnalyzeAsync(
             drawingFile,
             progressCallback,
             simulateFailure,
             cancellationToken,
-            analysisModelKey);
+            analysisModelKey,
+            drawingTitle);
     }
 
     public async Task<AnalysisResult> UploadAndAnalyzeAsync(
@@ -35,7 +37,8 @@ public class MockAnalysisService : IAnalysisService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null)
+        string? analysisModelKey = null,
+        string? drawingTitle = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);

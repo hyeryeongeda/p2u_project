@@ -67,13 +67,13 @@ public sealed class ApiDrawingListService : IDrawingListService
             ?? string.Empty;
 
         string title = FirstNotEmpty(
-            Path.GetFileNameWithoutExtension(rawOriginalFilename ?? string.Empty),
             rawDrawingName,
             rawTitle,
+            Path.GetFileNameWithoutExtension(rawOriginalFilename ?? string.Empty),
             rawOriginalFilename,
             value.FileName,
             value.FileNameSnake,
-            FindString(value.Extra, "originalFilename", "original_filename", "drawingName", "drawing_name", "title", "name", "fileName", "file_name"),
+            FindString(value.Extra, "drawingName", "drawing_name", "title", "name", "originalFilename", "original_filename", "fileName", "file_name"),
             rawDrawingNo,
             "\uC774\uB984 \uC5C6\uC74C")
             ?? "\uC774\uB984 \uC5C6\uC74C";

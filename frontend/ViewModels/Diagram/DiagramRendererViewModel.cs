@@ -1379,10 +1379,18 @@ public sealed class DiagramRendererViewModel : ObservableObject
                 continue;
             }
 
-            bool isConnected = !string.IsNullOrWhiteSpace(edge.From)
-                && !string.IsNullOrWhiteSpace(edge.To);
-            bool hasEmptyEndpoints = string.IsNullOrWhiteSpace(edge.From)
-                && string.IsNullOrWhiteSpace(edge.To);
+            bool hasSourceEndpoint = !string.IsNullOrWhiteSpace(edge.From);
+            bool hasTargetEndpoint = !string.IsNullOrWhiteSpace(edge.To);
+            bool hasEmptyEndpoints = !hasSourceEndpoint && !hasTargetEndpoint;
+            bool hasResolvedSourceEndpoint = hasSourceEndpoint
+                && _nodesById.TryGetValue(edge.From, out DiagramNodeViewModel? sourceNode)
+                && sourceNode.Visibility == Visibility.Visible;
+            bool hasResolvedTargetEndpoint = hasTargetEndpoint
+                && _nodesById.TryGetValue(edge.To, out DiagramNodeViewModel? targetNode)
+                && targetNode.Visibility == Visibility.Visible;
+            bool hasUnresolvedEndpoint = (hasSourceEndpoint || hasTargetEndpoint)
+                && (!hasResolvedSourceEndpoint || !hasResolvedTargetEndpoint);
+            bool isConnected = hasResolvedSourceEndpoint && hasResolvedTargetEndpoint;
             if (isConnected)
             {
                 connectedEdgeBounds.Union(geometry.NonZeroBounds);
@@ -1394,8 +1402,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
             if (IsFrameAroundNodeBounds(geometry.NonZeroBounds, nodeBounds, sceneLongSide))
             {
                 frameEdgeBounds.Union(geometry.NonZeroBounds);
-                fitCandidateBounds.Union(geometry.NonZeroBounds);
-                includedEdges.Add(edge);
+                excludedEdgeCount++;
+                AddReason(reasonCounts, hasUnresolvedEndpoint
+                    ? "unresolved-endpoints-frame-around-content"
+                    : "frame-around-content");
                 continue;
             }
 
@@ -1407,23 +1417,33 @@ public sealed class DiagramRendererViewModel : ObservableObject
             if (hasNodes && !nearProcessNodes)
             {
                 excludedEdgeCount++;
-                AddReason(reasonCounts, hasEmptyEndpoints
-                    ? exteriorSmall ? "empty-endpoints-outer-decoration" : "empty-endpoints-outside-node-area"
-                    : exteriorSmall ? "outer-disconnected-decoration" : "disconnected-outside-node-area");
+                AddReason(reasonCounts, ResolveDisconnectedEdgeFitReason(
+                    hasEmptyEndpoints,
+                    hasUnresolvedEndpoint,
+                    exteriorSmall,
+                    "outside-node-area"));
                 continue;
             }
 
             if (shortDisconnected)
             {
                 excludedEdgeCount++;
-                AddReason(reasonCounts, hasEmptyEndpoints ? "empty-endpoints-short" : "short-disconnected");
+                AddReason(reasonCounts, ResolveDisconnectedEdgeFitReason(
+                    hasEmptyEndpoints,
+                    hasUnresolvedEndpoint,
+                    false,
+                    "short"));
                 continue;
             }
 
             if (exteriorSmall)
             {
                 excludedEdgeCount++;
-                AddReason(reasonCounts, hasEmptyEndpoints ? "empty-endpoints-outer-decoration" : "outer-disconnected-decoration");
+                AddReason(reasonCounts, ResolveDisconnectedEdgeFitReason(
+                    hasEmptyEndpoints,
+                    hasUnresolvedEndpoint,
+                    exteriorSmall,
+                    "outer-decoration"));
                 continue;
             }
 
@@ -1710,6 +1730,31 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return nearExterior
             && longSide <= Math.Max(48d, sceneLongSide * 0.12d)
             && areaRatio <= 0.025d;
+    }
+
+    private static string ResolveDisconnectedEdgeFitReason(
+        bool hasEmptyEndpoints,
+        bool hasUnresolvedEndpoint,
+        bool exteriorSmall,
+        string reason)
+    {
+        if (hasEmptyEndpoints)
+        {
+            return exteriorSmall
+                ? "empty-endpoints-outer-decoration"
+                : "empty-endpoints-" + reason;
+        }
+
+        if (hasUnresolvedEndpoint)
+        {
+            return exteriorSmall
+                ? "unresolved-endpoints-outer-decoration"
+                : "unresolved-endpoints-" + reason;
+        }
+
+        return exteriorSmall
+            ? "outer-disconnected-decoration"
+            : "disconnected-" + reason;
     }
 
     private static bool IsZeroLengthSegment(DiagramSegment segment)
@@ -2840,6 +2885,10 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private const double DetailLabelScreenMin = 7d;
     private const double DetailLabelScreenMax = 10.5d;
     private const double DefaultTemplateLabelScreenMax = 9.5d;
+    private const double DefaultSymbolVisualScale = 0.8d;
+    private const double TextLikeNodeVisualScale = 1d;
+    private const double MinimumSymbolDisplayScale = 0.001d;
+    private const double MaximumSymbolDisplayScale = 60d;
 
     private string _displayLabel = string.Empty;
     private double _displayX;
@@ -3151,7 +3200,14 @@ public sealed class DiagramNodeViewModel : ObservableObject
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
         bool isEmphasized = IsSelected || IsConnectedHighlight || IsHovered || IsFlowHighlight;
         (double minScreenShortSide, double maxScreenLongSide) = ResolveSymbolDisplayBounds();
-        double displayScale = ComputeSymbolDisplayScale(Width, Height, safeZoom, minScreenShortSide, maxScreenLongSide);
+        double preferredDisplayScale = ResolvePreferredSymbolDisplayScale();
+        double displayScale = ComputeSymbolDisplayScale(
+            Width,
+            Height,
+            safeZoom,
+            minScreenShortSide,
+            maxScreenLongSide,
+            preferredDisplayScale);
         double displayWidth = Math.Max(1d, Width * displayScale);
         double displayHeight = Math.Max(1d, Height * displayScale);
 
@@ -3264,22 +3320,33 @@ public sealed class DiagramNodeViewModel : ObservableObject
         };
     }
 
+    private double ResolvePreferredSymbolDisplayScale()
+    {
+        return IsTextLikeNode
+            ? TextLikeNodeVisualScale
+            : DefaultSymbolVisualScale;
+    }
+
     private static double ComputeSymbolDisplayScale(
         double width,
         double height,
         double zoom,
         double minScreenShortSide,
-        double maxScreenLongSide)
+        double maxScreenLongSide,
+        double preferredDisplayScale)
     {
         double shortSide = Math.Min(Math.Max(1d, width), Math.Max(1d, height));
         double longSide = Math.Max(Math.Max(1d, width), Math.Max(1d, height));
         double screenShortSide = shortSide * zoom;
         double screenLongSide = longSide * zoom;
-        double displayScale = 1d;
+        double displayScale = double.IsFinite(preferredDisplayScale) && preferredDisplayScale > 0d
+            ? preferredDisplayScale
+            : 1d;
 
-        if (screenShortSide > 0d && screenShortSide < minScreenShortSide)
+        double scaledScreenShortSide = screenShortSide * displayScale;
+        if (scaledScreenShortSide > 0d && scaledScreenShortSide < minScreenShortSide)
         {
-            displayScale = minScreenShortSide / screenShortSide;
+            displayScale *= minScreenShortSide / scaledScreenShortSide;
         }
 
         double scaledScreenLongSide = screenLongSide * displayScale;
@@ -3288,7 +3355,7 @@ public sealed class DiagramNodeViewModel : ObservableObject
             displayScale *= maxScreenLongSide / scaledScreenLongSide;
         }
 
-        return Math.Clamp(Math.Max(1d, displayScale), 1d, 60d);
+        return Math.Clamp(displayScale, MinimumSymbolDisplayScale, MaximumSymbolDisplayScale);
     }
 
     private Brush ResolveDisplayStrokeBrush(bool isEmphasized)

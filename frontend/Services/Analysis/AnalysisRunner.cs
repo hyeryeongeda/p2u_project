@@ -50,12 +50,16 @@ public sealed class AnalysisRunner : IAnalysisRunner
         }
     }
 
-    public bool EnqueueOrStart(DrawingFile drawingFile, DrawingListItem pendingItem, string? analysisModelKey = null)
+    public bool EnqueueOrStart(
+        DrawingFile drawingFile,
+        DrawingListItem pendingItem,
+        string? analysisModelKey = null,
+        string? drawingTitle = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(pendingItem);
 
-        QueuedRequest request = new(drawingFile, pendingItem, analysisModelKey);
+        QueuedRequest request = new(drawingFile, pendingItem, analysisModelKey, FirstNotEmpty(drawingTitle, pendingItem.Title));
 
         lock (_gate)
         {
@@ -239,7 +243,8 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 update => OnProgress(request.PendingItem, update),
                 simulateFailure: _session.Analysis.SimulateNextAnalysisFailure,
                 cancellationToken: cts.Token,
-                analysisModelKey: request.AnalysisModelKey);
+                analysisModelKey: request.AnalysisModelKey,
+                drawingTitle: request.DrawingTitle);
 
             succeeded = true;
         }
@@ -748,7 +753,11 @@ public sealed class AnalysisRunner : IAnalysisRunner
         return values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
     }
 
-    private sealed record QueuedRequest(DrawingFile File, DrawingListItem PendingItem, string? AnalysisModelKey);
+    private sealed record QueuedRequest(
+        DrawingFile File,
+        DrawingListItem PendingItem,
+        string? AnalysisModelKey,
+        string? DrawingTitle);
 
     private sealed record ExistingRequest(DrawingListItem Item, bool RequestRun);
 
