@@ -575,4 +575,31 @@
         </Setter>
     </Style>
 
+    <!--
+        ===================== Global (Implicit) ComboBox Styles =====================
+        키(Key) 없이 프로젝트 내 모든 ComboBox · ComboBoxItem 에 자동 적용되는 글로벌 스타일.
+        FilterComboBoxStyle / FilterComboBoxItemStyle 을 그대로 상속하므로
+        디자인 토큰(색상·간격·폰트·애니메이션·DropShadow)이 단일 출처로 유지된다.
+
+        ┌─ 적용 우선순위 ───────────────────────────────────────────────────────────┐
+        │  1. Style="{StaticResource …}" 명시       → 가장 높음 (이 스타일 무시됨)  │
+        │  2. 이 암묵적(Implicit) 스타일            → Style 미지정 ComboBox 에 적용  │
+        │  3. WPF 기본 스타일                        → 위 두 스타일 없을 때 폴백     │
+        └───────────────────────────────────────────────────────────────────────────┘
+
+        주의:
+        · Style="{StaticResource AuthComboBoxStyle}" 처럼 명시한 인증 화면 ComboBox 는
+          이 스타일의 영향을 받지 않는다.
+        · 특정 ComboBox 를 WPF 기본 스타일로 되돌리고 싶다면 Style="{x:Null}" 을 사용한다.
+        · 이미 FilterComboBoxStyle 을 명시한 곳은 동일한 결과이므로 키 제거 선택 가능.
+    -->
+
+    <!-- ComboBoxItem 글로벌 암묵적 스타일 -->
+    <Style TargetType="{x:Type ComboBoxItem}"
+           BasedOn="{StaticResource FilterComboBoxItemStyle}" />
+
+    <!-- ComboBox 글로벌 암묵적 스타일 -->
+    <Style TargetType="{x:Type ComboBox}"
+           BasedOn="{StaticResource FilterComboBoxStyle}" />
+
 </ResourceDictionary>

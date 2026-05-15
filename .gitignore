@@ -1,9 +1,7 @@
 .idea
 .venv
 .claude/
-.codex/config.toml
-.codex/hooks/log_trouble_event.py
-.codex/hooks/stop_troubleshooting_check.py
+.codex/
 .dotnet/
 docs/
 *.lscache

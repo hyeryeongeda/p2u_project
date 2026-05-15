@@ -139,11 +139,6 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ExportMenuItemStyle" TargetType="{x:Type MenuItem}">
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}" />
-        </Style>
 
         <Style x:Key="RotationSegmentButtonStyle" TargetType="{x:Type RadioButton}">
             <Setter Property="Width" Value="48" />
@@ -397,24 +392,44 @@
                                                Foreground="{StaticResource MutedTextBrush}"
                                                Text="{Binding DiagramUpdatedLabel}" />
 
-                                    <Button x:Name="ExportMenuButton"
-                                            Margin="14,0,0,0"
-                                            Style="{StaticResource ExportButtonStyle}"
-                                            Content="내보내기  ▾"
-                                            Click="OnExportMenuButtonClick"
-                                            IsEnabled="{Binding HasDiagramRenderer}"
-                                            ToolTip="현재 도면을 파일로 내보내기">
-                                        <Button.ContextMenu>
-                                            <ContextMenu ItemContainerStyle="{StaticResource ExportMenuItemStyle}">
-                                                <MenuItem Header="PNG로 저장"
-                                                          Click="OnSaveDiagramImageClick" />
-                                                <MenuItem Header="PDF로 저장"
-                                                          Click="OnSaveDiagramPdfClick" />
-                                                <MenuItem Header="JSON으로 저장"
-                                                          Click="OnSaveDiagramJsonClick" />
-                                            </ContextMenu>
-                                        </Button.ContextMenu>
-                                    </Button>
+                                    <!--
+                                        내보내기 ComboBox.
+                                        선택 전에는 "내보내기" placeholder 를 오버레이로 표시하고,
+                                        항목 선택 시 SelectionChanged 핸들러에서 해당 내보내기를 실행한 뒤
+                                        SelectedIndex 를 -1 로 즉시 초기화 → 버튼처럼 동작.
+                                    -->
+                                    <Grid Margin="14,0,0,0">
+                                        <ComboBox x:Name="ExportComboBox"
+                                                  Width="150"
+                                                  Height="36"
+                                                  IsEnabled="{Binding HasDiagramRenderer}"
+                                                  SelectionChanged="OnExportComboBoxSelectionChanged"
+                                                  ToolTip="현재 도면을 파일로 내보내기">
+                                            <ComboBoxItem Content="PNG로 저장" />
+                                            <ComboBoxItem Content="PDF로 저장" />
+                                            <ComboBoxItem Content="JSON으로 저장" />
+                                        </ComboBox>
+                                        <!-- 미선택 상태 placeholder — ComboBox ContentPresenter 위에 오버레이 -->
+                                        <TextBlock Margin="12,0,30,0"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryTextBrush}"
+                                                   IsHitTestVisible="False"
+                                                   Text="내보내기">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ExportComboBox}"
+                                                                     Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -442,7 +457,6 @@
                                                Text="도면 모드" />
                                     <ComboBox Width="150"
                                               Height="36"
-                                              Style="{StaticResource FilterComboBoxStyle}"
                                               ItemsSource="{Binding DiagramBackgroundModes}"
                                               DisplayMemberPath="DisplayName"
                                               SelectedValuePath="Mode"

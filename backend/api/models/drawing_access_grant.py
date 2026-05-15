@@ -138,6 +138,9 @@ class DrawingAccessGrant(Base):
     grantee: Mapped["User"] = relationship(  # noqa: F821
         foreign_keys=[grantee_user_id],
     )
+    requester: Mapped["User | None"] = relationship(  # noqa: F821
+        foreign_keys=[requested_by],
+    )
 
     def _loaded_grantee(self):
         grantee = inspect(self).attrs.grantee.loaded_value

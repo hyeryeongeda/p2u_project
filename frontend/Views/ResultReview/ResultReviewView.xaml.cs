@@ -246,12 +246,22 @@ public partial class ResultReviewView : UserControl
         SaveDiagramImage(DiagramImageCaptureTarget);
     }
 
-    private void OnExportMenuButtonClick(object sender, RoutedEventArgs e)
+    private void OnExportComboBoxSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is Button { ContextMenu: { } menu } button)
+        if (sender is not ComboBox { SelectedIndex: >= 0 } cb)
         {
-            menu.PlacementTarget = button;
-            menu.IsOpen = true;
+            return;
+        }
+
+        // 항목 선택 즉시 초기화 → 다음에 열었을 때 빈 placeholder 상태로 복귀
+        int selectedIndex = cb.SelectedIndex;
+        cb.SelectedIndex = -1;
+
+        switch (selectedIndex)
+        {
+            case 0: OnSaveDiagramImageClick(cb, new RoutedEventArgs()); break;
+            case 1: OnSaveDiagramPdfClick(cb, new RoutedEventArgs()); break;
+            case 2: OnSaveDiagramJsonClick(cb, new RoutedEventArgs()); break;
         }
     }
 

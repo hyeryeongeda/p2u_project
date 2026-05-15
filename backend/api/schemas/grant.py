@@ -54,6 +54,7 @@ class GrantResponse(BaseModel):
     grantee_user_email: str | None = None
     grantee_department_name: str | None = None
     requested_by: uuid.UUID | None
+    requested_by_name: str | None = None
     approver_user_id: uuid.UUID | None
     status: DrawingGrantStatus
     scope: DrawingGrantScope
@@ -78,6 +79,8 @@ class GrantListItem(BaseModel):
     grantee_user_name: str | None = None
     grantee_user_email: str | None = None
     grantee_department_name: str | None = None
+    requested_by: uuid.UUID | None = None
+    requested_by_name: str | None = None
     status: DrawingGrantStatus
     scope: DrawingGrantScope
     expires_at: datetime | None
