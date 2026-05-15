@@ -190,8 +190,22 @@ PALETTE10_FINE = {
 }
 
 
+# palette 분류는 아니지만 대형 장비(MIXING TANK 등)가 V5 오분류로 사라지지 않게
+# 박스 면적이 이 범위에 들면 essential 로 취급한다. 상한이 있는 이유는
+# 도면 외곽선/타이틀 박스(수백만 px²) 가 잡혀서 fit 이 망가지는 것을 막기 위함.
+_ESSENTIAL_MIN_AREA_PX = 100_000
+_ESSENTIAL_MAX_AREA_PX = 1_500_000
+
+
 def _is_essential(n: dict) -> bool:
-    return n.get("fine_class") in PALETTE10_FINE
+    if n.get("fine_class") in PALETTE10_FINE:
+        return True
+    bbox = n.get("bbox_px")
+    if bbox and len(bbox) >= 4:
+        area = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
+        if _ESSENTIAL_MIN_AREA_PX <= area <= _ESSENTIAL_MAX_AREA_PX:
+            return True
+    return False
 
 
 def _node_key(n: dict):

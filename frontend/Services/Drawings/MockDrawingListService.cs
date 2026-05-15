@@ -31,6 +31,7 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "김혜령",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
+            Status = "COMPLETED",
             CreatedAt = new DateTime(2026, 4, 24),
             ModifiedAt = new DateTime(2026, 4, 25)
         },
@@ -42,6 +43,7 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "박민수",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Department,
+            Status = "COMPLETED",
             CreatedAt = new DateTime(2026, 4, 18),
             ModifiedAt = new DateTime(2026, 4, 22)
         },
@@ -53,6 +55,7 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = string.Empty,
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
+            Status = "COMPLETED",
             CreatedAt = new DateTime(2026, 4, 10),
             ModifiedAt = new DateTime(2026, 4, 23)
         },
@@ -64,6 +67,7 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "이서연",
             DepartmentName = "QA팀",
             Scope = DrawingScope.Department,
+            Status = "COMPLETED",
             CreatedAt = new DateTime(2026, 3, 28),
             ModifiedAt = new DateTime(2026, 4, 5)
         },
@@ -75,6 +79,7 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "최지훈",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
+            Status = "COMPLETED",
             CreatedAt = new DateTime(2026, 4, 30),
             ModifiedAt = new DateTime(2026, 4, 30)
         }

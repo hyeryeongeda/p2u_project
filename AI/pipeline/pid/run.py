@@ -15,12 +15,12 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent           # AI/pipeline
+HERE = Path(__file__).resolve().parent           # AI/pipeline/pid
 sys.path.insert(0, str(HERE))                     # config.py 직접 import 가능
-sys.path.insert(0, str(HERE.parent))              # AI/ 를 sys.path 에 둬서 pipeline 을 package 로 import
+sys.path.insert(0, str(HERE.parent.parent))       # AI/ 를 sys.path 에 둬서 pipeline.pid 를 package 로 import
 
 import config as C
-from pipeline.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
+from pipeline.pid.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
 
 
 def main():
@@ -54,7 +54,7 @@ def main():
 
     # B Detection
     if "b_detect" in skip:
-        from pipeline.lib.common.io import load_json
+        from pipeline.pid.lib.common.io import load_json
         det_path = out_root / "02_detect" / "pred_clean.json"
         d = load_json(det_path)
         detect_out = {"pred_clean": str(det_path), "n_boxes": len(d["detections"]),
@@ -71,7 +71,7 @@ def main():
 
     # E Pipe
     if "e_pipe" in skip:
-        from pipeline.lib.common.io import load_json
+        from pipeline.pid.lib.common.io import load_json
         cd = load_json(out_root / "05_pipe" / "chained.json")
         ad = load_json(out_root / "05_pipe" / "assoc.json")
         pt = load_json(out_root / "05_pipe" / "pipe_text.json")
