@@ -578,6 +578,10 @@ internal static class RenderDiagnosticsLogger
         Rect nodeBounds,
         Rect allEdgeBounds,
         Rect connectedEdgeBounds,
+        Rect annotationBounds,
+        Rect panelBounds,
+        Rect labelBounds,
+        Rect combinedVisualBounds,
         Rect fitCandidateBounds,
         Rect finalFitUsedBounds,
         int excludedEdgeCount,
@@ -593,12 +597,19 @@ internal static class RenderDiagnosticsLogger
         int panelCount,
         double zoom,
         double offsetX,
-        double offsetY)
+        double offsetY,
+        double rotationAngle,
+        string topBoundsContributors,
+        int invalidPolylinePointCount)
     {
         if (!ShouldLog())
         {
             return;
         }
+
+        double viewportAspectRatio = SafeAspectRatio(viewportWidth, viewportHeight);
+        double fitBoundsAspectRatio = SafeAspectRatio(finalFitUsedBounds.Width, finalFitUsedBounds.Height);
+        double displayedZoomPercent = zoom * 100d;
 
         Log(
             "renderer-viewport",
@@ -608,29 +619,39 @@ internal static class RenderDiagnosticsLogger
             + $"rawBounds={FormatRect(rawContentBounds)}, effectiveBounds={FormatRect(effectiveContentBounds)}, "
             + $"sceneBounds={FormatRect(sceneBounds)}, nodeBounds={FormatRect(nodeBounds)}, "
             + $"allEdgeBounds={FormatRect(allEdgeBounds)}, connectedEdgeBounds={FormatRect(connectedEdgeBounds)}, "
+            + $"annotationBounds={FormatRect(annotationBounds)}, panelBounds={FormatRect(panelBounds)}, "
+            + $"labelBounds={FormatRect(labelBounds)}, combinedVisualBounds={FormatRect(combinedVisualBounds)}, "
             + $"fitCandidateBounds={FormatRect(fitCandidateBounds)}, finalFitUsedBounds={FormatRect(finalFitUsedBounds)}, "
+            + $"selectedFitBoundsSource={fitBoundsFallback}, fitBoundsSize=({FormatNumber(finalFitUsedBounds.Width)},{FormatNumber(finalFitUsedBounds.Height)}), "
+            + $"viewportAspectRatio={FormatNumber(viewportAspectRatio)}, fitBoundsAspectRatio={FormatNumber(fitBoundsAspectRatio)}, "
             + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
             + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"initialFitReady={isInitialFitReady}, "
             + $"nodes={nodeCount}, edges={edgeCount}, annotations={annotationCount}, panels={panelCount}, "
-            + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)})");
+            + $"camera=(zoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, displayedZoomPercent={FormatNumber(displayedZoomPercent)}, x={FormatNumber(offsetX)}, y={FormatNumber(offsetY)}, rotation={FormatNumber(rotationAngle)}), "
+            + $"topBoundsContributors=[{topBoundsContributors}], invalidPolylinePoints={invalidPolylinePointCount}");
         Log(
             "ViewportSummary",
             $"{source}: viewportWidth={FormatNumber(viewportWidth)}, viewportHeight={FormatNumber(viewportHeight)}, "
             + $"sceneBounds={FormatRect(sceneBounds)}, nodeBounds={FormatRect(nodeBounds)}, "
             + $"allEdgeBounds={FormatRect(allEdgeBounds)}, connectedEdgeBounds={FormatRect(connectedEdgeBounds)}, "
+            + $"annotationBounds={FormatRect(annotationBounds)}, panelBounds={FormatRect(panelBounds)}, "
+            + $"labelBounds={FormatRect(labelBounds)}, combinedVisualBounds={FormatRect(combinedVisualBounds)}, "
             + $"fitCandidateBounds={FormatRect(fitCandidateBounds)}, finalFitUsedBounds={FormatRect(finalFitUsedBounds)}, "
+            + $"selectedFitBoundsSource={fitBoundsFallback}, fitBoundsWidth={FormatNumber(finalFitUsedBounds.Width)}, fitBoundsHeight={FormatNumber(finalFitUsedBounds.Height)}, "
+            + $"viewportAspectRatio={FormatNumber(viewportAspectRatio)}, fitBoundsAspectRatio={FormatNumber(fitBoundsAspectRatio)}, "
             + $"excludedEdges={excludedEdgeCount}, excludedSegments={excludedSegmentCount}, "
             + $"exclusionReasons=[{exclusionReasonCounts}], fitFallback={fitBoundsFallback}, fitTrigger={fitTrigger}, "
             + $"fitScale={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
             + $"initialFitReady={isInitialFitReady}, "
             + $"initialZoom={fitScale.ToString("0.####", CultureInfo.InvariantCulture)}, "
-            + $"currentZoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, "
-            + $"offsetX={FormatNumber(offsetX)}, offsetY={FormatNumber(offsetY)}, "
+            + $"currentZoom={zoom.ToString("0.####", CultureInfo.InvariantCulture)}, displayedZoomPercent={FormatNumber(displayedZoomPercent)}, "
+            + $"offsetX={FormatNumber(offsetX)}, offsetY={FormatNumber(offsetY)}, rotation={FormatNumber(rotationAngle)}, "
             + $"minX={FormatNumber(effectiveContentBounds.IsEmpty ? 0d : effectiveContentBounds.X)}, "
             + $"minY={FormatNumber(effectiveContentBounds.IsEmpty ? 0d : effectiveContentBounds.Y)}, "
-            + $"padding={FormatNumber(EstimateBoundsPadding(rawContentBounds, effectiveContentBounds))}");
+            + $"padding={FormatNumber(EstimateBoundsPadding(rawContentBounds, effectiveContentBounds))}, "
+            + $"topBoundsContributors=[{topBoundsContributors}], invalidPolylinePoints={invalidPolylinePointCount}");
     }
 
     public static void LogSceneNormalization(
@@ -1321,6 +1342,13 @@ internal static class RenderDiagnosticsLogger
         return rect.IsEmpty
             ? "empty"
             : $"({FormatNumber(rect.X)},{FormatNumber(rect.Y)},{FormatNumber(rect.Width)},{FormatNumber(rect.Height)})";
+    }
+
+    private static double SafeAspectRatio(double width, double height)
+    {
+        return height > 0d && double.IsFinite(width) && double.IsFinite(height)
+            ? width / height
+            : double.NaN;
     }
 
     private static string FormatNumber(double value)
