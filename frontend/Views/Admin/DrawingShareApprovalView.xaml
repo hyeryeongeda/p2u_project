@@ -19,7 +19,7 @@
         <SolidColorBrush x:Key="GrantAccentSoftBorderBrush" Color="#C7D2E0" />
         <SolidColorBrush x:Key="GrantHoverBrush" Color="#F5F7FB" />
 
-        <!-- ===== 카드 (받은/보낸 요청 1건) =====
+        <!-- ===== 카드 (공유 요청 1건) =====
              radius 14, 얇은 보더 + 미세한 drop-shadow 로 입체감을 살린다. -->
         <Style x:Key="GrantListItemStyle" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
@@ -292,7 +292,7 @@
                                FontSize="22"
                                FontWeight="Bold"
                                Foreground="{StaticResource PrimaryTextBrush}"
-                               Text="승인 대기함" />
+                               Text="공유 요청" />
                 </StackPanel>
 
                 <Button Grid.Column="1"
@@ -315,7 +315,7 @@
                 <TextBlock Margin="0,6,0,0"
                            FontSize="12"
                            Foreground="{StaticResource SecondaryTextBrush}"
-                           Text="승인 요청을 불러오는 중입니다."
+                           Text="공유 요청을 불러오는 중입니다."
                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}" />
                 <TextBlock Margin="0,6,0,0"
                            FontSize="12"
@@ -324,170 +324,93 @@
                            Visibility="{Binding IsSubmitting, Converter={StaticResource BoolToVisibilityConverter}}" />
             </StackPanel>
 
-            <!-- ===== 받은 요청 / 보낸 요청 탭 ===== -->
-            <TabControl Grid.Row="2"
-                        Margin="0,18,0,0"
-                        Style="{StaticResource ModernTabControlStyle}"
-                        SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+            <!-- ===== 공유 요청 목록 ===== -->
+            <Grid Grid.Row="2"
+                  Margin="0,18,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding IncomingRequests}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource GrantListItemStyle}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
 
-                <!-- ============== 받은 요청 ============== -->
-                <TabItem Header="받은 요청"
-                         Style="{StaticResource ModernTabItemStyle}">
-                    <Grid Margin="0,16,0,0">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <ItemsControl ItemsSource="{Binding IncomingRequests}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource GrantListItemStyle}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <StackPanel Grid.Column="0">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock FontSize="15"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource PrimaryTextBrush}"
-                                                                   Text="{Binding DrawingDisplay}" />
-                                                        <Border Style="{StaticResource StatusChipBorderStyle}">
-                                                            <TextBlock Style="{StaticResource StatusChipTextStyle}"
-                                                                       Text="{Binding StatusLabel}" />
-                                                        </Border>
-                                                    </StackPanel>
-
-                                                    <Grid Margin="0,14,0,0">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="120" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="120" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="8" />
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="8" />
-                                                            <RowDefinition Height="Auto" />
-                                                        </Grid.RowDefinitions>
-
-                                                        <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="대상 사용자" />
-                                                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding GranteeDisplay}" />
-                                                        <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="요청자" />
-                                                        <TextBlock Grid.Row="0" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding RequesterDisplay}" />
-
-                                                        <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="공유 범위" />
-                                                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding ScopeLabel}" />
-                                                        <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="요청 일시" />
-                                                        <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding CreatedAtDisplay}" />
-
-                                                        <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="만료 일시" />
-                                                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding ExpiresAtDisplay}" />
-                                                        <TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="처리 상태" />
-                                                        <TextBlock Grid.Row="4" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding ActionHint}" />
-                                                    </Grid>
-                                                </StackPanel>
-
-                                                <StackPanel Grid.Column="1"
-                                                            Margin="20,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            Orientation="Horizontal">
-                                                    <Button Style="{StaticResource SmallRejectButtonStyle}"
-                                                            Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Content="거절" />
-                                                    <Button Margin="8,0,0,0"
-                                                            Style="{StaticResource SmallApproveButtonStyle}"
-                                                            Command="{Binding DataContext.ApproveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}"
-                                                            Content="승인" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-
-                        <TextBlock HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontSize="13"
-                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                   Text="대기 중인 승인 요청이 없습니다."
-                                   Visibility="{Binding HasIncomingEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </Grid>
-                </TabItem>
-
-                <!-- ============== 보낸 요청 ============== -->
-                <TabItem Header="보낸 요청"
-                         Style="{StaticResource ModernTabItemStyle}">
-                    <Grid Margin="0,16,0,0">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <ItemsControl ItemsSource="{Binding OutgoingRequests}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Style="{StaticResource GrantListItemStyle}">
-                                            <StackPanel>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock FontSize="15"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{StaticResource PrimaryTextBrush}"
-                                                               Text="{Binding DrawingDisplay}" />
-                                                    <Border Style="{StaticResource StatusChipBorderStyle}">
-                                                        <TextBlock Style="{StaticResource StatusChipTextStyle}"
-                                                                   Text="{Binding StatusLabel}" />
-                                                    </Border>
-                                                </StackPanel>
-
-                                                <Grid Margin="0,14,0,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="120" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="120" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="8" />
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="8" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-
-                                                    <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="대상 사용자" />
-                                                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding GranteeDisplay}" />
-                                                    <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="공유 범위" />
-                                                    <TextBlock Grid.Row="0" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding ScopeLabel}" />
-
-                                                    <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="요청 일시" />
-                                                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding CreatedAtDisplay}" />
-                                                    <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="만료 일시" />
-                                                    <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding ExpiresAtDisplay}" />
-
-                                                    <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="처리자" />
-                                                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding ApproverDisplay}" />
-                                                    <TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="처리 일시" />
-                                                    <TextBlock Grid.Row="4" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding ProcessedAtDisplay}" />
-                                                </Grid>
+                                        <StackPanel Grid.Column="0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontSize="15"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PrimaryTextBrush}"
+                                                           Text="{Binding DrawingDisplay}" />
+                                                <Border Style="{StaticResource StatusChipBorderStyle}">
+                                                    <TextBlock Style="{StaticResource StatusChipTextStyle}"
+                                                               Text="{Binding StatusLabel}" />
+                                                </Border>
                                             </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
 
-                        <TextBlock HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontSize="13"
-                                   Foreground="{StaticResource SecondaryTextBrush}"
-                                   Text="보낸 승인 요청이 없습니다."
-                                   Visibility="{Binding HasOutgoingEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </Grid>
-                </TabItem>
-            </TabControl>
+                                            <Grid Margin="0,14,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="8" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="8" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="대상 사용자" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding GranteeDisplay}" />
+                                                <TextBlock Grid.Row="0" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="요청자" />
+                                                <TextBlock Grid.Row="0" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding RequesterDisplay}" />
+
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="공유 범위" />
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding ScopeLabel}" />
+                                                <TextBlock Grid.Row="2" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="요청 일시" />
+                                                <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding CreatedAtDisplay}" />
+
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Style="{StaticResource MetaLabelStyle}" Text="만료 일시" />
+                                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource MetaValueStyle}" Text="{Binding ExpiresAtDisplay}" />
+                                                <TextBlock Grid.Row="4" Grid.Column="2" Style="{StaticResource MetaLabelStyle}" Text="처리 상태" />
+                                                <TextBlock Grid.Row="4" Grid.Column="3" Style="{StaticResource MetaValueStyle}" Text="{Binding ActionHint}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="20,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Orientation="Horizontal">
+                                            <Button Style="{StaticResource SmallRejectButtonStyle}"
+                                                    Command="{Binding DataContext.RejectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="거절" />
+                                            <Button Margin="8,0,0,0"
+                                                    Style="{StaticResource SmallApproveButtonStyle}"
+                                                    Command="{Binding DataContext.ApproveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="승인" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="13"
+                           Foreground="{StaticResource SecondaryTextBrush}"
+                           Text="대기 중인 공유 요청이 없습니다."
+                           Visibility="{Binding HasIncomingEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
+            </Grid>
         </Grid>
 
         <Border Grid.RowSpan="2"

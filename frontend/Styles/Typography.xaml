@@ -152,11 +152,6 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
-    <Style x:Key="ProjectThumbnailTextStyle" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontSize" Value="{StaticResource Font.Title.M}" />
-        <Setter Property="Foreground" Value="{StaticResource LabelTextBrush}" />
-    </Style>
-
     <Style x:Key="ProjectCardTitleTextStyle" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="{StaticResource Font.Title.L}" />
         <Setter Property="FontWeight" Value="SemiBold" />

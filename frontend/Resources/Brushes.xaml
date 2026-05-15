@@ -74,7 +74,6 @@
     <SolidColorBrush x:Key="SidebarBadgeBrush" Color="{StaticResource SidebarBadgeColor}" />
 
     <SolidColorBrush x:Key="ContentSurfaceBrush" Color="{StaticResource ContentSurfaceColor}" />
-    <SolidColorBrush x:Key="ThumbnailSurfaceBrush" Color="{StaticResource ThumbnailSurfaceColor}" />
     <SolidColorBrush x:Key="DropZoneFillBrush" Color="{StaticResource DropZoneFillColor}" />
     <SolidColorBrush x:Key="DropZoneBorderBrush" Color="{StaticResource DropZoneBorderColor}" />
     <SolidColorBrush x:Key="AccentFillBrush" Color="{StaticResource AccentFillColor}" />
