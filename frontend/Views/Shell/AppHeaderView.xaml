@@ -255,22 +255,6 @@
                                            Text="도면 권한" />
 
                                 <Button Style="{StaticResource UserMenuItemButtonStyle}"
-                                        Command="{Binding GoToDepartmentDrawingsCommand}"
-                                        Visibility="{Binding Permissions.CanViewAccessibleDrawings, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Width="20"
-                                                   Text="&#xE8A5;"
-                                                   FontFamily="Segoe MDL2 Assets"
-                                                   FontSize="13"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{StaticResource SecondaryTextBrush}" />
-                                        <TextBlock Margin="6,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   Text="접근 가능한 도면" />
-                                    </StackPanel>
-                                </Button>
-
-                                <Button Style="{StaticResource UserMenuItemButtonStyle}"
                                         Command="{Binding GoToShareManagementCommand}"
                                         Visibility="{Binding Permissions.CanReviewDrawingShareRequests, Converter={StaticResource BoolToVisibilityConverter}}">
                                     <StackPanel Orientation="Horizontal">

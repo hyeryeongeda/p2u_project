@@ -60,7 +60,7 @@
                     </symbols:AlarmLampControl.Style>
                 </symbols:AlarmLampControl>
 
-                <TextBlock Margin="0,8,0,-24"
+                <TextBlock Margin="0,4,0,-16"
                            VerticalAlignment="Bottom"
                            HorizontalAlignment="Center"
                            MaxWidth="{Binding LabelMaxWidth}"

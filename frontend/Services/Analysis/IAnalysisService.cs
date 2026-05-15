@@ -12,14 +12,16 @@ public interface IAnalysisService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null);
+        string? analysisModelKey = null,
+        string? drawingTitle = null);
 
     Task<AnalysisResult> UploadAndAnalyzeAsync(
         DrawingFile drawingFile,
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null);
+        string? analysisModelKey = null,
+        string? drawingTitle = null);
 
     Task<AnalysisResult> ResumeAnalysisAsync(
         string drawingId,

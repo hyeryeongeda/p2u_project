@@ -199,6 +199,18 @@
                             <TextBlock Margin="{StaticResource Space.Margin.Stack.12}"
                                        Style="{StaticResource BodyTextStyle}"
                                        Text="{Binding SelectedFilePath}" />
+                            <TextBlock Margin="{StaticResource Space.Margin.Stack.18}"
+                                       Style="{StaticResource FieldLabelTextStyle}"
+                                       Text="{Binding DrawingNameLabel}" />
+                            <TextBox Margin="0,8,0,0"
+                                     Style="{StaticResource AuthTextBoxStyle}"
+                                     Tag="{Binding DrawingNamePlaceholder}"
+                                     MaxLength="{Binding DrawingNameMaxLength}"
+                                     Text="{Binding DrawingName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Margin="0,8,0,0"
+                                       Style="{StaticResource ErrorTextStyle}"
+                                       Text="{Binding DrawingNameValidationMessage}"
+                                       Visibility="{Binding HasDrawingNameValidationMessage, Converter={StaticResource BoolToVisibilityConverter}}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="2">
@@ -229,6 +241,8 @@
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="Auto" />
                     <!-- Space.12 / Space.10 도 동일 사유로 리터럴 사용. -->
                     <RowDefinition Height="12" />
                     <RowDefinition Height="Auto" />
@@ -236,14 +250,20 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0"
-                           Style="{StaticResource UploadHintTextStyle}"
-                           Text="드롭 → 분석 → UI 생성 모두 자동" />
+                <Button Grid.Row="0"
+                        MinWidth="220"
+                        HorizontalAlignment="Center"
+                        Command="{Binding StartAnalysisCommand}"
+                        Content="{Binding StartAnalysisButtonText}"
+                        Style="{StaticResource PrimaryActionButtonStyle}" />
                 <TextBlock Grid.Row="2"
+                           Style="{StaticResource UploadHintTextStyle}"
+                           Text="{Binding UploadFooterHint}" />
+                <TextBlock Grid.Row="4"
                            Style="{StaticResource SuccessTextStyle}"
                            Text="{Binding StatusMessage}"
                            TextAlignment="Center" />
-                <TextBlock Grid.Row="4"
+                <TextBlock Grid.Row="6"
                            Style="{StaticResource ErrorTextStyle}"
                            Text="{Binding ErrorMessage}"
                            TextAlignment="Center" />

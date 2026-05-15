@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using frontend.Views.Diagram;
 using frontend.ViewModels.Workflow;
 using Microsoft.Win32;
 
@@ -157,13 +158,26 @@ public partial class ResultReviewView : UserControl
 
     private void OnDiagramHostSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        // 너비 변경에만 반응. 높이 변경은 본 핸들러가 유발한 것이거나 이미 적용된 결과이므로 무시.
-        if (!e.WidthChanged)
+        if (e.WidthChanged)
         {
+            UpdateDiagramHostHeight();
             return;
         }
 
-        UpdateDiagramHostHeight();
+        if (e.HeightChanged)
+        {
+            ScheduleInitialDiagramFitAfterHostSettled();
+        }
+    }
+
+    private void OnResultReviewScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportWidthChange != 0d
+            || e.ViewportHeightChange != 0d
+            || e.ExtentHeightChange != 0d)
+        {
+            ScheduleDiagramHostHeightUpdate();
+        }
     }
 
     private void OnDiagramFullScreenOverlayLoaded(object sender, RoutedEventArgs e)
@@ -237,15 +251,25 @@ public partial class ResultReviewView : UserControl
 
     private double ResolveVisibleDiagramHostHeight(FrameworkElement host)
     {
-        if (ActualHeight <= 0d)
+        FrameworkElement visibleRoot = ResultReviewScrollViewer;
+        double viewportHeight = ResultReviewScrollViewer.ViewportHeight;
+
+        if (viewportHeight <= 0d || double.IsNaN(viewportHeight) || double.IsInfinity(viewportHeight))
+        {
+            visibleRoot = this;
+            viewportHeight = ActualHeight;
+        }
+
+        if (viewportHeight <= 0d || double.IsNaN(viewportHeight) || double.IsInfinity(viewportHeight))
         {
             return double.NaN;
         }
 
         try
         {
-            Point topLeft = host.TransformToAncestor(this).Transform(new Point(0d, 0d));
-            return Math.Max(1d, ActualHeight - topLeft.Y - DiagramHostVisibleBottomMargin);
+            Point topLeft = host.TransformToAncestor(visibleRoot).Transform(new Point(0d, 0d));
+            double bottomInset = DiagramHostVisibleBottomMargin + host.Margin.Bottom;
+            return Math.Max(1d, viewportHeight - topLeft.Y - bottomInset);
         }
         catch (InvalidOperationException)
         {
@@ -275,7 +299,10 @@ public partial class ResultReviewView : UserControl
                         if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: false, DiagramRenderer: { } renderer }
                             && IsDiagramHostReady())
                         {
-                            renderer.RequestViewportSettledFit("diagram-host-settled");
+                            if (!TryRequestDiagramCanvasFit(DiagramImageCaptureTarget, "diagram-host-settled", forceResetToFit: false))
+                            {
+                                renderer.RequestViewportSettledFit("diagram-host-settled");
+                            }
                         }
                     }),
                     DispatcherPriority.ContextIdle);
@@ -505,14 +532,28 @@ public partial class ResultReviewView : UserControl
                     return;
                 }
 
-                viewModel.DiagramRenderer.ResetToFit();
+                if (!TryRequestDiagramCanvasFit(
+                        FullScreenDiagramImageCaptureTarget,
+                        "fullscreen-settled",
+                        forceResetToFit: true))
+                {
+                    viewModel.DiagramRenderer.ResetToFit();
+                    RetryFullScreenFitIfNeeded();
+                }
+
                 Dispatcher.BeginInvoke(
                     new Action(() =>
                     {
                         if (DataContext is ResultReviewViewModel { IsDiagramFullScreen: true, DiagramRenderer: { } renderer }
                             && TryGetFullScreenCaptureSize(out _, out _))
                         {
-                            renderer.ResetToFit();
+                            if (!TryRequestDiagramCanvasFit(
+                                    FullScreenDiagramImageCaptureTarget,
+                                    "fullscreen-context-idle",
+                                    forceResetToFit: true))
+                            {
+                                renderer.ResetToFit();
+                            }
                         }
                     }),
                     DispatcherPriority.ContextIdle);
@@ -526,6 +567,37 @@ public partial class ResultReviewView : UserControl
         width = FullScreenDiagramImageCaptureTarget.ActualWidth;
         height = FullScreenDiagramImageCaptureTarget.ActualHeight;
         return width > 0d && height > 0d;
+    }
+
+    private static bool TryRequestDiagramCanvasFit(
+        DependencyObject? root,
+        string reason,
+        bool forceResetToFit)
+    {
+        return root is not null
+            && FindVisualChild<DiagramCanvasView>(root) is { } canvas
+            && canvas.RequestViewportFit(reason, forceResetToFit);
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        if (parent is T typed)
+        {
+            return typed;
+        }
+
+        int childCount = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < childCount; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (FindVisualChild<T>(child) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private void RetryFullScreenFitIfNeeded()
