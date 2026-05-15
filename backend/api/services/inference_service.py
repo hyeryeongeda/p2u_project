@@ -94,6 +94,8 @@ async def enqueue_analysis(
     drawing.queued_at = datetime.now(timezone.utc)
     drawing.parsed_at = None
     drawing.celery_task_id = task_id
+    # 새 run 은 이전 결과를 덮어쓰므로 필터링 캐시도 함께 무효화.
+    drawing.result_filtered = None
     await db.commit()
     await db.refresh(drawing)
 
@@ -137,6 +139,38 @@ async def get_result(
     if drawing.status != DrawingStatus.COMPLETED:
         raise ResultNotReady(drawing.status.value)
     return drawing
+
+
+async def get_filtered_result_payload(
+    db: AsyncSession, drawing_id: uuid.UUID, user: User
+) -> tuple[Drawing, dict | None]:
+    """프론트 10-class 필터링된 결과 dict 를 반환 (get-or-compute 캐시).
+
+    drawing.result_filtered 가 있으면 그대로 사용. 없으면 원본 result 로
+    필터를 돌려 DB 에 저장한 뒤 반환. 첫 호출만 비용 발생, 이후는 컬럼 read.
+    무결 캐시는 새 분석 실행/완료 시 NULL 로 invalidate (enqueue_analysis +
+    worker run_analysis 에서 처리).
+
+    Returns: (drawing, filtered_result_or_None)
+    """
+    drawing = await get_result(db, drawing_id, user)
+    if drawing.result_filtered is not None:
+        return drawing, drawing.result_filtered
+    if drawing.result is None:
+        return drawing, None
+
+    from utils.symbol_remap import filter_to_frontend_classes
+    filtered = filter_to_frontend_classes(drawing.result)
+    drawing.result_filtered = filtered
+    try:
+        await db.commit()
+        await db.refresh(drawing)
+    except Exception:
+        # 캐시 저장 실패는 fatal 이 아님 — 일관성보다 응답 성공이 우선.
+        # 다음 호출이 다시 계산해 저장 시도하면 됨.
+        await db.rollback()
+        logger.exception("failed to persist result_filtered for %s", drawing_id)
+    return drawing, filtered
 
 
 # ---------- 결과 파일 ----------

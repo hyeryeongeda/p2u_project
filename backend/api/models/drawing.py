@@ -64,6 +64,11 @@ class Drawing(Base):
     # 자세한 필드 정의는 schemas/drawing.py 의 AnalysisResult 참고.
     result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
+    # 프론트 10-class 화이트리스트로 필터링한 결과 캐시. NULL = 미생성.
+    # /result 첫 호출 시 utils.symbol_remap.filter_to_frontend_classes 결과를 저장,
+    # 이후 호출은 이 값을 직접 반환. 새 분석 시작/완료 시 NULL 로 invalidate.
+    result_filtered: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     # 분석 결과를 원본 위에 합성한 오버레이 JPG (BYTEA).
     # services/overlay_service.py 가 첫 요청 시 lazy 생성 → DB + 파일캐시 dual-write.
     # NULL = 아직 생성 안 됨. 디스크 캐시가 사라져도 DB 에서 복원 가능.

@@ -147,6 +147,9 @@ def run_analysis(drawing_id: str) -> None:
                 shutil.rmtree(work_dir, ignore_errors=True)
                 return
             drawing.result = result
+            # 새 result 로 덮어쓸 때 필터링 캐시 invalidate
+            # (다음 /result 호출 시 lazy 재생성).
+            drawing.result_filtered = None
             drawing.status = DrawingStatus.COMPLETED
             drawing.parsed_at = datetime.now(timezone.utc)
             db.commit()
@@ -264,6 +267,7 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
         clear_progress_detail_sync(drawing_uuid)
         return
     drawing.result = result
+    drawing.result_filtered = None
     drawing.status = DrawingStatus.COMPLETED
     drawing.parsed_at = datetime.now(timezone.utc)
     db.commit()
