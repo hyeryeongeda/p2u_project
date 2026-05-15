@@ -47,6 +47,8 @@ class GrantResponse(BaseModel):
 
     id: uuid.UUID
     drawing_id: uuid.UUID
+    drawing_no: str | None = None
+    drawing_original_filename: str | None = None
     grantee_user_id: uuid.UUID
     grantee_user_name: str | None = None
     grantee_user_email: str | None = None
@@ -70,6 +72,8 @@ class GrantListItem(BaseModel):
 
     id: uuid.UUID
     drawing_id: uuid.UUID
+    drawing_no: str | None = None
+    drawing_original_filename: str | None = None
     grantee_user_id: uuid.UUID
     grantee_user_name: str | None = None
     grantee_user_email: str | None = None

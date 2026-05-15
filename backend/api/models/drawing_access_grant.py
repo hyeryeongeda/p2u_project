@@ -143,6 +143,10 @@ class DrawingAccessGrant(Base):
         grantee = inspect(self).attrs.grantee.loaded_value
         return None if grantee is NO_VALUE else grantee
 
+    def _loaded_drawing(self):
+        drawing = inspect(self).attrs.drawing.loaded_value
+        return None if drawing is NO_VALUE else drawing
+
     @property
     def grantee_user_name(self) -> str | None:
         grantee = self._loaded_grantee()
@@ -164,6 +168,16 @@ class DrawingAccessGrant(Base):
             return None
 
         return department.name if department is not None else None
+
+    @property
+    def drawing_no(self) -> str | None:
+        drawing = self._loaded_drawing()
+        return drawing.drawing_no if drawing is not None else None
+
+    @property
+    def drawing_original_filename(self) -> str | None:
+        drawing = self._loaded_drawing()
+        return drawing.original_filename if drawing is not None else None
 
     __table_args__ = (
         CheckConstraint(
