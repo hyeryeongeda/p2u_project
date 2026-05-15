@@ -377,6 +377,7 @@ def run(render_out: dict, pipe_out: dict, classify_out: dict, out_dir: Path) -> 
         # 디버깅용 원본 graph (full nodes + edges) 별도 보존.
         save_json(out_dir / "graph_raw.json", {
             "image_size_px": render_out["image_size_px"],
+            "image_path": Path(render_out["full_classify_png"]).name,
             "scene": {
                 "width": int(render_out["image_size_px"][0]),
                 "height": int(render_out["image_size_px"][1]),
