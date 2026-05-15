@@ -138,10 +138,17 @@ class DrawingAccessGrant(Base):
     grantee: Mapped["User"] = relationship(  # noqa: F821
         foreign_keys=[grantee_user_id],
     )
+    requester: Mapped["User | None"] = relationship(  # noqa: F821
+        foreign_keys=[requested_by],
+    )
 
     def _loaded_grantee(self):
         grantee = inspect(self).attrs.grantee.loaded_value
         return None if grantee is NO_VALUE else grantee
+
+    def _loaded_requester(self):
+        requester = inspect(self).attrs.requester.loaded_value
+        return None if requester is NO_VALUE else requester
 
     @property
     def grantee_user_name(self) -> str | None:
@@ -164,6 +171,11 @@ class DrawingAccessGrant(Base):
             return None
 
         return department.name if department is not None else None
+
+    @property
+    def requested_by_name(self) -> str | None:
+        requester = self._loaded_requester()
+        return requester.name if requester is not None else None
 
     __table_args__ = (
         CheckConstraint(

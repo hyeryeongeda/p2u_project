@@ -61,6 +61,7 @@ async def _get_grant_or_404(
             selectinload(DrawingAccessGrant.grantee).selectinload(
                 User.department
             ),
+            selectinload(DrawingAccessGrant.requester),
         ),
     )
     if grant is None:
@@ -505,6 +506,7 @@ async def request_grant(
             grantee = targets_by_id.get(g.grantee_user_id)
             if grantee is not None:
                 set_committed_value(g, "grantee", grantee)
+            set_committed_value(g, "requester", requester)
         return grants
 
     # INDIVIDUAL 모드
@@ -549,6 +551,7 @@ async def request_grant(
 
     await db.refresh(grant)
     set_committed_value(grant, "grantee", grantee)
+    set_committed_value(grant, "requester", requester)
     return [grant]
 
 
@@ -703,7 +706,8 @@ async def list_incoming(
     ) or 0
     rows = await db.scalars(
         base.options(
-            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.asc())
         .offset(skip)
@@ -731,7 +735,8 @@ async def list_outgoing(
     ) or 0
     rows = await db.scalars(
         base.options(
-            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)
@@ -761,7 +766,8 @@ async def list_for_drawing(
     ) or 0
     rows = await db.scalars(
         base.options(
-            selectinload(DrawingAccessGrant.grantee).selectinload(User.department)
+            selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)

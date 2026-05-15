@@ -156,7 +156,6 @@
                                            Text="분석 모델"
                                            TextAlignment="Center" />
                                 <ComboBox Margin="0,8,0,0"
-                                          Style="{StaticResource AuthComboBoxStyle}"
                                           ItemsSource="{Binding AnalysisModelOptions}"
                                           DisplayMemberPath="DisplayName"
                                           SelectedValuePath="Value"
