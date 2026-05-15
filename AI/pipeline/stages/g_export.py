@@ -72,6 +72,7 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
         n["category"] = r["fe_category"]
         n["category_conf"] = r["fine_conf"]
         n["tag"] = r.get("matched_tag_text")
+        n["class_final"] = r.get("fine_class")  # FE alias mapper가 찾는 키 (Extra["class_final"])
         # FE AiGraphSceneMapper.cs 가 보는 필드 — ghost 렌더링 끄려면 명시.
         n["essential"] = _is_essential(r)
         nodes.append(n)

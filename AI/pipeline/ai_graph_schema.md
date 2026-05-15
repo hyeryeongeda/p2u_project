@@ -32,7 +32,7 @@ FE(`AiGraphSceneMapper.cs`)가 소비하는 `graph.json` 계약.
 | `category` | `string` | ✅ | `VALVE` \| `INSTRUMENT` \| `FITTING` \| `EQUIPMENT` \| `TANK` \| `PUMP` \| `OTHER` |
 | `essential` | `boolean` | ✅ | `true` → 강조 렌더링 |
 | `tag` | `string \| null` | — | 심볼 라벨. e.g. `"AV-101"` |
-| `fine_class` | `string \| null` | — | 세부 분류. alias mapper 최우선 사용. |
+| `class_final` | `string \| null` | ✅ 필수 | 세부 분류. FE alias mapper 최우선 탐색 키. FINE_CLASSES 31종 또는 standalone 카테고리. |
 | `pipe_groups` | `number[]` | — | 이 심볼이 닿은 pipe-group id 목록 |
 | `reachable_symbols` | `number[]` | — | 같은 group 공유 심볼 목록 |
 
