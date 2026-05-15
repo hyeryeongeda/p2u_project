@@ -99,17 +99,11 @@
                         <StackPanel Margin="0,22,0,0">
                             <TextBlock Text="부서"
                                        Style="{StaticResource AuthFieldLabelTextStyle}" />
-                            <Grid>
-                                <ComboBox x:Name="DepartmentComboBox"
-                                          Style="{StaticResource AuthComboBoxStyle}"
-                                          ItemsSource="{Binding DepartmentOptions}"
-                                          SelectedItem="{Binding SelectedDepartment}"
-                                          DisplayMemberPath="Name"
-                                          IsEnabled="{Binding IsDepartmentSelectable}"
-                                          Tag="부서를 선택하세요" />
-                                <TextBlock Text="&#xE70D;"
-                                           Style="{StaticResource AuthFieldIconTextStyle}" />
-                            </Grid>
+                            <ComboBox x:Name="DepartmentComboBox"
+                                      ItemsSource="{Binding DepartmentOptions}"
+                                      SelectedItem="{Binding SelectedDepartment}"
+                                      DisplayMemberPath="Name"
+                                      IsEnabled="{Binding IsDepartmentSelectable}" />
                         </StackPanel>
 
                         <!-- ===== 비밀번호 ===== -->

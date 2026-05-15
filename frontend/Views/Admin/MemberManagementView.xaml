@@ -322,7 +322,6 @@
                               Width="110"
                               Height="36"
                               Margin="0,0,8,0"
-                              Style="{StaticResource FilterComboBoxStyle}"
                               ItemsSource="{Binding SearchFieldOptions}"
                               SelectedItem="{Binding SelectedSearchField}"
                               DisplayMemberPath="Label" />
@@ -493,8 +492,7 @@
                                 <TextBlock Style="{StaticResource SectionLabelStyle}"
                                            Margin="0,8,0,4"
                                            Text="상위 부서" />
-                                <ComboBox Style="{StaticResource FilterComboBoxStyle}"
-                                          Padding="10,6"
+                                <ComboBox Padding="10,6"
                                           FontSize="12"
                                           ItemsSource="{Binding DepartmentParentOptions}"
                                           SelectedValuePath="Id"
@@ -949,8 +947,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <ComboBox Style="{StaticResource FilterComboBoxStyle}"
-                                                                  VerticalAlignment="Center"
+                                                        <ComboBox VerticalAlignment="Center"
                                                                   Padding="10,6"
                                                                   FontSize="12"
                                                                   ItemsSource="{Binding DataContext.DepartmentEditOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -995,7 +992,7 @@
                                                                   DisplayMemberPath="Label"
                                                                   SelectedValue="{Binding EditingRoleRaw, Mode=TwoWay}">
                                                             <ComboBox.Style>
-                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource FilterComboBoxStyle}">
+                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                                     <Style.Triggers>
                                                                         <MultiDataTrigger>
