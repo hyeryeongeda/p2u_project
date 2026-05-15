@@ -26,15 +26,56 @@ FE(`AiGraphSceneMapper.cs`)가 소비하는 `graph.json` 계약.
 
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
-| `node_id` | `string` | ✅ | 고유 식별자. e.g. `"sym_0"`, `"text_0"` |
+| `node_id` | `string` | ✅ | 고유 식별자. e.g. `"sym_0"`, `"text_0"`, `"dangling_0"` |
 | `type` | `string` | ✅ | `"symbol"` \| `"text_symbol"` \| `"dangling_text_symbol"` |
 | `bbox_px` | `[x1, y1, x2, y2]` | ✅ | 없으면 FE가 노드 skip |
-| `category` | `string` | ✅ | `VALVE` \| `INSTRUMENT` \| `FITTING` \| `EQUIPMENT` \| `TANK` \| `PUMP` \| `OTHER` |
-| `essential` | `boolean` | ✅ | `true` → 강조 렌더링 |
+| `class_final` | `string \| null` | ✅ | ★ FE alias mapper 최우선 탐색 키. 아래 유효값 참조. |
+| `category` | `string` | ✅ | `VALVE` \| `INSTRUMENT` \| `FITTING` \| `EQUIPMENT` \| `TANK` \| `PUMP` \| `OTHER`. alias miss 시 fallback. |
+| `essential` | `boolean` | ✅ | `true` → 강조 렌더링. PALETTE10 소속 여부. |
 | `tag` | `string \| null` | — | 심볼 라벨. e.g. `"AV-101"` |
-| `class_final` | `string \| null` | ✅ 필수 | 세부 분류. FE alias mapper 최우선 탐색 키. FINE_CLASSES 31종 또는 standalone 카테고리. |
 | `pipe_groups` | `number[]` | — | 이 심볼이 닿은 pipe-group id 목록 |
 | `reachable_symbols` | `number[]` | — | 같은 group 공유 심볼 목록 |
+
+**`class_final` 유효값**
+
+| 값 | type | FE 이미지 |
+|---|---|---|
+| `Normal_Open_Air_Valve` | symbol | Valves/Valve_*.png |
+| `Normal_Close_Air_Valve` | symbol | Valves/Valve_*.png |
+| `Normal_Open_Manual_Valve` | symbol | Valves/Valve_*.png |
+| `Normal_Close_Manual_Valve` | symbol | Valves/Valve_*.png |
+| `Normal_Close_Flow_Valve` | symbol | Valves/Valve_*.png |
+| `Flow_Constant_Valve` | symbol | Valves/Valve_*.png |
+| `Close_Flow_Constant_Valve` | symbol | Valves/Valve_*.png |
+| `Toggle_Valve` | symbol | Valves/Valve_*.png |
+| `Close_Toggle_Valve` | symbol | Valves/Valve_*.png |
+| `Check_Valve` | symbol | Valves/Valve_*.png |
+| `Ball_Valve` | symbol | Valves/Valve_*.png |
+| `3way_Valve` | symbol | Valves/Valve_3way.png |
+| `4way_Valve` | symbol | Valves/Valve_4way.png |
+| `Bellows_Pump` | symbol | Pumps/Pump_*.png |
+| `Tank` | symbol | Tanks/Tank*.png |
+| `Heater` | symbol | Heaters/Heater_h_gray.png |
+| `Chemical_Filter` | symbol | Filters/Filter.png |
+| `Bubble_Cutter` | symbol | Mixers/BubbleCutter_h_gray.png |
+| `Concentrator` | symbol | Sensors/ConcentrationInstrument.png |
+| `Pressure_Transmitter` | symbol | Sensors/Pressure.png |
+| `Level_Sensor` | symbol | Sensors/CommonSensor.png |
+| `Leak_Detector` | symbol | Sensors/CommonSensor.png |
+| `Air_Damper` | symbol | Units/ExternalUnit.png |
+| `Tank_Heater` | symbol | Heaters/Heater_h_gray.png |
+| `Vacuum_Generator` | symbol | Units/ExternalUnit.png |
+| `DIW_Gun` | symbol | Units/ExternalUnit.png |
+| `Orifice` | symbol | Filters/Filter.png |
+| `Supply_System` | symbol | Units/ExternalUnit.png |
+| `Shape_Noise` | symbol | (unknown 처리) |
+| `EXHAUST` | text_symbol | — |
+| `DRAIN_INLET` | text_symbol | — |
+| `AIR_PIPE` | text_symbol | — |
+| `CHEMICAL` | text_symbol | — |
+
+> **FE alias mapper 탐색 우선순위:** `class_final` → `class_hint` → `class_image` → `class_text` → `class` → `type` → `category` → `tag`
+> alias miss 시 `category` 키워드 매칭으로 fallback (TANK/PUMP/VALVE/INSTRUMENT/EQUIPMENT 순).
 
 ---
 
