@@ -127,13 +127,47 @@ async def analysis_status(
     return ok(data)
 
 
-# ---------- 결과 ----------
-@router.get("/{drawing_id}/result", summary="분석 결과 조회")
+# ---------- 결과 (필터링: 프론트 10-class only) ----------
+@router.get(
+    "/{drawing_id}/result",
+    summary="분석 결과 조회 (프론트 10-class 필터링)",
+)
 async def analysis_result(
     drawing_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """프론트가 표시하는 10-class 심볼만 남기고 비허용 심볼을 제거한 결과.
+
+    비허용 심볼을 통과하는 연결은 BFS 로 재배선해 양 끝 10-class 노드 사이를
+    직접 잇는다 (예: ``tank ─ other ─ valve → tank ─ valve``).
+    원본 전체 결과가 필요하면 ``/result/raw`` 사용.
+
+    필터링 결과는 ``drawings.result_filtered`` 에 캐시 — 첫 호출만 계산하고
+    이후는 컬럼 값을 그대로 반환 (새 분석 시 자동 invalidate).
+    """
+    drawing, filtered = await inference_service.get_filtered_result_payload(
+        db, drawing_id, current_user,
+    )
+    data = DrawingResultResponse.model_validate(drawing).model_dump(mode="json")
+    data["result"] = filtered
+    return ok(data)
+
+
+# ---------- 결과 (원본: 엔진이 검출한 모든 심볼) ----------
+@router.get(
+    "/{drawing_id}/result/raw",
+    summary="분석 결과 조회 (필터링 없이 엔진 원본)",
+)
+async def analysis_result_raw(
+    drawing_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """엔진이 검출한 모든 심볼/연결을 그대로 반환 (10-class 필터 미적용).
+
+    프론트가 자체 분류/디버깅용으로 비허용 클래스도 보고 싶을 때 사용.
+    """
     drawing = await inference_service.get_result(db, drawing_id, current_user)
     data = DrawingResultResponse.model_validate(drawing).model_dump(mode="json")
     return ok(data)
@@ -205,16 +239,64 @@ async def result_overlay(
     )
 
 
-# ---------- 결과 JSON 파일 다운로드 ----------
-@router.get("/{drawing_id}/result/download", summary="분석 결과 JSON 파일 다운로드")
+# ---------- 결과 JSON 파일 다운로드 (필터링) ----------
+@router.get(
+    "/{drawing_id}/result/download",
+    summary="분석 결과 JSON 파일 다운로드 (10-class 필터링)",
+)
 async def download_result(
     drawing_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # 권한/완료 여부 검증 (가시성 + status==COMPLETED)
+    """필터링된(10-class 화이트리스트) 결과 JSON 을 직렬화해 반환.
+
+    ``drawings.result_filtered`` 캐시 사용 (첫 호출 시 lazy 생성).
+    /result 응답과 동일한 데이터. 원본 전체 JSON 은 ``/result/raw/download`` 사용.
+    """
+    import json
+    from fastapi.responses import Response
+
+    drawing, filtered = await inference_service.get_filtered_result_payload(
+        db, drawing_id, current_user,
+    )
+    if filtered is None or drawing.parsed_at is None:
+        raise NotFound(
+            f"Drawing {drawing.id} has no result/parsed_at to materialize"
+        )
+    payload = {
+        "drawing_id": str(drawing.id),
+        "parsed_at": drawing.parsed_at.isoformat(),
+        "result": filtered,
+    }
+    body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    return Response(
+        content=body,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{drawing.drawing_no}.json"'
+            ),
+        },
+    )
+
+
+# ---------- 결과 JSON 파일 다운로드 (원본) ----------
+@router.get(
+    "/{drawing_id}/result/raw/download",
+    summary="분석 결과 JSON 파일 다운로드 (필터링 없이 엔진 원본)",
+)
+async def download_result_raw(
+    drawing_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """필터링 없이 엔진 원본 결과 JSON 을 그대로 반환.
+
+    가능하면 디스크에 저장된 원본 파일을 streaming. 없으면 DB 의 result 값으로
+    즉시 self-heal 후 반환 (/result/raw 와 동일 데이터, 파일 형태).
+    """
     drawing = await inference_service.get_result(db, drawing_id, current_user)
-    # 파일이 없으면 DB의 result 값으로 즉시 생성 (self-healing)
     try:
         path = await inference_service.ensure_result_file(drawing)
     except FileNotFoundError as e:
@@ -222,7 +304,7 @@ async def download_result(
     return FileResponse(
         path,
         media_type="application/json",
-        filename=f"{drawing.drawing_no}.json",
+        filename=f"{drawing.drawing_no}_raw.json",
     )
 
 

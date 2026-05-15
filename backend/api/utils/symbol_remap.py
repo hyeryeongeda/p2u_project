@@ -107,6 +107,58 @@ def _resolve_frontend_class(node: dict[str, Any]) -> str | None:
     return None
 
 
+# pid 엔진은 fine_class 를 UPPER_SNAKE 로 정규화해 symbol_type 에 부착
+# (예: "Bellows_Pump" → "BELLOWS_PUMP"). type 은 lossy ("pump") 이므로
+# 10-class 식별은 symbol_type 우선.
+_SYMBOL_TYPE_TO_FRONTEND: dict[str, str] = {
+    "TANK":                    "Tank",
+    "HEATER":                  "Heater",
+    "BELLOWS_PUMP":            "Bellows pump",
+    "NORMAL_OPEN_AIR_VALVE":   "Normal Open Air Valve",
+    "NORMAL_CLOSE_AIR_VALVE":  "Normal Close Air Valve",
+    "4WAY_VALVE":              "4way_value",
+    "3WAY_VALVE":              "3way_value",
+    "CHEMICAL_FILTER":         "Chemical Filter",
+    "BUBBLE_CUTTER":           "Bubble Cutter",
+    "CONCENTRATOR":            "Concentrator",
+}
+
+# exec_v3 raw fine_class (capitalized snake) → frontend class.
+_FINE_CLASS_TO_FRONTEND: dict[str, str] = {
+    "Tank":                    "Tank",
+    "Heater":                  "Heater",
+    "Bellows_Pump":            "Bellows pump",
+    "Normal_Open_Air_Valve":   "Normal Open Air Valve",
+    "Normal_Close_Air_Valve":  "Normal Close Air Valve",
+    "4way_Valve":              "4way_value",
+    "3way_Valve":              "3way_value",
+    "Chemical_Filter":         "Chemical Filter",
+    "Bubble_Cutter":           "Bubble Cutter",
+    "Concentrator":            "Concentrator",
+}
+
+
+def _identify_frontend_class(node: dict[str, Any]) -> str | None:
+    """엔진 종류 무관하게 노드의 10-class 소속을 식별. 비-10-class 면 None.
+
+    조회 순서: symbol_type (UPPER_SNAKE, pid 의 lossless 키) → class_name/type
+    (v21/SSAFY 매핑) → fine_class (raw exec_v3).
+    """
+    sym = (node.get("symbol_type") or "").strip().upper()
+    if sym and sym in _SYMBOL_TYPE_TO_FRONTEND:
+        return _SYMBOL_TYPE_TO_FRONTEND[sym]
+
+    cls = _resolve_frontend_class(node)
+    if cls is not None:
+        return cls
+
+    fine = (node.get("fine_class") or "").strip()
+    if fine and fine in _FINE_CLASS_TO_FRONTEND:
+        return _FINE_CLASS_TO_FRONTEND[fine]
+
+    return None
+
+
 # class_name (소문자) → (type, template_key, symbol_asset_key)
 # v21 / SSAFY 결과에서 MapLegacyNode 가 필요한 template_key 를 미리 부착.
 _CLASS_TO_TEMPLATE: dict[str, tuple[str, str, str]] = {
@@ -337,3 +389,124 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
         "nodes": kept_nodes,
         "edges": new_edges,
     }))
+
+
+def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] | None:
+    """결과 dict 에서 10-class 가 아닌 노드를 제거하고 edge 를 재배선.
+
+    API 응답 시점에 호출. remap_to_frontend_classes 와 달리 pid 결과도
+    필터링한다 (pid 는 fine_class 비매핑 심볼을 type="symbol" 로 통과시키기 때문).
+
+    rewiring 규칙:
+      - 양 끝이 모두 10-class 인 edge → 원본 보존 (pipe_segments 유지)
+      - 한쪽이 제거 노드면 BFS 로 같은 컴포넌트의 다른 10-class 노드를 찾아
+        합성 edge 로 직접 연결 (예: tank ─ other ─ valve → tank ─ valve).
+        합성 edge 는 pipe_segments=[] (geometry 소실).
+
+    입력 dict 는 변경하지 않고 새 dict 반환.
+    """
+    if not result:
+        return result
+    nodes: list[dict[str, Any]] = result.get("nodes") or []
+    edges: list[dict[str, Any]] = result.get("edges") or []
+    if not nodes:
+        return result
+
+    # 1. 10-class 소속 식별 — 어느 엔진이든 동일 함수로 판별.
+    kept_cls: dict[str, str] = {}
+    removed_ids: set[str] = set()
+    for node in nodes:
+        nid = node.get("id")
+        if not nid:
+            continue
+        cls = _identify_frontend_class(node)
+        if cls is not None:
+            kept_cls[nid] = cls
+        else:
+            removed_ids.add(nid)
+
+    # 빠른 경로: 제거 대상 없음 → class_name/class_index 만 부착해 반환.
+    if not removed_ids:
+        if not kept_cls:
+            return result
+        kept_nodes: list[dict[str, Any]] = []
+        for node in nodes:
+            nid = node.get("id")
+            if nid in kept_cls:
+                out = dict(node)
+                cls = kept_cls[nid]
+                out["class_name"] = cls
+                out["class_index"] = FRONTEND_CLASS_INDEX[cls]
+                kept_nodes.append(out)
+            else:
+                kept_nodes.append(node)
+        return {**result, "nodes": kept_nodes}
+
+    # 2. 무방향 인접 그래프 + 원본 edge 매핑 (양 끝 보존 시 재사용).
+    adj: dict[str, set[str]] = defaultdict(set)
+    direct_edges: dict[tuple[str, str], dict[str, Any]] = {}
+    for edge in edges:
+        src = edge.get("from") or edge.get("source") or ""
+        tgt = edge.get("to") or edge.get("target") or ""
+        if not src or not tgt or src == tgt:
+            continue
+        adj[src].add(tgt)
+        adj[tgt].add(src)
+        pair = (src, tgt) if src < tgt else (tgt, src)
+        # 동일 pair 중복이면 첫 번째 원본만 사용 (재현 가능).
+        direct_edges.setdefault(pair, edge)
+
+    # 3. 유지 노드 간 transitive 연결 — 제거 노드 체인을 통한 BFS.
+    edge_pairs: set[tuple[str, str]] = set()
+    for kept_id in kept_cls:
+        visited: set[str] = {kept_id}
+        queue: deque[str] = deque()
+        for nb in adj[kept_id]:
+            if nb in visited:
+                continue
+            visited.add(nb)
+            if nb in kept_cls:
+                edge_pairs.add((kept_id, nb) if kept_id < nb else (nb, kept_id))
+            elif nb in removed_ids:
+                queue.append(nb)
+        while queue:
+            cur = queue.popleft()
+            for nb in adj[cur]:
+                if nb in visited:
+                    continue
+                visited.add(nb)
+                if nb in kept_cls:
+                    edge_pairs.add((kept_id, nb) if kept_id < nb else (nb, kept_id))
+                elif nb in removed_ids:
+                    queue.append(nb)
+
+    # 4. 새 edge 목록 — 직접 연결이면 원본 보존, transitive 면 합성.
+    new_edges: list[dict[str, Any]] = []
+    synth_idx = 0
+    for pair in sorted(edge_pairs):
+        original = direct_edges.get(pair)
+        if original is not None:
+            new_edges.append(original)
+        else:
+            new_edges.append({
+                "id": f"RE_{synth_idx:04d}",
+                "from": pair[0],
+                "to": pair[1],
+                "pipe_segments": [],
+                "direction": "undirected",
+            })
+            synth_idx += 1
+
+    # 5. 유지 노드 + class_name/class_index 부착.
+    kept_nodes = []
+    for node in nodes:
+        nid = node.get("id")
+        if nid not in kept_cls:
+            continue
+        out = dict(node)
+        cls = kept_cls[nid]
+        out["class_name"] = cls
+        out["class_index"] = FRONTEND_CLASS_INDEX[cls]
+        kept_nodes.append(out)
+
+    return {**result, "nodes": kept_nodes, "edges": new_edges}

@@ -23,7 +23,6 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     private bool _isSubmitting;
     private string _errorMessage = string.Empty;
     private string _statusMessage = string.Empty;
-    private int _selectedTabIndex;
     private DrawingGrantRequestItemViewModel? _pendingActionRequest;
     private DrawingGrantRequestAction _pendingAction = DrawingGrantRequestAction.None;
 
@@ -38,7 +37,6 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
         IncomingRequests = new ObservableCollection<DrawingGrantRequestItemViewModel>();
-        OutgoingRequests = new ObservableCollection<DrawingGrantRequestItemViewModel>();
 
         RefreshCommand = new AsyncRelayCommand(
             () => LoadRequestsAsync(clearMessages: true),
@@ -61,8 +59,6 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
     public ObservableCollection<DrawingGrantRequestItemViewModel> IncomingRequests { get; }
 
-    public ObservableCollection<DrawingGrantRequestItemViewModel> OutgoingRequests { get; }
-
     public ICommand RefreshCommand { get; }
 
     public ICommand ApproveCommand { get; }
@@ -73,12 +69,6 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
     public ICommand CancelRequestActionCommand { get; }
 
-    public int SelectedTabIndex
-    {
-        get => _selectedTabIndex;
-        set => SetProperty(ref _selectedTabIndex, value);
-    }
-
     public bool IsLoading
     {
         get => _isLoading;
@@ -88,7 +78,6 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
             {
                 OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(HasIncomingEmpty));
-                OnPropertyChanged(nameof(HasOutgoingEmpty));
                 RaiseCommandCanExecute();
             }
         }
@@ -141,11 +130,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
 
     public int IncomingCount => IncomingRequests.Count;
 
-    public int OutgoingCount => OutgoingRequests.Count;
-
     public bool HasIncomingEmpty => !IsLoading && IncomingRequests.Count == 0;
-
-    public bool HasOutgoingEmpty => !IsLoading && OutgoingRequests.Count == 0;
 
     public string ErrorMessage
     {
@@ -191,7 +176,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     {
         if (!Session.Auth.Permissions.CanManageDrawingAccess)
         {
-            ErrorMessage = "승인 요청을 조회할 권한이 없습니다.";
+            ErrorMessage = "공유 요청을 조회할 권한이 없습니다.";
             return;
         }
 
@@ -205,17 +190,12 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         try
         {
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
-            Task<IReadOnlyList<DrawingAccessGrantItem>> incomingTask =
-                _grantService.GetIncomingGrantRequestsAsync(cts.Token);
-            Task<IReadOnlyList<DrawingAccessGrantItem>> outgoingTask =
-                _grantService.GetOutgoingGrantRequestsAsync(cts.Token);
-
-            await Task.WhenAll(incomingTask, outgoingTask);
+            IReadOnlyList<DrawingAccessGrantItem> incoming =
+                await _grantService.GetIncomingGrantRequestsAsync(cts.Token);
 
             DispatchToUi(() =>
             {
-                ReplaceItems(IncomingRequests, incomingTask.Result, isIncoming: true);
-                ReplaceItems(OutgoingRequests, outgoingTask.Result, isIncoming: false);
+                ReplaceItems(IncomingRequests, incoming, isIncoming: true);
                 RaiseListProperties();
             });
         }
@@ -225,11 +205,11 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            DispatchToUi(() => ErrorMessage = "승인 요청 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.");
+            DispatchToUi(() => ErrorMessage = "공유 요청 조회 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.");
         }
         catch (Exception)
         {
-            DispatchToUi(() => ErrorMessage = "승인 요청을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+            DispatchToUi(() => ErrorMessage = "공유 요청을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
         }
         finally
         {
@@ -249,7 +229,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         IsSubmitting = true;
         try
         {
-            StatusMessage = "승인 요청을 처리하는 중입니다.";
+            StatusMessage = "공유 요청을 처리하는 중입니다.";
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(20));
             await _grantService.ApproveGrantAsync(item!.GrantId, cts.Token);
             StatusMessage = "도면 공유 요청을 승인했습니다.";
@@ -422,9 +402,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
     private void RaiseListProperties()
     {
         OnPropertyChanged(nameof(IncomingCount));
-        OnPropertyChanged(nameof(OutgoingCount));
         OnPropertyChanged(nameof(HasIncomingEmpty));
-        OnPropertyChanged(nameof(HasOutgoingEmpty));
         RaiseCommandCanExecute();
     }
 
@@ -451,10 +429,10 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         return exception.StatusCode switch
         {
             HttpStatusCode.Unauthorized => "로그인이 만료되었습니다. 다시 로그인해 주세요.",
-            HttpStatusCode.Forbidden => "승인 요청을 조회할 권한이 없습니다.",
-            (HttpStatusCode)422 => "승인 요청 조회 조건이 올바르지 않습니다.",
-            _ when (int)exception.StatusCode >= 500 => "서버 오류로 승인 요청을 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-            _ => "승인 요청을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
+            HttpStatusCode.Forbidden => "공유 요청을 조회할 권한이 없습니다.",
+            (HttpStatusCode)422 => "공유 요청 조회 조건이 올바르지 않습니다.",
+            _ when (int)exception.StatusCode >= 500 => "서버 오류로 공유 요청을 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+            _ => "공유 요청을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
         };
     }
 
@@ -464,7 +442,7 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         {
             HttpStatusCode.Unauthorized => $"{action} 권한 확인을 위해 다시 로그인해 주세요.",
             HttpStatusCode.Forbidden => $"이 도면 공유 요청을 {action}할 권한이 없습니다.",
-            HttpStatusCode.NotFound => "해당 승인 요청을 찾을 수 없습니다. 목록을 새로고침해 주세요.",
+            HttpStatusCode.NotFound => "해당 공유 요청을 찾을 수 없습니다. 목록을 새로고침해 주세요.",
             HttpStatusCode.Conflict => $"이미 처리된 요청이라 {action}할 수 없습니다.",
             (HttpStatusCode)422 => $"{action} 요청 형식이 올바르지 않습니다.",
             _ when (int)exception.StatusCode >= 500 => $"서버 오류로 {action} 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",

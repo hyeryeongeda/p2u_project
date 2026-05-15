@@ -17,6 +17,7 @@ frontend/.troubleshooting/
 **/.vs/
 **/bin/
 **/obj/
+*.sln
 
 # Python
 __pycache__/

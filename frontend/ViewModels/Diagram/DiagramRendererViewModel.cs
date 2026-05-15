@@ -37,10 +37,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MaximumReasonableAspectRatio = 8d;
     private const double MinimumMeaningfulSceneDimension = 1d;
     private const double MinimumUsableViewportDimension = 1d;
-    private const double SceneFitMaxDimensionExpansionRatio = 3.5d;
-    private const double SceneFitMaxAreaExpansionRatio = 10d;
-    private const double SupplementalEdgeFitMaxDimensionExpansionRatio = 1.8d;
-    private const double SupplementalEdgeFitMaxAreaExpansionRatio = 4d;
+    private const double MinimumSettledViewportDimension = 100d;
 
     // Fit은 잘림 방지가 최우선이되, toolbar 아래의 실제 viewport를 최대한 활용하도록 여백을 제한한다.
     private const double FitViewportPaddingRatio = 0.035d;
@@ -534,6 +531,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
         _viewportWidth = viewportWidth;
         _viewportHeight = viewportHeight;
 
+        if (!HasSettledViewportSize(viewportWidth, viewportHeight))
+        {
+            LogViewport(viewportWidth, viewportHeight);
+            return;
+        }
+
         ApplyAutomaticLandscapeRotationIfNeeded(viewportWidth, viewportHeight);
 
         if (FitMode == DiagramFitMode.Fit || !IsInitialFitReady)
@@ -553,14 +556,36 @@ public sealed class DiagramRendererViewModel : ObservableObject
         LogViewport(viewportWidth, viewportHeight);
     }
 
+    public void RequestViewportSettledFit(string trigger = "viewport-settled")
+    {
+        if (!HasSettledViewportSize(_viewportWidth, _viewportHeight))
+        {
+            return;
+        }
+
+        if (FitMode != DiagramFitMode.Fit && IsInitialFitReady)
+        {
+            return;
+        }
+
+        ApplyAutomaticLandscapeRotationIfNeeded(_viewportWidth, _viewportHeight);
+
+        string fitTrigger = _hasAppliedViewportFit
+            ? "settled-fit:" + trigger
+            : "initial-fit:" + trigger;
+        ApplyFitToViewport(fitTrigger);
+        _hasAppliedViewportFit = true;
+        IsInitialFitReady = true;
+        LogViewport(_viewportWidth, _viewportHeight);
+    }
+
     public void ResetToFit()
     {
         // Reset Fit: 사용자가 줌/팬을 어떻게 변경했더라도 fit 모드로 되돌리고
         // 컨테이너 크기를 100% 기준으로 콘텐츠를 다시 계산해 중앙 정렬한다.
         FitMode = DiagramFitMode.Fit;
 
-        if (_viewportWidth <= MinimumUsableViewportDimension
-            || _viewportHeight <= MinimumUsableViewportDimension)
+        if (!HasSettledViewportSize(_viewportWidth, _viewportHeight))
         {
             // 뷰포트 크기가 아직 측정되지 않은 경우, 다음 SizeChanged에서 자동으로 fit이 적용된다.
             return;
@@ -734,8 +759,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     private void ApplyFitToViewport(string trigger)
     {
-        if (_viewportWidth <= MinimumUsableViewportDimension
-            || _viewportHeight <= MinimumUsableViewportDimension)
+        if (!HasSettledViewportSize(_viewportWidth, _viewportHeight))
         {
             return;
         }
@@ -1287,6 +1311,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
         // Backend-provided process/visual bounds can be prioritized here when the DTO contract is added.
         Rect sceneBounds = BuildSceneBounds();
         Rect nodeBounds = ComputeNodeFitBounds(includeVisualInflation);
+        Rect labelBounds = ComputeNodeLabelFitBounds(includeVisualInflation, textLikeOnly: false);
+        Rect textNodeLabelBounds = ComputeNodeLabelFitBounds(includeVisualInflation, textLikeOnly: true);
+        Rect annotationBounds = ComputeAnnotationFitBounds(includeVisualInflation);
+        Rect panelBounds = ComputePanelFitBounds(includeVisualInflation);
         Rect allEdgeBounds = Rect.Empty;
         Rect connectedEdgeBounds = Rect.Empty;
         Rect frameEdgeBounds = Rect.Empty;
@@ -1305,6 +1333,21 @@ public sealed class DiagramRendererViewModel : ObservableObject
         if (HasUsableBounds(nodeBounds))
         {
             fitCandidateBounds.Union(nodeBounds);
+        }
+
+        if (HasUsableBounds(textNodeLabelBounds))
+        {
+            fitCandidateBounds.Union(textNodeLabelBounds);
+        }
+
+        if (HasUsableBounds(annotationBounds))
+        {
+            fitCandidateBounds.Union(annotationBounds);
+        }
+
+        if (HasUsableBounds(panelBounds))
+        {
+            fitCandidateBounds.Union(panelBounds);
         }
 
         foreach (DiagramEdgeViewModel edge in Edges)
@@ -1390,7 +1433,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         }
 
         Rect finalFitBounds = fitCandidateBounds;
-        string fallback = "node-connected-frame-filtered-edge";
+        string fallback = "primary-content";
 
         if (!HasUsableBounds(finalFitBounds))
         {
@@ -1421,26 +1464,21 @@ public sealed class DiagramRendererViewModel : ObservableObject
             finalFitBounds.Union(nodeBounds);
         }
 
-        if (ShouldIncludeSceneBoundsForFit(sceneBounds, RawContentBounds))
-        {
-            finalFitBounds = UnionBounds(finalFitBounds, sceneBounds);
-            fallback = AppendFitFallback(fallback, "scene-bounds");
-        }
-
-        if (ShouldIncludeSupplementalFitBounds(
-            finalFitBounds,
+        Rect combinedVisualBounds = ComputeCombinedVisualBounds(
+            nodeBounds,
             allEdgeBounds,
-            SupplementalEdgeFitMaxDimensionExpansionRatio,
-            SupplementalEdgeFitMaxAreaExpansionRatio))
-        {
-            finalFitBounds = UnionBounds(finalFitBounds, allEdgeBounds);
-            fallback = AppendFitFallback(fallback, "all-visible-edge-bounds");
-        }
+            annotationBounds,
+            panelBounds,
+            labelBounds);
 
         return new DiagramFitBoundsSnapshot(
             sceneBounds,
             nodeBounds,
             allEdgeBounds,
+            annotationBounds,
+            panelBounds,
+            labelBounds,
+            combinedVisualBounds,
             connectedEdgeBounds,
             fitCandidateBounds,
             finalFitBounds,
@@ -1471,22 +1509,99 @@ public sealed class DiagramRendererViewModel : ObservableObject
                 Math.Max(1d, node.Height),
                 node.Rotation,
                 padding));
-
-            if (!string.IsNullOrWhiteSpace(node.Label))
-            {
-                double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
-                double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
-                double labelPadding = includeVisualInflation ? LabelVisualMargin : 0d;
-                double centerX = node.X + (node.Width / 2d);
-                bounds.Union(new Rect(
-                    centerX - (labelWidth / 2d) - labelPadding,
-                    node.Y + node.Height + 8d - labelPadding,
-                    labelWidth + (labelPadding * 2d),
-                    labelHeight + 36d + (labelPadding * 2d)));
-            }
         }
 
         return bounds;
+    }
+
+    private Rect ComputeNodeLabelFitBounds(bool includeVisualInflation, bool textLikeOnly)
+    {
+        Rect bounds = Rect.Empty;
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.Visibility != Visibility.Visible
+                || string.IsNullOrWhiteSpace(node.Label)
+                || (textLikeOnly && !node.IsTextLikeNode))
+            {
+                continue;
+            }
+
+            double labelWidth = EstimateAnnotationWidth(node.Label, node.LabelFontSize);
+            double labelHeight = Math.Max(node.LabelFontSize * 2.4d, 1d);
+            double labelPadding = includeVisualInflation ? LabelVisualMargin : 0d;
+            double centerX = node.X + (node.Width / 2d);
+            bounds.Union(new Rect(
+                centerX - (labelWidth / 2d) - labelPadding,
+                node.Y + node.Height + 8d - labelPadding,
+                labelWidth + (labelPadding * 2d),
+                labelHeight + 36d + (labelPadding * 2d)));
+        }
+
+        return bounds;
+    }
+
+    private Rect ComputePanelFitBounds(bool includeVisualInflation)
+    {
+        Rect bounds = Rect.Empty;
+        foreach (DiagramPanelViewModel panel in Panels)
+        {
+            if (panel.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double padding = includeVisualInflation
+                ? panel.BorderThickness + SymbolVisualMargin
+                : 0d;
+            bounds.Union(new Rect(
+                panel.X - padding,
+                panel.Y - padding,
+                Math.Max(1d, panel.Width) + (padding * 2d),
+                Math.Max(1d, panel.Height) + (padding * 2d)));
+        }
+
+        return bounds;
+    }
+
+    private Rect ComputeAnnotationFitBounds(bool includeVisualInflation)
+    {
+        Rect bounds = Rect.Empty;
+        foreach (DiagramAnnotationViewModel annotation in Annotations)
+        {
+            if (annotation.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            double width = annotation.Width > 0d
+                ? annotation.Width
+                : EstimateAnnotationWidth(annotation.Text, annotation.FontSize);
+            double height = annotation.Height > 0d
+                ? annotation.Height
+                : Math.Max(annotation.FontSize * 1.4d, 1d);
+            double padding = includeVisualInflation ? AnnotationVisualMargin : 0d;
+            bounds.Union(new Rect(
+                annotation.X - padding,
+                annotation.Y - padding,
+                width + (padding * 2d),
+                height + (padding * 2d)));
+        }
+
+        return bounds;
+    }
+
+    private static Rect ComputeCombinedVisualBounds(params Rect[] bounds)
+    {
+        Rect combinedBounds = Rect.Empty;
+        foreach (Rect candidate in bounds)
+        {
+            if (HasUsableBounds(candidate))
+            {
+                combinedBounds.Union(candidate);
+            }
+        }
+
+        return combinedBounds;
     }
 
     private EdgeFitGeometry BuildEdgeFitGeometry(DiagramEdgeViewModel edge, bool includeVisualInflation)
@@ -1540,69 +1655,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
         double width = SceneWidth > 0d && double.IsFinite(SceneWidth) ? SceneWidth : RawContentBounds.Width;
         double height = SceneHeight > 0d && double.IsFinite(SceneHeight) ? SceneHeight : RawContentBounds.Height;
         return new Rect(0d, 0d, Math.Max(1d, width), Math.Max(1d, height));
-    }
-
-    private bool ShouldIncludeSceneBoundsForFit(Rect sceneBounds, Rect referenceBounds)
-    {
-        if (SceneWidth <= MinimumMeaningfulSceneDimension
-            || SceneHeight <= MinimumMeaningfulSceneDimension
-            || !HasUsableBounds(sceneBounds)
-            || !IsReasonableAspectRatio(sceneBounds.Width / sceneBounds.Height))
-        {
-            return false;
-        }
-
-        if (!HasUsableBounds(referenceBounds))
-        {
-            return true;
-        }
-
-        double sceneMargin = Math.Max(24d, Math.Max(sceneBounds.Width, sceneBounds.Height) * 0.08d);
-        Rect expandedSceneBounds = InflateBounds(sceneBounds, sceneMargin);
-        if (!expandedSceneBounds.IntersectsWith(referenceBounds))
-        {
-            return false;
-        }
-
-        return ShouldIncludeSupplementalFitBounds(
-            referenceBounds,
-            sceneBounds,
-            SceneFitMaxDimensionExpansionRatio,
-            SceneFitMaxAreaExpansionRatio);
-    }
-
-    private static bool ShouldIncludeSupplementalFitBounds(
-        Rect baseBounds,
-        Rect supplementalBounds,
-        double maxDimensionExpansionRatio,
-        double maxAreaExpansionRatio)
-    {
-        if (!HasUsableBounds(supplementalBounds))
-        {
-            return false;
-        }
-
-        if (!HasUsableBounds(baseBounds))
-        {
-            return true;
-        }
-
-        Rect expandedBounds = UnionBounds(baseBounds, supplementalBounds);
-        double widthExpansion = expandedBounds.Width / Math.Max(baseBounds.Width, 1d);
-        double heightExpansion = expandedBounds.Height / Math.Max(baseBounds.Height, 1d);
-        double areaExpansion = (expandedBounds.Width * expandedBounds.Height)
-            / Math.Max(baseBounds.Width * baseBounds.Height, 1d);
-
-        return widthExpansion <= maxDimensionExpansionRatio
-            && heightExpansion <= maxDimensionExpansionRatio
-            && areaExpansion <= maxAreaExpansionRatio;
-    }
-
-    private static string AppendFitFallback(string current, string suffix)
-    {
-        return string.IsNullOrWhiteSpace(current)
-            ? suffix
-            : current + "+" + suffix;
     }
 
     private static Rect InflateBounds(Rect bounds, double amount)
@@ -1959,6 +2011,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
             && double.IsFinite(bounds.Height)
             && bounds.Width > 0d
             && bounds.Height > 0d;
+    }
+
+    private static bool HasSettledViewportSize(double viewportWidth, double viewportHeight)
+    {
+        return double.IsFinite(viewportWidth)
+            && double.IsFinite(viewportHeight)
+            && viewportWidth >= MinimumSettledViewportDimension
+            && viewportHeight >= MinimumSettledViewportDimension;
     }
 
     private static (double Horizontal, double Vertical) ResolveFitPadding(
@@ -2609,6 +2669,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
             _fitBoundsSnapshot.NodeBounds,
             _fitBoundsSnapshot.AllEdgeBounds,
             _fitBoundsSnapshot.ConnectedEdgeBounds,
+            _fitBoundsSnapshot.AnnotationBounds,
+            _fitBoundsSnapshot.PanelBounds,
+            _fitBoundsSnapshot.LabelBounds,
+            _fitBoundsSnapshot.CombinedVisualBounds,
             _fitBoundsSnapshot.FitCandidateBounds,
             _fitBoundsSnapshot.FinalFitBounds,
             _fitBoundsSnapshot.ExcludedEdgeCount,
@@ -2624,7 +2688,72 @@ public sealed class DiagramRendererViewModel : ObservableObject
             Panels.Count,
             Zoom,
             OffsetX,
-            OffsetY);
+            OffsetY,
+            RotationAngle,
+            BuildTopBoundsContributorSummary(5),
+            CountInvalidPolylinePoints());
+    }
+
+    private string BuildTopBoundsContributorSummary(int maxCount)
+    {
+        IReadOnlyList<BoundsContributor> contributors = BuildBoundsContributors();
+        Rect referenceBounds = HasUsableBounds(_fitBoundsSnapshot.CombinedVisualBounds)
+            ? _fitBoundsSnapshot.CombinedVisualBounds
+            : VisualInflatedBounds;
+        if (contributors.Count == 0 || !HasUsableBounds(referenceBounds))
+        {
+            return "none";
+        }
+
+        return string.Join(
+            " | ",
+            contributors
+                .OrderByDescending(item => ResolveBoundsContributionScore(item.Bounds, referenceBounds))
+                .ThenBy(item => item.Type, StringComparer.Ordinal)
+                .ThenBy(item => item.Id, StringComparer.Ordinal)
+                .Take(Math.Max(1, maxCount))
+                .Select((item, index) => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"#{index + 1}:{item.Type}:{item.Id}:bounds={FormatRect(item.Bounds)}:direction={ResolveBoundsDirection(item.Bounds, referenceBounds)}")));
+    }
+
+    private static double ResolveBoundsContributionScore(Rect itemBounds, Rect fullBounds)
+    {
+        if (!HasUsableBounds(itemBounds) || !HasUsableBounds(fullBounds))
+        {
+            return 0d;
+        }
+
+        double itemCenterX = itemBounds.X + (itemBounds.Width / 2d);
+        double itemCenterY = itemBounds.Y + (itemBounds.Height / 2d);
+        double fullCenterX = fullBounds.X + (fullBounds.Width / 2d);
+        double fullCenterY = fullBounds.Y + (fullBounds.Height / 2d);
+        double distanceX = Math.Abs(itemCenterX - fullCenterX) / Math.Max(1d, fullBounds.Width);
+        double distanceY = Math.Abs(itemCenterY - fullCenterY) / Math.Max(1d, fullBounds.Height);
+
+        return distanceX + distanceY + ResolveSideImpactScore(itemBounds, fullBounds);
+    }
+
+    private int CountInvalidPolylinePoints()
+    {
+        int count = 0;
+        foreach (DiagramEdgeViewModel edge in Edges)
+        {
+            foreach (DiagramSegment segment in edge.Segments)
+            {
+                if (!double.IsFinite(segment.X1) || !double.IsFinite(segment.Y1))
+                {
+                    count++;
+                }
+
+                if (!double.IsFinite(segment.X2) || !double.IsFinite(segment.Y2))
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     private sealed record BoundsContributor(
@@ -2639,6 +2768,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
         Rect SceneBounds,
         Rect NodeBounds,
         Rect AllEdgeBounds,
+        Rect AnnotationBounds,
+        Rect PanelBounds,
+        Rect LabelBounds,
+        Rect CombinedVisualBounds,
         Rect ConnectedEdgeBounds,
         Rect FitCandidateBounds,
         Rect FinalFitBounds,
@@ -2700,6 +2833,13 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private const double AdaptiveZoomFloor = 0.0001d;
     private const double MinimumScreenStrokeThickness = 0.75d;
     private const double MaximumScreenStrokeThickness = 2.4d;
+    private const double OverviewLabelScreenMin = 5.5d;
+    private const double OverviewLabelScreenMax = 8d;
+    private const double NormalLabelScreenMin = 6.5d;
+    private const double NormalLabelScreenMax = 9d;
+    private const double DetailLabelScreenMin = 7d;
+    private const double DetailLabelScreenMax = 10.5d;
+    private const double DefaultTemplateLabelScreenMax = 9.5d;
 
     private string _displayLabel = string.Empty;
     private double _displayX;
@@ -3212,17 +3352,22 @@ public sealed class DiagramNodeViewModel : ObservableObject
         bool isDefaultTemplateText)
     {
         double baseFontSize = sourceFontSize > 0d ? sourceFontSize : 12d;
-        double minScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Overview ? 8d : 9d;
+        double minScreenSize = labelDetailLevel switch
+        {
+            DiagramLabelDetailLevel.Detail => DetailLabelScreenMin,
+            DiagramLabelDetailLevel.Overview => OverviewLabelScreenMin,
+            _ => NormalLabelScreenMin
+        };
         double maxScreenSize = labelDetailLevel switch
         {
-            DiagramLabelDetailLevel.Detail => 16d,
-            DiagramLabelDetailLevel.Overview => 11d,
-            _ => 13d
+            DiagramLabelDetailLevel.Detail => DetailLabelScreenMax,
+            DiagramLabelDetailLevel.Overview => OverviewLabelScreenMax,
+            _ => NormalLabelScreenMax
         };
 
         if (isDefaultTemplateText)
         {
-            maxScreenSize = Math.Min(maxScreenSize, 12d);
+            maxScreenSize = Math.Min(maxScreenSize, DefaultTemplateLabelScreenMax);
         }
 
         double screenSize = Math.Clamp(baseFontSize * zoom, minScreenSize, maxScreenSize);
@@ -3686,6 +3831,10 @@ public sealed class DiagramPanelViewModel
 public sealed class DiagramAnnotationViewModel : ObservableObject
 {
     private const double AdaptiveZoomFloor = 0.0001d;
+    private const double NormalAnnotationScreenMin = 6.5d;
+    private const double NormalAnnotationScreenMax = 9d;
+    private const double DetailAnnotationScreenMin = 7d;
+    private const double DetailAnnotationScreenMax = 10d;
 
     private string _displayText = string.Empty;
     private double _displayFontSize;
@@ -3786,8 +3935,12 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         }
 
         double safeZoom = Math.Max(zoom, AdaptiveZoomFloor);
-        double maxScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 15d : 12d;
-        double minScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 10d : 9d;
+        double maxScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail
+            ? DetailAnnotationScreenMax
+            : NormalAnnotationScreenMax;
+        double minScreenSize = labelDetailLevel == DiagramLabelDetailLevel.Detail
+            ? DetailAnnotationScreenMin
+            : NormalAnnotationScreenMin;
         double screenSize = Math.Clamp(FontSize * safeZoom, minScreenSize, maxScreenSize);
 
         DisplayVisibility = Visibility.Visible;
