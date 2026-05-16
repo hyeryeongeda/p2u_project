@@ -48,7 +48,7 @@ class Drawing(Base):
 
     pipeline_route: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
-    # 추론 엔진 식별자 (ml.engines.REGISTRY 의 키). NULL 이면 dispatcher 가 default ("v21") 사용.
+    # 추론 엔진 식별자 (ml.engines.REGISTRY 의 키). NULL 이면 dispatcher 가 DEFAULT_ENGINE 사용.
     engine: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     status: Mapped[DrawingStatus] = mapped_column(
