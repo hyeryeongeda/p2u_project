@@ -5,26 +5,27 @@ backend + frontend 의 기동/종료 스크립트.
 ## 📂 파일 구성
 
 ```
-docker_exec/
-├── run.bat                       ★ 통합 wrapper (메뉴 + 인자 둘 다 지원)
-├── README.md                     본 문서
-│
-│  ── Windows-native Docker Desktop 모드 ──
-├── start-all.ps1                 backend (Win Docker) + frontend WPF
-├── stop-all.ps1                  종료
-├── start-backend.ps1             backend 만
-├── stop-backend.ps1
-│
-└── ── WSL mode (tar/all/load.sh) ──
-    ├── start-all-wsl.ps1         backend (WSL) + frontend WPF
-    ├── stop-all-wsl.ps1
-    ├── start-backend-wsl.ps1
-    └── stop-backend-wsl.ps1
+S14P31S306/
+├── run.bat                       ★ 통합 wrapper (repo 루트, 더블클릭 쉬움)
+└── docker_exec/
+    ├── README.md                 본 문서
+    │
+    │  ── Windows-native Docker Desktop 모드 ──
+    ├── start-all.ps1             backend (Win Docker) + frontend WPF
+    ├── stop-all.ps1
+    ├── start-backend.ps1
+    ├── stop-backend.ps1
+    │
+    └── ── WSL mode (tar/all/load.sh) ──
+        ├── start-all-wsl.ps1     backend (WSL) + frontend WPF
+        ├── stop-all-wsl.ps1
+        ├── start-backend-wsl.ps1
+        └── stop-backend-wsl.ps1
 ```
 
 ## 🚀 사용 — 가장 쉬운 방법
 
-### 옵션 A: `run.bat` 더블클릭 (메뉴)
+### 옵션 A: 루트의 `run.bat` 더블클릭 (메뉴)
 
 ```
 ===============================================

@@ -9,6 +9,7 @@ REM   run.bat 1            (메뉴 번호 직접)
 
 setlocal
 cd /d "%~dp0"
+set "PS_DIR=%~dp0docker_exec"
 
 REM ── 인자 받았으면 곧장 실행 ───────────────
 if not "%~1"=="" (
@@ -52,7 +53,7 @@ if "%TARGET%"=="8" set "TARGET=stop-backend-wsl"
 if /i "%TARGET%"=="q" goto :end
 
 REM .ps1 파일 존재 확인
-if not exist "%~dp0%TARGET%.ps1" (
+if not exist "%PS_DIR%\%TARGET%.ps1" (
     echo X 알 수 없는 명령: %TARGET%
     echo   사용 가능: start-all stop-all start-backend stop-backend
     echo             start-all-wsl stop-all-wsl start-backend-wsl stop-backend-wsl
@@ -62,9 +63,9 @@ if not exist "%~dp0%TARGET%.ps1" (
 )
 
 echo.
-echo [run] %TARGET%.ps1
+echo [run] docker_exec\%TARGET%.ps1
 echo ---
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0%TARGET%.ps1" %2 %3 %4 %5
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS_DIR%\%TARGET%.ps1" %2 %3 %4 %5
 
 :end
 echo.
