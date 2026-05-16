@@ -239,18 +239,18 @@ AI/
 ├── INSTALL.md
 ├── .env.example
 ├── requirements.txt
-├── pipeline/                # entry point + stage orchestration
-│   ├── run.py               # 단일 entry point (--dxf …)
-│   ├── config.py            # 환경 변수 로딩 + sys.path 부트스트랩
-│   ├── stages/              # m01_render ~ m07_graph 단계
-│   └── overlays/
-├── lib/                     # 모듈별 핵심 라이브러리
-│   ├── sd/                  # symbol_detect
-│   ├── sc/                  # symbol_classify
-│   ├── tm/                  # text_match
-│   └── pc/                  # pipe_connection
+├── pipeline/                # 엔진별 self-contained 파이프라인
+│   ├── precision/           # exec_v3, 운영 default (DXF/DWG)
+│   │   ├── run.py           # 단일 entry point (--dxf … --name …)
+│   │   ├── config.py        # 환경 변수 + hyperparameter
+│   │   ├── stages/          # a_render → g_export
+│   │   └── lib/             # 자체 라이브러리 (render/pipe/text/classify)
+│   ├── baseline/            # v22 (DXF/DWG)
+│   ├── robust/              # v23 (DXF/DWG)
+│   ├── strict/              # yh (DXF/DWG)
+│   └── omni/                # 다형식 in-process (README만)
 ├── models/                  # YOLO .pt (gitignore)
-└── runs/                    # 산출물 (gitignore)
+└── tools/                   # graph_to_backend.py 등
 ```
 
 ## Getting Started
@@ -350,7 +350,7 @@ cd AI
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python pipeline/run.py --dxf path/to/sample.dxf
+python pipeline/precision/run.py --dxf path/to/sample.dxf --name sample
 ```
 
 Windows PowerShell:
@@ -360,10 +360,10 @@ cd AI
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python pipeline\run.py --dxf path\to\sample.dxf
+python pipeline\precision\run.py --dxf path\to\sample.dxf --name sample
 ```
 
-산출물은 `AI/runs/<name>/` 에 m01_render ~ m07_graph 까지 단계별로 떨어집니다. 최종 통합 결과는 `07_graph/graph.json`. 자세한 옵션은 [AI/README.md](./AI/README.md) 참고.
+산출물은 `AI/pipeline/precision/runs/sample/07_final/graph.json`. 자세한 옵션은 [AI/README.md](./AI/README.md) 참고.
 
 ## 환경 변수
 
@@ -435,13 +435,12 @@ RABBITMQ_PASSWORD=change_me
 
 | 변수명 | 설명 |
 | :-- | :-- |
-| `PP_WEIGHTS` | v21 엔진 기본 weight (default `/opt/ai/models/v21_best.pt`) |
-| `AI_PIPELINE_DIR` | pid 엔진 (`AI/pipeline`) mount 경로 (default `/opt/ai/pipeline`) |
+| `AI_PIPELINE_DIR` | `AI/pipeline` mount 경로 (default `/opt/ai/pipeline`) |
 | `AI_MODELS_DIR` | YOLO `.pt` 디렉터리 (default `/opt/ai/models`) |
-| `EXEC_V3_MODELS_DIR` | exec_v3 (connect) 모델 루트 (default `/opt/ai/models`) |
-| `EXEC_V3_DETECT_WEIGHTS` | exec_v3 심볼 검출 (default `symbol_detect_v9.pt`) |
-| `EXEC_V3_VALVE_BIN_WEIGHTS` | exec_v3 valve binary 분류 (default `cls_v3_valve_binary.pt`) |
-| `EXEC_V3_FINE_WEIGHTS` | exec_v3 fine 분류 (default `cls_v5_fine.pt`) |
+| `EXEC_V3_MODELS_DIR` | precision 엔진 모델 루트 (default `/opt/ai/models`) |
+| `EXEC_V3_DETECT_WEIGHTS` | precision 심볼 검출 (default `symbol_detect_v9.pt`) |
+| `EXEC_V3_VALVE_BIN_WEIGHTS` | precision valve binary 분류 (default `cls_v3_valve_binary.pt`) |
+| `EXEC_V3_FINE_WEIGHTS` | precision fine 분류 (default `cls_v5_fine.pt`) |
 | `AI_GPU_DEVICE` | CUDA device index (빈 문자열 = CPU) |
 | `AI_TORCH_INDEX` | torch wheel index. GPU 빌드 시 `https://download.pytorch.org/whl/cu121` 등으로 override |
 

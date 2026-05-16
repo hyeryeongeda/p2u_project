@@ -1,0 +1,14 @@
+# baseline (옛 v22) — overfit detector + DXF-native pipe extraction.
+# 학습 환경: MJ-AI gs-ai conda env.
+#
+# weight 1개:
+#   v22_overfit_v2.pt
+# (mount 로 주입)
+
+# v22 에 필요한 추가 deps
+sahi>=0.11.36                # 타일 슬라이싱 추론
+shapely>=2.1                 # DXF-native pipe geometry
+networkx>=3.4                # 연결 그래프
+
+# 선/skeleton 추출
+scikit-image>=0.26

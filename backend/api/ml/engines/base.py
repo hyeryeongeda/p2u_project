@@ -1,6 +1,6 @@
 """InferenceEngine — 모델 엔진 플러그인 인터페이스.
 
-여러 AI 모델 (v21 raster pipeline, pid DXF vector pipeline 등) 을 동일한 contract
+여러 AI 모델 (precision/baseline/robust/strict/omni) 을 동일한 contract
 하에서 사용 가능하게. 각 엔진은 입력 포맷·전처리·실행을 캡슐화.
 
 신규 엔진 추가:
@@ -25,7 +25,7 @@ class InferenceEngine(Protocol):
     """
 
     name: str
-    """엔진 식별자. DB.engine 컬럼·API 파라미터 값. 예: "v21", "pid"."""
+    """엔진 식별자. DB.engine 컬럼·API 파라미터 값. 예: "precision", "baseline"."""
 
     weights_filename: str
     """weight 파일명 (디스플레이/로깅용). 실제 경로는 resolve_weights()."""
@@ -58,7 +58,7 @@ class InferenceEngine(Protocol):
             progress_offset: int = 5,
             progress_span: int = 90,
             **opts: Any) -> dict:
-        """추론 실행. v21 backend.json 또는 pid exec_v3 graph dict 반환.
+        """추론 실행. 엔진별 result dict 반환 (ai_graph_schema 또는 DiagramScene 0.4).
 
         Raises:
             FileNotFoundError: 입력 파일/모델 weight 누락

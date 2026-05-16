@@ -36,6 +36,7 @@ public partial class DiagramCanvasView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        IsVisibleChanged += OnIsVisibleChanged;
         Unloaded += OnUnloaded;
     }
 
@@ -61,6 +62,17 @@ public partial class DiagramCanvasView : UserControl
         }
 
         QueueViewportSync("size-changed");
+    }
+
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not true)
+        {
+            return;
+        }
+
+        ResetViewportSyncState();
+        QueueViewportSync("visible-changed");
     }
 
     private void OnViewportPreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -382,6 +394,61 @@ public partial class DiagramCanvasView : UserControl
             DispatcherPriority.Loaded);
     }
 
+    public bool RequestViewportFit(string reason, bool forceResetToFit)
+    {
+        if (!IsActiveViewport())
+        {
+            return false;
+        }
+
+        string requestReason = string.IsNullOrWhiteSpace(reason)
+            ? "requested"
+            : reason;
+
+        ViewportRoot.UpdateLayout();
+        SyncViewportToViewModel("requested:" + requestReason);
+
+        Dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                if (!IsActiveViewport())
+                {
+                    return;
+                }
+
+                ViewportRoot.UpdateLayout();
+                SyncViewportToViewModel("requested-render:" + requestReason);
+
+                Dispatcher.BeginInvoke(
+                    new Action(() =>
+                    {
+                        if (!IsActiveViewport())
+                        {
+                            return;
+                        }
+
+                        ViewportRoot.UpdateLayout();
+                        SyncViewportToViewModel("requested-idle:" + requestReason);
+
+                        if (DataContext is DiagramRendererViewModel renderer)
+                        {
+                            if (forceResetToFit)
+                            {
+                                renderer.ResetToFit();
+                            }
+                            else
+                            {
+                                renderer.RequestViewportSettledFit("requested-idle:" + requestReason);
+                            }
+                        }
+                    }),
+                    DispatcherPriority.ContextIdle);
+            }),
+            DispatcherPriority.Render);
+
+        return true;
+    }
+
     private void SyncViewportToViewModel(string reason)
     {
         SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight, reason);
@@ -389,6 +456,11 @@ public partial class DiagramCanvasView : UserControl
 
     private void SyncViewportToViewModel(double viewportWidth, double viewportHeight, string reason)
     {
+        if (!IsActiveViewport())
+        {
+            return;
+        }
+
         if (viewportWidth <= MinimumUsableViewportDimension
             || viewportHeight <= MinimumUsableViewportDimension)
         {
@@ -411,7 +483,8 @@ public partial class DiagramCanvasView : UserControl
     {
         if (_postRenderInitialFitQueued
             || _postRenderInitialFitPassCount >= MaxPostRenderInitialFitPasses
-            || DataContext is not DiagramRendererViewModel)
+            || DataContext is not DiagramRendererViewModel
+            || !IsActiveViewport())
         {
             return;
         }
@@ -422,6 +495,12 @@ public partial class DiagramCanvasView : UserControl
         Dispatcher.BeginInvoke(
             new Action(() =>
             {
+                if (!IsActiveViewport())
+                {
+                    _postRenderInitialFitQueued = false;
+                    return;
+                }
+
                 string renderReason = "post-render:" + reason;
                 SyncViewportToViewModel(renderReason);
 
@@ -429,6 +508,11 @@ public partial class DiagramCanvasView : UserControl
                     new Action(() =>
                     {
                         _postRenderInitialFitQueued = false;
+                        if (!IsActiveViewport())
+                        {
+                            return;
+                        }
+
                         string idleReason = "context-idle:" + reason;
                         SyncViewportToViewModel(idleReason);
 
@@ -455,6 +539,14 @@ public partial class DiagramCanvasView : UserControl
         _postRenderInitialFitPassCount = 0;
         _lastSyncedViewportWidth = 0d;
         _lastSyncedViewportHeight = 0d;
+    }
+
+    private bool IsActiveViewport()
+    {
+        return IsVisible
+            && ViewportRoot.IsVisible
+            && Visibility == Visibility.Visible
+            && ViewportRoot.Visibility == Visibility.Visible;
     }
 
     private bool HasExceededDragThreshold(Point cursor)

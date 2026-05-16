@@ -1,0 +1,30 @@
+# worker-gpu-base 공통 의존성 — 모든 엔진 worker 가 공유.
+# Dockerfile.worker.base 가 이 파일을 설치.
+#
+# 설계 원칙:
+#   - 모든 엔진이 반드시 쓰는 라이브러리만 (torch / numpy / opencv / pymupdf 등)
+#   - 엔진별 특수 deps (paddleocr, easyocr, sahi 등) 는 엔진별 파일에서
+#   - 학습 환경과 정합 위해 numpy 2.x (학습 환경 numpy 2.2~2.4 매칭)
+
+-r ../requirements-web.txt
+
+# ---- core scientific ----
+numpy>=2.0,<3.0           # 학습 환경 (gs-ai env 2.4, pid-pipeline env 2.2) 매칭
+scipy>=1.15
+Pillow>=12.0
+pandas>=2.0
+
+# ---- ML / DL ----
+# torch 는 Dockerfile 의 PIP_TORCH_INDEX (cu124) 로 별도 설치
+ultralytics==8.4.41        # 학습 환경 두 곳 모두 8.4.41 → 정확도 정합
+
+# ---- CV / PDF ----
+opencv-python==4.11.0.86
+pymupdf>=1.27
+matplotlib>=3.10
+
+# ---- DXF (모든 엔진 공통) ----
+ezdxf>=1.4
+
+# ---- env detection ----
+psutil>=5.9

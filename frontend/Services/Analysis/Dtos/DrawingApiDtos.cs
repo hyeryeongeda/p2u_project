@@ -33,6 +33,12 @@ internal sealed class DrawingUploadResponseDto
     [JsonPropertyName("name")]
     public string? Name { get; init; }
 
+    [JsonPropertyName("drawingName")]
+    public string? DrawingName { get; init; }
+
+    [JsonPropertyName("drawing_name")]
+    public string? DrawingNameSnake { get; init; }
+
     [JsonPropertyName("data")]
     public JsonElement? Data { get; init; }
 

@@ -1,0 +1,14 @@
+# precision (옛 pid) — GS-AI exec_v3 풀스택.
+# 학습 환경: ~/GS-AI/exec_v3/requirements.txt + gs-ai conda env.
+#
+# weight 4개:
+#   symbol_detect_v9.pt
+#   symbol_essential_v2_yolov8x.pt
+#   cls_v3_valve_binary.pt
+#   cls_v5_fine.pt
+# (weight 는 mount 로 주입 — /opt/ai/models)
+
+# Optional VLM hard-case (--use-vlm) — 무겁지만 옵션
+transformers>=4.40
+
+# pid 가 추가로 필요한 것 없음. base 의 ultralytics+ezdxf+matplotlib+opencv 로 충분.

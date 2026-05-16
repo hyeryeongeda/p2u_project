@@ -1,7 +1,40 @@
-"""Celery application instance."""
+"""Celery application instance.
+
+엔진별 worker container 분리 (2026-05-16):
+    - 각 엔진마다 worker container 가 자기 전용 큐에서 task 만 소비.
+    - Task 1개 (`run_analysis`) 가 routing key 로 5개 큐에 분배.
+    - dispatcher 는 inference_service.py 가 engine 이름 → 큐 매핑.
+
+큐 매핑:
+    engine_precision   ← worker-gpu-precision
+    engine_baseline    ← worker-gpu-baseline
+    engine_robust      ← worker-gpu-robust
+    engine_strict      ← worker-gpu-strict
+    engine_omni        ← worker-gpu-omni
+
+옛 단일 worker 운영 시: 모든 큐를 한 worker 가 listen 하도록 docker-compose.yml 의
+worker 가 -Q engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni 로
+변경하면 동일 동작.
+"""
 from celery import Celery
+from kombu import Queue
 
 from config import settings
+
+# 엔진명 → 큐명 매핑. inference_service 가 dispatch 시 사용.
+ENGINE_QUEUES: dict[str, str] = {
+    "precision": "engine_precision",
+    "baseline":  "engine_baseline",
+    "robust":    "engine_robust",
+    "strict":    "engine_strict",
+    "omni":      "engine_omni",
+    # 옛 이름 alias (backend Drawing.engine 컬럼에 옛 값이 남아있을 수 있음)
+    "pid": "engine_precision",
+    "v22": "engine_baseline",
+    "v23": "engine_robust",
+    "yh":  "engine_strict",
+}
+
 
 celery_app = Celery(
     "pid_worker",
@@ -18,4 +51,32 @@ celery_app.conf.update(
     enable_utc=True,
     task_track_started=True,
     result_expires=3600,
+
+    # 엔진별 큐 정의 — 각 worker container 가 자기 큐만 listen.
+    task_queues=(
+        Queue("engine_precision"),
+        Queue("engine_baseline"),
+        Queue("engine_robust"),
+        Queue("engine_strict"),
+        Queue("engine_omni"),
+        Queue("celery"),    # 일반 큐 (health, example, overlay)
+    ),
+    task_default_queue="celery",
+    task_default_exchange="celery",
+    task_default_routing_key="celery",
+
+    # tasks.inference.run_analysis 는 호출 시점에 큐를 명시 (apply_async queue=...).
+    # 따라서 task_routes 는 엔진과 무관한 task 들만.
+    task_routes={
+        "tasks.health.*":   {"queue": "celery"},
+        "tasks.example.*":  {"queue": "celery"},
+        "tasks.overlay.*":  {"queue": "celery"},
+    },
 )
+
+
+def queue_for_engine(engine_name: str | None) -> str:
+    """엔진명 → Celery 큐명. 미지정/미등록 시 omni 로 fallback."""
+    if not engine_name:
+        return "engine_omni"
+    return ENGINE_QUEUES.get(engine_name, "engine_omni")

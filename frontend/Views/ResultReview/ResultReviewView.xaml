@@ -232,10 +232,12 @@
             </shell:AppHeaderView.Style>
         </shell:AppHeaderView>
 
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer x:Name="ResultReviewScrollViewer"
+                      Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="32,20,32,32">
+                      Padding="32,20,32,32"
+                      ScrollChanged="OnResultReviewScrollChanged">
             <ScrollViewer.Style>
                 <Style TargetType="{x:Type ScrollViewer}">
                     <Setter Property="Visibility" Value="Visible" />

@@ -16,8 +16,12 @@ namespace frontend.ViewModels.Workflow;
 public class UploadViewModel : ViewModelBase
 {
     private const string DefaultAnalysisModelKey = "default";
-    private const string V21AnalysisModelKey = "v21";
-    private const string PidAnalysisModelKey = "pid";
+    private const string PrecisionAnalysisModelKey = "precision";
+    private const string BaselineAnalysisModelKey = "baseline";
+    private const string RobustAnalysisModelKey = "robust";
+    private const string StrictAnalysisModelKey = "strict";
+    private const string OmniAnalysisModelKey = "omni";
+    private const int MaxDrawingNameLength = 240;
 
     private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
     private static readonly string SupportedFormatsLabel = string.Join(", ", SupportedExtensions)
@@ -26,8 +30,11 @@ public class UploadViewModel : ViewModelBase
     private static readonly AnalysisModelOption[] SupportedAnalysisModelOptions =
     [
         new("기본 모델", DefaultAnalysisModelKey),
-        new("V21 모델", V21AnalysisModelKey),
-        new("도면 벡터 모델", PidAnalysisModelKey)
+        new("Precision 모델 (DXF/DWG)", PrecisionAnalysisModelKey),
+        new("Baseline 모델 (DXF/DWG)", BaselineAnalysisModelKey),
+        new("Robust 모델", RobustAnalysisModelKey),
+        new("Strict 모델 (DXF/DWG)", StrictAnalysisModelKey),
+        new("Omni 모델 (다형식)", OmniAnalysisModelKey)
     ];
 
     private readonly INavigationService _navigationService;
@@ -38,18 +45,22 @@ public class UploadViewModel : ViewModelBase
     private readonly RelayCommand _removeFileCommand;
     private readonly RelayCommand _startAnalysisCommand;
     private string _selectedAnalysisModelKey = DefaultAnalysisModelKey;
+    private string _drawingName = string.Empty;
+    private bool _isStartingAnalysis;
 
     public UploadViewModel(
         AppSession session,
         INavigationService navigationService,
         IFileDialogService fileDialogService,
         IAuthTokenProvider authTokenProvider,
-        IAnalysisRunner analysisRunner)
+        IAnalysisRunner analysisRunner,
+        IAnalysisEngineCatalog analysisEngineCatalog)
         : base(session)
     {
         _navigationService = navigationService;
         _fileDialogService = fileDialogService;
         _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
+        ArgumentNullException.ThrowIfNull(analysisEngineCatalog);
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
@@ -85,7 +96,39 @@ public class UploadViewModel : ViewModelBase
 
     public string Title => "도면을 올려주세요";
 
-    public string Description => "파일을 선택하면 바로 분석 단계로 이동합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
+    public string Description => "파일을 선택한 뒤 도면 이름을 확인하고 등록하면 분석 단계로 이동합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
+
+    public int DrawingNameMaxLength => MaxDrawingNameLength;
+
+    public string DrawingName
+    {
+        get => _drawingName;
+        set
+        {
+            if (SetProperty(ref _drawingName, value ?? string.Empty))
+            {
+                OnPropertyChanged(nameof(ValidationMessage));
+                OnPropertyChanged(nameof(DrawingNameValidationMessage));
+                OnPropertyChanged(nameof(HasDrawingNameValidationMessage));
+                OnPropertyChanged(nameof(CanStartAnalysis));
+                RaiseCommandState();
+            }
+        }
+    }
+
+    public string DrawingNameLabel => "도면명";
+
+    public string DrawingNamePlaceholder => "도면 이름을 입력하세요";
+
+    public string DrawingNameValidationMessage => HasSelectedFile && string.IsNullOrWhiteSpace(DrawingName)
+        ? "도면명을 입력해야 분석을 시작할 수 있습니다."
+        : string.Empty;
+
+    public bool HasDrawingNameValidationMessage => !string.IsNullOrWhiteSpace(DrawingNameValidationMessage);
+
+    public string StartAnalysisButtonText => "등록 후 분석 시작";
+
+    public string UploadFooterHint => "파일을 선택한 뒤 도면명을 확인하고 분석을 시작하세요.";
 
     public string SelectedFileName => Session.Workflow.SelectedDrawingFile?.FileName ?? "-";
 
@@ -125,7 +168,25 @@ public class UploadViewModel : ViewModelBase
         set => Session.Analysis.SimulateNextAnalysisFailure = value;
     }
 
-    public bool CanStartAnalysis => HasSelectedFile && IsSupportedFormat && IsWithinSizeLimit;
+    public bool IsStartingAnalysis
+    {
+        get => _isStartingAnalysis;
+        private set
+        {
+            if (SetProperty(ref _isStartingAnalysis, value))
+            {
+                OnPropertyChanged(nameof(ValidationMessage));
+                OnPropertyChanged(nameof(CanStartAnalysis));
+                RaiseCommandState();
+            }
+        }
+    }
+
+    public bool CanStartAnalysis => HasSelectedFile
+        && IsSupportedFormat
+        && IsWithinSizeLimit
+        && !string.IsNullOrWhiteSpace(DrawingName)
+        && !IsStartingAnalysis;
 
     public ICommand SelectFileCommand { get; }
 
@@ -141,6 +202,11 @@ public class UploadViewModel : ViewModelBase
     {
         Session.Workflow.NavigateTo(WorkflowStep.Upload);
 
+        if (Session.Workflow.SelectedDrawingFile is { } selectedFile && string.IsNullOrWhiteSpace(DrawingName))
+        {
+            DrawingName = BuildDefaultDrawingName(selectedFile);
+        }
+
         if (Session.Workflow.SelectedDrawingFile is null && string.IsNullOrWhiteSpace(Session.Notifications.StatusMessage))
         {
             Session.Notifications.SetStatus("도면 파일을 선택해 주세요.");
@@ -149,13 +215,18 @@ public class UploadViewModel : ViewModelBase
 
     public void HandleDroppedFile(string filePath)
     {
-        LoadFileFromPath(filePath, startAnalysisAfterSelection: true);
+        LoadFileFromPath(filePath, startAnalysisAfterSelection: false);
     }
 
     protected override void OnSessionPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(WorkflowState.SelectedDrawingFile) or nameof(WorkflowState.SelectedFileSummary))
         {
+            if (Session.Workflow.SelectedDrawingFile is null && !string.IsNullOrEmpty(DrawingName))
+            {
+                DrawingName = string.Empty;
+            }
+
             OnPropertyChanged(nameof(SelectedFileName));
             OnPropertyChanged(nameof(SelectedFileExtension));
             OnPropertyChanged(nameof(SelectedFileSize));
@@ -164,6 +235,8 @@ public class UploadViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsSupportedFormat));
             OnPropertyChanged(nameof(IsWithinSizeLimit));
             OnPropertyChanged(nameof(ValidationMessage));
+            OnPropertyChanged(nameof(DrawingNameValidationMessage));
+            OnPropertyChanged(nameof(HasDrawingNameValidationMessage));
             OnPropertyChanged(nameof(CanStartAnalysis));
             RaiseCommandState();
         }
@@ -207,11 +280,13 @@ public class UploadViewModel : ViewModelBase
             return;
         }
 
-        LoadFileFromPath(filePath, startAnalysisAfterSelection: true);
+        LoadFileFromPath(filePath, startAnalysisAfterSelection: false);
     }
 
     private void RemoveFile()
     {
+        DrawingName = string.Empty;
+        IsStartingAnalysis = false;
         Session.ClearDrawingSelection();
     }
 
@@ -219,45 +294,54 @@ public class UploadViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
         {
-            Session.Notifications.SetStatus("분석을 시작할 수 없습니다. 파일 형식과 용량을 먼저 확인해 주세요.");
-            Session.Notifications.SetError(BuildValidationErrorMessage(Session.Workflow.SelectedDrawingFile));
+            Session.Notifications.SetStatus("분석을 시작할 수 없습니다. 파일과 도면명을 먼저 확인해 주세요.");
+            Session.Notifications.SetError(BuildValidationErrorMessage(Session.Workflow.SelectedDrawingFile, DrawingName));
             return;
         }
+
+        string confirmedDrawingName = NormalizeDrawingName(DrawingName);
+        DrawingName = confirmedDrawingName;
+        IsStartingAnalysis = true;
 
         // 1) 대시보드에 즉시 "생성 중/대기 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
         DrawingListItem pendingItem = CreatePendingDrawingItem(
             Session.Workflow.SelectedDrawingFile!,
+            confirmedDrawingName,
             Session.Auth.CurrentUserName,
             Session.Auth.CurrentUserId);
         string? analysisModelKey = ResolveAnalysisModelKeyForRequest(Session.Workflow.SelectedDrawingFile);
         RenderDiagnosticsLogger.LogAnalysisFlowTrace(
             "upload-new",
             pendingItem,
-            "POST /api/v1/drawings/upload -> POST /api/v1/drawings/{id}/run",
+            "POST /api/v1/drawings/upload -> PATCH /api/v1/drawings/{id} -> POST /api/v1/drawings/{id}/run",
             willCallUpload: true,
             willCallRun: true,
             willPollStatus: true,
             willFetchResult: true,
             navigationTarget: nameof(AnalysisProgressViewModel),
-            reason: $"explicit-file-upload;analysis-model={analysisModelKey ?? DefaultAnalysisModelKey}");
+            reason: $"explicit-file-upload;drawing-title-confirmed;analysis-model={analysisModelKey ?? DefaultAnalysisModelKey}");
         Session.Analysis.PendingDrawings.Insert(0, pendingItem);
 
         // 2) AnalysisRunner 에 위임. 큐가 비어 있으면 즉시 시작되고, 진행 중이면 큐에 쌓여 자동으로 순서대로 처리된다.
         DrawingFile fileToAnalyze = Session.Workflow.SelectedDrawingFile!;
-        bool startedImmediately = _analysisRunner.EnqueueOrStart(fileToAnalyze, pendingItem, analysisModelKey);
+        bool startedImmediately = _analysisRunner.EnqueueOrStart(
+            fileToAnalyze,
+            pendingItem,
+            analysisModelKey,
+            confirmedDrawingName);
 
         Session.Notifications.ClearTransient();
 
         if (startedImmediately)
         {
             // 즉시 시작: 기존 동작 그대로 분석 진행 화면으로 이동.
-            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 분석을 시작합니다.");
+            Session.Notifications.SetStatus($"{confirmedDrawingName} 도면을 등록하고 분석을 시작합니다.");
             _navigationService.NavigateTo<AnalysisProgressViewModel>();
         }
         else
         {
             // 큐잉: 현재 분석이 끝나면 자동으로 시작되므로 사용자는 대시보드로 돌아가 대기 항목을 확인.
-            Session.Notifications.SetStatus($"{fileToAnalyze.FileName} 은(는) 현재 분석이 끝난 뒤 자동으로 처리됩니다.");
+            Session.Notifications.SetStatus($"{confirmedDrawingName} 도면이 현재 분석이 끝난 뒤 자동으로 처리됩니다.");
             _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
         }
     }
@@ -266,12 +350,16 @@ public class UploadViewModel : ViewModelBase
     /// 업로드된 도면 파일로부터 대시보드 행에 사용할 DrawingListItem 을 생성한다.
     /// Status=PROCESSING, CreatedAt=Now 로 두어 최신순 정렬에서 최상단에 노출된다.
     /// </summary>
-    private static DrawingListItem CreatePendingDrawingItem(DrawingFile file, string? ownerName, string? ownerId)
+    private static DrawingListItem CreatePendingDrawingItem(
+        DrawingFile file,
+        string drawingName,
+        string? ownerName,
+        string? ownerId)
     {
-        string title = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
+        string title = NormalizeDrawingName(drawingName);
         if (string.IsNullOrWhiteSpace(title))
         {
-            title = file.FileName;
+            title = BuildDefaultDrawingName(file);
         }
 
         DateTime now = DateTime.Now;
@@ -320,6 +408,8 @@ public class UploadViewModel : ViewModelBase
 
         if (!IsSupportedExtension(drawingFile.Extension))
         {
+            DrawingName = string.Empty;
+            IsStartingAnalysis = false;
             Session.ClearDrawingSelection();
             Session.Notifications.SetStatus("지원하지 않는 파일 형식입니다. 다시 선택해 주세요.");
             Session.Notifications.SetError($"{drawingFile.Extension} 형식은 지원되지 않습니다. {SupportedFormatsLabel} 파일만 업로드할 수 있습니다.");
@@ -328,6 +418,8 @@ public class UploadViewModel : ViewModelBase
 
         if (drawingFile.FileSizeBytes > UploadConstraints.MaxUploadSizeBytes)
         {
+            DrawingName = string.Empty;
+            IsStartingAnalysis = false;
             Session.ClearDrawingSelection();
             Session.Notifications.SetStatus("파일 용량이 허용 기준을 초과했습니다. 다시 선택해 주세요.");
             Session.Notifications.SetError($"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.");
@@ -335,8 +427,10 @@ public class UploadViewModel : ViewModelBase
         }
 
         Session.PrepareForDrawing(drawingFile);
+        DrawingName = BuildDefaultDrawingName(drawingFile);
+        IsStartingAnalysis = false;
         Session.Notifications.ClearError();
-        Session.Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 분석을 시작합니다.");
+        Session.Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 도면명을 확인한 뒤 분석을 시작하세요.");
 
         if (startAnalysisAfterSelection)
         {
@@ -361,10 +455,20 @@ public class UploadViewModel : ViewModelBase
             return $"파일 용량이 허용 기준을 초과했습니다. 최대 {UploadConstraints.MaxUploadSizeMb}MB까지 업로드할 수 있습니다.";
         }
 
-        return "지원 형식과 용량 기준을 만족합니다. 선택 후 바로 분석 단계로 진행합니다.";
+        if (string.IsNullOrWhiteSpace(DrawingName))
+        {
+            return "도면명을 입력한 뒤 등록 후 분석을 시작하세요.";
+        }
+
+        if (IsStartingAnalysis)
+        {
+            return "도면 등록과 분석 시작을 준비하고 있습니다.";
+        }
+
+        return "지원 형식과 용량 기준을 만족합니다. 도면명을 확인한 뒤 분석을 시작하세요.";
     }
 
-    private static string BuildValidationErrorMessage(DrawingFile? drawingFile)
+    private static string BuildValidationErrorMessage(DrawingFile? drawingFile, string? drawingName)
     {
         if (drawingFile is null)
         {
@@ -381,7 +485,26 @@ public class UploadViewModel : ViewModelBase
             return $"{drawingFile.FileName} 파일은 {drawingFile.DisplaySize}이며 최대 {UploadConstraints.MaxUploadSizeMb}MB까지만 업로드할 수 있습니다.";
         }
 
+        if (string.IsNullOrWhiteSpace(drawingName))
+        {
+            return "도면명을 입력해야 등록 후 분석을 시작할 수 있습니다.";
+        }
+
         return string.Empty;
+    }
+
+    private static string BuildDefaultDrawingName(DrawingFile file)
+    {
+        string name = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
+        return NormalizeDrawingName(string.IsNullOrWhiteSpace(name) ? file.FileName : name);
+    }
+
+    private static string NormalizeDrawingName(string? value)
+    {
+        string normalized = (value ?? string.Empty).Trim();
+        return normalized.Length <= MaxDrawingNameLength
+            ? normalized
+            : normalized[..MaxDrawingNameLength];
     }
 
     private static bool IsSupportedExtension(string extension)
@@ -413,8 +536,11 @@ public class UploadViewModel : ViewModelBase
         string normalized = value.Trim().ToLowerInvariant();
         return normalized switch
         {
-            V21AnalysisModelKey => V21AnalysisModelKey,
-            PidAnalysisModelKey => PidAnalysisModelKey,
+            PrecisionAnalysisModelKey => PrecisionAnalysisModelKey,
+            BaselineAnalysisModelKey => BaselineAnalysisModelKey,
+            RobustAnalysisModelKey => RobustAnalysisModelKey,
+            StrictAnalysisModelKey => StrictAnalysisModelKey,
+            OmniAnalysisModelKey => OmniAnalysisModelKey,
             DefaultAnalysisModelKey => DefaultAnalysisModelKey,
             _ => DefaultAnalysisModelKey
         };
@@ -422,14 +548,20 @@ public class UploadViewModel : ViewModelBase
 
     private static bool IsAnalysisModelSupportedForExtension(string modelKey, string? extension)
     {
-        if (modelKey == V21AnalysisModelKey)
+        // omni / robust: 모든 지원 형식 허용
+        if (modelKey is OmniAnalysisModelKey or RobustAnalysisModelKey)
         {
             return true;
         }
 
-        return modelKey == PidAnalysisModelKey
-            && (string.Equals(extension, ".dwg", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(extension, ".dxf", StringComparison.OrdinalIgnoreCase));
+        // precision / baseline / strict: DXF·DWG 전용
+        if (modelKey is PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey)
+        {
+            return string.Equals(extension, ".dwg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extension, ".dxf", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
     }
 
     private void RaiseCommandState()

@@ -6,7 +6,6 @@ using frontend.Services.Api;
 using frontend.Services.Navigation;
 using frontend.State;
 using frontend.ViewModels.Auth;
-using frontend.ViewModels.Workflow;
 using UserDisplayNameHelper = frontend.Models.UserDisplayName;
 
 namespace frontend.ViewModels.Shell;
@@ -43,10 +42,7 @@ public class UserMenuContext : ObservableObject, IDisposable
         LogoutCommand = new RelayCommand(Logout);
         GoHomeCommand = new RelayCommand(GoHome);
 
-        // 도면 권한 섹션은 매니저/엔지니어용 진입 경로. 관리자는 드롭다운에서 노출하지 않는다(대시보드 사용).
-        GoToDepartmentDrawingsCommand = new RelayCommand(
-            GoToDepartmentDrawings,
-            () => Permissions.CanViewAccessibleDrawings);
+        // 도면 권한 섹션은 공유 승인 진입 경로. 관리자는 드롭다운에서 노출하지 않는다(대시보드 사용).
         GoToShareManagementCommand = new RelayCommand(
             GoToShareManagement,
             () => Permissions.CanReviewDrawingShareRequests);
@@ -99,9 +95,9 @@ public class UserMenuContext : ObservableObject, IDisposable
     /// <summary>드롭다운에서 "마이페이지" 항목을 노출할지 여부.</summary>
     public bool ShowMyPageMenuItem => !Permissions.CanAccessAdminDashboard;
 
-    /// <summary>드롭다운에서 "도면 권한" 섹션(접근 가능한 도면 / 공유 관리) 을 노출할지 여부.</summary>
+    /// <summary>드롭다운에서 "도면 권한" 섹션(공유 관리) 을 노출할지 여부.</summary>
     public bool ShowDrawingAccessSection =>
-        (Permissions.CanViewAccessibleDrawings || Permissions.CanReviewDrawingShareRequests)
+        Permissions.CanReviewDrawingShareRequests
         && !Permissions.CanAccessAdminDashboard;
 
     /// <summary>
@@ -149,8 +145,6 @@ public class UserMenuContext : ObservableObject, IDisposable
     /// <summary>상단 로고 클릭 시 대시보드로 이동.</summary>
     public ICommand GoHomeCommand { get; }
 
-    public ICommand GoToDepartmentDrawingsCommand { get; }
-
     public ICommand GoToShareManagementCommand { get; }
 
     /// <summary>
@@ -168,7 +162,6 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowLogoutSeparator));
         OnPropertyChanged(nameof(HasRoleBadge));
         OnPropertyChanged(nameof(RoleBadgeText));
-        (GoToDepartmentDrawingsCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (GoToShareManagementCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
@@ -195,18 +188,6 @@ public class UserMenuContext : ObservableObject, IDisposable
         // 마이페이지 화면 진입. 헤더의 사용자 메뉴는 닫는다.
         IsOpen = false;
         _navigationService.NavigateTo<frontend.ViewModels.Profile.MyPageViewModel>();
-    }
-
-    private void GoToDepartmentDrawings()
-    {
-        IsOpen = false;
-        if (!Permissions.CanViewAccessibleDrawings)
-        {
-            return;
-        }
-
-        _session.Notifications.SetStatus("접근 가능한 도면 목록은 대시보드의 접근 가능한 도면 탭에서 확인해 주세요.");
-        _navigationService.NavigateTo<HomeViewModel>(clearHistory: true);
     }
 
     private void GoToShareManagement()

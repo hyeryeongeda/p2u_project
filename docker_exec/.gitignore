@@ -1,0 +1,7 @@
+# docker_exec/ — 다운로드된 큰 파일들은 git 추적 X (Google Drive 자동 다운로드)
+worker-gpu-all.tar.gz
+ai-models-v2.tar.gz
+*.tar
+
+# 로그
+*.log

@@ -55,9 +55,11 @@ internal static class DrawingApiResultMapper
         return FirstNotEmpty(
             response.Title,
             response.Name,
-            FindString(response.Data, "title", "name"),
-            FindString(response.Drawing, "title", "name"),
-            FindString(response.Extra, "title", "name"));
+            response.DrawingName,
+            response.DrawingNameSnake,
+            FindString(response.Data, "title", "name", "drawingName", "drawing_name"),
+            FindString(response.Drawing, "title", "name", "drawingName", "drawing_name"),
+            FindString(response.Extra, "title", "name", "drawingName", "drawing_name"));
     }
 
     public static string GetStatus(DrawingStatusResponseDto response)

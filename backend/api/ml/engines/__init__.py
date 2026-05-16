@@ -6,17 +6,19 @@
     3. (필요 시) config.py 의 settings 에 weight/path 추가
 
 운영 엔진 (선택지):
-    - pid : PID DXF vector 파이프라인 (4-weight 세트, exec_v3 이식). 디폴트.
-    - v22 : v22-overfit-v2 detector + DXF-native pipe extraction (skeleton 단계).
-    - v23 : v23-kfold detector + Phase 3 vector classifier (skeleton 단계).
-    - yh  : YH-Ai DXF deterministic + AI fallback (skeleton 단계).
+    - precision : exec_v3 DXF vector 파이프라인 (4-weight 세트). 디폴트.
+    - baseline  : v22-overfit-v2 detector + DXF-native pipe extraction.
+    - robust    : v23-kfold detector + Phase 3 vector classifier.
+    - strict    : YH-Ai DXF deterministic + AI fallback.
+    - omni      : DXF/DWG/PDF(벡터·이미지)/JPG/PNG/TIFF 통합. raster 경로 단일화.
 
 V21 엔진 (raster YOLO+SAHI+PaddleOCR) 은 코드는 보존하되 REGISTRY 미등록 →
-API/UI 노출 안 함. 입력 포맷은 DXF/DWG 만 지원.
+API/UI 노출 안 함.
 """
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
+from .omni import OmniEngine
 from .pid import PIDEngine
 from .v22_overfit import V22OverfitEngine
 from .v23_ood import V23OodEngine
@@ -29,6 +31,7 @@ REGISTRY: dict[str, InferenceEngine] = {
     V22OverfitEngine.name: V22OverfitEngine(),
     V23OodEngine.name: V23OodEngine(),
     YHEngine.name: YHEngine(),
+    OmniEngine.name: OmniEngine(),
 }
 
 DEFAULT_ENGINE = PIDEngine.name
@@ -51,8 +54,8 @@ def get_engine(name: str | None) -> InferenceEngine:
 def resolve_engine_name(name: str | None, input_format: str | None = None) -> str:
     """Return the effective engine id for a request.
 
-    pid/v22/v23 모두 DXF/DWG 만 지원하므로 raster 입력은 거부됨 (업로드 단에서 차단 권장).
-    명시 engine 이 없으면 DEFAULT_ENGINE (pid) 사용.
+    precision/baseline/robust/strict 는 DXF/DWG 전용. omni 는 모든 형식 지원.
+    명시 engine 이 없으면 DEFAULT_ENGINE (precision) 사용.
     """
     if name:
         if name not in REGISTRY:
@@ -71,20 +74,7 @@ def get_engine_for_input(name: str | None, input_format: str | None) -> Inferenc
 
 
 def list_engines() -> list[dict]:
-    """API 노출용 — 엔진 메타 + 호환 input_format 매트릭스.
-
-    예:
-        [{"name": "pid", "weights": "symbol_detect_v9.pt",
-          "weight_files": ["symbol_detect_v9.pt", "symbol_essential_v2_yolov8x.pt",
-                           "cls_v3_valve_binary.pt", "cls_v5_fine.pt"],
-          "supported_inputs": ["DWG","DXF"], "default": true},
-         {"name": "v22", "weights": "v22_overfit_v2.pt",
-          "weight_files": ["v22_overfit_v2.pt"],
-          "supported_inputs": ["DWG","DXF"]},
-         {"name": "v23", "weights": "v23_kfold_f1.pt",
-          "weight_files": ["v23_kfold_f1.pt", "vec_clf_phase3.pt"],
-          "supported_inputs": ["DWG","DXF"]}]
-    """
+    """API 노출용 — 엔진 메타 + 호환 input_format 매트릭스."""
     return [
         {
             "name": e.name,

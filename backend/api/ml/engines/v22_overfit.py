@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from utils.graph_normalize import normalize_to_backend_schema
+
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
 logger = logging.getLogger(__name__)
@@ -24,7 +26,7 @@ _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 class V22OverfitEngine:
-    name = "v22"
+    name = "baseline"
     weights_filename = "v22_overfit_v2.pt"
     weights_filenames = (weights_filename,)
     required_weights_filenames = weights_filenames
@@ -76,11 +78,12 @@ class V22OverfitEngine:
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
         ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
-        run_py = ai_pipeline_dir / "v22" / "run.py"
+        # 폴더 표준화 (2026-05-16): v22 → baseline
+        run_py = ai_pipeline_dir / "baseline" / "run.py"
         if not run_py.exists():
             raise RuntimeError(
-                f"v22 pipeline run.py not found at {run_py}. "
-                "settings.AI_PIPELINE_DIR 또는 v22 디렉토리 확인 필요."
+                f"baseline (v22) pipeline run.py not found at {run_py}. "
+                "settings.AI_PIPELINE_DIR 또는 baseline 디렉토리 확인 필요."
             )
 
         # AI venv (pid 와 공유)
@@ -134,7 +137,7 @@ class V22OverfitEngine:
         proc = subprocess.Popen(
             cmd, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
 
         log_lines: list[str] = []
@@ -154,17 +157,22 @@ class V22OverfitEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v22 pipeline failed (rc={rc}):\n{tail}")
 
-        # extract.py 가 ai.json + backend.json 둘 다 출력. backend.json 을 결과로.
+        # graph.json (ai_graph_schema 준수) → backend.json (구버전) → ai.json 순으로 탐색.
         out_subdir = out_dir / run_name
-        backend_json = out_subdir / "backend.json"
-        ai_json = out_subdir / "ai.json"
-        result_path = backend_json if backend_json.exists() else ai_json
-        if not result_path.exists():
+        result_path = None
+        for candidate in ("graph.json", "backend.json", "ai.json"):
+            p = out_subdir / candidate
+            if p.exists():
+                result_path = p
+                break
+        if result_path is None:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v22 pipeline wrote no output at {out_subdir}:\n{tail}")
 
         import json
-        result = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        # AI 측 graph.json → DiagramScene contract (schema_version 0.4). precision 과 동일 양식.
+        result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({
             "engine": self.name,
             "model": weights_path.stem,

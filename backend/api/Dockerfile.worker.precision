@@ -1,0 +1,33 @@
+# worker-gpu-precision — pid 엔진 (GS-AI exec_v3) 전용.
+# 학습 환경: GS-AI/exec_v3.
+# 큐: engine_precision
+#
+# weight 4개 (mount 로 주입, baked 안 함):
+#   /opt/ai/models/symbol_detect_v9.pt
+#   /opt/ai/models/symbol_essential_v2_yolov8x.pt
+#   /opt/ai/models/cls_v3_valve_binary.pt
+#   /opt/ai/models/cls_v5_fine.pt
+FROM worker-gpu-base:latest
+
+ARG PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu124
+
+COPY api/requirements/precision.txt api/requirements/precision.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      -r api/requirements/precision.txt
+
+# 앱 코드 (worker volume mount 와 같은 경로 — baked 도 같이 두어 fallback)
+COPY api/ /app/
+
+ENV PYTHONPATH=/app:/app/inference_kits/pid_extract/src \
+    EXEC_V3_MODELS_DIR=/opt/ai/models \
+    EXEC_V3_DETECT_WEIGHTS=/opt/ai/models/symbol_detect_v9.pt \
+    EXEC_V3_VALVE_BIN_WEIGHTS=/opt/ai/models/cls_v3_valve_binary.pt \
+    EXEC_V3_FINE_WEIGHTS=/opt/ai/models/cls_v5_fine.pt \
+    ENGINE_NAME=precision \
+    ENGINE_QUEUE=engine_precision
+
+CMD ["celery", "-A", "celery_app", "worker", \
+     "-Q", "engine_precision", \
+     "-n", "worker.precision@%h", \
+     "--loglevel=info", "--concurrency=2"]

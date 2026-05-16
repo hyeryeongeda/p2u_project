@@ -24,8 +24,11 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int CompletedProgress = 100;
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
     private const string DefaultAnalysisModelKey = "default";
-    private const string V21AnalysisModelKey = "v21";
-    private const string PidAnalysisModelKey = "pid";
+    private const string PrecisionAnalysisModelKey = "precision";
+    private const string BaselineAnalysisModelKey = "baseline";
+    private const string RobustAnalysisModelKey = "robust";
+    private const string StrictAnalysisModelKey = "strict";
+    private const string OmniAnalysisModelKey = "omni";
 
     private readonly ApiClient _apiClient;
     private readonly IAuthTokenProvider? _authTokenProvider;
@@ -54,14 +57,16 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null)
+        string? analysisModelKey = null,
+        string? drawingTitle = null)
     {
         return await UploadAndAnalyzeAsync(
             drawingFile,
             progressCallback,
             simulateFailure,
             cancellationToken,
-            analysisModelKey);
+            analysisModelKey,
+            drawingTitle);
     }
 
     public async Task<AnalysisResult> UploadAndAnalyzeAsync(
@@ -69,7 +74,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         Action<AnalysisProgressUpdate> progressCallback,
         bool simulateFailure,
         CancellationToken cancellationToken,
-        string? analysisModelKey = null)
+        string? analysisModelKey = null,
+        string? drawingTitle = null)
     {
         ArgumentNullException.ThrowIfNull(drawingFile);
         ArgumentNullException.ThrowIfNull(progressCallback);
@@ -78,6 +84,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         {
             throw new FileNotFoundException("선택한 도면 파일을 찾을 수 없습니다.", drawingFile.FilePath);
         }
+
+        string originalFileName = Path.GetFileName(drawingFile.FileName);
+        string requestedTitle = ResolveRequestedDrawingTitle(drawingTitle, originalFileName);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.Uploading,
@@ -89,12 +98,12 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             DrawingApiOperation.Upload,
             () =>
             {
-                string originalFileName = Path.GetFileName(drawingFile.FileName);
-                string title = Path.GetFileNameWithoutExtension(originalFileName);
                 Dictionary<string, string?> formFields = new()
                 {
                     ["original_filename"] = originalFileName,
-                    ["title"] = string.IsNullOrWhiteSpace(title) ? originalFileName : title
+                    ["title"] = requestedTitle,
+                    ["name"] = requestedTitle,
+                    ["drawing_name"] = requestedTitle
                 };
                 RenderDiagnosticsLogger.LogDrawingIdTrace(
                     nameof(AnalysisApiService),
@@ -102,7 +111,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
                     ("localFileName", originalFileName),
                     ("multipart.file", originalFileName),
                     ("multipart.original_filename", originalFileName),
-                    ("multipart.title", formFields["title"]));
+                    ("multipart.title", formFields["title"]),
+                    ("multipart.name", formFields["name"]),
+                    ("multipart.drawing_name", formFields["drawing_name"]));
                 RenderDiagnosticsLogger.LogEndpointCallTrace(
                     nameof(AnalysisApiService),
                     "POST",
@@ -120,6 +131,16 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         string? drawingNo = DrawingApiResultMapper.GetUploadDrawingNo(uploadResponse);
         string? originalFilename = DrawingApiResultMapper.GetUploadOriginalFileName(uploadResponse);
         string? uploadTitle = DrawingApiResultMapper.GetUploadTitle(uploadResponse);
+
+        progressCallback(new AnalysisProgressUpdate(
+            AnalysisProgressStage.RequestingAnalysis,
+            RunRequestProgress,
+            "도면 이름을 저장하는 중입니다...",
+            true));
+
+        string confirmedTitle = await UpdateDrawingTitleAsync(drawingId, requestedTitle, cancellationToken);
+        uploadTitle = FirstNotEmpty(confirmedTitle, uploadTitle, requestedTitle);
+
         RenderDiagnosticsLogger.LogDrawingIdTrace(
             nameof(AnalysisApiService),
             "upload-response",
@@ -129,6 +150,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             ("uploadResponse.drawing_no", drawingNo),
             ("uploadResponse.original_filename", originalFilename),
             ("uploadResponse.title", uploadTitle),
+            ("confirmedTitle", confirmedTitle),
             ("resolvedDrawingId", drawingId));
 
         progressCallback(new AnalysisProgressUpdate(
@@ -475,6 +497,16 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             });
     }
 
+    private static string ResolveRequestedDrawingTitle(string? drawingTitle, string originalFileName)
+    {
+        string? title = FirstNotEmpty(
+            drawingTitle,
+            Path.GetFileNameWithoutExtension(originalFileName),
+            originalFileName);
+
+        return title?.Trim() ?? originalFileName.Trim();
+    }
+
     private static string? ResolveUpdatedTitle(DrawingUpdateResponseDto response)
     {
         string? direct = FirstNotEmpty(
@@ -796,21 +828,28 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private static string ResolveEngine(string pipelineRoute, string? analysisModelKey = null)
     {
         string? requestedModelKey = NormalizeAnalysisModelKey(analysisModelKey);
-        if (requestedModelKey == V21AnalysisModelKey)
-        {
-            return V21AnalysisModelKey;
-        }
 
-        if (requestedModelKey == PidAnalysisModelKey && IsPidSupportedInput(pipelineRoute))
+        if (!string.IsNullOrWhiteSpace(requestedModelKey) && IsEngineSupportedForInput(requestedModelKey!, pipelineRoute))
         {
-            return PidAnalysisModelKey;
+            return requestedModelKey!;
         }
 
         return pipelineRoute switch
         {
-            "dwg" or "dxf" => PidAnalysisModelKey,
-            "pdf" => V21AnalysisModelKey,
-            _ => V21AnalysisModelKey
+            "dwg" or "dxf" => PrecisionAnalysisModelKey,
+            _ => OmniAnalysisModelKey
+        };
+    }
+
+    private static bool IsEngineSupportedForInput(string engine, string pipelineRoute)
+    {
+        bool isVector = string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
+        return engine switch
+        {
+            PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey or RobustAnalysisModelKey => isVector,
+            OmniAnalysisModelKey => true,
+            _ => false
         };
     }
 
@@ -825,12 +864,6 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return normalized == DefaultAnalysisModelKey
             ? null
             : normalized;
-    }
-
-    private static bool IsPidSupportedInput(string pipelineRoute)
-    {
-        return string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
     }
 
     private static AnalysisStatusState ParseStatus(string status)
