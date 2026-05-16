@@ -130,7 +130,7 @@ class V23OodEngine:
         proc = subprocess.Popen(
             cmd, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
 
         log_lines: list[str] = []

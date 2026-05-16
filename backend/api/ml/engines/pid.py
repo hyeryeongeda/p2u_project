@@ -298,10 +298,10 @@ class PIDEngine:
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
         ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
-        run_py = ai_pipeline_dir / "run.py"
+        run_py = ai_pipeline_dir / "precision" / "run.py"
         if not run_py.exists():
             raise RuntimeError(
-                f"AI pipeline run.py not found at {run_py}. "
+                f"precision (exec_v3) pipeline run.py not found at {run_py}. "
                 "settings.AI_PIPELINE_DIR 를 AI/pipeline 폴더 경로로 설정 필요."
             )
 
@@ -419,6 +419,8 @@ class PIDEngine:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
 

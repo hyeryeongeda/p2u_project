@@ -15,12 +15,12 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent           # AI/pipeline
+HERE = Path(__file__).resolve().parent           # AI/pipeline/precision/
 sys.path.insert(0, str(HERE))                     # config.py 직접 import 가능
-sys.path.insert(0, str(HERE.parent))              # AI/ 를 sys.path 에 둬서 pipeline 을 package 로 import
+sys.path.insert(0, str(HERE.parent))              # precision 을 package 로 인식 → stages 의 ..lib 상대 import 동작
 
 import config as C
-from pipeline.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
+from precision.stages import a_render, b_detect, c_text_extract, d_text_match, e_pipe, f_classify, g_export
 
 
 def main():
