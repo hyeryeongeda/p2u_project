@@ -2,46 +2,42 @@
 
 backend (`backend/api/ml/engines/`) 가 호출하는 트랙별 추론 코드 모음.
 
-## 폴더 구조 (2026-05-16 표준화)
+## 폴더 구조
 
 ```
 AI/pipeline/
 ├── README.md
 ├── __init__.py
-├── overlays/                ← 산출물 디렉토리
 │
-│   ── precision (= pid) ── 운영 디폴트, 평탄 구조 그대로 ──
-├── config.py                ← exec_v3 설정
-├── run.py                   ← exec_v3 entry (DXF → graph.json)
-├── run_legacy.py            ← v7 호환 entry (보존)
-├── stages/                  ← a~g (운영) + m01~m07 (legacy)
-├── lib/                     ← classify / common / pipe / render / text
-│
-├── baseline/   ← 옛 v22 (m1~m12 + core), 폴더만 rename
-├── robust/     ← 옛 v23 (m1~m7 + core + extract.py + vec_clf.py), 폴더만 rename
-├── strict/     ← 옛 yh (pid_pipeline/m1~m11 + web/services), 폴더만 rename
-└── omni/       ← multi-input — backend in-process (README 만)
+├── precision/   ← exec_v3, 운영 default (DXF/DWG)
+│   ├── run.py   ← entry point
+│   ├── config.py
+│   ├── stages/  ← a_render ~ g_export
+│   └── lib/     ← render / pipe / text / classify
+├── baseline/    ← v22 (DXF/DWG)
+├── robust/      ← v23 (DXF/DWG)
+├── strict/      ← yh (DXF/DWG)
+└── omni/        ← multi-input — backend in-process (README 만)
 ```
 
 ## 트랙 ↔ backend 엔진 매핑
 
 | 폴더 | backend 엔진 | 사용자 표시 이름 | 입력 |
 |---|---|---|---|
-| `./` (평탄) | `engines/pid.py` | **precision** | DXF, DWG |
+| `precision/` | `engines/pid.py` | **precision** | DXF, DWG |
 | `baseline/` | `engines/v22_overfit.py` | **baseline** | DXF, DWG |
 | `robust/` | `engines/v23_ood.py` | **robust** | DXF, DWG |
 | `strict/` | `engines/yh.py` | **strict** | DXF, DWG |
 | `omni/` (in-process) | `engines/omni.py` | **omni** | DXF, DWG, PDF, PNG, JPG, TIFF |
 
-## 비대칭 설계 (의도)
+## 설계 원칙
 
-- **precision (pid) 만 평탄 구조** — 운영 디폴트라 안전성 최우선. sub-package 화 시 `config.py` 의 `GS_AI = HERE.parent` 등 sys.path 의존성으로 깨질 위험 → 평탄 그대로.
-- **baseline / robust / strict 는 각자 sub-package** — 자체 `m_X/__init__.py` 또는 `pid_pipeline/m_X/` 패턴.
-- **omni 는 in-process** — backend worker 안에서 직접 실행. subprocess 미사용.
+- **모든 엔진 self-contained** — 각 폴더가 자신의 stages + lib 를 모두 보유. 폴더 간 import 없음.
+- **omni 만 in-process** — backend worker 안에서 직접 실행. subprocess 미사용 (설계 근거: `omni/README.md` 참조).
 
-## 공통 CLI 인터페이스 (baseline / robust / strict / precision)
+## 공통 CLI 인터페이스 (precision / baseline / robust / strict)
 
-`{engine}/run.py` 또는 평탄 `run.py` 가 받는 표준 인자:
+`{engine}/run.py` 가 받는 표준 인자:
 - `--dxf <path>` 또는 `--input <path>`
 - `--out-root <path>`, `--name <str>`
 - `--device cuda:0|cpu`
@@ -58,11 +54,8 @@ AI/pipeline/
 ## backend 호출 패턴
 
 ```python
-# precision (평탄)
-cmd = [str(python_bin), str(ai_pipeline_dir / "run.py"), ...]
-
-# baseline / robust / strict (sub-dir)
-cmd = [str(python_bin), str(ai_pipeline_dir / "<folder>" / "run.py"), ...]
+# precision / baseline / robust / strict — 모두 동일 패턴
+cmd = [str(python_bin), str(ai_pipeline_dir / "<engine>" / "run.py"), ...]
 
 # omni (in-process)
 from ml.engines.omni import OmniEngine
@@ -91,21 +84,20 @@ env vars (docker-compose.yml worker):
 
 ## 변경 이력
 
+### 2026-05-16: precision self-contained 구조 전환
+- precision 을 pipeline/ 평탄 구조 → `pipeline/precision/` 서브폴더로 이동.
+- `pipeline/precision/lib/legacy/` (v7 코드 사본) + `run_legacy.py` + `stages/m01~m07` 전면 삭제.
+- `config.py` 에서 legacy 관련 심볼 (`_bootstrap_legacy_lib_paths`, `CFG`, `LEGACY_*`) 제거.
+- backend 엔진 ID 통일: `pid→precision`, `v22→baseline`, `v23→robust`, `yh→strict`.
+
 ### 2026-05-16: 폴더명 표준화
 - `v22 → baseline`, `v23 → robust`, `yh → strict`. `omni/` 신규.
-- 내부 코드 변경 최소:
-  - `baseline/run.py` 의 `from v22.m12_orchestrator` → `from baseline.m12_orchestrator` (1줄)
-  - `robust/run.py` 의 `from v23.m7_orchestrator` → `from robust.m7_orchestrator` (1줄)
-  - `strict/` 내부 코드는 폴더명에 안 의존 → 0 변경
-  - `precision (pid)` 은 평탄 구조 그대로 → 0 변경
-- backend `engines/v22_overfit.py`, `v23_ood.py`, `yh.py` 의 subprocess path 갱신.
-- backend `engines/pid.py`, `omni.py` 는 변경 없음.
 
 ## 트랙별 자세한 명세
 
 | 트랙 | README |
 |---|---|
-| precision | (현재 디렉토리, `run.py` 첫 docstring) |
+| precision | `precision/run.py` docstring + `AI/README.md` |
 | baseline  | `baseline/README.md` |
 | robust    | `robust/README.md` |
 | strict    | `strict/README.md` |
