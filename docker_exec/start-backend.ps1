@@ -45,15 +45,28 @@ tar -xzf $ModelFile -C $AiDir
 Write-Host "[3/4] docker load..." -ForegroundColor Cyan
 docker load -i $TarFile
 
-Write-Host "[4/4] docker compose up..." -ForegroundColor Cyan
+Write-Host "[4/4] GPU 검출 + docker compose up..." -ForegroundColor Cyan
 if (-not (Test-Path "backend/.env")) { Copy-Item "backend/.env.example" "backend/.env" }
-docker compose -f backend/docker-compose.yml `
-               -f backend/docker-compose.gpu.yml `
-               -f backend/docker-compose.engines.yml `
-               up -d
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "  ⚠ engines.yml 실패 — 옛 단일 worker fallback" -ForegroundColor Yellow
-    docker compose -f backend/docker-compose.yml up -d
+
+# GPU 검출
+$gpuAvailable = $false
+$dockerInfo = docker info 2>&1 | Out-String
+if ($dockerInfo -match "Runtimes:.*nvidia") {
+    $gpuTest = docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L 2>$null
+    if ($gpuTest -match "GPU \d:") { $gpuAvailable = $true }
+}
+
+if ($gpuAvailable) {
+    Write-Host "  ✓ GPU mode: engines.yml" -ForegroundColor Green
+    docker compose -f backend/docker-compose.yml `
+                   -f backend/docker-compose.gpu.yml `
+                   -f backend/docker-compose.engines.yml `
+                   up -d
+} else {
+    Write-Host "  ⚠ CPU fallback (GPU 미인식)" -ForegroundColor Yellow
+    docker compose -f backend/docker-compose.yml `
+                   -f backend/docker-compose.cpu-fallback.yml `
+                   up -d
 }
 
 Write-Host ""

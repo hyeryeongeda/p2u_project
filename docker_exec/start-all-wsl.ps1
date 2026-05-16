@@ -113,15 +113,36 @@ Write-Host "── 4/6. WSL docker load (worker-gpu-all.tar.gz) ──" -Foregro
 wsl bash -c "gunzip -c '$TarFileWsl' | docker load 2>&1 | tail -10"
 
 # ─────────────────────────────────────────────────
-# 5) WSL ~/backend 에서 compose up (engines.yml 포함)
+# 5) GPU 검출 + WSL ~/backend 에서 compose up
 # ─────────────────────────────────────────────────
 Write-Host ""
-Write-Host "── 5/6. WSL docker compose up ──" -ForegroundColor Cyan
-wsl bash -c @"
+Write-Host "── 5/6. GPU 검출 + docker compose up ──" -ForegroundColor Cyan
+
+# GPU 검출 (WSL daemon)
+$gpuAvailable = $false
+$dockerInfo = wsl docker info 2>&1 | Out-String
+if ($dockerInfo -match "Runtimes:.*nvidia") {
+    # nvidia container runtime 등록은 됐는지 → 실제 GPU 잡히는지도 검사
+    $gpuTest = wsl bash -c "docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L 2>/dev/null | head -1" 2>&1
+    if ($gpuTest -match "GPU \d:") {
+        $gpuAvailable = $true
+        Write-Host "  ✓ GPU 인식: $($gpuTest -replace 'GPU 0: ','')" -ForegroundColor Green
+    }
+}
+
+if ($gpuAvailable) {
+    Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
+    wsl bash -c @"
 cd $WslBackendDir
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1 \
-  || docker compose -f docker-compose.yml up -d 2>&1
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1
 "@
+} else {
+    Write-Host "  ⚠ GPU 미인식 → CPU fallback 모드 (느림, 옛 worker 가 모든 engine 큐 처리)" -ForegroundColor Yellow
+    wsl bash -c @"
+cd $WslBackendDir
+docker compose -f docker-compose.yml -f docker-compose.cpu-fallback.yml up -d 2>&1
+"@
+}
 
 # Health 폴링 (60초)
 Write-Host ""

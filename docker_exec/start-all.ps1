@@ -81,20 +81,36 @@ Write-Host "── 3/5. docker load ──" -ForegroundColor Cyan
 docker load -i $TarFile
 docker images | Select-String "worker-gpu" | ForEach-Object { Write-Host "    $_" -ForegroundColor Gray }
 
-# ── 4) docker compose up (Windows Docker, engines.yml) ─
+# ── 4) GPU 검출 + docker compose up ────────────
 Write-Host ""
-Write-Host "── 4/5. docker compose up (engines.yml 포함) ──" -ForegroundColor Cyan
+Write-Host "── 4/5. GPU 검출 + docker compose up ──" -ForegroundColor Cyan
 if (-not (Test-Path "backend/.env")) {
     Copy-Item "backend/.env.example" "backend/.env"
     Write-Host "  [setup] backend/.env 생성 (from .env.example)" -ForegroundColor Yellow
 }
-docker compose -f backend/docker-compose.yml `
-               -f backend/docker-compose.gpu.yml `
-               -f backend/docker-compose.engines.yml `
-               up -d
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "  ⚠ engines.yml 실패 — 옛 단일 worker 로 fallback" -ForegroundColor Yellow
-    docker compose -f backend/docker-compose.yml up -d
+
+# GPU 검출 (Windows Docker daemon)
+$gpuAvailable = $false
+$dockerInfo = docker info 2>&1 | Out-String
+if ($dockerInfo -match "Runtimes:.*nvidia") {
+    $gpuTest = docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L 2>$null
+    if ($gpuTest -match "GPU \d:") {
+        $gpuAvailable = $true
+        Write-Host "  ✓ GPU 인식" -ForegroundColor Green
+    }
+}
+
+if ($gpuAvailable) {
+    Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
+    docker compose -f backend/docker-compose.yml `
+                   -f backend/docker-compose.gpu.yml `
+                   -f backend/docker-compose.engines.yml `
+                   up -d
+} else {
+    Write-Host "  ⚠ GPU 미인식 → CPU fallback (옛 worker 가 모든 engine 큐 처리, 느림)" -ForegroundColor Yellow
+    docker compose -f backend/docker-compose.yml `
+                   -f backend/docker-compose.cpu-fallback.yml `
+                   up -d
 }
 
 # Health 폴링

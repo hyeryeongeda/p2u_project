@@ -59,12 +59,29 @@ wsl bash -c "tar -xzf '$ModelFileWsl' -C '$WslAiDir/'"
 Write-Host "[4/5] docker load..." -ForegroundColor Cyan
 wsl bash -c "gunzip -c '$TarFileWsl' | docker load 2>&1 | tail -5"
 
-Write-Host "[5/5] docker compose up..." -ForegroundColor Cyan
-wsl bash -c @"
+Write-Host "[5/5] GPU 검출 + docker compose up..." -ForegroundColor Cyan
+
+# GPU 검출
+$gpuAvailable = $false
+$dockerInfo = wsl docker info 2>&1 | Out-String
+if ($dockerInfo -match "Runtimes:.*nvidia") {
+    $gpuTest = wsl bash -c "docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L 2>/dev/null | head -1" 2>&1
+    if ($gpuTest -match "GPU \d:") { $gpuAvailable = $true }
+}
+
+if ($gpuAvailable) {
+    Write-Host "  ✓ GPU mode: engines.yml" -ForegroundColor Green
+    wsl bash -c @"
 cd $WslBackendDir
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1 \
-  || docker compose -f docker-compose.yml up -d 2>&1
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1
 "@
+} else {
+    Write-Host "  ⚠ CPU fallback 모드 (GPU 미인식)" -ForegroundColor Yellow
+    wsl bash -c @"
+cd $WslBackendDir
+docker compose -f docker-compose.yml -f docker-compose.cpu-fallback.yml up -d 2>&1
+"@
+}
 
 Write-Host ""
 Write-Host "✅ Backend ready. API: http://localhost:$($env:API_HOST_PORT)" -ForegroundColor Green

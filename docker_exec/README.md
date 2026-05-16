@@ -89,9 +89,27 @@ cd C:\Users\SSAFY\Downloads\git306\connect\S14P31S306\docker_exec
 ### 공통 흐름 (둘 다)
 1. `docker_exec/` 안 `worker-gpu-all.tar.gz` + `ai-models-v2.tar.gz` 검사
 2. 없으면 → **WSL 안에서 gdown** 으로 Google Drive 자동 다운로드 (둘 다)
-3. 모델 풀기 + docker load + compose up + frontend
+3. 모델 풀기 + docker load
+4. **GPU 자동 검출 분기**:
+   - GPU 인식 → `docker-compose.engines.yml` (5 GPU worker)
+   - GPU 미인식 → `docker-compose.cpu-fallback.yml` (옛 worker 가 engine_* 큐 listen, CPU 추론)
+5. frontend
 
 > **WSL mode 권장** — Windows path 의 코드 변경이 자동으로 WSL 에 반영, dev/ops 일관성.
+
+### 🎮 GPU 검출 로직
+
+```
+docker info 에 'Runtimes: ... nvidia' 있나?
+   ↓
+nvidia/cuda 이미지로 nvidia-smi -L 실행해서 'GPU N:' 출력 있나?
+   ↓
+둘 다 yes → GPU mode (engines.yml)
+하나라도 no → CPU fallback (옛 worker 가 모든 engine_* 큐 처리)
+```
+
+GPU mode = 5 GPU worker container (precision/baseline/robust/strict/omni)
+CPU fallback = 1 옛 worker container (CPU 추론, 느리지만 동작)
 
 ---
 
