@@ -28,7 +28,7 @@ backend/.env
 # 개발자 로컬 docker-compose override (포트 충돌 등 임시 변경)
 backend/docker-compose.override.yml
 
-# start-all.ps1 가 저장하는 frontend 프로세스 PID (ephemeral)
+# docker_exec/start-all*.ps1 가 저장하는 frontend 프로세스 PID (ephemeral)
 .frontend.pid
 
 # backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)

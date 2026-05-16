@@ -22,17 +22,22 @@ if (Test-Path ".frontend.pid") {
 }
 
 # ── 2) Backend (WSL) ─────────────────────────
+$WslHome = (wsl bash -c 'echo $HOME').Trim()
+if ([string]::IsNullOrWhiteSpace($WslHome)) { $WslHome = '/root' }
 $bdir = $env:WSL_BACKEND_DIR
-if (-not $bdir) { $bdir = "~/backend" }
+if (-not $bdir) { $bdir = "$WslHome/backend" }
+elseif ($bdir.StartsWith('~/')) { $bdir = $WslHome + $bdir.Substring(1) }
+elseif ($bdir -eq '~') { $bdir = $WslHome }
 Write-Host "[wsl] backend down ($bdir)..." -ForegroundColor Cyan
 
 # 두 compose 조합 모두 시도 (옛 단일 worker / 새 5엔진 둘 다 대응)
-wsl bash -c @"
+$stopCmd = @"
 cd $bdir 2>/dev/null || { echo '⚠ $bdir 없음 — skip'; exit 0; }
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml down 2>/dev/null \
   || docker compose -f docker-compose.yml down 2>/dev/null \
   || docker compose down 2>/dev/null
 echo 'WSL backend 종료'
 "@
+wsl bash -c ($stopCmd -replace "`r`n", "`n")
 
 Write-Host "Backend 종료" -ForegroundColor Yellow
