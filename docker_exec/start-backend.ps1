@@ -17,12 +17,26 @@ $TarFile   = Join-Path $ScriptDir "worker-gpu-all.tar.gz"
 $ModelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz"
 $AiDir     = Join-Path $RepoRoot "AI"
 
+function ConvertTo-WslPath([string]$winPath) {
+    if ($winPath -match '^([A-Za-z]):[\\/]?(.*)$') {
+        $drive = $matches[1].ToLower()
+        $rest  = $matches[2] -replace '\\', '/'
+        if ($rest) { return "/mnt/$drive/$rest" } else { return "/mnt/$drive" }
+    }
+    return ($winPath -replace '\\', '/')
+}
+
+function Invoke-WslBash([string]$script) {
+    $lf = $script -replace "`r`n", "`n"
+    wsl bash -c $lf
+}
+
 function Ensure-TarFile {
     param([string]$Path, [string]$GdriveId, [string]$Label)
     if (Test-Path $Path) { return }
     Write-Host "  ⚠ $Label 없음 — WSL gdown 다운로드..." -ForegroundColor Yellow
-    $pathWsl = (wsl wslpath -u "$Path").Trim()
-    wsl bash -c @"
+    $pathWsl = ConvertTo-WslPath $Path
+    Invoke-WslBash @"
 if ! command -v gdown >/dev/null 2>&1; then
   pip install --quiet gdown 2>/dev/null || pip3 install --quiet gdown 2>/dev/null || { echo 'gdown 실패'; exit 1; }
 fi

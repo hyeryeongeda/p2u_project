@@ -148,7 +148,7 @@ $env:WSL_AI_DIR = "~/projects/AI"
 
 ```powershell
 # API health
-Invoke-WebRequest http://localhost:18000/api/v1/health
+Invoke-WebRequest http://localhost:18000/api/v1/health -UseBasicParsing
 
 # Swagger
 http://localhost:18000/docs

@@ -24,10 +24,20 @@ $ErrorActionPreference = "Stop"
 if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT))    { $env:API_HOST_PORT = "18000" }
 if ([string]::IsNullOrWhiteSpace($env:FLOWER_HOST_PORT)) { $env:FLOWER_HOST_PORT = "15555" }
 $env:PID_USE_REAL_API = "true"
-$env:PID_API_BASE_URL = "http://localhost:$($env:API_HOST_PORT)"
+# 127.0.0.1 명시 — Windows 'localhost' 는 IPv6 ::1 우선 해석, Docker Desktop 포트포워딩은
+# IPv4 만 바인딩이라 ::1 시도가 timeout 으로 hang (frontend 로그인 15s 후 "요청 시간 초과").
+$env:PID_API_BASE_URL = "http://127.0.0.1:$($env:API_HOST_PORT)"
 
-$WslAiDir      = if ($env:WSL_AI_DIR)      { $env:WSL_AI_DIR }      else { '~/AI' }
-$WslBackendDir = if ($env:WSL_BACKEND_DIR) { $env:WSL_BACKEND_DIR } else { '~/backend' }
+# WSL 의 $HOME 을 PowerShell 단에서 미리 detect — single-quote 안에서도 동작하도록 절대경로화
+$WslHome = (wsl bash -c 'echo $HOME').Trim()
+if ([string]::IsNullOrWhiteSpace($WslHome)) { $WslHome = '/root' }
+function Resolve-WslHome([string]$p) {
+    if ($p.StartsWith('~/')) { return $WslHome + $p.Substring(1) }
+    if ($p -eq '~')          { return $WslHome }
+    return $p
+}
+$WslAiDir      = if ($env:WSL_AI_DIR)      { Resolve-WslHome $env:WSL_AI_DIR }      else { "$WslHome/AI" }
+$WslBackendDir = if ($env:WSL_BACKEND_DIR) { Resolve-WslHome $env:WSL_BACKEND_DIR } else { "$WslHome/backend" }
 
 # Google Drive IDs
 $WorkerGpuAllGdriveId = "16JjxvyzwAThek2sITQXI6WDFaHAuZX7g"
@@ -35,8 +45,24 @@ $AiModelsV2GdriveId   = "1wY-SgmuYBbNMZrf3sx5aUHq_XayJp6EA"
 
 $TarFileWin   = Join-Path $ScriptDir "worker-gpu-all.tar.gz"
 $ModelFileWin = Join-Path $ScriptDir "ai-models-v2.tar.gz"
-$ScriptDirWsl = (wsl wslpath -u "$ScriptDir").Trim()
-$RepoRootWsl  = (wsl wslpath -u "$RepoRoot").Trim()
+
+function ConvertTo-WslPath([string]$winPath) {
+    if ($winPath -match '^([A-Za-z]):[\\/]?(.*)$') {
+        $drive = $matches[1].ToLower()
+        $rest  = $matches[2] -replace '\\', '/'
+        if ($rest) { return "/mnt/$drive/$rest" } else { return "/mnt/$drive" }
+    }
+    return ($winPath -replace '\\', '/')
+}
+
+# bash 에 넘길 multi-line script 는 LF 로 정규화 (CRLF 그대로 넘기면 then\r/fi\r 로 syntax error)
+function Invoke-WslBash([string]$script) {
+    $lf = $script -replace "`r`n", "`n"
+    wsl bash -c $lf
+}
+
+$ScriptDirWsl = ConvertTo-WslPath $ScriptDir
+$RepoRootWsl  = ConvertTo-WslPath $RepoRoot
 $TarFileWsl   = "$ScriptDirWsl/worker-gpu-all.tar.gz"
 $ModelFileWsl = "$ScriptDirWsl/ai-models-v2.tar.gz"
 
@@ -59,7 +85,7 @@ function Ensure-TarFile {
         return
     }
     Write-Host "  ⚠ $Label 없음 — WSL 안에서 gdown 으로 다운로드..." -ForegroundColor Yellow
-    wsl bash -c @"
+    Invoke-WslBash @"
 if ! command -v gdown >/dev/null 2>&1; then
   pip install --quiet gdown 2>/dev/null || pip3 install --quiet gdown 2>/dev/null || {
     echo 'gdown 설치 실패'; exit 1
@@ -88,7 +114,14 @@ Write-Host "── 2/6. 코드 동기화 (Windows → WSL) ──" -ForegroundCo
 
 $excludes = "--exclude=.git --exclude=__pycache__ --exclude=*.pyc --exclude=node_modules " +
             "--exclude=.venv --exclude=runs --exclude=_eval_out --exclude=pipeline.bak.* " +
-            "--exclude=pipeline.broken-attempt --exclude=.idea --exclude=.vscode"
+            "--exclude=pipeline.broken-attempt --exclude=.idea --exclude=.vscode " +
+            # backups: worker 컨테이너가 root 로 만든 산출물이 호스트에 root 소유로 노출됨.
+            # 이걸 ssafy rsync 가 --delete 로 지우려 들면 EACCES → sync 실패.
+            # 호스트에서 sync 대상 아님 (컨테이너 내부 mount 만으로 충분).
+            "--exclude=api/backups " +
+            # 옛 구조 잔존 폴더: Windows AI/pipeline/strict 엔 없는데 WSL 엔 root 소유 __pycache__ 들어있어
+            # rsync --delete 가 EACCES. 한번 cleanup 전까지 보호.
+            "--exclude=pipeline/*/pid_pipeline"
 
 Write-Host "  AI/ → ${WslAiDir}/" -ForegroundColor Gray
 wsl bash -c "mkdir -p $WslAiDir && rsync -a --delete $excludes '$RepoRootWsl/AI/' '$WslAiDir/'"
@@ -132,13 +165,13 @@ if ($dockerInfo -match "Runtimes:.*nvidia") {
 
 if ($gpuAvailable) {
     Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
-    wsl bash -c @"
+    Invoke-WslBash @"
 cd $WslBackendDir
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1
 "@
 } else {
     Write-Host "  ⚠ GPU 미인식 → CPU fallback 모드 (느림, 옛 worker 가 모든 engine 큐 처리)" -ForegroundColor Yellow
-    wsl bash -c @"
+    Invoke-WslBash @"
 cd $WslBackendDir
 docker compose -f docker-compose.yml -f docker-compose.cpu-fallback.yml up -d 2>&1
 "@
@@ -150,7 +183,8 @@ Write-Host "[wait] Backend health 대기 (최대 60초)..." -ForegroundColor Yel
 $ready = $false
 for ($i = 1; $i -le 60; $i++) {
     try {
-        $r = Invoke-WebRequest "http://127.0.0.1:$($env:API_HOST_PORT)/api/v1/health" -TimeoutSec 1 -ErrorAction Stop
+        # -UseBasicParsing: PS 5.1 의 IE 파서 의존 회피 (IE 미설치 환경에서 "Script Execution Risk" 경고 발생).
+        $r = Invoke-WebRequest "http://127.0.0.1:$($env:API_HOST_PORT)/api/v1/health" -TimeoutSec 1 -UseBasicParsing -ErrorAction Stop
         if ($r.StatusCode -eq 200) { $ready = $true; break }
     } catch {}
     Start-Sleep -Seconds 1
