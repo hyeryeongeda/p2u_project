@@ -76,3 +76,32 @@ def publish_sync(user_id: uuid.UUID | str, message: dict) -> None:
             message.get("type"),
             exc_info=True,
         )
+
+
+# ---------- subscribe (SSE stream 라우터용) ----------
+async def subscribe_async(user_id: uuid.UUID | str):
+    """user 채널에 subscribe → JSON 문자열을 흘려보내는 async generator.
+
+    SSE 라우터가 라이브 푸시 루프로 사용. 호출자 task 가 cancel 되면
+    finally 블록에서 unsubscribe + 연결 정리. Redis 클라이언트 내부 details
+    를 라우터 밖으로 새지 않게 캡슐화한다.
+
+    publisher 가 이미 직렬화된 JSON 문자열을 publish 하므로 그대로 yield.
+    파싱은 호출자가 dedupe 등의 목적으로 필요할 때만 수행.
+    """
+    channel = channel_for(user_id)
+    pubsub = _redis.pubsub()
+    try:
+        await pubsub.subscribe(channel)
+        async for msg in pubsub.listen():
+            if msg.get("type") != "message":
+                continue
+            yield msg["data"]
+    finally:
+        try:
+            await pubsub.unsubscribe(channel)
+            await pubsub.aclose()
+        except Exception:
+            logger.debug(
+                "pubsub cleanup error (channel=%s)", channel, exc_info=True
+            )
