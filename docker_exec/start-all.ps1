@@ -4,7 +4,7 @@
 # 한글 출력 깨짐 방지 (PS 5.1 의 cp949 콘솔 인코딩 회피).
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 # 발표/통합 실행 기본값. 기존 셸에 남은 mock 설정 때문에 backend 를 띄우고도
 # frontend 가 mock service 로 분기되는 상황을 막는다.
@@ -52,11 +52,11 @@ if ($ready) {
 # 4) Frontend 기동 - PID 저장하여 stop-all.ps1 가 정확히 종료할 수 있게.
 Write-Host "[2/2] Frontend 시작..." -ForegroundColor Green
 $frontend = Start-Process "dotnet" -ArgumentList "run --project frontend/frontend.csproj" -PassThru
-$frontend.Id | Out-File -Encoding ascii "$PSScriptRoot/.frontend.pid"
+$frontend.Id | Out-File -Encoding ascii ".frontend.pid"
 Write-Host "  Frontend PID: $($frontend.Id)" -ForegroundColor Cyan
 
 Write-Host ""
 Write-Host "[done] API: http://localhost:$($env:API_HOST_PORT)  Flower: http://localhost:$($env:FLOWER_HOST_PORT)" -ForegroundColor Cyan
 Write-Host "       Swagger: http://localhost:$($env:API_HOST_PORT)/docs" -ForegroundColor Cyan
 Write-Host "       Frontend env: PID_USE_REAL_API=$env:PID_USE_REAL_API PID_API_BASE_URL=$env:PID_API_BASE_URL" -ForegroundColor Cyan
-Write-Host "       종료: .\stop-all.ps1" -ForegroundColor Cyan
+Write-Host "       종료: .\docker_exec\stop-all.ps1" -ForegroundColor Cyan

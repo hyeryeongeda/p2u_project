@@ -5,7 +5,7 @@
 #   .\start-all-wsl.ps1
 #
 # 환경 변수:
-#   TAR_DIR   — tar/all/ 위치 (기본: ..\..\tar\all = git306\tar\all)
+#   TAR_DIR   — tar/all/ 위치 (기본: ..\..\..\tar\all = git306\tar\all)
 #
 # 사전 요구:
 #   - Docker Desktop with WSL2 backend
@@ -13,7 +13,8 @@
 #     (load.sh 가 없으면 Google Drive 에서 자동 다운로드)
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Set-Location $PSScriptRoot
+# docker_exec/ 안에 있으므로 repo_root 는 한 단계 위
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 # 발표/통합 실행 기본값 — frontend 가 mock 분기 안 타게.
 if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT))    { $env:API_HOST_PORT = "18000" }
@@ -22,14 +23,15 @@ $env:PID_USE_REAL_API = "true"
 $env:PID_API_BASE_URL = "http://localhost:$($env:API_HOST_PORT)"
 
 # ── tar/all 위치 검출 ───────────────────────────
+# docker_exec/ 기준 ..\..\..\tar\all = git306\tar\all
 $tarAllDirWin = $env:TAR_DIR
 if (-not $tarAllDirWin) {
-    $candidate = Join-Path $PSScriptRoot "..\..\tar\all"
+    $candidate = Join-Path $PSScriptRoot "..\..\..\tar\all"
     if (Test-Path $candidate) { $tarAllDirWin = (Resolve-Path $candidate).Path }
 }
 if (-not $tarAllDirWin -or -not (Test-Path $tarAllDirWin)) {
     Write-Host "X tar/all 디렉토리 없음." -ForegroundColor Red
-    Write-Host "  기본 위치: $PSScriptRoot\..\..\tar\all (git306\tar\all)"
+    Write-Host "  기본 위치: $PSScriptRoot\..\..\..\tar\all (git306\tar\all)"
     Write-Host "  override: `$env:TAR_DIR = 'C:\path\to\tar\all'"
     exit 1
 }
@@ -70,12 +72,13 @@ if ($ready) {
 }
 
 # ── 3) Frontend (Windows native WPF) ───────────
+# .frontend.pid 는 repo_root (Set-Location 한 곳) 에 저장 — stop 도 같은 위치
 Write-Host "[2/2] Frontend (Windows WPF) 시작..." -ForegroundColor Green
 $frontend = Start-Process "dotnet" -ArgumentList "run --project frontend/frontend.csproj" -PassThru
-$frontend.Id | Out-File -Encoding ascii "$PSScriptRoot/.frontend.pid"
+$frontend.Id | Out-File -Encoding ascii ".frontend.pid"
 Write-Host "  Frontend PID: $($frontend.Id)" -ForegroundColor Cyan
 
 Write-Host ""
 Write-Host "[done] API: http://localhost:$($env:API_HOST_PORT)  Flower: http://localhost:$($env:FLOWER_HOST_PORT)" -ForegroundColor Cyan
 Write-Host "       Swagger: http://localhost:$($env:API_HOST_PORT)/docs" -ForegroundColor Cyan
-Write-Host "       종료: .\stop-all-wsl.ps1" -ForegroundColor Cyan
+Write-Host "       종료: .\docker_exec\stop-all-wsl.ps1" -ForegroundColor Cyan

@@ -4,18 +4,18 @@
 #   .\start-backend-wsl.ps1
 #
 # 환경 변수:
-#   TAR_DIR — tar/all/ 위치 (기본: ..\..\tar\all)
+#   TAR_DIR — tar/all/ 위치 (기본: ..\..\..\tar\all = git306\tar\all)
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT))    { $env:API_HOST_PORT = "18000" }
 if ([string]::IsNullOrWhiteSpace($env:FLOWER_HOST_PORT)) { $env:FLOWER_HOST_PORT = "15555" }
 
-# tar/all 검출
+# tar/all 검출 — docker_exec/ 기준 한 단계 더 깊음
 $tarAllDirWin = $env:TAR_DIR
 if (-not $tarAllDirWin) {
-    $candidate = Join-Path $PSScriptRoot "..\..\tar\all"
+    $candidate = Join-Path $PSScriptRoot "..\..\..\tar\all"
     if (Test-Path $candidate) { $tarAllDirWin = (Resolve-Path $candidate).Path }
 }
 if (-not $tarAllDirWin -or -not (Test-Path "$tarAllDirWin\load.sh")) {

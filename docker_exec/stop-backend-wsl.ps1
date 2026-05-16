@@ -5,7 +5,7 @@
 #   WSL_BACKEND_DIR — WSL 안 backend 디렉토리 (기본: ~/backend)
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 $bdir = $env:WSL_BACKEND_DIR
 if (-not $bdir) { $bdir = "~/backend" }

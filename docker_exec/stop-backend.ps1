@@ -3,7 +3,7 @@
 # 한글 출력 깨짐 방지 (PS 5.1 의 cp949 콘솔 인코딩 회피).
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-Set-Location $PSScriptRoot
+Set-Location (Split-Path -Parent $PSScriptRoot)
 
 docker compose -f backend/docker-compose.yml down
 Write-Host "Backend 종료" -ForegroundColor Yellow
