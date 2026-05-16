@@ -23,7 +23,7 @@ _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 class V23OodEngine:
-    name = "v23"
+    name = "robust"
     weights_filename = "v23_kfold_f1.pt"
     weights_filenames = (
         "v23_kfold_f1.pt",

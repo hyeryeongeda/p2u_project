@@ -24,7 +24,7 @@ _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 class V22OverfitEngine:
-    name = "v22"
+    name = "baseline"
     weights_filename = "v22_overfit_v2.pt"
     weights_filenames = (weights_filename,)
     required_weights_filenames = weights_filenames

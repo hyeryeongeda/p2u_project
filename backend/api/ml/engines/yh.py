@@ -22,7 +22,7 @@ _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 class YHEngine:
-    name = "yh"
+    name = "strict"
     weights_filename = "v2_best.pt"  # AI fallback 옵션
     weights_filenames = (weights_filename,)
     required_weights_filenames = ()  # deterministic 디폴트라 필수 weight 없음

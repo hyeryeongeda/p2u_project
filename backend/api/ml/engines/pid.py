@@ -239,7 +239,7 @@ def _add_common_backend_fields(graph: dict[str, Any], render_meta: dict[str, Any
 # ---------- 엔진 ----------
 
 class PIDEngine:
-    name = "pid"
+    name = "precision"
     weights_filename = "symbol_detect_v9.pt"
     weights_filenames = (
         weights_filename,

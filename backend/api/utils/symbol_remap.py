@@ -304,7 +304,7 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
     # SSAFY 39-class 리매핑을 건너뛴다. 이 엔진들은 class_final 기반으로
     # FE AiGraphSceneMapper 가 직접 처리한다.
     engine = ((result.get("_meta") or {}).get("engine") or "").lower()
-    if engine in ("pid", "v22", "v23", "yh"):
+    if engine in ("precision", "baseline", "robust", "strict", "omni"):
         return result
 
     nodes: list[dict[str, Any]] = result.get("nodes", [])

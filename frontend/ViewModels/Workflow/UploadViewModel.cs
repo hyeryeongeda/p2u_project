@@ -16,8 +16,11 @@ namespace frontend.ViewModels.Workflow;
 public class UploadViewModel : ViewModelBase
 {
     private const string DefaultAnalysisModelKey = "default";
-    private const string V21AnalysisModelKey = "v21";
-    private const string PidAnalysisModelKey = "pid";
+    private const string PrecisionAnalysisModelKey = "precision";
+    private const string BaselineAnalysisModelKey = "baseline";
+    private const string RobustAnalysisModelKey = "robust";
+    private const string StrictAnalysisModelKey = "strict";
+    private const string OmniAnalysisModelKey = "omni";
     private const int MaxDrawingNameLength = 240;
 
     private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
@@ -27,8 +30,11 @@ public class UploadViewModel : ViewModelBase
     private static readonly AnalysisModelOption[] SupportedAnalysisModelOptions =
     [
         new("기본 모델", DefaultAnalysisModelKey),
-        new("V21 모델", V21AnalysisModelKey),
-        new("도면 벡터 모델", PidAnalysisModelKey)
+        new("Precision 모델 (DXF/DWG)", PrecisionAnalysisModelKey),
+        new("Baseline 모델 (DXF/DWG)", BaselineAnalysisModelKey),
+        new("Robust 모델", RobustAnalysisModelKey),
+        new("Strict 모델 (DXF/DWG)", StrictAnalysisModelKey),
+        new("Omni 모델 (다형식)", OmniAnalysisModelKey)
     ];
 
     private readonly INavigationService _navigationService;
@@ -530,8 +536,11 @@ public class UploadViewModel : ViewModelBase
         string normalized = value.Trim().ToLowerInvariant();
         return normalized switch
         {
-            V21AnalysisModelKey => V21AnalysisModelKey,
-            PidAnalysisModelKey => PidAnalysisModelKey,
+            PrecisionAnalysisModelKey => PrecisionAnalysisModelKey,
+            BaselineAnalysisModelKey => BaselineAnalysisModelKey,
+            RobustAnalysisModelKey => RobustAnalysisModelKey,
+            StrictAnalysisModelKey => StrictAnalysisModelKey,
+            OmniAnalysisModelKey => OmniAnalysisModelKey,
             DefaultAnalysisModelKey => DefaultAnalysisModelKey,
             _ => DefaultAnalysisModelKey
         };
@@ -539,14 +548,20 @@ public class UploadViewModel : ViewModelBase
 
     private static bool IsAnalysisModelSupportedForExtension(string modelKey, string? extension)
     {
-        if (modelKey == V21AnalysisModelKey)
+        // omni / robust: 모든 지원 형식 허용
+        if (modelKey is OmniAnalysisModelKey or RobustAnalysisModelKey)
         {
             return true;
         }
 
-        return modelKey == PidAnalysisModelKey
-            && (string.Equals(extension, ".dwg", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(extension, ".dxf", StringComparison.OrdinalIgnoreCase));
+        // precision / baseline / strict: DXF·DWG 전용
+        if (modelKey is PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey)
+        {
+            return string.Equals(extension, ".dwg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(extension, ".dxf", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
     }
 
     private void RaiseCommandState()
