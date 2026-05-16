@@ -1,26 +1,60 @@
-# Backend stack 만 기동 (frontend 단독 작업 시 사용).
+# start-backend.ps1 — Windows-native Docker mode, backend 만 (frontend X).
+# 동작은 start-all.ps1 의 1~4 단계와 동일, frontend 생략.
 
-# 한글 출력 깨짐 방지 (PS 5.1 의 cp949 콘솔 인코딩 회피).
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-
 Set-Location (Split-Path -Parent $PSScriptRoot)
+$RepoRoot  = (Get-Location).Path
+$ScriptDir = $PSScriptRoot
+$ErrorActionPreference = "Stop"
 
-if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT)) {
-    $env:API_HOST_PORT = "18000"
-}
-if ([string]::IsNullOrWhiteSpace($env:FLOWER_HOST_PORT)) {
-    $env:FLOWER_HOST_PORT = "15555"
+if ([string]::IsNullOrWhiteSpace($env:API_HOST_PORT))    { $env:API_HOST_PORT = "18000" }
+if ([string]::IsNullOrWhiteSpace($env:FLOWER_HOST_PORT)) { $env:FLOWER_HOST_PORT = "15555" }
+
+$WorkerGpuAllGdriveId = "16JjxvyzwAThek2sITQXI6WDFaHAuZX7g"
+$AiModelsV2GdriveId   = "1wY-SgmuYBbNMZrf3sx5aUHq_XayJp6EA"
+
+$TarFile   = Join-Path $ScriptDir "worker-gpu-all.tar.gz"
+$ModelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz"
+$AiDir     = Join-Path $RepoRoot "AI"
+
+function Ensure-TarFile {
+    param([string]$Path, [string]$GdriveId, [string]$Label)
+    if (Test-Path $Path) { return }
+    Write-Host "  ⚠ $Label 없음 — WSL gdown 다운로드..." -ForegroundColor Yellow
+    $pathWsl = (wsl wslpath -u "$Path").Trim()
+    wsl bash -c @"
+if ! command -v gdown >/dev/null 2>&1; then
+  pip install --quiet gdown 2>/dev/null || pip3 install --quiet gdown 2>/dev/null || { echo 'gdown 실패'; exit 1; }
+fi
+gdown 'https://drive.google.com/uc?id=$GdriveId' -O '$pathWsl'
+"@
+    if (-not (Test-Path $Path)) {
+        Write-Host "  ✗ $Label 다운 실패: https://drive.google.com/file/d/$GdriveId/view" -ForegroundColor Red
+        exit 1
+    }
 }
 
-if (-not (Test-Path "backend/.env")) {
-    Write-Host "[setup] backend/.env 없음 - .env.example 복사" -ForegroundColor Yellow
-    Copy-Item "backend/.env.example" "backend/.env"
-}
+Write-Host "[1/4] tar.gz 검사..." -ForegroundColor Cyan
+Ensure-TarFile $TarFile   $WorkerGpuAllGdriveId "worker-gpu-all.tar.gz"
+Ensure-TarFile $ModelFile $AiModelsV2GdriveId   "ai-models-v2.tar.gz"
 
-docker compose -f backend/docker-compose.yml up -d
+Write-Host "[2/4] AI 모델 풀기 → $AiDir" -ForegroundColor Cyan
+if (-not (Test-Path $AiDir)) { New-Item -ItemType Directory -Path $AiDir | Out-Null }
+tar -xzf $ModelFile -C $AiDir
+
+Write-Host "[3/4] docker load..." -ForegroundColor Cyan
+docker load -i $TarFile
+
+Write-Host "[4/4] docker compose up..." -ForegroundColor Cyan
+if (-not (Test-Path "backend/.env")) { Copy-Item "backend/.env.example" "backend/.env" }
+docker compose -f backend/docker-compose.yml `
+               -f backend/docker-compose.gpu.yml `
+               -f backend/docker-compose.engines.yml `
+               up -d
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Backend 기동 실패. docker compose 로그 확인 필요." -ForegroundColor Red
-    exit 1
+    Write-Host "  ⚠ engines.yml 실패 — 옛 단일 worker fallback" -ForegroundColor Yellow
+    docker compose -f backend/docker-compose.yml up -d
 }
 
-Write-Host "Backend ready. API: http://localhost:$($env:API_HOST_PORT)  Flower: http://localhost:$($env:FLOWER_HOST_PORT)" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "✅ Backend ready. API: http://localhost:$($env:API_HOST_PORT)" -ForegroundColor Green

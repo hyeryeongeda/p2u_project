@@ -79,15 +79,19 @@ cd C:\Users\SSAFY\Downloads\git306\connect\S14P31S306\docker_exec
 | **항목** | **Windows-native (1~4)** | **WSL mode (5~8)** |
 | --- | --- | --- |
 | Docker daemon | Windows Docker Desktop | Docker Desktop WSL2 backend |
-| 호출 경로 | PowerShell → docker compose 직접 | PowerShell → wsl bash → load.sh |
-| 사용 compose | `backend/docker-compose.yml` (Win path) | WSL `~/backend/docker-compose.yml` (자동 검출) |
-| 5엔진 worker 격리 | `backend/docker-compose.engines.yml` 직접 추가 | `tar/all/load.sh` 가 자동 |
-| 이미지 source | `docker compose build` (코드에서 빌드) | `tar/all/worker-gpu-all.tar.gz` (사전 빌드, Google Drive 다운로드 가능) |
-| 모델 weight | host `../AI/models/` 그대로 | `ai-models-v2.tar.gz` 자동 풀기 |
+| 호출 경로 | PowerShell → docker compose 직접 | PowerShell → wsl bash → docker compose |
+| 사용 compose | Windows path `backend/docker-compose.yml + gpu.yml + engines.yml` | WSL `~/backend/docker-compose.yml + gpu.yml + engines.yml` |
+| 코드 동기화 | 불필요 (Win path 직접) | **Windows AI/, backend/ → WSL ~/AI, ~/backend rsync** |
+| 모델 풀기 위치 | Windows `AI/models/` | WSL `~/AI/models/` |
+| docker load 위치 | Windows daemon | WSL daemon (같은 Docker Desktop) |
 | frontend | Windows native WPF dotnet | Windows native WPF dotnet (동일) |
 
-> **WSL mode 가 운영 권장** — 사전 빌드된 image 사용으로 빌드 시간 0,
-> 학습 환경과 deps 정합도 100%.
+### 공통 흐름 (둘 다)
+1. `docker_exec/` 안 `worker-gpu-all.tar.gz` + `ai-models-v2.tar.gz` 검사
+2. 없으면 → **WSL 안에서 gdown** 으로 Google Drive 자동 다운로드 (둘 다)
+3. 모델 풀기 + docker load + compose up + frontend
+
+> **WSL mode 권장** — Windows path 의 코드 변경이 자동으로 WSL 에 반영, dev/ops 일관성.
 
 ---
 
@@ -97,14 +101,28 @@ cd C:\Users\SSAFY\Downloads\git306\connect\S14P31S306\docker_exec
 | --- | --- | --- |
 | `API_HOST_PORT` | 18000 | API 포트 |
 | `FLOWER_HOST_PORT` | 15555 | Flower UI 포트 |
-| `TAR_DIR` | `..\..\..\tar\all` | (WSL mode) tar/all 위치 |
+| `WSL_AI_DIR` | `~/AI` | (WSL mode) WSL 안 AI 위치 |
 | `WSL_BACKEND_DIR` | `~/backend` | (WSL mode) WSL 안 backend 위치 |
 
 ### 변경 예
 ```powershell
-$env:TAR_DIR = "D:\packages\tar\all"
+$env:WSL_AI_DIR = "~/projects/AI"
 .\start-all-wsl.ps1
 ```
+
+---
+
+## 📥 자동 다운로드 — `docker_exec/` 안에서
+
+`worker-gpu-all.tar.gz` 또는 `ai-models-v2.tar.gz` 가 `docker_exec/` 에 없으면 **WSL gdown 으로 자동 다운로드**.
+
+| **파일** | **크기** | **Google Drive** |
+| --- | --- | --- |
+| worker-gpu-all.tar.gz | 5.3 GB | https://drive.google.com/file/d/16JjxvyzwAThek2sITQXI6WDFaHAuZX7g/view |
+| ai-models-v2.tar.gz | 699 MB | https://drive.google.com/file/d/1wY-SgmuYBbNMZrf3sx5aUHq_XayJp6EA/view |
+
+> 한 번 받으면 `docker_exec/` 안에 그대로 — 다음 실행 시 검색만 (다운로드 skip).
+> `.gitignore` 에 추적 안 되도록 등록됨.
 
 ---
 
