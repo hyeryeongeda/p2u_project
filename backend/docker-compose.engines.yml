@@ -1,0 +1,131 @@
+# 엔진별 worker 분리 운영 — 5개 worker container.
+#
+# 사용 (gpu 머신):
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.gpu.yml \
+#                  -f docker-compose.engines.yml \
+#                  build worker-base                           # 1) base 먼저
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.gpu.yml \
+#                  -f docker-compose.engines.yml \
+#                  build worker-precision worker-baseline \
+#                        worker-robust worker-strict worker-omni   # 2) 엔진별
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.gpu.yml \
+#                  -f docker-compose.engines.yml \
+#                  up -d
+#
+# 옛 단일 worker (worker:) 는 비활성. 새 5개 worker 로 대체.
+# 기존 docker-compose.yml 의 worker service 가 살아있으면 양쪽 다 도는 셈이라
+# `--scale worker=0` 또는 docker-compose.yml 에서 그 service 주석 권장.
+
+x-app-env: &app_env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+  RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672//
+
+x-engine-worker-defaults: &engine_worker_defaults
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    rabbitmq:
+      condition: service_healthy
+  env_file: .env
+  environment: &engine_worker_env
+    <<: *app_env
+    MPLBACKEND: Agg
+    PYTHONPATH: /app
+    YOLO_CONFIG_DIR: /tmp/Ultralytics
+    AI_PIPELINE_DIR: /opt/ai/pipeline
+    AI_MODELS_DIR: /opt/ai/models
+    AI_GPU_DEVICE: ${AI_GPU_DEVICE:-0}
+    NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+    NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-compute,utility}
+  volumes:
+    - ./api:/app
+    - ../AI:/opt/ai
+    - ai_venv:/opt/ai/.venv
+  gpus: all
+
+services:
+
+  # ----- base 이미지 (다른 worker 들이 FROM 사용) -----
+  worker-base:
+    image: worker-gpu-base:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.base
+      args:
+        PIP_TORCH_INDEX: ${PIP_TORCH_INDEX:-https://download.pytorch.org/whl/cu124}
+    profiles: ["build-only"]   # build 만 트리거. up 으로 실행 안 함.
+    command: ["echo", "worker-gpu-base built. up 안 함."]
+
+  # ----- precision (pid) -----
+  worker-precision:
+    image: worker-gpu-precision:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.precision
+    <<: *engine_worker_defaults
+    environment:
+      <<: *engine_worker_env
+      ENGINE_NAME: precision
+      EXEC_V3_MODELS_DIR: /opt/ai/models
+      EXEC_V3_DETECT_WEIGHTS: /opt/ai/models/symbol_detect_v9.pt
+      EXEC_V3_VALVE_BIN_WEIGHTS: /opt/ai/models/cls_v3_valve_binary.pt
+      EXEC_V3_FINE_WEIGHTS: /opt/ai/models/cls_v5_fine.pt
+
+  # ----- baseline (v22) -----
+  worker-baseline:
+    image: worker-gpu-baseline:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.baseline
+    <<: *engine_worker_defaults
+    environment:
+      <<: *engine_worker_env
+      ENGINE_NAME: baseline
+
+  # ----- robust (v23) -----
+  worker-robust:
+    image: worker-gpu-robust:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.robust
+    <<: *engine_worker_defaults
+    environment:
+      <<: *engine_worker_env
+      ENGINE_NAME: robust
+
+  # ----- strict (yh) -----
+  worker-strict:
+    image: worker-gpu-strict:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.strict
+    <<: *engine_worker_defaults
+    environment:
+      <<: *engine_worker_env
+      ENGINE_NAME: strict
+
+  # ----- omni (multi-input) -----
+  worker-omni:
+    image: worker-gpu-omni:latest
+    build:
+      context: .
+      dockerfile: api/Dockerfile.worker.omni
+    <<: *engine_worker_defaults
+    environment:
+      <<: *engine_worker_env
+      ENGINE_NAME: omni
+
+  # ----- 옛 단일 worker 비활성 (선택) -----
+  # 기존 docker-compose.yml 의 worker service 가 같이 뜨지 않게 하려면
+  # 아래 주석 해제하거나 `--scale worker=0` 사용.
+  # worker:
+  #   profiles: ["disabled"]
+
+volumes:
+  ai_venv:

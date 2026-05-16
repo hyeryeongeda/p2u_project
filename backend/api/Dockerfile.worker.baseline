@@ -1,0 +1,22 @@
+# worker-gpu-baseline — v22 엔진 (overfit detector + DXF-native pipe).
+# 학습 환경: MJ-AI gs-ai conda env.
+# 큐: engine_baseline
+#
+# weight 1개 (mount):
+#   /opt/ai/models/v22_overfit_v2.pt
+FROM worker-gpu-base:latest
+
+COPY api/requirements/baseline.txt api/requirements/baseline.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      -r api/requirements/baseline.txt
+
+COPY api/ /app/
+
+ENV ENGINE_NAME=baseline \
+    ENGINE_QUEUE=engine_baseline
+
+CMD ["celery", "-A", "celery_app", "worker", \
+     "-Q", "engine_baseline", \
+     "-n", "worker.baseline@%h", \
+     "--loglevel=info", "--concurrency=2"]

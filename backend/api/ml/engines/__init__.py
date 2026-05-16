@@ -6,10 +6,12 @@
     3. (필요 시) config.py 의 settings 에 weight/path 추가
 
 운영 엔진 (선택지):
-    - pid : PID DXF vector 파이프라인 (4-weight 세트, exec_v3 이식). 디폴트.
-    - v22 : v22-overfit-v2 detector + DXF-native pipe extraction (skeleton 단계).
-    - v23 : v23-kfold detector + Phase 3 vector classifier (skeleton 단계).
-    - yh  : YH-Ai DXF deterministic + AI fallback (skeleton 단계).
+    - pid  : PID DXF vector 파이프라인 (4-weight 세트, exec_v3 이식). 디폴트.
+    - v22  : v22-overfit-v2 detector + DXF-native pipe extraction (skeleton 단계).
+    - v23  : v23-kfold detector + Phase 3 vector classifier (skeleton 단계).
+    - yh   : YH-Ai DXF deterministic + AI fallback (skeleton 단계).
+    - omni : DXF/DWG/PDF(벡터·이미지)/JPG/PNG/TIFF 통합. v23-kfold raster
+             + PaddleOCR + skeleton 연결. raster 경로 단일화 (모든 입력 PNG normalize).
 
 V21 엔진 (raster YOLO+SAHI+PaddleOCR) 은 코드는 보존하되 REGISTRY 미등록 →
 API/UI 노출 안 함. 입력 포맷은 DXF/DWG 만 지원.
@@ -17,6 +19,7 @@ API/UI 노출 안 함. 입력 포맷은 DXF/DWG 만 지원.
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
+from .omni import OmniEngine
 from .pid import PIDEngine
 from .v22_overfit import V22OverfitEngine
 from .v23_ood import V23OodEngine
@@ -29,6 +32,7 @@ REGISTRY: dict[str, InferenceEngine] = {
     V22OverfitEngine.name: V22OverfitEngine(),
     V23OodEngine.name: V23OodEngine(),
     YHEngine.name: YHEngine(),
+    OmniEngine.name: OmniEngine(),
 }
 
 DEFAULT_ENGINE = PIDEngine.name

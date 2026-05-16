@@ -1,0 +1,15 @@
+# robust (옛 v23) — k-fold ensemble + Phase 3 vector classifier.
+# 학습 환경: MJ-AI gs-ai conda env.
+#
+# weight 4개 (필수 1, 옵션 3):
+#   v23_kfold_f1.pt (필수)
+#   v23_kfold_f2.pt, v23_kfold_f3.pt, vec_clf_phase3.pt (있으면 TTA/cls 강화)
+# (mount 로 주입)
+
+# robust 에 필요한 추가 deps
+sahi>=0.11.36                # SAHI 타일 inference
+shapely>=2.1
+networkx>=3.4
+scikit-image>=0.26
+
+# vec_clf 가 자체 torch 모델 — base 의 torch 사용
