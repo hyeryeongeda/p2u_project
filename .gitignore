@@ -45,6 +45,9 @@ backend/api/backups/results/*
 AI/models/*
 !AI/models/.gitkeep
 
+# AI 파이프라인 로컬 실행 결과물
+AI/pipeline/out/
+
 # pp (P&ID 추출 키트) — 코드는 추적, weight/output/.venv/예제는 제외
 backend/api/inference_kits/pid_extract/weights/
 backend/api/inference_kits/pid_extract/outputs/

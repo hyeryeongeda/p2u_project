@@ -33,12 +33,10 @@ import ezdxf
 import yaml
 from ultralytics import YOLO
 
-# AI/lib/{sd,pc} 를 sys.path 에 추가 (backend pid 의 config.py 와 동일 패턴).
-# extract.py 가 직접 실행되든 v22/run.py 가 호출하든 동작.
-_HERE = Path(__file__).resolve().parent           # AI/pipeline/v22/
-_AI_ROOT = _HERE.parent.parent                     # AI/
+# pipe_extractor/lib/{sd,pc} 를 sys.path 에 추가 (self-contained).
+_HERE = Path(__file__).resolve().parent           # AI/pipeline/pipe_extractor/
 for _sub in ("sd", "pc"):
-    _p = _AI_ROOT / "lib" / _sub
+    _p = _HERE / "lib" / _sub
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 

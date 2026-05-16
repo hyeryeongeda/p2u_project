@@ -16,12 +16,12 @@ from pathlib import Path
 
 
 # ── exec_v3 자체 경로 ──────────────────────────
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent           # AI/pipeline/precision/
 RUNS_DIR = HERE / "runs"
 
 # ── 외부 의존 (env var 가능) ───────────────────
-GS_AI = HERE.parent
-LEGACY_LIB_ROOT = GS_AI / "lib"
+GS_AI = HERE.parent.parent                       # AI/
+LEGACY_LIB_ROOT = HERE / "lib" / "legacy"        # 전용 사본 (AI/lib/* 이식)
 DEFAULT_MODELS = GS_AI / "models"
 DEFAULT_QWEN = GS_AI / "models" / "qwen3.6-27b"
 
