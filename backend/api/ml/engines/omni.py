@@ -514,68 +514,64 @@ def _extract_connections(png_path: Path, symbol_boxes: list, *,
 def _assemble_graph(meta: dict, detect: dict, text_items: list[dict],
                     matches: dict[int, dict], edges: list[dict],
                     image_size: tuple[int, int]) -> dict:
+    """omni 결과 → AiGraph 원형 dict (그 후 normalize_to_backend_schema 통과시킴)."""
+    from utils.graph_normalize import normalize_to_backend_schema
+
     W, H = image_size
-    nodes: list[dict] = []
     class_names = detect.get("class_names", {})
+
+    raw_nodes: list[dict[str, Any]] = []
     for si, box in enumerate(detect["boxes"]):
         x1, y1, x2, y2 = box
         cid = detect["classes"][si]
         cname = class_names.get(cid, f"class_{cid}")
         conf = round(float(detect["confs"][si]), 4)
-        node: dict[str, Any] = {
-            "id": f"N_{si:04d}",
-            "type": "symbol",
-            "template_key": "generic",
-            "symbol_asset_key": "",
-            "category": str(cname),
-            "symbol_type": str(cname).upper().replace(" ", "_").replace("-", "_"),
-            "x": float(x1),
-            "y": float(y1),
-            "width": float(max(0.0, x2 - x1)),
-            "height": float(max(0.0, y2 - y1)),
-            "rotation": 0.0,
-            "confidence": conf,
-        }
         m = matches.get(si)
-        if m:
-            node["tag"] = m["text"]
-            node["label"] = m["text"]
-        nodes.append(node)
+        raw_nodes.append({
+            "node_id": f"sym_{si}",
+            "type": "symbol",
+            "bbox_px": [float(x1), float(y1), float(x2), float(y2)],
+            "class_final": str(cname),
+            "fine_conf": conf,
+            "tag": m["text"] if m else "",
+        })
 
-    out_edges: list[dict] = []
+    raw_edges: list[dict[str, Any]] = []
     for ei, e in enumerate(edges):
-        from_id = nodes[e["from"]]["id"] if e["from"] < len(nodes) else ""
-        to_id = nodes[e["to"]]["id"] if e["to"] < len(nodes) else ""
-        if not from_id or not to_id:
+        if e["from"] >= len(raw_nodes) or e["to"] >= len(raw_nodes):
             continue
-        out_edges.append({
-            "id": f"E_{ei:04d}",
-            "from": from_id,
-            "to": to_id,
-            "pipe_segments": e.get("segments", []),
+        # omni 의 segments 는 이미 {x1,y1,x2,y2} dict 리스트
+        raw_edges.append({
+            "edge_id": f"pipe_{ei}",
+            "type": "pipe",
+            "from_node": f"sym_{e['from']}",
+            "to_node": f"sym_{e['to']}",
+            "polyline_px": e.get("segments", []),  # normalize 가 dict-리스트 그대로 받아 처리
             "direction": "undirected",
         })
 
-    result = {
-        "schema_version": "0.4",
-        "scene": {"width": int(W), "height": int(H)},
-        "nodes": nodes,
-        "edges": out_edges,
-        # 매칭 안 된 OCR text 도 annotation 으로 남김
-        "annotations": [
-            {
-                "id": f"T_{i:04d}",
-                "text": t["text"],
-                "x": float(t["bbox"][0]),
-                "y": float(t["bbox"][1]),
-                "width": float(t["bbox"][2] - t["bbox"][0]),
-                "height": float(t["bbox"][3] - t["bbox"][1]),
-            }
-            for i, t in enumerate(text_items)
-            if not any(m.get("text") == t["text"] and m.get("bbox") == t["bbox"]
-                       for m in matches.values())
-        ],
+    raw_graph = {
+        "image_size_px": [int(W), int(H)],
+        "nodes": raw_nodes,
+        "edges": raw_edges,
     }
+
+    result = normalize_to_backend_schema(raw_graph, engine="omni")
+
+    # OCR 매칭 안 된 텍스트 → annotation (DiagramScene 가 별도로 처리)
+    result["annotations"] = [
+        {
+            "id": f"T_{i:04d}",
+            "text": t["text"],
+            "x": float(t["bbox"][0]),
+            "y": float(t["bbox"][1]),
+            "width": float(t["bbox"][2] - t["bbox"][0]),
+            "height": float(t["bbox"][3] - t["bbox"][1]),
+        }
+        for i, t in enumerate(text_items)
+        if not any(m.get("text") == t["text"] and m.get("bbox") == t["bbox"]
+                   for m in matches.values())
+    ]
     return result
 
 

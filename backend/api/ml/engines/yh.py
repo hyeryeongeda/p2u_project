@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from utils.graph_normalize import normalize_to_backend_schema
+
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
 logger = logging.getLogger(__name__)
@@ -151,7 +153,8 @@ class YHEngine:
             raise RuntimeError(f"yh wrote no graph.json at {graph_path}:\n{tail}")
 
         import json
-        result = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({
             "engine": self.name,
             "device": device,
