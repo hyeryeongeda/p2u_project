@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from utils.graph_normalize import normalize_to_backend_schema
+
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
 logger = logging.getLogger(__name__)
@@ -168,7 +170,9 @@ class V22OverfitEngine:
             raise RuntimeError(f"v22 pipeline wrote no output at {out_subdir}:\n{tail}")
 
         import json
-        result = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        # AI 측 graph.json → DiagramScene contract (schema_version 0.4). precision 과 동일 양식.
+        result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({
             "engine": self.name,
             "model": weights_path.stem,
