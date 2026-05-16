@@ -24,8 +24,11 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int CompletedProgress = 100;
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
     private const string DefaultAnalysisModelKey = "default";
-    private const string V21AnalysisModelKey = "v21";
-    private const string PidAnalysisModelKey = "pid";
+    private const string PrecisionAnalysisModelKey = "precision";
+    private const string BaselineAnalysisModelKey = "baseline";
+    private const string RobustAnalysisModelKey = "robust";
+    private const string StrictAnalysisModelKey = "strict";
+    private const string OmniAnalysisModelKey = "omni";
 
     private readonly ApiClient _apiClient;
     private readonly IAuthTokenProvider? _authTokenProvider;
@@ -825,21 +828,28 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private static string ResolveEngine(string pipelineRoute, string? analysisModelKey = null)
     {
         string? requestedModelKey = NormalizeAnalysisModelKey(analysisModelKey);
-        if (requestedModelKey == V21AnalysisModelKey)
-        {
-            return V21AnalysisModelKey;
-        }
 
-        if (requestedModelKey == PidAnalysisModelKey && IsPidSupportedInput(pipelineRoute))
+        if (!string.IsNullOrWhiteSpace(requestedModelKey) && IsEngineSupportedForInput(requestedModelKey!, pipelineRoute))
         {
-            return PidAnalysisModelKey;
+            return requestedModelKey!;
         }
 
         return pipelineRoute switch
         {
-            "dwg" or "dxf" => PidAnalysisModelKey,
-            "pdf" => V21AnalysisModelKey,
-            _ => V21AnalysisModelKey
+            "dwg" or "dxf" => PrecisionAnalysisModelKey,
+            _ => OmniAnalysisModelKey
+        };
+    }
+
+    private static bool IsEngineSupportedForInput(string engine, string pipelineRoute)
+    {
+        bool isVector = string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
+        return engine switch
+        {
+            PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey or RobustAnalysisModelKey => isVector,
+            OmniAnalysisModelKey => true,
+            _ => false
         };
     }
 
@@ -854,12 +864,6 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return normalized == DefaultAnalysisModelKey
             ? null
             : normalized;
-    }
-
-    private static bool IsPidSupportedInput(string pipelineRoute)
-    {
-        return string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
     }
 
     private static AnalysisStatusState ParseStatus(string status)
