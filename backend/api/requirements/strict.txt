@@ -1,0 +1,19 @@
+# strict (옛 yh) — DXF deterministic + AI fallback.
+# 학습 환경: ~/.conda/envs/pid-pipeline (Python 3.10).
+#
+# weight 1개 (옵션):
+#   v2_best.pt — AI fallback. 없으면 deterministic 모드만 동작.
+
+# YH 학습 환경 (pid-pipeline conda) 매칭 — paddle + easyocr 양쪽 사용
+paddleocr==2.10.0
+# paddlepaddle-gpu 는 Dockerfile.worker.strict 에서 baidu mirror 로 별도 설치
+easyocr==1.7.2
+
+# YH 가 사용하는 geometry / structure 라이브러리
+shapely==2.1.2
+networkx==3.4.2
+lxml==6.1.0
+
+# 선/skeleton
+scikit-image>=0.26
+sahi>=0.11.36

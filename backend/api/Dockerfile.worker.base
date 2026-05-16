@@ -1,0 +1,102 @@
+# worker-gpu-base — 5엔진이 공유하는 base layer.
+#
+# 산출 이미지: worker-gpu-base:latest
+# 빌드 컨텍스트: backend/ (docker-compose 기준)
+# 빌드:
+#   docker compose -f docker-compose.engines.yml build worker-base
+#   또는:
+#   docker build -t worker-gpu-base:latest -f api/Dockerfile.worker.base \
+#     --build-arg PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu124 .
+#
+# 포함 deps (모든 엔진 공통):
+#   - libredwg (dwg2dxf CLI) — DWG→DXF 변환
+#   - python:3.11 + system libs (libgl, libglib, fontconfig)
+#   - torch + torchvision (CUDA build)
+#   - ultralytics 8.4.41 (학습 환경 매칭)
+#   - opencv, pymupdf, ezdxf, matplotlib, numpy 2.x, scipy
+#   - 백엔드 web deps (fastapi, sqlalchemy, celery)
+#
+# 미포함 (엔진별 layer 가 추가):
+#   - paddleocr (strict, omni)
+#   - easyocr (strict)
+#   - sahi (baseline, robust, omni)
+#   - transformers (precision optional)
+#   - shapely / networkx (baseline, robust, strict, omni)
+#   - scikit-image (baseline, robust, strict, omni)
+
+# ==========================================================
+# Stage 1 — LibreDWG builder (dwg2dxf CLI)
+# ==========================================================
+FROM debian:bookworm-slim AS libredwg-builder
+ARG LIBREDWG_VERSION=0.13.4
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential curl ca-certificates pkg-config libpcre2-dev xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -e \
+ && cd /tmp \
+ && curl -fsSL -4 --retry 6 --retry-delay 5 --retry-all-errors \
+        -o "libredwg-${LIBREDWG_VERSION}.tar.xz" \
+        "https://github.com/LibreDWG/libredwg/releases/download/${LIBREDWG_VERSION}/libredwg-${LIBREDWG_VERSION}.tar.xz" \
+ && tar xf "libredwg-${LIBREDWG_VERSION}.tar.xz"
+RUN set -e \
+ && cd "/tmp/libredwg-${LIBREDWG_VERSION}" \
+ && ./configure --disable-bindings --disable-python --enable-release --prefix=/usr/local \
+ && make -j"$(nproc)" \
+ && make install-strip \
+ && /usr/local/bin/dwg2dxf --version | head -1
+
+# ==========================================================
+# Stage 2 — Python base + 공통 deps
+# ==========================================================
+FROM python:3.11-slim-bookworm
+
+# 1. 시스템 패키지 (모든 엔진 공통)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libglib2.0-0 libgomp1 \
+      libfontconfig1 libfreetype6 \
+      bc \
+      curl ca-certificates bzip2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. LibreDWG copy from builder
+COPY --from=libredwg-builder /usr/local/bin/dwg2dxf /usr/local/bin/dwg2dxf
+COPY --from=libredwg-builder /usr/local/lib/libredwg.so* /usr/local/lib/
+RUN ldconfig \
+ && dwg2dxf --version | head -1 \
+ && command -v dwg2dxf
+
+WORKDIR /app
+
+# 3. torch + 공통 deps
+ARG PIP_TORCH_INDEX=https://download.pytorch.org/whl/cu124
+COPY api/requirements/base.txt api/requirements/base.txt
+COPY api/requirements-web.txt api/requirements-web.txt
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      --index-url "${PIP_TORCH_INDEX}" \
+      torch torchvision \
+ && pip install --timeout=600 --retries=5 \
+      -r api/requirements/base.txt
+
+# 4. uv (engine layer 가 sub-venv 격리 원할 시 사용 가능)
+RUN pip install --no-cache-dir uv
+
+# 5. 환경 변수 (엔진별 Dockerfile 이 추가/override)
+ENV PYTHONPATH=/app \
+    MPLBACKEND=Agg \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics \
+    AI_PIPELINE_DIR=/opt/ai/pipeline \
+    AI_MODELS_DIR=/opt/ai/models \
+    AI_VENV_SETUP=0
+
+# 6. entrypoint 공통 (각 엔진이 자기 큐로 worker 실행)
+COPY api/scripts/setup_ai_venv.sh /usr/local/bin/setup_ai_venv.sh
+COPY api/scripts/worker_entrypoint.sh /usr/local/bin/worker_entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh \
+ && chmod +x /usr/local/bin/setup_ai_venv.sh /usr/local/bin/worker_entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/worker_entrypoint.sh"]
+
+# 기본 CMD — 엔진 image 가 override (자기 큐 명시)
+CMD ["celery", "-A", "celery_app", "worker", "--loglevel=info"]

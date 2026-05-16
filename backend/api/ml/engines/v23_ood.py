@@ -23,7 +23,7 @@ _STAGE_START_RE = re.compile(r"^──\s*\[(\w+)\]\s*시작\s*──\s*$")
 
 
 class V23OodEngine:
-    name = "v23"
+    name = "robust"
     weights_filename = "v23_kfold_f1.pt"
     weights_filenames = (
         "v23_kfold_f1.pt",
@@ -77,9 +77,10 @@ class V23OodEngine:
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
         ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
-        run_py = ai_pipeline_dir / "v23" / "run.py"
+        # 폴더 표준화 (2026-05-16): v23 → robust
+        run_py = ai_pipeline_dir / "robust" / "run.py"
         if not run_py.exists():
-            raise RuntimeError(f"v23 pipeline run.py not found at {run_py}")
+            raise RuntimeError(f"robust (v23) pipeline run.py not found at {run_py}")
 
         ai_root = ai_pipeline_dir.parent
         python_bin: Path | None = None
@@ -129,7 +130,7 @@ class V23OodEngine:
         proc = subprocess.Popen(
             cmd, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, bufsize=1,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
 
         log_lines: list[str] = []

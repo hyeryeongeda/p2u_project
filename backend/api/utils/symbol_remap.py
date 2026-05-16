@@ -300,11 +300,11 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
         변환된 result dict — nodes 는 10-class 소속 심볼만, edges 는 재배선 완료.
         nodes[].class_name, nodes[].class_index 필드가 추가된다.
     """
-    # exec_v3 pid engines already emit a topology graph with stitched
-    # polyline geometry. The 39-class raster remapper would rebuild edges and
-    # drop that geometry, so leave pid results intact.
+    # ai_graph_schema 준수 엔진(pid/v22/v23/yh)은 AiGraph 포맷을 직접 출력하므로
+    # SSAFY 39-class 리매핑을 건너뛴다. 이 엔진들은 class_final 기반으로
+    # FE AiGraphSceneMapper 가 직접 처리한다.
     engine = ((result.get("_meta") or {}).get("engine") or "").lower()
-    if engine == "pid":
+    if engine in ("precision", "baseline", "robust", "strict", "omni"):
         return result
 
     nodes: list[dict[str, Any]] = result.get("nodes", [])
@@ -329,8 +329,8 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
     # 2. 무방향 인접 그래프 구성 (전체 노드 기준)
     adj: dict[str, set[str]] = defaultdict(set)
     for edge in edges:
-        src = edge.get("from") or edge.get("source", "")
-        tgt = edge.get("to") or edge.get("target", "")
+        src = edge.get("from") or edge.get("from_node") or edge.get("source", "")
+        tgt = edge.get("to") or edge.get("to_node") or edge.get("target", "")
         if src and tgt:
             adj[src].add(tgt)
             adj[tgt].add(src)
@@ -416,7 +416,7 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
     kept_cls: dict[str, str] = {}
     removed_ids: set[str] = set()
     for node in nodes:
-        nid = node.get("id")
+        nid = node.get("id") or node.get("node_id")
         if not nid:
             continue
         cls = _identify_frontend_class(node)
@@ -431,7 +431,7 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
             return result
         kept_nodes: list[dict[str, Any]] = []
         for node in nodes:
-            nid = node.get("id")
+            nid = node.get("id") or node.get("node_id")
             if nid in kept_cls:
                 out = dict(node)
                 cls = kept_cls[nid]
@@ -500,7 +500,7 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
     # 5. 유지 노드 + class_name/class_index 부착.
     kept_nodes = []
     for node in nodes:
-        nid = node.get("id")
+        nid = node.get("id") or node.get("node_id")
         if nid not in kept_cls:
             continue
         out = dict(node)
