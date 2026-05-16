@@ -26,6 +26,11 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const string DefaultAnalysisModelKey = "default";
     private const string V21AnalysisModelKey = "v21";
     private const string PidAnalysisModelKey = "pid";
+    private const string PrecisionAnalysisModelKey = "precision";
+    private const string BaselineAnalysisModelKey = "baseline";
+    private const string RobustAnalysisModelKey = "robust";
+    private const string StrictAnalysisModelKey = "strict";
+    private const string OmniAnalysisModelKey = "omni";
 
     private readonly ApiClient _apiClient;
     private readonly IAuthTokenProvider? _authTokenProvider;
@@ -825,6 +830,12 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private static string ResolveEngine(string pipelineRoute, string? analysisModelKey = null)
     {
         string? requestedModelKey = NormalizeAnalysisModelKey(analysisModelKey);
+
+        if (!string.IsNullOrWhiteSpace(requestedModelKey) && IsEngineSupportedForInput(requestedModelKey!, pipelineRoute))
+        {
+            return requestedModelKey!;
+        }
+
         if (requestedModelKey == V21AnalysisModelKey)
         {
             return V21AnalysisModelKey;
@@ -840,6 +851,18 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             "dwg" or "dxf" => PidAnalysisModelKey,
             "pdf" => V21AnalysisModelKey,
             _ => V21AnalysisModelKey
+        };
+    }
+
+    private static bool IsEngineSupportedForInput(string engine, string pipelineRoute)
+    {
+        bool isVector = string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
+        return engine switch
+        {
+            PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey or RobustAnalysisModelKey => isVector,
+            OmniAnalysisModelKey => true,
+            _ => false
         };
     }
 
