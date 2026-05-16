@@ -154,12 +154,15 @@ class V22OverfitEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v22 pipeline failed (rc={rc}):\n{tail}")
 
-        # extract.py 가 ai.json + backend.json 둘 다 출력. backend.json 을 결과로.
+        # graph.json (ai_graph_schema 준수) → backend.json (구버전) → ai.json 순으로 탐색.
         out_subdir = out_dir / run_name
-        backend_json = out_subdir / "backend.json"
-        ai_json = out_subdir / "ai.json"
-        result_path = backend_json if backend_json.exists() else ai_json
-        if not result_path.exists():
+        result_path = None
+        for candidate in ("graph.json", "backend.json", "ai.json"):
+            p = out_subdir / candidate
+            if p.exists():
+                result_path = p
+                break
+        if result_path is None:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v22 pipeline wrote no output at {out_subdir}:\n{tail}")
 
