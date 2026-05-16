@@ -80,12 +80,84 @@ def main() -> int:
         print(f"[yh] extraction failed: {type(e).__name__}: {e}", file=sys.stderr)
         raise
 
-    # 출력 저장
+    # native 포맷 보존 (디버깅용)
+    ai_path = out_dir / "ai.json"
+    ai_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[yh] wrote {ai_path}")
+
+    # ai_graph_schema.md 준수 graph.json 변환
     graph_path = out_dir / "graph.json"
-    graph_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    graph_path.write_text(
+        json.dumps(_to_graph_schema(result, args.dxf), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     print(f"[yh] wrote {graph_path}")
 
     return 0
+
+
+def _cls_to_category(model: str) -> str:
+    c = (model or "").lower()
+    if "valve" in c:                                              return "VALVE"
+    if "pump" in c:                                               return "PUMP"
+    if "tank" in c:                                               return "TANK"
+    if any(k in c for k in ("sensor", "instrument", "gauge")):   return "INSTRUMENT"
+    if any(k in c for k in ("filter", "heater", "equipment")):   return "EQUIPMENT"
+    return "OTHER"
+
+
+def _to_graph_schema(result: dict, dxf_path: Path) -> dict:
+    """yh native result → ai_graph_schema.md 준수 dict."""
+    img = result.get("image", {})
+    W, H = img.get("width", 0), img.get("height", 0)
+
+    # id → object 매핑 (edge에서 참조용)
+    obj_by_id = {o["id"]: o for o in result.get("objects", [])}
+
+    nodes = []
+    for o in result.get("objects", []):
+        bb = o.get("bounding_box", {})
+        nodes.append({
+            "node_id": f"sym_{o['id']}",
+            "type": "symbol",
+            "bbox_px": [bb.get("topX", 0), bb.get("topY", 0),
+                        bb.get("bottomX", 0), bb.get("bottomY", 0)],
+            "class_final": o.get("Model"),
+            "category": _cls_to_category(o.get("Model", "")),
+            "essential": o.get("confidence_grade") == "verified",
+            "tag": o.get("text_associated") or None,
+        })
+
+    edges = []
+    for i, e in enumerate(result.get("edges", [])):
+        src, tgt = e.get("source"), e.get("target")
+        edges.append({
+            "edge_id": f"pipe_{i}",
+            "type": "pipe",
+            # yh는 polyline 없음 — FE가 from/to node 중심점 fallback으로 직선 처리
+            "polyline_px": [],
+            "from_node": f"sym_{src}" if src is not None else None,
+            "to_node":   f"sym_{tgt}" if tgt is not None else None,
+            "status": "connected" if (src is not None and tgt is not None) else "both_dangling",
+            "group_status": "group_full" if (src is not None and tgt is not None) else "group_orphan",
+            "pipe_group_id": None,
+            "logical_group_id": None,
+        })
+
+    counts = result.get("counts", {})
+    return {
+        "image_size_px": [W, H],
+        "image_path": f"{dxf_path.stem}.png",
+        "scene": {"width": W, "height": H},
+        "dxf_bbox": None,
+        "nodes": nodes,
+        "edges": edges,
+        "groups": [],   # yh는 union-find 그룹 없음
+        "n_nodes": len(nodes),
+        "n_edges": len(edges),
+        "n_groups": 0,
+        "stats": counts,
+    }
 
 
 if __name__ == "__main__":
