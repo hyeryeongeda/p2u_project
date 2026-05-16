@@ -1,0 +1,25 @@
+# worker-gpu-robust — v23 엔진 (k-fold + vec_clf).
+# 학습 환경: MJ-AI gs-ai conda env.
+# 큐: engine_robust
+#
+# weight 4개 (mount, 1 필수 + 3 옵션):
+#   /opt/ai/models/v23_kfold_f1.pt          ← 필수
+#   /opt/ai/models/v23_kfold_f{2,3}.pt      ← 옵션 (TTA 강화)
+#   /opt/ai/models/vec_clf_phase3.pt        ← 옵션 (cls 보강)
+FROM worker-gpu-base:latest
+
+COPY api/requirements/robust.txt api/requirements/robust.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      -r api/requirements/robust.txt
+
+COPY api/ /app/
+
+ENV ENGINE_NAME=robust \
+    ENGINE_QUEUE=engine_robust
+
+CMD ["celery", "-A", "celery_app", "worker", \
+     "-Q", "engine_robust", \
+     "-n", "worker.robust@%h", \
+     "--loglevel=info", "--concurrency=1"]
+# concurrency=1: v23 는 3-fold × 4-scale = 12 추론으로 GPU 점유 큼

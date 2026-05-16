@@ -1,0 +1,19 @@
+# omni — multi-input (DXF/DWG/PDF/PNG/JPG/TIFF).
+# in-process 엔진. 라우팅 한 entrypoint 가 입력별 분기.
+#
+# weight (mount 주입):
+#   v23_kfold_f1.pt (필수, robust 와 공유)
+#   v23_kfold_f{2,3}.pt (옵션, TTA)
+#   v25_kfold_fold2_best.pt (PDF 업그레이드 후보)
+
+# 입력별 분기 + 풀스택 (검출 + OCR + 연결)
+sahi>=0.11.36
+paddleocr==2.10.0            # PDF/이미지 텍스트
+# paddlepaddle-gpu 는 Dockerfile.worker.omni 에서 baidu mirror 로 별도 설치
+
+# skeleton 연결 추출
+scikit-image>=0.26
+
+# 도형 후처리
+shapely>=2.1
+networkx>=3.4

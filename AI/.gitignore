@@ -29,3 +29,6 @@ Thumbs.db
 # 임시
 *.tmp
 *.log
+# pipeline 백업/실패본 (refactor 시 임시)
+pipeline.bak.*/
+pipeline.broken-attempt/

@@ -1,0 +1,63 @@
+# worker-gpu-omni — multi-input 통합 엔진.
+# in-process 엔진 (subprocess 안 함). DXF/DWG/PDF/PNG/JPG/TIFF 모두 받음.
+# 큐: engine_omni
+#
+# weight (mount, robust 와 일부 공유):
+#   /opt/ai/models/v23_kfold_f1.pt           ← 필수
+#   /opt/ai/models/v23_kfold_f{2,3}.pt       ← 옵션 (TTA)
+#   /opt/ai/models/vec_clf_phase3.pt         ← 옵션
+#   /opt/ai/models/v25_kfold_fold2_best.pt   ← PDF 업그레이드 후보 (MJ 신규 best)
+
+# ============================================================
+# Stage A — paddleocr 모델 캐시 다운로드 전용 stage.
+# paddlepaddle CPU 로 모델만 받고, 운영 stage 가 ~/.paddleocr 만 COPY.
+# (paddlepaddle-gpu 는 build 환경 (no GPU) import 시 segfault 라서 우회)
+# ============================================================
+FROM python:3.11-slim-bookworm AS paddleocr-cache
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+# numpy<2 강제 — paddlepaddle 2.6.2 는 numpy 1.x ABI 로 빌드돼 numpy 2.x 와 segfault.
+RUN pip install --no-cache-dir \
+      "numpy>=1.26,<2.0" \
+      "paddlepaddle==2.6.2" \
+      "paddleocr==2.10.0"
+RUN python -c "from paddleocr import PaddleOCR; \
+    PaddleOCR(use_angle_cls=True, lang='korean', show_log=False); \
+    PaddleOCR(use_angle_cls=True, lang='en', show_log=False); \
+    print('paddleocr cache OK')" \
+ && du -sh /root/.paddleocr/
+
+# ============================================================
+# Stage B — omni worker (운영)
+# ============================================================
+FROM worker-gpu-base:latest
+
+COPY api/requirements/omni.txt api/requirements/omni.txt
+
+# omni 의 paddleocr (text 추출)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      -r api/requirements/omni.txt
+
+# paddlepaddle-gpu (baidu mirror 별도)
+ARG PIP_PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cu120/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      --index-url "${PIP_PADDLE_INDEX}" \
+      --extra-index-url https://pypi.org/simple \
+      "paddlepaddle-gpu>=2.6.0,<3.0.0" \
+ || echo "WARN: paddlepaddle-gpu install failed; will retry at runtime"
+
+# paddleocr 모델 캐시 baked (Stage A 에서 받은 것 그대로)
+COPY --from=paddleocr-cache /root/.paddleocr /root/.paddleocr
+
+COPY api/ /app/
+
+ENV ENGINE_NAME=omni \
+    ENGINE_QUEUE=engine_omni
+
+CMD ["celery", "-A", "celery_app", "worker", \
+     "-Q", "engine_omni", \
+     "-n", "worker.omni@%h", \
+     "--loglevel=info", "--concurrency=2"]

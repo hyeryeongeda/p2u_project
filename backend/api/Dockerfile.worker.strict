@@ -1,0 +1,71 @@
+# worker-gpu-strict — yh 엔진 (DXF deterministic + AI fallback).
+# 학습 환경: ~/.conda/envs/pid-pipeline (Python 3.10) — easyocr + paddleocr 양쪽 사용.
+# 큐: engine_strict
+#
+# weight (mount, 옵션):
+#   /opt/ai/models/v2_best.pt   ← AI fallback. 없어도 deterministic 동작.
+
+# ============================================================
+# Stage A — paddleocr 모델 캐시 다운로드 전용 stage.
+# ------------------------------------------------------------
+# paddlepaddle-gpu 는 build 환경 (no GPU) 에서 import 시점 segfault.
+# CPU paddle 로 모델만 다운받고, 운영 stage 가 그 캐시 디렉토리만 COPY.
+# 운영 stage 의 paddlepaddle-gpu 는 정상 유지.
+# ============================================================
+FROM python:3.11-slim-bookworm AS paddleocr-cache
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libglib2.0-0 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+# numpy<2 강제 — paddlepaddle 2.6.2 는 numpy 1.x ABI 로 빌드돼 numpy 2.x 와 segfault.
+# 이 stage 는 모델 다운만 하고 버려지므로 numpy 다운그레이드 영향 없음.
+RUN pip install --no-cache-dir \
+      "numpy>=1.26,<2.0" \
+      "paddlepaddle==2.6.2" \
+      "paddleocr==2.10.0"
+RUN python -c "from paddleocr import PaddleOCR; \
+    PaddleOCR(use_angle_cls=True, lang='korean', show_log=False); \
+    PaddleOCR(use_angle_cls=True, lang='en', show_log=False); \
+    print('paddleocr cache OK')" \
+ && du -sh /root/.paddleocr/ \
+ && find /root/.paddleocr/ -type f | head -20
+
+# ============================================================
+# Stage B — strict worker (운영)
+# ============================================================
+FROM worker-gpu-base:latest
+
+# strict 만의 특수 deps
+COPY api/requirements/strict.txt api/requirements/strict.txt
+
+# easyocr + paddleocr + 일반 deps 먼저
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      -r api/requirements/strict.txt
+
+# paddlepaddle-gpu 본체는 baidu mirror 에서 별도 (numpy timeout 회피)
+ARG PIP_PADDLE_INDEX=https://www.paddlepaddle.org.cn/packages/stable/cu120/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --timeout=600 --retries=5 \
+      --index-url "${PIP_PADDLE_INDEX}" \
+      --extra-index-url https://pypi.org/simple \
+      "paddlepaddle-gpu>=2.6.0,<3.0.0" \
+ || echo "WARN: paddlepaddle-gpu install failed; will retry at runtime"
+
+# paddleocr 모델 캐시 baked (Stage A 에서 받은 것 그대로)
+COPY --from=paddleocr-cache /root/.paddleocr /root/.paddleocr
+
+# easyocr 캐시 워밍 (CPU 모드라 build 환경에서도 안전)
+RUN python -c "import easyocr; easyocr.Reader(['ko','en'], gpu=False, verbose=False); \
+    print('easyocr cache warming OK')" \
+ && du -sh /root/.EasyOCR/ \
+ || echo "WARN: easyocr cache warming failed"
+
+COPY api/ /app/
+
+ENV ENGINE_NAME=strict \
+    ENGINE_QUEUE=engine_strict
+
+CMD ["celery", "-A", "celery_app", "worker", \
+     "-Q", "engine_strict", \
+     "-n", "worker.strict@%h", \
+     "--loglevel=info", "--concurrency=2"]

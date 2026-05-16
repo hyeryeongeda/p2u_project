@@ -76,11 +76,12 @@ class V22OverfitEngine:
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
         ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
-        run_py = ai_pipeline_dir / "v22" / "run.py"
+        # 폴더 표준화 (2026-05-16): v22 → baseline
+        run_py = ai_pipeline_dir / "baseline" / "run.py"
         if not run_py.exists():
             raise RuntimeError(
-                f"v22 pipeline run.py not found at {run_py}. "
-                "settings.AI_PIPELINE_DIR 또는 v22 디렉토리 확인 필요."
+                f"baseline (v22) pipeline run.py not found at {run_py}. "
+                "settings.AI_PIPELINE_DIR 또는 baseline 디렉토리 확인 필요."
             )
 
         # AI venv (pid 와 공유)

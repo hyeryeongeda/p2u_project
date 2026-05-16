@@ -100,13 +100,21 @@ async def enqueue_analysis(
     await db.refresh(drawing)
 
     # Celery worker 에 분석 task dispatch — 위에서 만든 task_id 사용.
+    # 엔진별 worker container 가 자기 큐에서만 task 수신 → engine 이름으로 큐 라우팅.
     # broker 일시 장애 등으로 dispatch 가 실패하면 PROCESSING 상태로 방치되지 않도록
     # FAILED 로 되돌리고 사용자에게 503 을 돌려준다.
+    from celery_app import queue_for_engine
     from tasks.inference import run_analysis as run_analysis_task
+    target_queue = queue_for_engine(effective_engine)
     try:
-        run_analysis_task.apply_async(args=[str(drawing.id)], task_id=task_id)
+        run_analysis_task.apply_async(
+            args=[str(drawing.id)],
+            task_id=task_id,
+            queue=target_queue,
+        )
     except Exception:
-        logger.exception("celery dispatch failed for %s", drawing.id)
+        logger.exception("celery dispatch failed for %s (queue=%s)",
+                         drawing.id, target_queue)
         drawing.status = DrawingStatus.FAILED
         drawing.celery_task_id = None
         await db.commit()

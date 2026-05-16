@@ -71,9 +71,10 @@ class YHEngine:
             raise FileNotFoundError(f"DXF not found: {dxf}")
 
         ai_pipeline_dir = Path(settings.AI_PIPELINE_DIR).resolve()
-        run_py = ai_pipeline_dir / "yh" / "run.py"
+        # 폴더 표준화 (2026-05-16): yh → strict
+        run_py = ai_pipeline_dir / "strict" / "run.py"
         if not run_py.exists():
-            raise RuntimeError(f"yh pipeline run.py not found at {run_py}")
+            raise RuntimeError(f"strict (yh) pipeline run.py not found at {run_py}")
 
         ai_root = ai_pipeline_dir.parent
         python_bin: Path | None = None
