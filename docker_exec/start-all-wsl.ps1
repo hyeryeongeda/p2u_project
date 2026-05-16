@@ -61,6 +61,12 @@ function Invoke-WslBash([string]$script) {
     wsl bash -c $lf
 }
 
+function Set-Step {
+    param([int]$Step, [string]$Label)
+    $pct = [int]((($Step - 1) / 6) * 100)
+    Write-Progress -Id 0 -Activity "P&ID Worker 부팅 (WSL)" -Status "$Step/6 — $Label" -PercentComplete $pct
+}
+
 $ScriptDirWsl = ConvertTo-WslPath $ScriptDir
 $RepoRootWsl  = ConvertTo-WslPath $RepoRoot
 $TarFileWsl   = "$ScriptDirWsl/worker-gpu-all.tar.gz"
@@ -101,6 +107,7 @@ gdown 'https://drive.google.com/uc?id=$GdriveId' -O '$WslPath'
     Write-Host "  ✓ $Label 다운로드 완료 ($sz GB)" -ForegroundColor Green
 }
 
+Set-Step 1 "tar.gz 검사"
 Write-Host ""
 Write-Host "── 1/6. tar.gz 검사 ──" -ForegroundColor Cyan
 Ensure-TarFile $TarFileWin   $TarFileWsl   $WorkerGpuAllGdriveId "worker-gpu-all.tar.gz"
@@ -109,6 +116,7 @@ Ensure-TarFile $ModelFileWin $ModelFileWsl $AiModelsV2GdriveId   "ai-models-v2.t
 # ─────────────────────────────────────────────────
 # 2) Windows AI/, backend/ → WSL rsync 동기화
 # ─────────────────────────────────────────────────
+Set-Step 2 "코드 동기화 (Windows → WSL)"
 Write-Host ""
 Write-Host "── 2/6. 코드 동기화 (Windows → WSL) ──" -ForegroundColor Cyan
 
@@ -134,33 +142,116 @@ if ($LASTEXITCODE -ne 0) { Write-Host "  ✗ backend 동기화 실패"; exit 1 }
 # ─────────────────────────────────────────────────
 # 3) 모델 풀기 (WSL ~/AI 안에)
 # ─────────────────────────────────────────────────
+Set-Step 3 "AI 모델 풀기"
 Write-Host ""
 Write-Host "── 3/6. 모델 풀기 → ${WslAiDir}/models/ ──" -ForegroundColor Cyan
-wsl bash -c "tar -xzf '$ModelFileWsl' -C '$WslAiDir/' && ls '$WslAiDir/models/' | wc -l | xargs echo '  모델 파일:'"
+
+Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "엔트리 카운트 중..." -PercentComplete 0
+$totalEntriesRaw = (wsl bash -c "tar -tzf '$ModelFileWsl' | wc -l" 2>$null)
+$totalEntries = 0
+if ($totalEntriesRaw) { [int]::TryParse("$totalEntriesRaw".Trim(), [ref]$totalEntries) | Out-Null }
+
+$extractJob = Start-Job -ScriptBlock {
+    param($TarWsl, $DestWsl)
+    wsl bash -c "tar -xzvf '$TarWsl' -C '$DestWsl/' 2>&1"
+    if ($LASTEXITCODE -ne 0) { throw "wsl tar exited $LASTEXITCODE" }
+} -ArgumentList $ModelFileWsl, $WslAiDir
+
+$extracted = 0
+$startedAt = Get-Date
+while ($extractJob.State -eq 'Running') {
+    foreach ($line in (Receive-Job $extractJob)) {
+        if ("$line".Trim()) { $extracted++ }
+    }
+    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+    $pct = if ($totalEntries -gt 0) {
+        [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
+    } else { 0 }
+    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL, $totalEntries entries)" `
+        -Status "${elapsed}s — $extracted / $totalEntries 파일" `
+        -PercentComplete $pct
+    Start-Sleep -Milliseconds 200
+}
+foreach ($line in (Receive-Job $extractJob)) {
+    if ("$line".Trim()) { $extracted++ }
+}
+$extractFailed = ($extractJob.State -eq 'Failed')
+Remove-Job $extractJob -Force | Out-Null
+Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
+if ($extractFailed) {
+    Write-Host "  ✗ tar 압축 해제 실패 (WSL)" -ForegroundColor Red
+    exit 1
+}
+$modelCountRaw = (wsl bash -c "ls '$WslAiDir/models/' 2>/dev/null | wc -l")
+Write-Host "  총 $extracted 엔트리 / 모델 파일: $("$modelCountRaw".Trim())" -ForegroundColor Green
 
 # ─────────────────────────────────────────────────
 # 4) WSL docker load
 # ─────────────────────────────────────────────────
+Set-Step 4 "WSL docker load"
 Write-Host ""
 Write-Host "── 4/6. WSL docker load (worker-gpu-all.tar.gz) ──" -ForegroundColor Cyan
-wsl bash -c "gunzip -c '$TarFileWsl' | docker load 2>&1 | tail -10"
+$tarSizeGB = [Math]::Round((Get-Item $TarFileWin).Length / 1GB, 2)
+
+$loadJob = Start-Job -ScriptBlock {
+    param($TarWsl)
+    wsl bash -c "gunzip -c '$TarWsl' | docker load 2>&1"
+} -ArgumentList $TarFileWsl
+
+$layerCount = 0
+$loadedImages = New-Object System.Collections.ArrayList
+$startedAt = Get-Date
+$spinChars = '|','/','-','\'
+$spinIdx = 0
+while ($loadJob.State -eq 'Running') {
+    foreach ($line in (Receive-Job $loadJob)) {
+        $s = "$line"
+        if ($s -match 'Loading layer')              { $layerCount++ }
+        elseif ($s -match '^Loaded image:\s*(.+)$') { [void]$loadedImages.Add($matches[1].Trim()) }
+    }
+    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+    $spin = $spinChars[$spinIdx % 4]
+    Write-Progress -Id 2 -ParentId 0 -Activity "docker load (WSL, $tarSizeGB GB)" `
+        -Status "$spin ${elapsed}s — 레이어 $layerCount 로드, 이미지 $($loadedImages.Count) 완료"
+    $spinIdx++
+    Start-Sleep -Milliseconds 300
+}
+foreach ($line in (Receive-Job $loadJob)) {
+    if ("$line" -match '^Loaded image:\s*(.+)$') { [void]$loadedImages.Add($matches[1].Trim()) }
+}
+$loadFailed = ($loadJob.State -eq 'Failed')
+Remove-Job $loadJob -Force | Out-Null
+Write-Progress -Id 2 -Activity "docker load (WSL)" -Completed
+if ($loadFailed) {
+    Write-Host "  ✗ WSL docker load 실패 — WSL Docker 데몬 상태 확인" -ForegroundColor Red
+    exit 1
+}
+foreach ($img in $loadedImages) { Write-Host "    Loaded: $img" -ForegroundColor Gray }
 
 # ─────────────────────────────────────────────────
 # 5) GPU 검출 + WSL ~/backend 에서 compose up
 # ─────────────────────────────────────────────────
+Set-Step 5 "GPU 검출 + docker compose up"
 Write-Host ""
 Write-Host "── 5/6. GPU 검출 + docker compose up ──" -ForegroundColor Cyan
 
-# GPU 검출 (WSL daemon)
+# GPU 검출 — cuda 베이스 이미지 새로 pull 안 받도록 WSL host 측만 체크
 $gpuAvailable = $false
-$dockerInfo = wsl docker info 2>&1 | Out-String
-if ($dockerInfo -match "Runtimes:.*nvidia") {
-    # nvidia container runtime 등록은 됐는지 → 실제 GPU 잡히는지도 검사
-    $gpuTest = wsl bash -c "docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi -L 2>/dev/null | head -1" 2>&1
-    if ($gpuTest -match "GPU \d:") {
-        $gpuAvailable = $true
-        Write-Host "  ✓ GPU 인식: $($gpuTest -replace 'GPU 0: ','')" -ForegroundColor Green
-    }
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$dockerInfo = (& wsl docker info 2>&1 | Out-String)
+$ErrorActionPreference = $prevPref
+$hasDockerNvidia = $dockerInfo -match "nvidia"
+$hasWslNvidiaSmi = ((wsl bash -c "command -v nvidia-smi >/dev/null 2>&1 && echo yes || echo no") -as [string]).Trim() -eq "yes"
+if ($hasDockerNvidia -and $hasWslNvidiaSmi) {
+    $gpuAvailable = $true
+    Write-Host "  ✓ GPU 인식 (WSL nvidia-smi + docker nvidia runtime)" -ForegroundColor Green
+} elseif ($hasDockerNvidia) {
+    Write-Host "  ⚠ docker nvidia runtime 있으나 WSL nvidia-smi 없음 → CPU fallback" -ForegroundColor Yellow
+} elseif ($hasWslNvidiaSmi) {
+    Write-Host "  ⚠ WSL GPU 있으나 docker nvidia runtime 미설정 → CPU fallback" -ForegroundColor Yellow
+} else {
+    Write-Host "  ⚠ NVIDIA GPU/runtime 미감지 → CPU fallback" -ForegroundColor Yellow
 }
 
 if ($gpuAvailable) {
@@ -182,6 +273,9 @@ Write-Host ""
 Write-Host "[wait] Backend health 대기 (최대 60초)..." -ForegroundColor Yellow
 $ready = $false
 for ($i = 1; $i -le 60; $i++) {
+    Write-Progress -Id 1 -ParentId 0 -Activity "Backend health 대기" `
+        -Status "$i/60s — http://127.0.0.1:$($env:API_HOST_PORT)/api/v1/health" `
+        -PercentComplete ([int](($i / 60) * 100))
     try {
         # -UseBasicParsing: PS 5.1 의 IE 파서 의존 회피 (IE 미설치 환경에서 "Script Execution Risk" 경고 발생).
         $r = Invoke-WebRequest "http://127.0.0.1:$($env:API_HOST_PORT)/api/v1/health" -TimeoutSec 1 -UseBasicParsing -ErrorAction Stop
@@ -189,18 +283,21 @@ for ($i = 1; $i -le 60; $i++) {
     } catch {}
     Start-Sleep -Seconds 1
 }
+Write-Progress -Id 1 -Activity "Backend health 대기" -Completed
 if ($ready) { Write-Host "  ✓ Backend ready" -ForegroundColor Green }
 else        { Write-Host "  ⚠ Backend 응답 없음 — frontend 는 진행" -ForegroundColor Yellow }
 
 # ─────────────────────────────────────────────────
 # 6) Frontend (Windows WPF)
 # ─────────────────────────────────────────────────
+Set-Step 6 "Frontend"
 Write-Host ""
 Write-Host "── 6/6. Frontend (Windows WPF) ──" -ForegroundColor Cyan
 $frontend = Start-Process "dotnet" -ArgumentList "run --project frontend/frontend.csproj" -PassThru
 $frontend.Id | Out-File -Encoding ascii ".frontend.pid"
 Write-Host "  Frontend PID: $($frontend.Id)" -ForegroundColor Cyan
 
+Write-Progress -Id 0 -Activity "P&ID Worker 부팅 (WSL)" -Completed
 Write-Host ""
 Write-Host "==============================================="
 Write-Host "  ✅ 완료" -ForegroundColor Green
