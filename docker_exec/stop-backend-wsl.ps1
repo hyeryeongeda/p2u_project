@@ -15,11 +15,12 @@ elseif ($bdir.StartsWith('~/')) { $bdir = $WslHome + $bdir.Substring(1) }
 elseif ($bdir -eq '~') { $bdir = $WslHome }
 Write-Host "[wsl] backend down ($bdir)..." -ForegroundColor Cyan
 
+# 한 줄 || 체인 — 백슬래시 line continuation 쓰면 CRLF 끼었을 때
+# bash가 `\\r\n` 으로 해석해 syntax error ('ash: ... near `||`).
+$composeDown = "docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml down 2>/dev/null || docker compose -f docker-compose.yml down 2>/dev/null || docker compose down 2>/dev/null"
 $stopCmd = @"
 cd $bdir 2>/dev/null || { echo '⚠ $bdir 없음 — skip'; exit 0; }
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml down 2>/dev/null \
-  || docker compose -f docker-compose.yml down 2>/dev/null \
-  || docker compose down 2>/dev/null
+$composeDown
 echo 'WSL backend 종료'
 "@
 wsl bash -c ($stopCmd -replace "`r`n", "`n")
