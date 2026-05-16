@@ -24,8 +24,6 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const int CompletedProgress = 100;
     private const int MaxConsecutiveUnknownStatusAttempts = 5;
     private const string DefaultAnalysisModelKey = "default";
-    private const string V21AnalysisModelKey = "v21";
-    private const string PidAnalysisModelKey = "pid";
     private const string PrecisionAnalysisModelKey = "precision";
     private const string BaselineAnalysisModelKey = "baseline";
     private const string RobustAnalysisModelKey = "robust";
@@ -836,21 +834,10 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             return requestedModelKey!;
         }
 
-        if (requestedModelKey == V21AnalysisModelKey)
-        {
-            return V21AnalysisModelKey;
-        }
-
-        if (requestedModelKey == PidAnalysisModelKey && IsPidSupportedInput(pipelineRoute))
-        {
-            return PidAnalysisModelKey;
-        }
-
         return pipelineRoute switch
         {
-            "dwg" or "dxf" => PidAnalysisModelKey,
-            "pdf" => V21AnalysisModelKey,
-            _ => V21AnalysisModelKey
+            "dwg" or "dxf" => PrecisionAnalysisModelKey,
+            _ => OmniAnalysisModelKey
         };
     }
 
@@ -877,12 +864,6 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return normalized == DefaultAnalysisModelKey
             ? null
             : normalized;
-    }
-
-    private static bool IsPidSupportedInput(string pipelineRoute)
-    {
-        return string.Equals(pipelineRoute, "dwg", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
     }
 
     private static AnalysisStatusState ParseStatus(string status)
