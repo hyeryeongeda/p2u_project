@@ -1,0 +1,38 @@
+# Stop (WSL mode): backend (WSL docker compose down) + frontend WPF stop.
+#
+# 사용:
+#   .\stop-all-wsl.ps1
+#
+# 환경 변수:
+#   WSL_BACKEND_DIR — WSL 안 backend 디렉토리 (기본: ~/backend)
+
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
+# ── 1) Frontend (WPF) ────────────────────────
+if (Test-Path ".frontend.pid") {
+    $frontendPid = [int](Get-Content ".frontend.pid")
+    Get-CimInstance Win32_Process -Filter "ParentProcessId = $frontendPid" |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Process -Id $frontendPid -Force -ErrorAction SilentlyContinue
+    Remove-Item ".frontend.pid"
+    Write-Host "Frontend 종료 (pid $frontendPid)" -ForegroundColor Yellow
+} else {
+    Write-Host "Frontend PID 파일 없음 - skip" -ForegroundColor DarkGray
+}
+
+# ── 2) Backend (WSL) ─────────────────────────
+$bdir = $env:WSL_BACKEND_DIR
+if (-not $bdir) { $bdir = "~/backend" }
+Write-Host "[wsl] backend down ($bdir)..." -ForegroundColor Cyan
+
+# 두 compose 조합 모두 시도 (옛 단일 worker / 새 5엔진 둘 다 대응)
+wsl bash -c @"
+cd $bdir 2>/dev/null || { echo '⚠ $bdir 없음 — skip'; exit 0; }
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml down 2>/dev/null \
+  || docker compose -f docker-compose.yml down 2>/dev/null \
+  || docker compose down 2>/dev/null
+echo 'WSL backend 종료'
+"@
+
+Write-Host "Backend 종료" -ForegroundColor Yellow

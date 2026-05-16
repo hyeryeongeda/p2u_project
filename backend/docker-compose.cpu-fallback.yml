@@ -1,0 +1,26 @@
+# CPU fallback — GPU 미인식 환경 운영.
+#
+# 동작:
+#   - 옛 단일 worker (backend-worker:latest, CPU torch) 가 default + engine_* 큐 모두 listen
+#   - 새 worker-* (GPU 필요) 는 띄우지 않음 (이 파일 사용 시 engines.yml 와 함께 X)
+#
+# 사용:
+#   docker compose -f docker-compose.yml \
+#                  -f docker-compose.cpu-fallback.yml \
+#                  up -d
+#
+# (engines.yml 과 동시 사용 시 충돌 — start-all*.ps1 의 GPU 검출 분기가 자동 처리)
+
+services:
+  worker:
+    # CPU worker 가 모든 engine 큐를 listen → 5엔진 task 가 여기로 흘러옴.
+    # GPU worker (engines.yml) 가 같이 떠있을 때는 둘이 round-robin 분배,
+    # 이 파일 단독 사용 시 (CPU fallback) 모든 task 처리.
+    command: ["celery", "-A", "celery_app", "worker",
+              "-Q", "celery,engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni",
+              "-n", "worker.cpu-fallback@%h",
+              "--loglevel=info",
+              "--concurrency=2"]
+    environment:
+      # CPU 강제 — 학습환경과 정합 위해 numpy 1.26 베이스라인 그대로.
+      AI_GPU_DEVICE: ""
