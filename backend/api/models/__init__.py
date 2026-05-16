@@ -10,6 +10,7 @@ from models.drawing_access_grant import (
     DrawingGrantScope,
     DrawingGrantStatus,
 )
+from models.notification import Notification, NotificationType
 from models.user import User, UserRole, UserStatus
 
 __all__ = [
@@ -26,4 +27,6 @@ __all__ = [
     "DrawingGrantStatus",
     "DrawingGrantScope",
     "ACTIVE_GRANT_STATUSES",
+    "Notification",
+    "NotificationType",
 ]

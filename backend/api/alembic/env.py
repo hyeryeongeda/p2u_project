@@ -23,6 +23,7 @@ from models import department_manager  # noqa: F401
 from models import department_policy  # noqa: F401
 from models import drawing  # noqa: F401
 from models import drawing_access_grant  # noqa: F401
+from models import notification  # noqa: F401
 from models import user  # noqa: F401
 
 config = context.config
