@@ -96,44 +96,60 @@ Write-Host ""
 Write-Host "── 2/5. AI 모델 풀기 → $AiDir ──" -ForegroundColor Cyan
 if (-not (Test-Path $AiDir)) { New-Item -ItemType Directory -Path $AiDir | Out-Null }
 
-# tar.gz 엔트리 수 사전 카운트 (정확한 % 표시용; 큰 파일이면 수 초 소요)
-Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "엔트리 카운트 중..." -PercentComplete 0
-$totalEntries = (& tar -tzf $ModelFile 2>$null | Measure-Object).Count
+# Hash sentinel — tar.gz SHA256 일치 + models/ 존재면 재추출 skip (15~30s 절약).
+# 강제 재추출은 sentinel 파일 삭제 (docker_exec/ai-models-v2.tar.gz.sha256) 후 재실행.
+$sentinelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz.sha256"
+Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "SHA256 hash 계산 중..." -PercentComplete 0
+$expectedHash = (Get-FileHash $ModelFile -Algorithm SHA256).Hash.ToLower()
+$existingHash = if (Test-Path $sentinelFile) { (Get-Content $sentinelFile -Raw).Trim().ToLower() } else { "" }
+$modelsExist  = Test-Path "$AiDir\models"
 
-$extractJob = Start-Job -ScriptBlock {
-    param($Tar, $Dir)
-    & tar -xzvf $Tar -C $Dir 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE" }
-} -ArgumentList $ModelFile, $AiDir
+if (($expectedHash -eq $existingHash) -and $modelsExist) {
+    Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
+    $modelCount = (Get-ChildItem -Path "$AiDir\models" -Filter *.pt -ErrorAction SilentlyContinue).Count
+    Write-Host "  ✓ tar.gz hash 변경 없음 + models/ 존재 — 추출 skip (모델 .pt: $modelCount 개)" -ForegroundColor Green
+} else {
+    # tar.gz 엔트리 수 사전 카운트 (정확한 % 표시용; 큰 파일이면 수 초 소요)
+    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "엔트리 카운트 중..." -PercentComplete 0
+    $totalEntries = (& tar -tzf $ModelFile 2>$null | Measure-Object).Count
 
-$extracted = 0
-$startedAt = Get-Date
-while ($extractJob.State -eq 'Running') {
+    $extractJob = Start-Job -ScriptBlock {
+        param($Tar, $Dir)
+        & tar -xzvf $Tar -C $Dir 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE" }
+    } -ArgumentList $ModelFile, $AiDir
+
+    $extracted = 0
+    $startedAt = Get-Date
+    while ($extractJob.State -eq 'Running') {
+        foreach ($line in (Receive-Job $extractJob)) {
+            if ("$line".Trim()) { $extracted++ }
+        }
+        $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+        $pct = if ($totalEntries -gt 0) {
+            [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
+        } else { 0 }
+        Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 ($totalEntries entries)" `
+            -Status "${elapsed}s — $extracted / $totalEntries 파일" `
+            -PercentComplete $pct
+        Start-Sleep -Milliseconds 200
+    }
     foreach ($line in (Receive-Job $extractJob)) {
         if ("$line".Trim()) { $extracted++ }
     }
-    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
-    $pct = if ($totalEntries -gt 0) {
-        [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
-    } else { 0 }
-    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 ($totalEntries entries)" `
-        -Status "${elapsed}s — $extracted / $totalEntries 파일" `
-        -PercentComplete $pct
-    Start-Sleep -Milliseconds 200
-}
-foreach ($line in (Receive-Job $extractJob)) {
-    if ("$line".Trim()) { $extracted++ }
-}
-$extractFailed = ($extractJob.State -eq 'Failed')
-Remove-Job $extractJob -Force | Out-Null
-Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
-if ($extractFailed) {
-    Write-Host "  ✗ tar 압축 해제 실패" -ForegroundColor Red
-    exit 1
-}
+    $extractFailed = ($extractJob.State -eq 'Failed')
+    Remove-Job $extractJob -Force | Out-Null
+    Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
+    if ($extractFailed) {
+        Write-Host "  ✗ tar 압축 해제 실패" -ForegroundColor Red
+        exit 1
+    }
+    # 추출 성공 → sentinel 갱신 (다음 부팅에 skip)
+    $expectedHash | Out-File -Encoding ascii $sentinelFile
 
-$modelCount = (Get-ChildItem -Path "$AiDir\models" -Filter *.pt -ErrorAction SilentlyContinue).Count
-Write-Host "  총 $extracted 엔트리 / 모델(.pt): $modelCount 개" -ForegroundColor Green
+    $modelCount = (Get-ChildItem -Path "$AiDir\models" -Filter *.pt -ErrorAction SilentlyContinue).Count
+    Write-Host "  총 $extracted 엔트리 / 모델(.pt): $modelCount 개" -ForegroundColor Green
+}
 
 # ── 3) docker load (Windows daemon) ────────────
 Set-Step 3 "docker load"
@@ -207,15 +223,28 @@ if ($hasDockerNvidia -and $hasHostNvidiaSmi) {
 
 if ($gpuAvailable) {
     Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
-    docker compose -f backend/docker-compose.yml `
-                   -f backend/docker-compose.gpu.yml `
-                   -f backend/docker-compose.engines.yml `
-                   up -d
+    $composeArgs = @(
+        "-f", "backend/docker-compose.yml",
+        "-f", "backend/docker-compose.gpu.yml",
+        "-f", "backend/docker-compose.engines.yml"
+    )
 } else {
     Write-Host "  ⚠ GPU 미인식 → CPU fallback (옛 worker 가 모든 engine 큐 처리, 느림)" -ForegroundColor Yellow
-    docker compose -f backend/docker-compose.yml `
-                   -f backend/docker-compose.cpu-fallback.yml `
-                   up -d
+    $composeArgs = @(
+        "-f", "backend/docker-compose.yml",
+        "-f", "backend/docker-compose.cpu-fallback.yml"
+    )
+}
+& docker compose @composeArgs up -d
+
+# 코드 새 버전 적용 — bind mount 로 host 의 backend/api/ 가 /app 에 노출돼도
+# Celery worker 는 이미 import 한 모듈을 메모리에 들고 도니까 명시적 restart 필요.
+# (uvicorn --reload 가 켜진 api 컨테이너는 자동 갱신, worker 만 대상)
+$runningWorkers = (& docker compose @composeArgs ps --services --filter "status=running" 2>$null) |
+    Where-Object { $_ -match "^worker" }
+if ($runningWorkers) {
+    Write-Host "  → worker restart (새 코드 적용): $($runningWorkers -join ', ')" -ForegroundColor Cyan
+    & docker compose @composeArgs restart @runningWorkers
 }
 
 # Health 폴링

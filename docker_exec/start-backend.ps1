@@ -63,39 +63,53 @@ Set-Step 2 "AI 모델 풀기"
 Write-Host "[2/4] AI 모델 풀기 → $AiDir" -ForegroundColor Cyan
 if (-not (Test-Path $AiDir)) { New-Item -ItemType Directory -Path $AiDir | Out-Null }
 
-Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "엔트리 카운트 중..." -PercentComplete 0
-$totalEntries = (& tar -tzf $ModelFile 2>$null | Measure-Object).Count
+# Hash sentinel — tar.gz SHA256 + models/ 존재면 추출 skip.
+$sentinelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz.sha256"
+Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "SHA256 hash 계산 중..." -PercentComplete 0
+$expectedHash = (Get-FileHash $ModelFile -Algorithm SHA256).Hash.ToLower()
+$existingHash = if (Test-Path $sentinelFile) { (Get-Content $sentinelFile -Raw).Trim().ToLower() } else { "" }
+$modelsExist  = Test-Path "$AiDir\models"
 
-$extractJob = Start-Job -ScriptBlock {
-    param($Tar, $Dir)
-    & tar -xzvf $Tar -C $Dir 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE" }
-} -ArgumentList $ModelFile, $AiDir
+if (($expectedHash -eq $existingHash) -and $modelsExist) {
+    Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
+    $modelCount = (Get-ChildItem -Path "$AiDir\models" -Filter *.pt -ErrorAction SilentlyContinue).Count
+    Write-Host "  ✓ tar.gz hash 변경 없음 + models/ 존재 — 추출 skip (모델 .pt: $modelCount 개)" -ForegroundColor Green
+} else {
+    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제" -Status "엔트리 카운트 중..." -PercentComplete 0
+    $totalEntries = (& tar -tzf $ModelFile 2>$null | Measure-Object).Count
 
-$extracted = 0
-$startedAt = Get-Date
-while ($extractJob.State -eq 'Running') {
+    $extractJob = Start-Job -ScriptBlock {
+        param($Tar, $Dir)
+        & tar -xzvf $Tar -C $Dir 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "tar exited $LASTEXITCODE" }
+    } -ArgumentList $ModelFile, $AiDir
+
+    $extracted = 0
+    $startedAt = Get-Date
+    while ($extractJob.State -eq 'Running') {
+        foreach ($line in (Receive-Job $extractJob)) {
+            if ("$line".Trim()) { $extracted++ }
+        }
+        $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+        $pct = if ($totalEntries -gt 0) {
+            [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
+        } else { 0 }
+        Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 ($totalEntries entries)" `
+            -Status "${elapsed}s — $extracted / $totalEntries 파일" `
+            -PercentComplete $pct
+        Start-Sleep -Milliseconds 200
+    }
     foreach ($line in (Receive-Job $extractJob)) {
         if ("$line".Trim()) { $extracted++ }
     }
-    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
-    $pct = if ($totalEntries -gt 0) {
-        [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
-    } else { 0 }
-    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 ($totalEntries entries)" `
-        -Status "${elapsed}s — $extracted / $totalEntries 파일" `
-        -PercentComplete $pct
-    Start-Sleep -Milliseconds 200
-}
-foreach ($line in (Receive-Job $extractJob)) {
-    if ("$line".Trim()) { $extracted++ }
-}
-$extractFailed = ($extractJob.State -eq 'Failed')
-Remove-Job $extractJob -Force | Out-Null
-Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
-if ($extractFailed) {
-    Write-Host "  ✗ tar 압축 해제 실패" -ForegroundColor Red
-    exit 1
+    $extractFailed = ($extractJob.State -eq 'Failed')
+    Remove-Job $extractJob -Force | Out-Null
+    Write-Progress -Id 3 -Activity "tar 압축 해제" -Completed
+    if ($extractFailed) {
+        Write-Host "  ✗ tar 압축 해제 실패" -ForegroundColor Red
+        exit 1
+    }
+    $expectedHash | Out-File -Encoding ascii $sentinelFile
 }
 
 Set-Step 3 "docker load"
@@ -156,14 +170,26 @@ if ($hasDockerNvidia -and $hasHostNvidiaSmi) {
 }
 
 if ($gpuAvailable) {
-    docker compose -f backend/docker-compose.yml `
-                   -f backend/docker-compose.gpu.yml `
-                   -f backend/docker-compose.engines.yml `
-                   up -d
+    $composeArgs = @(
+        "-f", "backend/docker-compose.yml",
+        "-f", "backend/docker-compose.gpu.yml",
+        "-f", "backend/docker-compose.engines.yml"
+    )
 } else {
-    docker compose -f backend/docker-compose.yml `
-                   -f backend/docker-compose.cpu-fallback.yml `
-                   up -d
+    $composeArgs = @(
+        "-f", "backend/docker-compose.yml",
+        "-f", "backend/docker-compose.cpu-fallback.yml"
+    )
+}
+& docker compose @composeArgs up -d
+
+# 코드 새 버전 적용 — Celery worker 가 import 한 모듈을 메모리에 들고 도니까
+# bind mount 만으로는 새 코드가 안 잡힘 → 명시적 restart.
+$runningWorkers = (& docker compose @composeArgs ps --services --filter "status=running" 2>$null) |
+    Where-Object { $_ -match "^worker" }
+if ($runningWorkers) {
+    Write-Host "  → worker restart (새 코드 적용): $($runningWorkers -join ', ')" -ForegroundColor Cyan
+    & docker compose @composeArgs restart @runningWorkers
 }
 
 Write-Progress -Id 0 -Activity "P&ID Backend 부팅" -Completed

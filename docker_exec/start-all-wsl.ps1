@@ -146,44 +146,61 @@ Set-Step 3 "AI 모델 풀기"
 Write-Host ""
 Write-Host "── 3/6. 모델 풀기 → ${WslAiDir}/models/ ──" -ForegroundColor Cyan
 
-Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "엔트리 카운트 중..." -PercentComplete 0
-$totalEntriesRaw = (wsl bash -c "tar -tzf '$ModelFileWsl' | wc -l" 2>$null)
-$totalEntries = 0
-if ($totalEntriesRaw) { [int]::TryParse("$totalEntriesRaw".Trim(), [ref]$totalEntries) | Out-Null }
+# Hash sentinel — Windows side docker_exec/ai-models-v2.tar.gz.sha256 사용.
+# WSL ~/AI 안에 두면 step 2 rsync --delete 가 지워서 매번 추출하게 됨.
+$sentinelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz.sha256"
+Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "SHA256 hash 계산 중..." -PercentComplete 0
+$expectedHash = (Get-FileHash $ModelFileWin -Algorithm SHA256).Hash.ToLower()
+$existingHash = if (Test-Path $sentinelFile) { (Get-Content $sentinelFile -Raw).Trim().ToLower() } else { "" }
+wsl test -d "$WslAiDir/models" 2>$null
+$modelsExist = ($LASTEXITCODE -eq 0)
 
-$extractJob = Start-Job -ScriptBlock {
-    param($TarWsl, $DestWsl)
-    wsl bash -c "tar -xzvf '$TarWsl' -C '$DestWsl/' 2>&1"
-    if ($LASTEXITCODE -ne 0) { throw "wsl tar exited $LASTEXITCODE" }
-} -ArgumentList $ModelFileWsl, $WslAiDir
+if (($expectedHash -eq $existingHash) -and $modelsExist) {
+    Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
+    $modelCountRaw = (wsl bash -c "ls '$WslAiDir/models/' 2>/dev/null | wc -l")
+    Write-Host "  ✓ tar.gz hash 변경 없음 + ${WslAiDir}/models 존재 — 추출 skip (모델 파일: $("$modelCountRaw".Trim()))" -ForegroundColor Green
+} else {
+    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "엔트리 카운트 중..." -PercentComplete 0
+    $totalEntriesRaw = (wsl bash -c "tar -tzf '$ModelFileWsl' | wc -l" 2>$null)
+    $totalEntries = 0
+    if ($totalEntriesRaw) { [int]::TryParse("$totalEntriesRaw".Trim(), [ref]$totalEntries) | Out-Null }
 
-$extracted = 0
-$startedAt = Get-Date
-while ($extractJob.State -eq 'Running') {
+    $extractJob = Start-Job -ScriptBlock {
+        param($TarWsl, $DestWsl)
+        wsl bash -c "tar -xzvf '$TarWsl' -C '$DestWsl/' 2>&1"
+        if ($LASTEXITCODE -ne 0) { throw "wsl tar exited $LASTEXITCODE" }
+    } -ArgumentList $ModelFileWsl, $WslAiDir
+
+    $extracted = 0
+    $startedAt = Get-Date
+    while ($extractJob.State -eq 'Running') {
+        foreach ($line in (Receive-Job $extractJob)) {
+            if ("$line".Trim()) { $extracted++ }
+        }
+        $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
+        $pct = if ($totalEntries -gt 0) {
+            [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
+        } else { 0 }
+        Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL, $totalEntries entries)" `
+            -Status "${elapsed}s — $extracted / $totalEntries 파일" `
+            -PercentComplete $pct
+        Start-Sleep -Milliseconds 200
+    }
     foreach ($line in (Receive-Job $extractJob)) {
         if ("$line".Trim()) { $extracted++ }
     }
-    $elapsed = [int]((Get-Date) - $startedAt).TotalSeconds
-    $pct = if ($totalEntries -gt 0) {
-        [int](([Math]::Min($extracted, $totalEntries) / $totalEntries) * 100)
-    } else { 0 }
-    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL, $totalEntries entries)" `
-        -Status "${elapsed}s — $extracted / $totalEntries 파일" `
-        -PercentComplete $pct
-    Start-Sleep -Milliseconds 200
+    $extractFailed = ($extractJob.State -eq 'Failed')
+    Remove-Job $extractJob -Force | Out-Null
+    Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
+    if ($extractFailed) {
+        Write-Host "  ✗ tar 압축 해제 실패 (WSL)" -ForegroundColor Red
+        exit 1
+    }
+    $expectedHash | Out-File -Encoding ascii $sentinelFile
+
+    $modelCountRaw = (wsl bash -c "ls '$WslAiDir/models/' 2>/dev/null | wc -l")
+    Write-Host "  총 $extracted 엔트리 / 모델 파일: $("$modelCountRaw".Trim())" -ForegroundColor Green
 }
-foreach ($line in (Receive-Job $extractJob)) {
-    if ("$line".Trim()) { $extracted++ }
-}
-$extractFailed = ($extractJob.State -eq 'Failed')
-Remove-Job $extractJob -Force | Out-Null
-Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
-if ($extractFailed) {
-    Write-Host "  ✗ tar 압축 해제 실패 (WSL)" -ForegroundColor Red
-    exit 1
-}
-$modelCountRaw = (wsl bash -c "ls '$WslAiDir/models/' 2>/dev/null | wc -l")
-Write-Host "  총 $extracted 엔트리 / 모델 파일: $("$modelCountRaw".Trim())" -ForegroundColor Green
 
 # ─────────────────────────────────────────────────
 # 4) WSL docker load
@@ -256,17 +273,27 @@ if ($hasDockerNvidia -and $hasWslNvidiaSmi) {
 
 if ($gpuAvailable) {
     Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
-    Invoke-WslBash @"
-cd $WslBackendDir
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml up -d 2>&1
-"@
+    $composeFiles = "-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml"
 } else {
     Write-Host "  ⚠ GPU 미인식 → CPU fallback 모드 (느림, 옛 worker 가 모든 engine 큐 처리)" -ForegroundColor Yellow
-    Invoke-WslBash @"
-cd $WslBackendDir
-docker compose -f docker-compose.yml -f docker-compose.cpu-fallback.yml up -d 2>&1
-"@
+    $composeFiles = "-f docker-compose.yml -f docker-compose.cpu-fallback.yml"
 }
+# up -d 직후 worker 만 restart — Celery 는 reload 없으므로 옛 코드를 메모리에
+# 들고 도는 것 방지. running 상태의 worker* 서비스 추려서 명시 restart.
+# echo 메시지는 ASCII-only (PS 5.1 here-string → wsl.exe 인자 quoting 시 한글/괄호/화살표
+# 섞이면 bash 가 따옴표 매칭 깨진 채 받아서 syntax error → 스크립트 전체 abort).
+Invoke-WslBash @"
+cd $WslBackendDir
+docker compose $composeFiles up -d 2>&1
+WORKERS=`$(docker compose $composeFiles ps --services --status running 2>/dev/null | grep '^worker' | tr '\n' ' ')
+# `${var// /}` : 공백 전부 제거 후 길이로 비어있는지 확인.
+# (공백만 있을 때 [ -n " " ] 가 true 가 돼 \`docker compose restart \` 가 인자 없이 실행되면
+#  ALL service restart 가 발동해 db/redis/rabbitmq 까지 bounce 됨.)
+if [ -n "`${WORKERS// /}" ]; then
+  printf '  worker restart (new code applied): %s\n' "`$WORKERS"
+  docker compose $composeFiles restart `$WORKERS
+fi
+"@
 
 # Health 폴링 (60초)
 Write-Host ""
