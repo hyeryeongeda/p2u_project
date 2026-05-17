@@ -17,6 +17,10 @@ namespace frontend.ViewModels.Diagram;
 /// </summary>
 internal static class OrthogonalEdgeRouter
 {
+    // 두 노드 중심점의 X 또는 Y "축 투영 차이" 임계값 (단위: 화면 픽셀).
+    // 노드 간 거리가 아니라 단일 축 좌표 차이로, 1 px 이내면 같은 픽셀로 간주해
+    // Z-shape 대신 단일 직선을 그린다. (예: 두 노드의 X 가 같고 Y 만 100 떨어진 경우 수직 단일선)
+    // zero-distance (from==to / 중심점 완전 일치) 케이스는 RouteOne 상단에서 이미 가드됨.
     private const double AlignmentTolerance = 1.0d;
 
     public static IReadOnlyList<DiagramEdge> Route(

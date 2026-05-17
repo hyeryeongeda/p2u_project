@@ -57,6 +57,14 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double FitDisconnectedNodeInflateMin = 48d;
     private const double FitFrameToleranceRatio = 0.035d;
 
+    // Scene density 적응 — 노드 수에 따라 심볼 크기·라벨 노출을 단계적으로 줄여
+    // 밀집 도면의 viewport 가독성 + 렌더 비용을 동시에 완화한다.
+    private const int DensityFullThreshold = 50;        // 이하: densityScale = 1.0
+    private const int DensityMinThreshold = 200;        // 이상: densityScale = MinDensityScale
+    private const double MinDensityScale = 0.5d;        // 최소 스케일 (상한 1.0)
+    private const int MinorLabelSuppressNodeCount = 100;
+    private const int MinorLabelSuppressTotalElements = 300;
+
     private const double SoftClampRatio = 0.18d;
     private const double SoftClampMinMargin = 80d;
     private const double SoftClampMaxMargin = 220d;
@@ -145,14 +153,27 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         // 노드/엣지 수 기반 density factor — 한 번만 계산, 모든 node 에 전파.
-        // <50 nodes: 1.0 / 50-200: 1.0→0.5 선형 / >200: 0.5
-        // 부가 라벨은 100 노드 또는 총 요소 300 초과 시 강제 hide.
+        // Full 임계값 이하: 1.0 / Full~Min 사이: 선형 보간 / Min 임계값 이상: MinDensityScale
+        // 부가 라벨은 노드 수 또는 총 요소 수가 임계 초과 시 강제 hide.
         int totalElements = Nodes.Count + Edges.Count;
         double densityScale;
-        if (Nodes.Count <= 50) { densityScale = 1d; }
-        else if (Nodes.Count >= 200) { densityScale = 0.5d; }
-        else { densityScale = 1d - ((Nodes.Count - 50) / 150d) * 0.5d; }
-        bool suppressMinorLabel = Nodes.Count > 100 || totalElements > 300;
+        if (Nodes.Count <= DensityFullThreshold)
+        {
+            densityScale = 1d;
+        }
+        else if (Nodes.Count >= DensityMinThreshold)
+        {
+            densityScale = MinDensityScale;
+        }
+        else
+        {
+            // (Nodes.Count - Full) / (Min - Full) ∈ [0,1] 구간을 (1.0 - MinDensityScale) 만큼 감쇠
+            double t = (Nodes.Count - DensityFullThreshold)
+                       / (double)(DensityMinThreshold - DensityFullThreshold);
+            densityScale = 1d - t * (1d - MinDensityScale);
+        }
+        bool suppressMinorLabel = Nodes.Count > MinorLabelSuppressNodeCount
+                                  || totalElements > MinorLabelSuppressTotalElements;
         foreach (DiagramNodeViewModel n in Nodes)
         {
             n.SetSceneDensity(densityScale, suppressMinorLabel);
