@@ -19,7 +19,7 @@
 
         <Image Source="{Binding AssetImageSource}"
                Stretch="Fill"
-               RenderOptions.BitmapScalingMode="HighQuality">
+               RenderOptions.BitmapScalingMode="LowQuality">
             <Image.Style>
                 <Style TargetType="Image">
                     <Setter Property="Visibility" Value="Collapsed" />
