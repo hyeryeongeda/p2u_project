@@ -257,10 +257,14 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- IsEmbedded=true 이면 부모(ManagerDashboardView)의 헤더를 사용하므로 Collapsed 처리 -->
+        <!-- IsEmbedded=true 이면 부모(ManagerDashboardView)의 헤더를 사용하므로 Collapsed 처리.
+             AppHeaderView 의 DataContext 는 UserMenu 로 재설정되므로, ShowOwnChrome 은
+             RelativeSource 로 UserControl(=DrawingShareApprovalViewModel) 의 DataContext 에서 가져와야 한다. -->
         <shell:AppHeaderView Grid.Row="0"
                              DataContext="{Binding UserMenu}"
-                             Visibility="{Binding ShowOwnChrome, Converter={StaticResource BoolToVisibilityConverter}}" />
+                             Visibility="{Binding DataContext.ShowOwnChrome,
+                                                  RelativeSource={RelativeSource AncestorType={x:Type UserControl}},
+                                                  Converter={StaticResource BoolToVisibilityConverter}}" />
 
         <Grid Grid.Row="1" Margin="32,24,32,24">
             <Grid.RowDefinitions>
