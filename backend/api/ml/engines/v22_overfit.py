@@ -171,6 +171,36 @@ class V22OverfitEngine:
 
         import json
         graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
+
+        # baseline 의 graph.json edges 는 pipe geometry 만 담음 (direct endpoint 매칭
+        # 7/126 수준 = 5%). 진짜 symbol↔symbol 연결은 ai.json 의 `connections` 에
+        # hyperedge 형태로 보관됨 (rule="dxf_graph_reach" — group 통한 도달성).
+        # FE 가 그래프를 그리려면 양쪽 다 필요 → connections 를 edges 로 변환해 보강.
+        # graph.json 의 pipe edges 는 그대로 두고, connections 는 별도 prefix 로 추가.
+        ai_path = result_path.with_name("ai.json") if result_path.name != "ai.json" else result_path
+        if ai_path.exists() and ai_path != result_path:
+            try:
+                ai = json.loads(ai_path.read_text(encoding="utf-8-sig"))
+            except Exception:
+                ai = None
+            if ai and ai.get("connections"):
+                graph.setdefault("edges", [])
+                for c in ai["connections"]:
+                    a, b = c.get("a"), c.get("b")
+                    if not a or not b:
+                        continue
+                    graph["edges"].append({
+                        "edge_id": f"C_{c.get('id', '')}",  # R_xxxx → C_R_xxxx 로 prefix
+                        "from_node": a,
+                        "to_node": b,
+                        "polyline_px": [],   # geometry 없음 (FE 가 직선)
+                        "status": "connected_via_group",
+                        "pipe_group_id": c.get("pipe_group_id"),
+                        "via_pipe_count": c.get("via_pipe_count"),
+                        "via_pipes": c.get("via_pipes"),
+                        "type": "symbol_link",
+                    })
+
         # AI 측 graph.json → DiagramScene contract (schema_version 0.4). precision 과 동일 양식.
         result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({

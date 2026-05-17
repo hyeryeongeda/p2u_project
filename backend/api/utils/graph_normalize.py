@@ -331,6 +331,13 @@ def normalize_to_backend_schema(
         if confidence is not None:
             out["confidence"] = confidence
 
+        # SSH precision reference 보존 필드 — 디버그/품질 metric/UI 검색 기능 위해 유지.
+        # frontend 가 쓰지 않더라도 backend 진단·평가에서 가치 큼.
+        for k in ("essential", "essential_conf", "category_conf",
+                  "pipe_groups", "reachable_symbols"):
+            if k in node and node[k] is not None:
+                out[k] = node[k]
+
         # None/빈문자 정리
         nodes_out.append({k: v for k, v in out.items() if v is not None and v != ""})
 
@@ -353,14 +360,32 @@ def normalize_to_backend_schema(
             flip_y,
         )
 
-        edges_out.append({
+        edge_out: dict[str, Any] = {
             "id": new_id,
             "from": from_node,
             "to": to_node,
             "pipe_segments": segments,
             "direction": edge.get("direction", "undirected"),
-        })
+        }
+        # SSH reference 보존 필드 — 텍스트 검색·연결 결함 인식·DXF 메타.
+        for k in ("status", "group_status", "pipe_group_id", "logical_group_id",
+                  "length_px", "line_numbers", "line_sizes", "layers"):
+            if k in edge and edge[k] is not None:
+                edge_out[k] = edge[k]
+        edges_out.append(edge_out)
 
     result["edges"] = edges_out
+
+    # ---------- groups (pipe union-find) ----------
+    # SSH precision reference 의 핵심 의미 (hyperedge). 통째 보존.
+    groups_in = graph.get("groups") or []
+    if groups_in:
+        result["groups"] = list(groups_in)
+
+    # ---------- stats (요약 metric) ----------
+    # SSH 의 reach_pct / direct_connected 등 핵심 metric. 있으면 그대로 보존.
+    stats_in = graph.get("stats") or {}
+    if stats_in:
+        result["stats"] = dict(stats_in)
 
     return result
