@@ -34,9 +34,10 @@
                     <RotateTransform Angle="{Binding Rotation}" />
                 </Grid.RenderTransform>
 
+                <!-- HighQuality 는 대량 비트맵 다운스케일 시 가장 비싸다. 작은 심볼 아이콘은 LowQuality 로도 시각 차이 거의 없고 초기 렌더가 수배 빠름. -->
                 <Image Source="{Binding AssetImageSource}"
                        Stretch="Fill"
-                       RenderOptions.BitmapScalingMode="HighQuality" />
+                       RenderOptions.BitmapScalingMode="LowQuality" />
 
                 <Border BorderBrush="{Binding DisplayStrokeBrush}"
                         BorderThickness="{Binding DisplayStrokeThickness}"

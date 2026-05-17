@@ -287,13 +287,21 @@ class PIDEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"AI pipeline run.py failed (rc={rc}):\n{tail}")
 
-        # graph.json 위치 (exec_v3 g_export 출력)
-        graph_path = out_dir / run_name / "07_final" / "graph.json"
-        if not graph_path.exists():
+        # graph.json 위치 (exec_v3 g_export 출력).
+        # graph.json 은 essential-only 추상화 + edge stitch 거친 결과인데, 우리 환경에서
+        # stitch 가 불완전해 edge 의 from_node/to_node 가 대량 None 으로 남는 사고가
+        # 확인됨 (101 edges 중 99개 dangling). graph_raw.json (raw 98 nodes + 118 edges)
+        # 가 옆에 있으면 그쪽을 우선 사용 — frontend 가 어차피 essential 필드로 ghost
+        # 노드 필터링 가능 (`node.essential == True`).
+        final_dir = out_dir / run_name / "07_final"
+        graph_raw_path = final_dir / "graph_raw.json"
+        graph_path = final_dir / "graph.json"
+        chosen = graph_raw_path if graph_raw_path.exists() else graph_path
+        if not chosen.exists():
             tail = "\n".join(log_lines[-40:])
-            raise RuntimeError(f"AI pipeline wrote no graph.json at {graph_path}:\n{tail}")
+            raise RuntimeError(f"AI pipeline wrote no graph json at {final_dir}:\n{tail}")
 
-        graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(chosen.read_text(encoding="utf-8-sig"))
         render_meta = _load_json_if_exists(out_dir / run_name / "01_render" / "meta_color.json")
         result = normalize_to_backend_schema(graph, self.name, render_meta)
 

@@ -33,6 +33,10 @@ backend/docker-compose.override.yml
 # docker_exec/start-all*.ps1 가 저장하는 frontend 프로세스 PID (ephemeral)
 .frontend.pid
 
+# docker_exec/start-*.ps1 의 tar.gz 추출 skip sentinel (SHA256 캐시).
+# tar.gz 본체는 ai-models-v2.tar.gz 등 패턴으로 이미 ignore.
+docker_exec/*.tar.gz.sha256
+
 # backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)
 # NOTE: 디렉터리 unignore 만으론 그 안의 파일이 추적됨. 각 디렉터리 안 와일드카드도 ignore.
 backend/api/backups/*

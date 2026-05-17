@@ -385,6 +385,10 @@ async def cancel_drawing(
         _revoke_celery_task(drawing.celery_task_id)
 
     drawing.status = DrawingStatus.CANCELED
+    # 취소 시 result 캐시 무효화 — PROCESSING 도중에 끊긴 경우 result/result_filtered
+    # 가 부분 또는 잘못된 상태일 수 있음. 재실행 후 fresh 계산 보장.
+    drawing.result = None
+    drawing.result_filtered = None
     await db.commit()
     await db.refresh(drawing)
 
