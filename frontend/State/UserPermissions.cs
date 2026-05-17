@@ -13,6 +13,9 @@ public sealed class UserPermissions
     /// <summary>관리자 대시보드(회원가입 승인/구성원 관리 탭) 진입 권한.</summary>
     public bool CanAccessAdminDashboard { get; init; }
 
+    /// <summary>매니저 대시보드(도면 목록/도면권한-공유관리 탭) 진입 권한.</summary>
+    public bool CanAccessManagerDashboard { get; init; }
+
     /// <summary>회원가입 신청 승인/거절 권한.</summary>
     public bool CanReviewSignupApprovals { get; init; }
 
@@ -45,12 +48,13 @@ public sealed class UserPermissions
 
         return new UserPermissions
         {
-            CanAccessAdminDashboard      = admin,
-            CanReviewSignupApprovals     = admin,
-            CanManageMembers             = admin,
-            CanViewAccessibleDrawings    = admin || manager || engineer,
+            CanAccessAdminDashboard       = admin,
+            CanAccessManagerDashboard     = manager,
+            CanReviewSignupApprovals      = admin,
+            CanManageMembers              = admin,
+            CanViewAccessibleDrawings     = admin || manager || engineer,
             CanReviewDrawingShareRequests = admin || manager,
-            CanManageDrawingAccess       = admin || manager,
+            CanManageDrawingAccess        = admin || manager,
         };
     }
 }

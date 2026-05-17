@@ -67,6 +67,10 @@
                 <adminViews:AdminDashboardView />
             </DataTemplate>
 
+            <DataTemplate DataType="{x:Type adminViewModels:ManagerDashboardViewModel}">
+                <adminViews:ManagerDashboardView />
+            </DataTemplate>
+
             <DataTemplate DataType="{x:Type adminViewModels:UserApprovalViewModel}">
                 <adminViews:UserApprovalView />
             </DataTemplate>
