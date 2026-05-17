@@ -1,4 +1,4 @@
-# start-all.ps1 — Windows-native Docker Desktop mode 통합 부팅.
+﻿# start-all.ps1 — Windows-native Docker Desktop mode 통합 부팅.
 #
 # 흐름:
 #   1) docker_exec/ 안 tar.gz 검사 (없으면 Google Drive 자동 다운로드)

@@ -1,4 +1,4 @@
-# start-all-wsl.ps1 — WSL mode 통합 부팅.
+﻿# start-all-wsl.ps1 — WSL mode 통합 부팅.
 #
 # 흐름:
 #   1) docker_exec/ 안 tar.gz 검사 (없으면 Google Drive 자동 다운로드)
@@ -120,19 +120,22 @@ Set-Step 2 "코드 동기화 (Windows → WSL)"
 Write-Host ""
 Write-Host "── 2/6. 코드 동기화 (Windows → WSL) ──" -ForegroundColor Cyan
 
-$excludes = "--exclude=.git --exclude=__pycache__ --exclude=*.pyc --exclude=node_modules " +
-            "--exclude=.venv --exclude=runs --exclude=_eval_out --exclude=pipeline.bak.* " +
-            "--exclude=pipeline.broken-attempt --exclude=.idea --exclude=.vscode " +
+# 각 PATTERN 을 single-quote 로 묶음 (defensive). 현재는 --exclude= 접두사가 붙어 있어
+# bash 글로빙이 일치 파일을 못 찾아 literal 통과하지만, 누가 prefix 떼고 --include=*.pt
+# 식으로 토큰을 추가하는 순간 wsl CWD glob 으로 깨질 수 있음. 미리 따옴표 처리.
+$excludes = "--exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='node_modules' " +
+            "--exclude='.venv' --exclude='runs' --exclude='_eval_out' --exclude='pipeline.bak.*' " +
+            "--exclude='pipeline.broken-attempt' --exclude='.idea' --exclude='.vscode' " +
             # backups: worker 컨테이너가 root 로 만든 산출물이 호스트에 root 소유로 노출됨.
             # 이걸 ssafy rsync 가 --delete 로 지우려 들면 EACCES → sync 실패.
             # 호스트에서 sync 대상 아님 (컨테이너 내부 mount 만으로 충분).
-            "--exclude=api/backups " +
+            "--exclude='api/backups' " +
             # 옛 구조 잔존 폴더: Windows AI/pipeline/strict 엔 없는데 WSL 엔 root 소유 __pycache__ 들어있어
             # rsync --delete 가 EACCES. 한번 cleanup 전까지 보호.
-            "--exclude=pipeline/*/pid_pipeline " +
+            "--exclude='pipeline/*/pid_pipeline' " +
             # AI/models/*.pt 는 별도 배포본(ai-models-v2.tar.gz) 을 step 3 에서 추출.
             # rsync --delete 가 wipe 못 하게 제외 → 부팅 사이에 추출본 보존, step 3 가 빠르게 skip 가능.
-            "--exclude=models/*.pt"
+            "--exclude='models/*.pt'"
 
 Write-Host "  AI/ → ${WslAiDir}/" -ForegroundColor Gray
 wsl bash -c "mkdir -p $WslAiDir && rsync -a --delete $excludes '$RepoRootWsl/AI/' '$WslAiDir/'"
@@ -161,8 +164,9 @@ $savedArchHash   = if (Test-Path $archHashFile) { (Get-Content $archHashFile -Ra
 $archMatch       = ($expectedArchHash -ne "") -and ($expectedArchHash -eq $savedArchHash)
 
 # 현재 ~/AI/models 안 .pt 들의 sha256 — sort 로 순서 정규화. 디렉토리 없거나 비면 빈 문자열.
-$liveDigest = (wsl bash -c "cd '$WslAiDir/models' 2>/dev/null && sha256sum *.pt 2>/dev/null | sort")
-$liveDigest = ("$liveDigest" -replace "`r`n", "`n").Trim()
+# native command 출력은 PS 가 string[] 로 캡처 → "$arr" 보간하면 $OFS(" ")로 join 돼
+# 줄 구조 손실 → 이후 -split "`n" 으로 카운트하면 항상 1. -join "`n" 으로 줄 보존.
+$liveDigest = ((wsl bash -c "cd '$WslAiDir/models' 2>/dev/null && sha256sum *.pt 2>/dev/null | sort") -join "`n").Trim()
 $savedDigest = if (Test-Path $manifestFile) {
     ((Get-Content $manifestFile -Raw) -replace "`r`n", "`n").Trim()
 } else { "" }
@@ -219,8 +223,7 @@ if ($archMatch -and $filesMatch) {
     # 추출 직후 sha256 재계산 → manifest 갱신. 추출본의 실제 sha 를 그대로 저장하므로
     # 다음 부팅의 verify 가 false-positive 없이 작동한다.
     Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "manifest 작성 (sha256sum *.pt)..." -PercentComplete 100
-    $newDigest = (wsl bash -c "cd '$WslAiDir/models' && sha256sum *.pt | sort")
-    $newDigest = ("$newDigest" -replace "`r`n", "`n").Trim()
+    $newDigest = ((wsl bash -c "cd '$WslAiDir/models' && sha256sum *.pt | sort") -join "`n").Trim()
     if (-not $newDigest) {
         Write-Host "  ✗ 추출 후 .pt 가 하나도 없음 — tar.gz 내용 확인 필요" -ForegroundColor Red
         exit 1

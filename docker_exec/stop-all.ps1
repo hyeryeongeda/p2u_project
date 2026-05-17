@@ -1,4 +1,4 @@
-# Backend + frontend 통합 정리.
+﻿# Backend + frontend 통합 정리.
 # $PID 가 PowerShell 예약 자동 변수(현재 셸의 PID)라 frontend pid 는 $frontendPid 로 받는다.
 
 # 한글 출력 깨짐 방지 (PS 5.1 의 cp949 콘솔 인코딩 회피).

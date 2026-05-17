@@ -1,4 +1,4 @@
-# start-backend-wsl.ps1 — WSL mode backend 만 (frontend X).
+﻿# start-backend-wsl.ps1 — WSL mode backend 만 (frontend X).
 # 동작은 start-all-wsl.ps1 의 1~5 단계와 동일, frontend 부분 생략.
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -72,15 +72,18 @@ Write-Host "[1/5] tar.gz 검사..." -ForegroundColor Cyan
 Ensure-TarFile $TarFileWin   $TarFileWsl   $WorkerGpuAllGdriveId "worker-gpu-all.tar.gz"
 Ensure-TarFile $ModelFileWin $ModelFileWsl $AiModelsV2GdriveId   "ai-models-v2.tar.gz"
 
-$excludes = "--exclude=.git --exclude=__pycache__ --exclude=*.pyc --exclude=node_modules " +
-            "--exclude=.venv --exclude=runs --exclude=_eval_out --exclude=pipeline.bak.* " +
-            "--exclude=pipeline.broken-attempt --exclude=.idea --exclude=.vscode " +
+# 각 PATTERN 을 single-quote 로 묶음 (defensive). 현재는 --exclude= 접두사 덕에
+# bash 글로빙이 일치 파일을 못 찾아 literal 통과하지만, 누가 prefix 떼고 --include=*.pt
+# 식으로 토큰을 추가하는 순간 wsl CWD glob 으로 깨질 수 있음. 미리 따옴표 처리.
+$excludes = "--exclude='.git' --exclude='__pycache__' --exclude='*.pyc' --exclude='node_modules' " +
+            "--exclude='.venv' --exclude='runs' --exclude='_eval_out' --exclude='pipeline.bak.*' " +
+            "--exclude='pipeline.broken-attempt' --exclude='.idea' --exclude='.vscode' " +
             # backups: worker(root) 산출물이 호스트 root 소유로 노출돼 ssafy rsync 가 못 지움 → sync 실패.
-            "--exclude=api/backups " +
+            "--exclude='api/backups' " +
             # 옛 구조 잔존: WSL ~/AI/pipeline/*/pid_pipeline 안에 root __pycache__ → EACCES.
-            "--exclude=pipeline/*/pid_pipeline " +
+            "--exclude='pipeline/*/pid_pipeline' " +
             # AI/models/*.pt 는 별도 배포본(ai-models-v2.tar.gz) 을 step 3 에서 추출 → wipe 방지.
-            "--exclude=models/*.pt"
+            "--exclude='models/*.pt'"
 
 Set-Step 2 "코드 동기화 (Windows → WSL)"
 Write-Host "[2/5] AI/ → ${WslAiDir}/" -ForegroundColor Cyan
@@ -103,8 +106,9 @@ $expectedArchHash = (Get-FileHash $ModelFileWin -Algorithm SHA256).Hash.ToLower(
 $savedArchHash   = if (Test-Path $archHashFile) { (Get-Content $archHashFile -Raw).Trim().ToLower() } else { "" }
 $archMatch       = ($expectedArchHash -ne "") -and ($expectedArchHash -eq $savedArchHash)
 
-$liveDigest = (wsl bash -c "cd '$WslAiDir/models' 2>/dev/null && sha256sum *.pt 2>/dev/null | sort")
-$liveDigest = ("$liveDigest" -replace "`r`n", "`n").Trim()
+# native command 출력은 PS 가 string[] 로 캡처 → "$arr" 보간 시 $OFS(" ")로 join 돼
+# 줄 구조 손실 → 이후 -split "`n" 카운트가 항상 1. -join "`n" 으로 줄 보존.
+$liveDigest = ((wsl bash -c "cd '$WslAiDir/models' 2>/dev/null && sha256sum *.pt 2>/dev/null | sort") -join "`n").Trim()
 $savedDigest = if (Test-Path $manifestFile) {
     ((Get-Content $manifestFile -Raw) -replace "`r`n", "`n").Trim()
 } else { "" }
@@ -160,8 +164,7 @@ if ($archMatch -and $filesMatch) {
     }
     # 추출 직후 sha256 재계산 → manifest 갱신. 다음 부팅의 verify 가 false-positive 없이 동작.
     Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "manifest 작성 (sha256sum *.pt)..." -PercentComplete 100
-    $newDigest = (wsl bash -c "cd '$WslAiDir/models' && sha256sum *.pt | sort")
-    $newDigest = ("$newDigest" -replace "`r`n", "`n").Trim()
+    $newDigest = ((wsl bash -c "cd '$WslAiDir/models' && sha256sum *.pt | sort") -join "`n").Trim()
     if (-not $newDigest) {
         Write-Host "  ✗ 추출 후 .pt 가 하나도 없음 — tar.gz 내용 확인 필요" -ForegroundColor Red
         exit 1

@@ -1,4 +1,4 @@
-# Stop (WSL mode): backend (WSL docker compose down) + frontend WPF stop.
+﻿# Stop (WSL mode): backend (WSL docker compose down) + frontend WPF stop.
 #
 # 사용:
 #   .\stop-all-wsl.ps1

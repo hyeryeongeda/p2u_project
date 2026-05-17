@@ -1,4 +1,4 @@
-# start-backend.ps1 — Windows-native Docker mode, backend 만 (frontend X).
+﻿# start-backend.ps1 — Windows-native Docker mode, backend 만 (frontend X).
 # 동작은 start-all.ps1 의 1~4 단계와 동일, frontend 생략.
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

@@ -1,4 +1,4 @@
-# Backend 만 정리 (WSL mode, 볼륨 유지).
+﻿# Backend 만 정리 (WSL mode, 볼륨 유지).
 # 데이터 초기화는 'wsl bash -c "cd ~/backend && docker compose down -v"' 직접 사용.
 #
 # 환경 변수:
