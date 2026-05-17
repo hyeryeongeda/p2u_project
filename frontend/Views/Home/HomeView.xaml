@@ -502,8 +502,10 @@
         </Grid.RowDefinitions>
 
         <!-- =================== 상단 헤더 (공유 컴포넌트) =================== -->
+        <!-- IsEmbedded=true 이면 부모(ManagerDashboardView)의 헤더를 사용하므로 Collapsed 처리 -->
         <shell:AppHeaderView Grid.Row="0"
-                             DataContext="{Binding UserMenu}" />
+                             DataContext="{Binding UserMenu}"
+                             Visibility="{Binding ShowOwnChrome, Converter={StaticResource BoolToVisibilityConverter}}" />
 
         <!-- =================== 본문 =================== -->
         <Grid Grid.Row="1">

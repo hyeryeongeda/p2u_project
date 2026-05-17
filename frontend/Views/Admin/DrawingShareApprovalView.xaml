@@ -257,8 +257,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- IsEmbedded=true 이면 부모(ManagerDashboardView)의 헤더를 사용하므로 Collapsed 처리 -->
         <shell:AppHeaderView Grid.Row="0"
-                             DataContext="{Binding UserMenu}" />
+                             DataContext="{Binding UserMenu}"
+                             Visibility="{Binding ShowOwnChrome, Converter={StaticResource BoolToVisibilityConverter}}" />
 
         <Grid Grid.Row="1" Margin="32,24,32,24">
             <Grid.RowDefinitions>

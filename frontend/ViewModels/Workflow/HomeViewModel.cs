@@ -60,12 +60,14 @@ public class HomeViewModel : ViewModelBase
         INavigationService navigationService,
         IDrawingListService drawingListService,
         IAuthTokenProvider authTokenProvider,
-        IDrawingResultService? drawingResultService = null)
+        IDrawingResultService? drawingResultService = null,
+        bool isEmbedded = false)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _drawingListService = drawingListService ?? throw new ArgumentNullException(nameof(drawingListService));
         _drawingResultService = drawingResultService;
+        IsEmbedded = isEmbedded;
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
@@ -115,6 +117,12 @@ public class HomeViewModel : ViewModelBase
     }
 
     public UserMenuContext UserMenu { get; }
+
+    /// <summary>매니저 대시보드 탭 안에 임베드된 상태인지 여부. true 이면 자체 AppHeaderView 를 숨긴다.</summary>
+    public bool IsEmbedded { get; }
+
+    /// <summary>자체 헤더/AppHeader 를 표시할지 여부. XAML 바인딩 편의용(IsEmbedded 의 반대값).</summary>
+    public bool ShowOwnChrome => !IsEmbedded;
 
     public ICollectionView DrawingsView { get; }
 
