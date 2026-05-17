@@ -71,14 +71,6 @@ public sealed class MockDrawingAccessGrantService : IDrawingAccessGrantService
         return Task.FromResult(items);
     }
 
-    public Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        return Task.FromResult<IReadOnlyList<DrawingAccessGrantItem>>(_items.ToArray());
-    }
-
     public Task<IReadOnlyList<DrawingAccessGrantItem>> CreateGrantAsync(
         string drawingId,
         string granteeUserId,

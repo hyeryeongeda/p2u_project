@@ -53,20 +53,6 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
-        CancellationToken cancellationToken)
-    {
-        DrawingGrantListResponseDto response =
-            await _apiClient.GetAsync<DrawingGrantListResponseDto>(
-                "/api/v1/grants/outgoing?skip=0&limit=100",
-                cancellationToken);
-
-        return response.ReadItems()
-            .Select(Map)
-            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
-            .ToArray();
-    }
-
     public Task RevokeGrantAsync(string grantId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(grantId);
