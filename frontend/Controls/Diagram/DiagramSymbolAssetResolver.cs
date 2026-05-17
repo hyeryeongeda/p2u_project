@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,10 @@ internal static class DiagramSymbolAssetResolver
     private const string Tank1Prefix = "Tank1";
     private const string Tank2Prefix = "Tank2";
     private const string FallbackSymbolPath = "Sensors/CommonSensor.png";
+
+    // 같은 심볼이 도면에 수백 번 등장해도 디코딩은 한 번만. BitmapImage 는 Freeze 후 cross-thread 안전.
+    // 실패한 path 는 null 캐시로 저장 — 반복 예외 비용 회피. ConcurrentDictionary 는 null 값 지원.
+    private static readonly ConcurrentDictionary<string, ImageSource?> s_imageCache = new(StringComparer.Ordinal);
 
     private static readonly IReadOnlyDictionary<string, string> s_exactAssetAliases =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -63,33 +68,30 @@ internal static class DiagramSymbolAssetResolver
             return null;
         }
 
+        return s_imageCache.GetOrAdd(relativePath, LoadImageFromPack);
+    }
+
+    private static ImageSource? LoadImageFromPack(string relativePath)
+    {
         try
         {
             Uri assetUri = new($"pack://application:,,,/{DiagramSymbolRoot}{relativePath}", UriKind.Absolute);
             BitmapImage image = new();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
+            // 도면 심볼은 viewport 에서 보통 16~96px 크기로 표시됨. 원본 png 가 200~500px 일 수 있어
+            // 디코드 시 미리 다운샘플하면 메모리 + 디코드 시간 절감. 96px 면 zoom-in 2x 까지도 안 깨짐.
+            image.DecodePixelWidth = 96;
             image.UriSource = assetUri;
             image.EndInit();
             image.Freeze();
             return image;
         }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
-            return null;
-        }
-        catch (UriFormatException)
-        {
-            return null;
-        }
+        catch (IOException) { return null; }
+        catch (InvalidOperationException) { return null; }
+        catch (NotSupportedException) { return null; }
+        catch (UriFormatException) { return null; }
+        catch (System.Windows.Markup.XamlParseException) { return null; }
     }
 
     private static string? ResolveRelativePath(DiagramNode node)

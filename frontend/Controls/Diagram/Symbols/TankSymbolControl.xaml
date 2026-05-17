@@ -17,6 +17,8 @@
             <RotateTransform Angle="{Binding Rotation}" />
         </Grid.RenderTransform>
 
+        <!-- Tank 는 다른 심볼보다 크고 사용자가 라벨 확인용으로 자주 zoom-in 하므로
+             HighQuality 유지. Pump/Valve/일반 캔버스 경로는 LowQuality 로 둠. -->
         <Image Source="{Binding AssetImageSource}"
                Stretch="Fill"
                RenderOptions.BitmapScalingMode="HighQuality">
