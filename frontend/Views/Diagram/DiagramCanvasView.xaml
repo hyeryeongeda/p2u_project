@@ -1,4 +1,5 @@
 <UserControl x:Class="frontend.Views.Diagram.DiagramCanvasView"
+             x:Name="DiagramCanvasRoot"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -29,11 +30,8 @@
                   Visibility="{Binding Visibility}"
                   Opacity="{Binding NodeOpacity}"
                   ToolTip="{Binding NodeToolTip}"
+                  RenderTransform="{Binding Rotation, Converter={StaticResource RotationTransformConverter}}"
                   RenderTransformOrigin="0.5,0.5">
-                <Grid.RenderTransform>
-                    <RotateTransform Angle="{Binding Rotation}" />
-                </Grid.RenderTransform>
-
                 <!-- HighQuality 는 대량 비트맵 다운스케일 시 가장 비싸다. 작은 심볼 아이콘은 LowQuality 로도 시각 차이 거의 없고 초기 렌더가 수배 빠름. -->
                 <Image Source="{Binding AssetImageSource}"
                        Stretch="Fill"
@@ -88,10 +86,8 @@
                     Visibility="{Binding Visibility}"
                     Opacity="{Binding NodeOpacity}"
                     ToolTip="{Binding NodeToolTip}">
-                <Grid RenderTransformOrigin="0.5,0.5">
-                    <Grid.RenderTransform>
-                        <RotateTransform Angle="{Binding Rotation}" />
-                    </Grid.RenderTransform>
+                <Grid RenderTransform="{Binding Rotation, Converter={StaticResource RotationTransformConverter}}"
+                      RenderTransformOrigin="0.5,0.5">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding DisplayLabel}"
                                    Foreground="{Binding DisplayLabelBrush}"
@@ -301,11 +297,15 @@
                     Panel.ZIndex="90">
                 <Border.Style>
                     <Style TargetType="{x:Type Border}">
-                        <Setter Property="Visibility" Value="Visible" />
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsInitialFitReady}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsInitialFitReady}" Value="False" />
+                                    <Condition Binding="{Binding ShowLoadingOverlay, ElementName=DiagramCanvasRoot}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -324,9 +324,22 @@
                     BorderBrush="#668FD8F5"
                     BorderThickness="1"
                     CornerRadius="10"
-                    Visibility="{Binding SelectionInfoVisibility}"
                     IsHitTestVisible="False"
                     Panel.ZIndex="100">
+                <Border.Style>
+                    <Style TargetType="{x:Type Border}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding SelectionInfoVisibility}" Value="Visible" />
+                                    <Condition Binding="{Binding ShowSelectionOverlay, ElementName=DiagramCanvasRoot}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{Binding SelectionInfoTitle}"
                                Foreground="#9BE7FF"

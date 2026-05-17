@@ -65,20 +65,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const int MinorLabelSuppressNodeCount = 100;
     private const int MinorLabelSuppressTotalElements = 300;
 
-    private const double SoftClampRatio = 0.18d;
-    private const double SoftClampMinMargin = 80d;
-    private const double SoftClampMaxMargin = 220d;
-    private const double SmallSceneDriftRatio = 0.12d;
-    private const double SmallSceneDriftMin = 36d;
-    private const double SmallSceneDriftMax = 120d;
     private const int FlowHighlightDurationMilliseconds = 3000;
 
     private double _zoom = 1d;
     private double _offsetX;
     private double _offsetY;
     private double _rotationAngle;
-    private bool _hasUserSelectedRotation;
-    private bool _hasAppliedAutomaticLandscapeRotation;
     private DiagramFitMode _fitMode = DiagramFitMode.Fit;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -200,11 +192,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
         FitContentBounds = TranslateBoundsToContent(_fitBoundsSnapshot.FinalFitBounds);
         LogBoundsOutlierDiagnostics();
 
-        if (ShouldApplyInitialLandscapeRotation(FitContentBounds))
-        {
-            _rotationAngle = 90d;
-            _hasAppliedAutomaticLandscapeRotation = true;
-        }
     }
 
     /// <summary>
@@ -577,8 +564,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        ApplyAutomaticLandscapeRotationIfNeeded(viewportWidth, viewportHeight);
-
         if (FitMode == DiagramFitMode.Fit || !IsInitialFitReady)
         {
             string fitTrigger = _hasAppliedViewportFit
@@ -608,8 +593,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        ApplyAutomaticLandscapeRotationIfNeeded(_viewportWidth, _viewportHeight);
-
         string fitTrigger = _hasAppliedViewportFit
             ? "settled-fit:" + trigger
             : "initial-fit:" + trigger;
@@ -638,9 +621,37 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public void SetRotationAngle(double angle)
     {
-        _hasUserSelectedRotation = true;
+        double zoom = Zoom;
+        double offsetX = OffsetX;
+        double offsetY = OffsetY;
+        double oldRotation = RotationAngle;
+        bool canPreserveViewportCenter = HasSettledViewportSize(_viewportWidth, _viewportHeight)
+            && zoom > 0d;
+
+        Point localAnchor = default;
+        if (canPreserveViewportCenter)
+        {
+            double viewportCenterX = _viewportWidth / 2d;
+            double viewportCenterY = _viewportHeight / 2d;
+            Point oldViewAnchor = new(
+                (viewportCenterX - offsetX) / zoom,
+                (viewportCenterY - offsetY) / zoom);
+            localAnchor = InverseTransformViewPoint(oldViewAnchor, oldRotation);
+        }
+
         RotationAngle = angle;
-        ResetToFit();
+        FitMode = DiagramFitMode.Manual;
+
+        if (!canPreserveViewportCenter)
+        {
+            SetCamera(zoom, offsetX, offsetY);
+            return;
+        }
+
+        Point newViewAnchor = TransformLocalPoint(localAnchor.X, localAnchor.Y);
+        double newOffsetX = (_viewportWidth / 2d) - (newViewAnchor.X * zoom);
+        double newOffsetY = (_viewportHeight / 2d) - (newViewAnchor.Y * zoom);
+        SetCamera(zoom, newOffsetX, newOffsetY);
     }
 
     public void ResetRotation()
@@ -898,12 +909,28 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     private Point TransformLocalPoint(double x, double y)
     {
-        return NormalizeRotation(RotationAngle) switch
+        return TransformLocalPoint(x, y, RotationAngle);
+    }
+
+    private Point TransformLocalPoint(double x, double y, double rotationAngle)
+    {
+        return NormalizeRotation(rotationAngle) switch
         {
             90d => new Point(ContentBounds.Height - y, x),
             180d => new Point(ContentBounds.Width - x, ContentBounds.Height - y),
             270d => new Point(y, ContentBounds.Width - x),
             _ => new Point(x, y)
+        };
+    }
+
+    private Point InverseTransformViewPoint(Point point, double rotationAngle)
+    {
+        return NormalizeRotation(rotationAngle) switch
+        {
+            90d => new Point(point.Y, ContentBounds.Height - point.X),
+            180d => new Point(ContentBounds.Width - point.X, ContentBounds.Height - point.Y),
+            270d => new Point(ContentBounds.Width - point.Y, point.X),
+            _ => point
         };
     }
 
@@ -2025,11 +2052,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private void SetCamera(double zoom, double offsetX, double offsetY)
     {
         double clampedZoom = ClampZoom(zoom);
-        Point clampedOffset = ClampOffset(clampedZoom, offsetX, offsetY);
 
         Zoom = clampedZoom;
-        OffsetX = clampedOffset.X;
-        OffsetY = clampedOffset.Y;
+        OffsetX = offsetX;
+        OffsetY = offsetY;
     }
 
     private void SetFitCamera(double zoom, double offsetX, double offsetY)
@@ -2176,70 +2202,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
             && (bounds.Height * zoom) <= availableHeight + 0.5d;
     }
 
-    private Point ClampOffset(double zoom, double offsetX, double offsetY)
-    {
-        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
-        {
-            return new Point(offsetX, offsetY);
-        }
-
-        Rect bounds = ViewRenderBounds;
-
-        double clampedOffsetX = ClampAxis(offsetX, bounds.X, bounds.Width, zoom, _viewportWidth);
-        double clampedOffsetY = ClampAxis(offsetY, bounds.Y, bounds.Height, zoom, _viewportHeight);
-
-        return new Point(clampedOffsetX, clampedOffsetY);
-    }
-
-    private static double ClampAxis(double offset, double worldMin, double worldSize, double zoom, double viewportSize)
-    {
-        double scaledSize = Math.Max(0d, worldSize * zoom);
-        double softMargin = ClampRange(viewportSize * SoftClampRatio, SoftClampMinMargin, SoftClampMaxMargin);
-
-        if (scaledSize >= viewportSize)
-        {
-            // 콘텐츠가 뷰포트보다 큼: 사용자가 자유롭게 팬 가능하되, 콘텐츠가 완전히 화면 밖으로 사라지지 않도록 soft margin을 둔다.
-            // 콘텐츠의 viewport 좌측 가장자리: offset + worldMin * zoom  →  softMargin 이하 유지
-            // 콘텐츠의 viewport 우측 가장자리: offset + (worldMin + worldSize) * zoom  →  viewportSize - softMargin 이상 유지
-            double minOffset = viewportSize - softMargin - ((worldMin + worldSize) * zoom);
-            double maxOffset = softMargin - (worldMin * zoom);
-            return Math.Clamp(offset, minOffset, maxOffset);
-        }
-
-        // 콘텐츠가 뷰포트보다 작음: 콘텐츠 중심이 뷰포트 중앙에 오는 오프셋 ± 허용 드리프트로 제한.
-        double worldCenter = worldMin + (worldSize / 2d);
-        double centeredOffset = (viewportSize / 2d) - (worldCenter * zoom);
-        double allowedDrift = ClampRange(viewportSize * SmallSceneDriftRatio, SmallSceneDriftMin, SmallSceneDriftMax);
-        double minCenteredOffset = centeredOffset - allowedDrift;
-        double maxCenteredOffset = centeredOffset + allowedDrift;
-
-        return Math.Clamp(offset, minCenteredOffset, maxCenteredOffset);
-    }
-
     private static double ClampRange(double value, double min, double max)
     {
         return Math.Clamp(value, min, max);
-    }
-
-    private static bool ShouldApplyInitialLandscapeRotation(Rect bounds)
-    {
-        return HasUsableBounds(bounds)
-            && bounds.Height > bounds.Width;
-    }
-
-    private void ApplyAutomaticLandscapeRotationIfNeeded(double viewportWidth, double viewportHeight)
-    {
-        if (_hasUserSelectedRotation
-            || _hasAppliedAutomaticLandscapeRotation
-            || viewportWidth <= viewportHeight
-            || !ShouldApplyInitialLandscapeRotation(FitContentBounds))
-        {
-            return;
-        }
-
-        RotationAngle = 90d;
-        _hasAppliedAutomaticLandscapeRotation = true;
-        FitMode = DiagramFitMode.Fit;
     }
 
     private static double NormalizeRotation(double angle)

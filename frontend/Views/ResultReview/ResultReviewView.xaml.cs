@@ -22,8 +22,9 @@ public partial class ResultReviewView : UserControl
 {
     private const double DiagramHostMinHeight = 320d;
     private const double DiagramHostMaxHeight = 1400d;
+    private const double FullScreenDiagramHostMaxHeight = 3200d;
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
-    private const double DiagramHostVisibleBottomMargin = 28d;
+    private const double DiagramVisibleViewportBottomMargin = 28d;
     private const double MinimumSettledDiagramHostDimension = 100d;
     private const int MaxInitialDiagramFitAttempts = 4;
 
@@ -158,6 +159,20 @@ public partial class ResultReviewView : UserControl
 
     private void OnDiagramHostSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        if (e.HeightChanged)
+        {
+            UpdateDiagramHostViewportOffset();
+            ScheduleInitialDiagramFitAfterHostSettled();
+        }
+    }
+
+    private void OnDiagramVisibleViewportLoaded(object sender, RoutedEventArgs e)
+    {
+        ScheduleDiagramHostHeightUpdate();
+    }
+
+    private void OnDiagramVisibleViewportSizeChanged(object sender, SizeChangedEventArgs e)
+    {
         if (e.WidthChanged)
         {
             UpdateDiagramHostHeight();
@@ -166,7 +181,7 @@ public partial class ResultReviewView : UserControl
 
         if (e.HeightChanged)
         {
-            ScheduleInitialDiagramFitAfterHostSettled();
+            UpdateDiagramHostViewportOffset();
         }
     }
 
@@ -199,6 +214,27 @@ public partial class ResultReviewView : UserControl
         ScheduleFullScreenFitToScreen();
     }
 
+    private void OnFullScreenDiagramViewportSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if ((!e.WidthChanged && !e.HeightChanged)
+            || DataContext is not ResultReviewViewModel { IsDiagramFullScreen: true })
+        {
+            return;
+        }
+
+        UpdateFullScreenDiagramHostHeight();
+        ScheduleFullScreenFitToScreen();
+    }
+
+    private void OnFullScreenDiagramHostSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.HeightChanged)
+        {
+            UpdateFullScreenDiagramHostViewportOffset();
+            ScheduleFullScreenFitToScreen();
+        }
+    }
+
     private void ScheduleDiagramHostHeightUpdate()
     {
         // 레이아웃이 한 번 안정된 뒤 적용해 ActualWidth가 결정되도록 한다.
@@ -207,13 +243,14 @@ public partial class ResultReviewView : UserControl
 
     private void UpdateDiagramHostHeight()
     {
-        Border? border = DiagramHostBorder;
-        if (border is null)
+        Border? viewport = DiagramVisibleViewportBorder;
+        Border? host = DiagramHostBorder;
+        if (viewport is null || host is null)
         {
             return;
         }
 
-        double width = border.ActualWidth;
+        double width = viewport.ActualWidth;
         if (width <= 0d)
         {
             return;
@@ -225,31 +262,37 @@ public partial class ResultReviewView : UserControl
             return;
         }
 
-        double targetHeight = width / aspectRatio;
-        double visibleHeight = ResolveVisibleDiagramHostHeight(border);
-        if (visibleHeight > 0d)
-        {
-            double minHeight = Math.Min(DiagramHostMinHeight, visibleHeight);
-            double maxHeight = Math.Min(DiagramHostMaxHeight, Math.Max(minHeight, visibleHeight));
-            targetHeight = Math.Clamp(targetHeight, minHeight, maxHeight);
-        }
-        else
-        {
-            targetHeight = Math.Clamp(targetHeight, DiagramHostMinHeight, DiagramHostMaxHeight);
-        }
+        double targetHostHeight = Math.Clamp(width / aspectRatio, DiagramHostMinHeight, DiagramHostMaxHeight);
+        double targetViewportHeight = ResolveVisibleDiagramViewportHeight(viewport, targetHostHeight);
 
-        double currentHeight = double.IsNaN(border.Height) ? border.ActualHeight : border.Height;
-        if (Math.Abs(currentHeight - targetHeight) <= DiagramHostHeightChangeEpsilon)
+        bool hostHeightChanged = SetHeightIfChanged(host, targetHostHeight);
+        bool viewportHeightChanged = SetHeightIfChanged(viewport, targetViewportHeight);
+        SyncDiagramCanvasViewportMeasurement(width, targetViewportHeight);
+        UpdateDiagramHostViewportOffset();
+
+        if (!hostHeightChanged && !viewportHeightChanged)
         {
             ScheduleInitialDiagramFitAfterHostSettled();
             return;
         }
 
-        border.Height = targetHeight;
         ScheduleInitialDiagramFitAfterHostSettled();
     }
 
-    private double ResolveVisibleDiagramHostHeight(FrameworkElement host)
+    private double ResolveVisibleDiagramViewportHeight(FrameworkElement viewport, double hostHeight)
+    {
+        double visibleHeight = ResolveAvailableVisibleHeight(viewport);
+        if (visibleHeight <= 0d || double.IsNaN(visibleHeight) || double.IsInfinity(visibleHeight))
+        {
+            return hostHeight;
+        }
+
+        double minHeight = Math.Min(DiagramHostMinHeight, hostHeight);
+        double maxHeight = Math.Min(DiagramHostMaxHeight, Math.Max(minHeight, hostHeight));
+        return Math.Clamp(visibleHeight, minHeight, maxHeight);
+    }
+
+    private double ResolveAvailableVisibleHeight(FrameworkElement viewport)
     {
         FrameworkElement visibleRoot = ResultReviewScrollViewer;
         double viewportHeight = ResultReviewScrollViewer.ViewportHeight;
@@ -267,14 +310,57 @@ public partial class ResultReviewView : UserControl
 
         try
         {
-            Point topLeft = host.TransformToAncestor(visibleRoot).Transform(new Point(0d, 0d));
-            double bottomInset = DiagramHostVisibleBottomMargin + host.Margin.Bottom;
+            Point topLeft = viewport.TransformToAncestor(visibleRoot).Transform(new Point(0d, 0d));
+            double bottomInset = DiagramVisibleViewportBottomMargin + viewport.Margin.Bottom;
             return Math.Max(1d, viewportHeight - topLeft.Y - bottomInset);
         }
         catch (InvalidOperationException)
         {
             return double.NaN;
         }
+    }
+
+    private static bool SetHeightIfChanged(FrameworkElement element, double height)
+    {
+        double currentHeight = double.IsNaN(element.Height) ? element.ActualHeight : element.Height;
+        if (Math.Abs(currentHeight - height) <= DiagramHostHeightChangeEpsilon)
+        {
+            return false;
+        }
+
+        element.Height = height;
+        return true;
+    }
+
+    private void UpdateDiagramHostViewportOffset()
+    {
+        DiagramHostViewportTranslate.Y = 0d;
+        SyncDiagramCanvasViewportMeasurement();
+    }
+
+    private void SyncDiagramCanvasViewportMeasurement()
+    {
+        double width = DiagramVisibleViewportBorder.ActualWidth;
+        double height = DiagramVisibleViewportBorder.ActualHeight > 0d
+            ? DiagramVisibleViewportBorder.ActualHeight
+            : DiagramVisibleViewportBorder.Height;
+
+        SyncDiagramCanvasViewportMeasurement(width, height);
+    }
+
+    private void SyncDiagramCanvasViewportMeasurement(double width, double height)
+    {
+        if (width <= 0d
+            || height <= 0d
+            || double.IsNaN(width)
+            || double.IsNaN(height)
+            || double.IsInfinity(width)
+            || double.IsInfinity(height))
+        {
+            return;
+        }
+
+        DiagramImageCaptureTarget.SetViewportMeasurementOverride(width, height);
     }
 
     private void ScheduleInitialDiagramFitAfterHostSettled()
@@ -526,6 +612,8 @@ public partial class ResultReviewView : UserControl
                     return;
                 }
 
+                UpdateFullScreenDiagramHostHeight();
+
                 if (!TryGetFullScreenCaptureSize(out _, out _))
                 {
                     RetryFullScreenFitIfNeeded();
@@ -566,7 +654,64 @@ public partial class ResultReviewView : UserControl
         FullScreenDiagramImageCaptureTarget.UpdateLayout();
         width = FullScreenDiagramImageCaptureTarget.ActualWidth;
         height = FullScreenDiagramImageCaptureTarget.ActualHeight;
+        SyncFullScreenDiagramCanvasViewportMeasurement(width, height);
         return width > 0d && height > 0d;
+    }
+
+    private void UpdateFullScreenDiagramHostHeight()
+    {
+        if (DataContext is not ResultReviewViewModel { IsDiagramFullScreen: true })
+        {
+            return;
+        }
+
+        double width = FullScreenDiagramImageCaptureTarget.ActualWidth;
+        double visibleHeight = FullScreenDiagramImageCaptureTarget.ActualHeight;
+
+        if (width <= 0d
+            || visibleHeight <= 0d
+            || double.IsNaN(width)
+            || double.IsNaN(visibleHeight)
+            || double.IsInfinity(width)
+            || double.IsInfinity(visibleHeight))
+        {
+            return;
+        }
+
+        double aspectRatio = (DataContext as ResultReviewViewModel)?.DiagramAspectRatio ?? (16d / 9d);
+        if (aspectRatio <= 0d || double.IsNaN(aspectRatio) || double.IsInfinity(aspectRatio))
+        {
+            return;
+        }
+
+        double maxHeight = Math.Max(FullScreenDiagramHostMaxHeight, visibleHeight);
+        double targetHostHeight = Math.Max(
+            visibleHeight,
+            Math.Clamp(width / aspectRatio, DiagramHostMinHeight, maxHeight));
+
+        SetHeightIfChanged(FullScreenDiagramHostBorder, targetHostHeight);
+        UpdateFullScreenDiagramHostViewportOffset();
+        SyncFullScreenDiagramCanvasViewportMeasurement(width, visibleHeight);
+    }
+
+    private void UpdateFullScreenDiagramHostViewportOffset()
+    {
+        FullScreenDiagramHostViewportTranslate.Y = 0d;
+    }
+
+    private void SyncFullScreenDiagramCanvasViewportMeasurement(double width, double height)
+    {
+        if (width <= 0d
+            || height <= 0d
+            || double.IsNaN(width)
+            || double.IsNaN(height)
+            || double.IsInfinity(width)
+            || double.IsInfinity(height))
+        {
+            return;
+        }
+
+        FullScreenDiagramCanvas.SetViewportMeasurementOverride(width, height);
     }
 
     private static bool TryRequestDiagramCanvasFit(
