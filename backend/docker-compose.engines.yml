@@ -87,6 +87,11 @@ services:
     environment:
       <<: *engine_worker_env
       ENGINE_NAME: baseline
+      # AI pipeline 이 top-level import 로 lib/sd/* (dxf_render, dxf_classify, paths,
+      # postprocess) + lib/pc/* (dxf_lines, line_filter, pipe_union, snap, endpoint_graph,
+      # line_number, cross_intersect, symbol_assoc, symbol_mask, symbol_ports) 사용.
+      # 두 디렉토리 모두 sys.path 에 노출 필요.
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline/baseline/lib/sd:/opt/ai/pipeline/baseline/lib/pc
 
   # ----- robust (v23) -----
   worker-robust:
@@ -98,6 +103,9 @@ services:
     environment:
       <<: *engine_worker_env
       ENGINE_NAME: robust
+      # robust 도 baseline 과 유사한 디렉토리 구조 (core/m1_render/...).
+      # lib 위치 미상이라 pipeline/robust 까지만 추가 (필요 시 보강).
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline/robust
 
   # ----- strict (yh) -----
   worker-strict:
@@ -109,6 +117,13 @@ services:
     environment:
       <<: *engine_worker_env
       ENGINE_NAME: strict
+      # strict 엔진은 subprocess (strict/run.py) 호출이고 run.py 가 자체 sys.path
+      # 를 잡아 `from strict.services.X` 를 resolve 하므로 컨테이너 PATH 자체는
+      # 강제 사항이 아님. 두 경로를 모두 노출하는 이유:
+      #   /opt/ai/pipeline       — post-flatten 표준 (`strict.services.X`)
+      #   /opt/ai/pipeline/strict — 평탄화 전 형태 (`services.X`) 호환
+      # (post-flatten 2026-05-17: 옛 web.services.* → strict.services.*).
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline:/opt/ai/pipeline/strict
 
   # ----- omni (multi-input) -----
   worker-omni:
@@ -120,6 +135,9 @@ services:
     environment:
       <<: *engine_worker_env
       ENGINE_NAME: omni
+      # in-process 엔진. DWG → DXF 변환 시 dxf_to_pdf (backend inference_kits)
+      # 를 import 하는데 그 경로가 PYTHONPATH 에 없어 실패하던 케이스 보강.
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src
 
   # ----- 옛 단일 worker 비활성 (선택) -----
   # 기존 docker-compose.yml 의 worker service 가 같이 뜨지 않게 하려면
