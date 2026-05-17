@@ -22,17 +22,16 @@ from kombu import Queue
 from config import settings
 
 # 엔진명 → 큐명 매핑. inference_service 가 dispatch 시 사용.
+# 옛 이름 (v21/pid/v22/v23/yh) alias 는 두지 않음 — queue_for_engine 의 유일한
+# 호출자 (inference_service.enqueue_analysis) 는 resolve_engine_name 이 먼저
+# REGISTRY 미등록 이름을 ValueError 로 reject 하므로 도달 불가능. 옛 값이 DB
+# row 에 남아있을 가능성은 alembic j8a9b0c1d2e3 migration 으로 일괄 정규화.
 ENGINE_QUEUES: dict[str, str] = {
     "precision": "engine_precision",
     "baseline":  "engine_baseline",
     "robust":    "engine_robust",
     "strict":    "engine_strict",
     "omni":      "engine_omni",
-    # 옛 이름 alias (backend Drawing.engine 컬럼에 옛 값이 남아있을 수 있음)
-    "pid": "engine_precision",
-    "v22": "engine_baseline",
-    "v23": "engine_robust",
-    "yh":  "engine_strict",
 }
 
 

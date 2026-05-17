@@ -117,9 +117,13 @@ services:
     environment:
       <<: *engine_worker_env
       ENGINE_NAME: strict
-      # strict 안에서 `from web.services.hybrid_extract import ...` 사용 →
-      # strict 디렉토리가 sys.path 에 있어야 `web.services.*` 로 resolve.
-      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline/strict
+      # strict 엔진은 subprocess (strict/run.py) 호출이고 run.py 가 자체 sys.path
+      # 를 잡아 `from strict.services.X` 를 resolve 하므로 컨테이너 PATH 자체는
+      # 강제 사항이 아님. 두 경로를 모두 노출하는 이유:
+      #   /opt/ai/pipeline       — post-flatten 표준 (`strict.services.X`)
+      #   /opt/ai/pipeline/strict — 평탄화 전 형태 (`services.X`) 호환
+      # (post-flatten 2026-05-17: 옛 web.services.* → strict.services.*).
+      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline:/opt/ai/pipeline/strict
 
   # ----- omni (multi-input) -----
   worker-omni:
