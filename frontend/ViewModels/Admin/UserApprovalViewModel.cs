@@ -73,6 +73,12 @@ public sealed class UserApprovalViewModel : ViewModelBase
     /// </summary>
     public bool IsEmbedded { get; }
 
+    /// <summary>
+    /// 회원가입 승인이 완료되었을 때 발행되는 이벤트.
+    /// 구독자(예: AdminDashboardViewModel)는 이 이벤트를 받아 구성원 카운트 등 연관 UI를 갱신한다.
+    /// </summary>
+    public event Action? UserApproved;
+
     /// <summary>좌측 목록.</summary>
     public ObservableCollection<PendingUserItemViewModel> PendingUsers { get; }
 
@@ -383,7 +389,12 @@ public sealed class UserApprovalViewModel : ViewModelBase
             }
 
             // 처리한 항목을 목록에서 제거하고 다음 항목 자동 선택.
-            DispatchToUi(() => RemoveProcessedAndAdvance(user));
+            DispatchToUi(() =>
+            {
+                RemoveProcessedAndAdvance(user);
+                // 승인으로 사용자 수가 바뀌었음을 구독자(AdminDashboardViewModel)에게 알린다.
+                UserApproved?.Invoke();
+            });
         }
         catch (ApiException apiEx)
         {

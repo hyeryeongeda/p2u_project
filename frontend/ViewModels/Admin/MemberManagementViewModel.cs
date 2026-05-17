@@ -649,6 +649,12 @@ public sealed class MemberManagementViewModel : ViewModelBase
 
     // ---------------- Loading ----------------
 
+    /// <summary>
+    /// 외부(예: AdminDashboardViewModel)에서 카운트 갱신을 요청할 때 사용하는 진입점.
+    /// 회원가입 승인 이벤트를 받아 좌측 부서 인원 수와 전체 사용자 수를 최신화한다.
+    /// </summary>
+    public Task RequestRefreshCountsAsync() => RefreshDepartmentMemberCountsAsync();
+
     private async Task LoadDepartmentsAsync()
     {
         IsLoadingDepartments = true;
