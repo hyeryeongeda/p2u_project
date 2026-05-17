@@ -78,7 +78,9 @@ $excludes = "--exclude=.git --exclude=__pycache__ --exclude=*.pyc --exclude=node
             # backups: worker(root) 산출물이 호스트 root 소유로 노출돼 ssafy rsync 가 못 지움 → sync 실패.
             "--exclude=api/backups " +
             # 옛 구조 잔존: WSL ~/AI/pipeline/*/pid_pipeline 안에 root __pycache__ → EACCES.
-            "--exclude=pipeline/*/pid_pipeline"
+            "--exclude=pipeline/*/pid_pipeline " +
+            # AI/models/*.pt 는 별도 배포본(ai-models-v2.tar.gz) 을 step 3 에서 추출 → wipe 방지.
+            "--exclude=models/*.pt"
 
 Set-Step 2 "코드 동기화 (Windows → WSL)"
 Write-Host "[2/5] AI/ → ${WslAiDir}/" -ForegroundColor Cyan
@@ -90,20 +92,36 @@ wsl bash -c "mkdir -p $WslBackendDir && rsync -a --delete $excludes '$RepoRootWs
 Set-Step 3 "AI 모델 풀기"
 Write-Host "[3/5] 모델 풀기..." -ForegroundColor Cyan
 
-# Hash sentinel — Windows side docker_exec/ai-models-v2.tar.gz.sha256.
-# WSL ~/AI 안에 두면 step 2 rsync --delete 가 지워서 매번 추출하게 됨.
-$sentinelFile = Join-Path $ScriptDir "ai-models-v2.tar.gz.sha256"
-Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "SHA256 hash 계산 중..." -PercentComplete 0
-$expectedHash = (Get-FileHash $ModelFileWin -Algorithm SHA256).Hash.ToLower()
-$existingHash = if (Test-Path $sentinelFile) { (Get-Content $sentinelFile -Raw).Trim().ToLower() } else { "" }
-wsl test -d "$WslAiDir/models" 2>$null
-$modelsExist = ($LASTEXITCODE -eq 0)
+# 파일별 sha256 manifest + 아카이브 sha256 둘 다 검증. 옛 logic 은 "디렉토리 존재" 만 봐서
+# rsync --delete 가 ~/AI/models 를 비워도 디렉토리는 남아 skip 발동 → 빈 마운트로 503 재발.
+# 양쪽 sentinel 다 Windows side (docker_exec/) — WSL 쪽에 두면 rsync 가 지움.
+$archHashFile = Join-Path $ScriptDir "ai-models-v2.tar.gz.sha256"
+$manifestFile = Join-Path $ScriptDir "ai-models-v2.manifest.sha256"
+Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "manifest 검증 (sha256sum *.pt)..." -PercentComplete 0
 
-if (($expectedHash -eq $existingHash) -and $modelsExist) {
+$expectedArchHash = (Get-FileHash $ModelFileWin -Algorithm SHA256).Hash.ToLower()
+$savedArchHash   = if (Test-Path $archHashFile) { (Get-Content $archHashFile -Raw).Trim().ToLower() } else { "" }
+$archMatch       = ($expectedArchHash -ne "") -and ($expectedArchHash -eq $savedArchHash)
+
+$liveDigest = (wsl bash -c "cd '$WslAiDir/models' 2>/dev/null && sha256sum *.pt 2>/dev/null | sort")
+$liveDigest = ("$liveDigest" -replace "`r`n", "`n").Trim()
+$savedDigest = if (Test-Path $manifestFile) {
+    ((Get-Content $manifestFile -Raw) -replace "`r`n", "`n").Trim()
+} else { "" }
+$filesMatch  = ($savedDigest -ne "") -and ($liveDigest -eq $savedDigest)
+
+if ($archMatch -and $filesMatch) {
     Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
-    $modelCountRaw = (wsl bash -c "ls '$WslAiDir/models/' 2>/dev/null | wc -l")
-    Write-Host "  ✓ tar.gz hash 변경 없음 + ${WslAiDir}/models 존재 — 추출 skip (모델 파일: $("$modelCountRaw".Trim()))" -ForegroundColor Green
+    $count = ($liveDigest -split "`n" | Where-Object { $_.Trim() }).Count
+    Write-Host "  ✓ 아카이브 sha + $count 파일 sha 모두 일치 — 추출 skip" -ForegroundColor Green
 } else {
+    if (-not $archMatch -and $savedArchHash) {
+        Write-Host "  ⚠ 아카이브 sha 변경 감지 — 재추출" -ForegroundColor Yellow
+    } elseif (-not $filesMatch -and $savedDigest) {
+        Write-Host "  ⚠ .pt 파일 sha 불일치 / 누락 — 재추출" -ForegroundColor Yellow
+    } else {
+        Write-Host "  manifest 없음 — 최초 추출" -ForegroundColor Yellow
+    }
     Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "엔트리 카운트 중..." -PercentComplete 0
     $totalEntriesRaw = (wsl bash -c "tar -tzf '$ModelFileWsl' | wc -l" 2>$null)
     $totalEntries = 0
@@ -140,7 +158,20 @@ if (($expectedHash -eq $existingHash) -and $modelsExist) {
         Write-Host "  ✗ tar 압축 해제 실패 (WSL)" -ForegroundColor Red
         exit 1
     }
-    $expectedHash | Out-File -Encoding ascii $sentinelFile
+    # 추출 직후 sha256 재계산 → manifest 갱신. 다음 부팅의 verify 가 false-positive 없이 동작.
+    Write-Progress -Id 3 -ParentId 0 -Activity "tar 압축 해제 (WSL)" -Status "manifest 작성 (sha256sum *.pt)..." -PercentComplete 100
+    $newDigest = (wsl bash -c "cd '$WslAiDir/models' && sha256sum *.pt | sort")
+    $newDigest = ("$newDigest" -replace "`r`n", "`n").Trim()
+    if (-not $newDigest) {
+        Write-Host "  ✗ 추출 후 .pt 가 하나도 없음 — tar.gz 내용 확인 필요" -ForegroundColor Red
+        exit 1
+    }
+    $newDigest        | Out-File -Encoding ascii $manifestFile
+    $expectedArchHash | Out-File -Encoding ascii $archHashFile
+    Write-Progress -Id 3 -Activity "tar 압축 해제 (WSL)" -Completed
+
+    $count = ($newDigest -split "`n" | Where-Object { $_.Trim() }).Count
+    Write-Host "  ✓ 추출 + manifest 작성 ($count 파일)" -ForegroundColor Green
 }
 
 Set-Step 4 "WSL docker load"
