@@ -22,17 +22,16 @@ from kombu import Queue
 from config import settings
 
 # 엔진명 → 큐명 매핑. inference_service 가 dispatch 시 사용.
+# 옛 이름 (v21/pid/v22/v23/yh) alias 는 두지 않음 — queue_for_engine 의 유일한
+# 호출자 (inference_service.enqueue_analysis) 는 resolve_engine_name 이 먼저
+# REGISTRY 미등록 이름을 ValueError 로 reject 하므로 도달 불가능. 옛 값이 DB
+# row 에 남아있을 가능성은 alembic j8a9b0c1d2e3 migration 으로 일괄 정규화.
 ENGINE_QUEUES: dict[str, str] = {
     "precision": "engine_precision",
     "baseline":  "engine_baseline",
     "robust":    "engine_robust",
     "strict":    "engine_strict",
     "omni":      "engine_omni",
-    # 옛 이름 alias (backend Drawing.engine 컬럼에 옛 값이 남아있을 수 있음)
-    "pid": "engine_precision",
-    "v22": "engine_baseline",
-    "v23": "engine_robust",
-    "yh":  "engine_strict",
 }
 
 
@@ -75,8 +74,27 @@ celery_app.conf.update(
 )
 
 
+DEFAULT_ENGINE_QUEUE = "engine_precision"
+
+
 def queue_for_engine(engine_name: str | None) -> str:
-    """엔진명 → Celery 큐명. 미지정/미등록 시 omni 로 fallback."""
+    """엔진명 → Celery 큐명.
+
+    - 미지정(None/빈문자) → DEFAULT_ENGINE_QUEUE (precision).
+    - 알 수 없는 엔진명 → ValueError raise + 로그.
+      (이전엔 omni 로 silent fallback 했는데, omni worker 가 없거나 오타면
+       task 가 PROCESSING 상태로 영구 hang 하는 사고가 있었음.)
+    """
     if not engine_name:
-        return "engine_omni"
-    return ENGINE_QUEUES.get(engine_name, "engine_omni")
+        return DEFAULT_ENGINE_QUEUE
+    q = ENGINE_QUEUES.get(engine_name)
+    if q is None:
+        import logging
+        logging.getLogger(__name__).error(
+            "queue_for_engine: unknown engine '%s' — valid=%s",
+            engine_name, sorted(ENGINE_QUEUES.keys()),
+        )
+        raise ValueError(
+            f"unknown engine '{engine_name}'. valid: {sorted(ENGINE_QUEUES.keys())}"
+        )
+    return q

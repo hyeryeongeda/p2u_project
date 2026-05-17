@@ -1,7 +1,7 @@
 """분석 실행 Celery task (sync, worker 측).
 
 전체 흐름:
-    1) drawing.engine 으로 엔진 선택 (default "v21")
+    1) drawing.engine 으로 엔진 선택 (default "precision")
     2) ml.inference.run_detection() dispatcher 가 engine.prepare_input → engine.run
        (입력 포맷 변환은 각 엔진이 자체 책임)
     3) 결과 (backend.json) 를 drawings.result + 디스크 파일에 저장
@@ -115,7 +115,7 @@ def run_analysis(drawing_id: str) -> None:
                 set_progress_detail_sync(drawing_uuid, stage, current, total)
 
             # 1) 추론 dispatcher — engine 이 입력 변환 + 실행 모두 담당.
-            #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (v21) 사용.
+            #    drawing.engine 컬럼이 None 이면 dispatcher 가 DEFAULT_ENGINE (precision) 사용.
             from ml.inference import run_detection
             from utils.symbol_remap import remap_to_frontend_classes
             result = run_detection(

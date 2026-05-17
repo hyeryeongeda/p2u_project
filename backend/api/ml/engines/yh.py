@@ -1,6 +1,6 @@
 """YH 엔진 — YH-Ai pid-pipeline (DXF deterministic + AI fallback) 래퍼.
 
-기반 스크립트: AI/pipeline/yh/run.py → web/services/hybrid_extract.build_hybrid_structure_from_dxf.
+기반 스크립트: AI/pipeline/strict/run.py → strict/services/hybrid_extract.build_hybrid_structure_from_dxf.
 deterministic 디폴트: 가중치 없이 P/R/F1 = 1.0 (검증된 회귀선).
 AI fallback (옵션): AI/models/v2_best.pt 로 보강.
 """
@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+from utils.graph_normalize import normalize_to_backend_schema
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
@@ -151,7 +153,8 @@ class YHEngine:
             raise RuntimeError(f"yh wrote no graph.json at {graph_path}:\n{tail}")
 
         import json
-        result = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(graph_path.read_text(encoding="utf-8-sig"))
+        result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({
             "engine": self.name,
             "device": device,

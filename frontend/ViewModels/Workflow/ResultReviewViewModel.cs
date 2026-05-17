@@ -68,7 +68,6 @@ public class ResultReviewViewModel : ViewModelBase
     private bool _isLoadingRawResultJson;
     private string _sharePanelStatusMessage = string.Empty;
     private string _sharePanelErrorMessage = string.Empty;
-    private string _sentShareRequestStatusMessage = "이 도면에 대해 보낸 공유 요청이 없습니다.";
     private bool _isLoadingSharedUsers;
     private bool _isLoadingShareCandidates;
     private IReadOnlyList<DrawingAccessGrantItem> _currentDrawingGrants = Array.Empty<DrawingAccessGrantItem>();
@@ -103,7 +102,6 @@ public class ResultReviewViewModel : ViewModelBase
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
         SharedUsers = new ObservableCollection<SharedUserListItem>();
-        SentShareRequests = new ObservableCollection<SentShareRequestStatusItem>();
         ShareCandidates = new ObservableCollection<ShareCandidateUserViewModel>();
         ShareParticipants = new ObservableCollection<DrawingShareParticipant>();
         DiagramBackgroundModes =
@@ -670,28 +668,6 @@ public class ResultReviewViewModel : ViewModelBase
     public ObservableCollection<SharedUserListItem> SharedUsers { get; }
 
     public bool HasSharedUsers => SharedUsers.Count > 0;
-
-    public ObservableCollection<SentShareRequestStatusItem> SentShareRequests { get; }
-
-    public bool HasSentShareRequests => SentShareRequests.Count > 0;
-
-    public bool CanViewSentShareRequestStatus =>
-        Session.Analysis.AnalysisResult is not null || Session.Workflow.CurrentDrawingItem is not null;
-
-    public string SentShareRequestStatusMessage
-    {
-        get => _sentShareRequestStatusMessage;
-        private set
-        {
-            if (SetProperty(ref _sentShareRequestStatusMessage, value ?? string.Empty))
-            {
-                OnPropertyChanged(nameof(HasSentShareRequestStatusMessage));
-            }
-        }
-    }
-
-    public bool HasSentShareRequestStatusMessage =>
-        !string.IsNullOrWhiteSpace(SentShareRequestStatusMessage);
 
     /// <summary>
     /// 도면 공유 박스 좌측 '공유 현황' 영역에 표시되는 통합 리스트.
@@ -1549,7 +1525,6 @@ public class ResultReviewViewModel : ViewModelBase
     {
         SharedUsers.Clear();
         ShareParticipants.Clear();
-        SentShareRequests.Clear();
         _currentDrawingGrants = Array.Empty<DrawingAccessGrantItem>();
         SharePanelStatusMessage = string.Empty;
         SharePanelErrorMessage = string.Empty;
@@ -1557,14 +1532,11 @@ public class ResultReviewViewModel : ViewModelBase
         string? drawingId = FirstNotEmpty(Session.Workflow.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
-            SentShareRequestStatusMessage = "요청 상태를 확인할 도면 ID가 없습니다.";
             SharePanelStatusMessage = "공유 목록을 조회할 도면 ID가 없습니다.";
             RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
             RaiseSharePanelStateChanged();
             return;
         }
-
-        await RefreshSentShareRequestStatusesAsync(drawingId);
 
         if (!CanManageCurrentDrawingShare)
         {
@@ -1616,106 +1588,6 @@ public class ResultReviewViewModel : ViewModelBase
         }
     }
 
-    private async Task RefreshSentShareRequestStatusesAsync(string drawingId)
-    {
-        SentShareRequests.Clear();
-        SentShareRequestStatusMessage = "이 도면에 대해 보낸 공유 요청이 없습니다.";
-
-        try
-        {
-            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
-            IReadOnlyList<DrawingAccessGrantItem> outgoingRequests =
-                await _drawingAccessGrantService.GetOutgoingGrantRequestsAsync(cts.Token);
-
-            string? currentUserId = NormalizeText(Session.Auth.CurrentUserId);
-            foreach (DrawingAccessGrantItem request in outgoingRequests
-                         .Where(item => IsSentRequestForCurrentDrawing(item, drawingId, currentUserId))
-                         .OrderByDescending(item => item.CreatedAt))
-            {
-                SentShareRequests.Add(BuildSentShareRequestStatusItem(request));
-            }
-
-            if (SentShareRequests.Count > 0)
-            {
-                SentShareRequestStatusMessage = string.Empty;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            SentShareRequestStatusMessage = "보낸 공유 요청 상태 조회 시간이 초과되었습니다.";
-        }
-        catch (Exception)
-        {
-            SentShareRequestStatusMessage = "보낸 공유 요청 상태를 확인하지 못했습니다.";
-        }
-        finally
-        {
-            RaiseSentShareRequestStatusChanged();
-        }
-    }
-
-    private static bool IsSentRequestForCurrentDrawing(
-        DrawingAccessGrantItem item,
-        string drawingId,
-        string? currentUserId)
-    {
-        if (string.IsNullOrWhiteSpace(item.DrawingId)
-            || !string.Equals(item.DrawingId.Trim(), drawingId.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(item.RequestedBy) || string.IsNullOrWhiteSpace(currentUserId))
-        {
-            return true;
-        }
-
-        return string.Equals(item.RequestedBy.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static SentShareRequestStatusItem BuildSentShareRequestStatusItem(DrawingAccessGrantItem request)
-    {
-        (string label, string kind) = ResolveSentShareRequestStatus(request.Status);
-
-        return new SentShareRequestStatusItem
-        {
-            GrantId = request.Id,
-            GranteeDisplay = ResolveGranteeDisplayName(request),
-            StatusLabel = label,
-            StatusKind = kind,
-            RequestedAtDisplay = FormatRequestTimestamp(request.CreatedAt, "요청 일시 없음"),
-            ProcessedAtDisplay = FormatRequestTimestamp(
-                request.ApprovedAt ?? request.RejectedAt ?? request.RevokedAt,
-                "처리 일시 없음")
-        };
-    }
-
-    private static (string Label, string Kind) ResolveSentShareRequestStatus(string? status)
-    {
-        string? normalized = NormalizeText(status)?.ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(normalized))
-        {
-            return ("요청 상태 없음", "Missing");
-        }
-
-        if (normalized is "APPROVED" or "ACCEPTED" or "SUCCESS" or "SUCCEEDED")
-        {
-            return ("승인됨", "Approved");
-        }
-
-        if (normalized is "REJECTED" or "DENIED" or "DECLINED")
-        {
-            return ("거절됨", "Rejected");
-        }
-
-        if (normalized is "PENDING" or "WAITING" or "REQUESTED" or "PENDING_LEAD" or "PENDING_CHIEF"
-            || normalized.StartsWith("PENDING_", StringComparison.Ordinal))
-        {
-            return ("보류 중", "Pending");
-        }
-
-        return ("확인 필요", "Unknown");
-    }
 
     private static string FormatRequestTimestamp(DateTime? value, string fallback)
     {
@@ -2368,7 +2240,6 @@ public class ResultReviewViewModel : ViewModelBase
     private void RaiseSharePanelStateChanged()
     {
         OnPropertyChanged(nameof(HasSharedUsers));
-        RaiseSentShareRequestStatusChanged();
         OnPropertyChanged(nameof(HasShareParticipants));
         OnPropertyChanged(nameof(ShareParticipantsCount));
         OnPropertyChanged(nameof(ShareParticipantsCountText));
@@ -2393,14 +2264,6 @@ public class ResultReviewViewModel : ViewModelBase
         _reloadShareCandidatesCommand.RaiseCanExecuteChanged();
         _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
         _cancelShareRequestCommand.RaiseCanExecuteChanged();
-    }
-
-    private void RaiseSentShareRequestStatusChanged()
-    {
-        OnPropertyChanged(nameof(HasSentShareRequests));
-        OnPropertyChanged(nameof(CanViewSentShareRequestStatus));
-        OnPropertyChanged(nameof(SentShareRequestStatusMessage));
-        OnPropertyChanged(nameof(HasSentShareRequestStatusMessage));
     }
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
@@ -3303,23 +3166,6 @@ public class ResultReviewViewModel : ViewModelBase
         public DiagramBackgroundMode Mode { get; }
 
         public string DisplayName { get; }
-    }
-
-    public sealed class SentShareRequestStatusItem
-    {
-        public string GrantId { get; init; } = string.Empty;
-
-        public string GranteeDisplay { get; init; } = "대상 사용자 정보 없음";
-
-        public string StatusLabel { get; init; } = "요청 상태 없음";
-
-        public string StatusKind { get; init; } = "Missing";
-
-        public string RequestedAtDisplay { get; init; } = "요청 일시 없음";
-
-        public string ProcessedAtDisplay { get; init; } = "처리 일시 없음";
-
-        public string RequestTimelineDisplay => $"{RequestedAtDisplay} · {ProcessedAtDisplay}";
     }
 
     public sealed class ShareCandidateUserViewModel : ObservableObject

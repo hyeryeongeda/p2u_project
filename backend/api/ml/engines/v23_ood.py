@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from utils.graph_normalize import normalize_to_backend_schema
+
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
 
 logger = logging.getLogger(__name__)
@@ -163,7 +165,8 @@ class V23OodEngine:
             raise RuntimeError(f"v23 wrote no graph json at {out_subdir} (json files: {files}):\n{tail}")
 
         import json
-        result = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
+        result = normalize_to_backend_schema(graph, self.name)
         result.setdefault("_meta", {}).update({
             "engine": self.name,
             "model": "v23_kfold_ensemble + vec_clf_phase3",

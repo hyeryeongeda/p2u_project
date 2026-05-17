@@ -9,10 +9,11 @@ namespace frontend.Services.Navigation;
 /// 기본 <see cref="IPostLoginRouter"/> 구현.
 ///
 /// 매핑 규칙
-///  • CanAccessAdminDashboard 권한 보유 → <see cref="AdminDashboardViewModel"/>
-///  • 그 외(매니저/엔지니어/미식별)           → <see cref="HomeViewModel"/> (도면 목록 대시보드)
+///  • CanAccessAdminDashboard 권한 보유   → <see cref="AdminDashboardViewModel"/>
+///  • CanAccessManagerDashboard 권한 보유 → <see cref="ManagerDashboardViewModel"/>
+///  • 그 외(엔지니어/미식별)               → <see cref="HomeViewModel"/> (도면 목록 대시보드)
 ///
-/// 새 진입 화면(예: 매니저 전용 대시보드) 이 생기면 본 클래스의 매핑만 수정하면
+/// 새 진입 화면이 생기면 본 클래스의 매핑만 수정하면
 /// LoginViewModel / MainViewModel / UserMenuContext.GoHome 세 곳이 자동으로 영향을 받는다.
 /// </summary>
 public sealed class PostLoginRouter : IPostLoginRouter
@@ -24,6 +25,11 @@ public sealed class PostLoginRouter : IPostLoginRouter
         if (permissions.CanAccessAdminDashboard)
         {
             return typeof(AdminDashboardViewModel);
+        }
+
+        if (permissions.CanAccessManagerDashboard)
+        {
+            return typeof(ManagerDashboardViewModel);
         }
 
         return typeof(HomeViewModel);

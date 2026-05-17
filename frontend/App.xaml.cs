@@ -101,6 +101,21 @@ public partial class App : Application
         viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
         viewModelFactory.Register(() =>
         {
+            // 매니저 대시보드는 두 자식 화면(도면 목록 / 도면권한-공유관리)의 ViewModel 인스턴스를 직접 보유한다.
+            // 두 자식 VM 은 임베드 모드(isEmbedded: true)로 생성되어 자체 AppHeaderView 를 숨긴다.
+            HomeViewModel embeddedHome =
+                new(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService, isEmbedded: true);
+            DrawingShareApprovalViewModel embeddedShareApproval =
+                new(appSession, navigationService, drawingAccessGrantService, authTokenProvider, isEmbedded: true);
+            return new ManagerDashboardViewModel(
+                appSession,
+                navigationService,
+                authTokenProvider,
+                embeddedHome,
+                embeddedShareApproval);
+        });
+        viewModelFactory.Register(() =>
+        {
             // 관리자 대시보드는 두 자식 화면(회원가입 승인 / 구성원 관리) 의 ViewModel 인스턴스를 직접 보유한다.
             // 두 자식 VM 은 본 대시보드의 ContentControl 안에서만 렌더링되므로 standalone 팩토리 등록은 두지 않는다.
             // 임베드 모드는 생성자 인자(isEmbedded: true) 로 한 번 확정되어 이후 변하지 않는다.
@@ -128,6 +143,7 @@ public partial class App : Application
         // AdminDashboardViewModel 의 ContentControl 안에서만 사용되므로 별도 가드 등록을 하지 않는다.
         navigationService.SetDefaultAuthenticatedEntry<HomeViewModel>();
         navigationService.Restrict<AdminDashboardViewModel>(p => p.CanAccessAdminDashboard);
+        navigationService.Restrict<ManagerDashboardViewModel>(p => p.CanAccessManagerDashboard);
         navigationService.Restrict<DrawingShareApprovalViewModel>(p => p.CanReviewDrawingShareRequests);
 
         MainViewModel mainViewModel = new(navigationService, appSession);

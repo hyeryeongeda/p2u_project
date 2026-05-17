@@ -38,18 +38,22 @@ strict/
 ├── m9_export/                 ← 출력
 ├── m10_vlm/                   ← VLM (옵션)
 ├── m11_orchestrator/          ← 전체 흐름
-└── web/                       ← FastAPI services + frontend
-    ├── services/              ← build_hybrid_structure_from_dxf 등
-    └── frontend/              ← React UI assets
+└── services/                  ← hybrid_extract / dxf_structure / image_analyze / structure
+                                  team_schema_adapter / dexpi_export / evaluation
+                                  (옛 web/services/ 평탄화 — 2026-05-17)
 ```
 
+> **변경 이력 (2026-05-17):** 옛 `web/services/*.py` (FastAPI 시절 잔재) → `strict/services/*.py` 평탄화.
+> import 경로 변경: `from web.services.X` → `from strict.services.X`.
+> 옛 `web/frontend/` (React UI assets) 는 SSH 원본에 없어 미포함.
+>
 > **변경 이력 (2026-05-16):** depth 3 (`strict/pid_pipeline/m_X/`) → depth 2 (`strict/m_X/`) 평탄화.
 > import 경로 일괄 변경: `from pid_pipeline.X` → `from strict.X`.
 
 ## 코드 import 규약
 - 절대 import 사용: `from strict.core.bounding_box import BoundingBox`
 - run.py 가 `sys.path` 에 `pipeline/` (strict 의 부모) 추가 → `strict` 가 top-level package 로 인식
-- `web.services.X` 도 import 가능 (sys.path 에 strict 자체도 추가)
+- services 모듈도 동일: `from strict.services.hybrid_extract import build_hybrid_structure_from_dxf`
 
 ## 비교 — 다른 엔진과 일관
 
@@ -58,5 +62,5 @@ strict/
 | `precision/` (pid) | 평탄: stages/, lib/, config.py, run.py |
 | `baseline/` (v22) | sub-package: core/, m1~m12/, run.py |
 | `robust/` (v23) | sub-package: core/, m1~m7/, run.py |
-| `strict/` (yh) | sub-package: core/, m1~m11/, web/, run.py ← **이번 평탄화** |
+| `strict/` (yh) | sub-package: core/, m1~m11/, services/, run.py |
 | `omni/` | placeholder (in-process) |

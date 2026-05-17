@@ -53,20 +53,6 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<DrawingAccessGrantItem>> GetOutgoingGrantRequestsAsync(
-        CancellationToken cancellationToken)
-    {
-        DrawingGrantListResponseDto response =
-            await _apiClient.GetAsync<DrawingGrantListResponseDto>(
-                "/api/v1/grants/outgoing?skip=0&limit=100",
-                cancellationToken);
-
-        return response.ReadItems()
-            .Select(Map)
-            .Where(item => !string.IsNullOrWhiteSpace(item.Id))
-            .ToArray();
-    }
-
     public Task RevokeGrantAsync(string grantId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(grantId);
@@ -144,9 +130,11 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             Id = value.Id ?? string.Empty,
             DrawingId = value.DrawingId ?? string.Empty,
             GranteeUserId = value.GranteeUserId ?? string.Empty,
-            GranteeName = FirstNotEmpty(value.GranteeName, value.UserName, value.Name, value.TargetUserName) ?? string.Empty,
+            // 백엔드 실제 필드(grantee_user_name)를 우선 사용하고, 호환 필드를 순서대로 폴백한다.
+            GranteeName = FirstNotEmpty(value.GranteeName, value.GranteeUserName, value.UserName, value.Name, value.TargetUserName) ?? string.Empty,
             GranteeDisplayName = FirstNotEmpty(value.GranteeDisplayName, value.DisplayName) ?? string.Empty,
-            GranteeEmail = FirstNotEmpty(value.GranteeEmail, value.Email, value.TargetUserEmail) ?? string.Empty,
+            // 백엔드 실제 필드(grantee_user_email)를 우선 사용하고, 호환 필드를 순서대로 폴백한다.
+            GranteeEmail = FirstNotEmpty(value.GranteeEmail, value.GranteeUserEmail, value.Email, value.TargetUserEmail) ?? string.Empty,
             GranteeDepartmentId = FirstNotEmpty(
                 value.GranteeDepartmentId,
                 ReadDepartmentField(value.Department, "id", "department_id")) ?? string.Empty,
@@ -436,6 +424,14 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
 
         [JsonPropertyName("display_name")]
         public string? DisplayName { get; init; }
+
+        // 백엔드 GrantResponse / GrantListItem 의 실제 필드명 (grantee_user_name, grantee_user_email).
+        // 기존 호환 필드(grantee_name, user_name 등)가 비어 있을 때 이 값을 우선 대체 소스로 사용한다.
+        [JsonPropertyName("grantee_user_name")]
+        public string? GranteeUserName { get; init; }
+
+        [JsonPropertyName("grantee_user_email")]
+        public string? GranteeUserEmail { get; init; }
 
         [JsonPropertyName("user_name")]
         public string? UserName { get; init; }

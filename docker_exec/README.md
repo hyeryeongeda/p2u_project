@@ -100,16 +100,21 @@ cd C:\Users\SSAFY\Downloads\git306\connect\S14P31S306\docker_exec
 ### 🎮 GPU 검출 로직
 
 ```
-docker info 에 'Runtimes: ... nvidia' 있나?
+docker info 에 'nvidia' 들어있나?  +  host 에 nvidia-smi 명령 있나?
    ↓
-nvidia/cuda 이미지로 nvidia-smi -L 실행해서 'GPU N:' 출력 있나?
-   ↓
-둘 다 yes → GPU mode (engines.yml)
-하나라도 no → CPU fallback (옛 worker 가 모든 engine_* 큐 처리)
+둘 다 yes → GPU mode (engines.yml, 5 GPU worker)
+하나라도 no → CPU fallback (옛 worker 1개가 모든 engine_* 큐 처리)
 ```
 
+cuda 베이스 이미지를 새로 pull 받지 않도록 **호스트 측만 체크**합니다 (이전엔
+`docker run --gpus all nvidia/cuda:... nvidia-smi` 로 검증했는데, 첫 부팅 시 수백MB pull +
+PS Stop 모드에서 stderr 가 NativeCommandError 로 잡혀 부팅 abort 되는 사고 있어 제거).
+
 GPU mode = 5 GPU worker container (precision/baseline/robust/strict/omni)
-CPU fallback = 1 옛 worker container (CPU 추론, 느리지만 동작)
+CPU fallback = 1 옛 worker container (CPU 추론, 30~60× 느림)
+
+> **GPU 설치 가이드는 [GPU_SETUP.md](GPU_SETUP.md) 참고** — Windows 드라이버, Docker Desktop
+> WSL Integration, WSL 안 nvidia-container-toolkit 설치까지 단계별 안내 + 자주 만나는 문제.
 
 ---
 
@@ -148,7 +153,7 @@ $env:WSL_AI_DIR = "~/projects/AI"
 
 ```powershell
 # API health
-Invoke-WebRequest http://localhost:18000/api/v1/health
+Invoke-WebRequest http://localhost:18000/api/v1/health -UseBasicParsing
 
 # Swagger
 http://localhost:18000/docs

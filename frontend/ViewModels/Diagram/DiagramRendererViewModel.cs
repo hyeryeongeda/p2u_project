@@ -57,20 +57,20 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double FitDisconnectedNodeInflateMin = 48d;
     private const double FitFrameToleranceRatio = 0.035d;
 
-    private const double SoftClampRatio = 0.18d;
-    private const double SoftClampMinMargin = 80d;
-    private const double SoftClampMaxMargin = 220d;
-    private const double SmallSceneDriftRatio = 0.12d;
-    private const double SmallSceneDriftMin = 36d;
-    private const double SmallSceneDriftMax = 120d;
+    // Scene density 적응 — 노드 수에 따라 심볼 크기·라벨 노출을 단계적으로 줄여
+    // 밀집 도면의 viewport 가독성 + 렌더 비용을 동시에 완화한다.
+    private const int DensityFullThreshold = 50;        // 이하: densityScale = 1.0
+    private const int DensityMinThreshold = 200;        // 이상: densityScale = MinDensityScale
+    private const double MinDensityScale = 0.5d;        // 최소 스케일 (상한 1.0)
+    private const int MinorLabelSuppressNodeCount = 100;
+    private const int MinorLabelSuppressTotalElements = 300;
+
     private const int FlowHighlightDurationMilliseconds = 3000;
 
     private double _zoom = 1d;
     private double _offsetX;
     private double _offsetY;
     private double _rotationAngle;
-    private bool _hasUserSelectedRotation;
-    private bool _hasAppliedAutomaticLandscapeRotation;
     private DiagramFitMode _fitMode = DiagramFitMode.Fit;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -110,7 +110,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
         OriginalBackgroundBrush = DiagramVisualHelper.ToBrush(scene.BackgroundStyle.Background, "#10263B");
         _backgroundBrush = OriginalBackgroundBrush;
 
-        Edges = scene.Edges
+        // Approach A: 노드 위치는 DXF 원본 그대로, 엣지만 직각(0°/90°) 라우팅으로 재계산.
+        // OrthogonalEdgeRouter 가 from/to 매칭되는 엣지에 한해 Z-shape 으로 재라우팅하고,
+        // dangling/self-loop 엣지는 원본 segments 보존.
+        IReadOnlyList<DiagramEdge> routedEdges = OrthogonalEdgeRouter.Route(scene.Edges, scene.Nodes);
+
+        Edges = routedEdges
             .OrderBy(edge => edge.ZIndex)
             .Select(edge => new DiagramEdgeViewModel(edge))
             .ToArray();
@@ -139,6 +144,33 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .GroupBy(node => node.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+        // 노드/엣지 수 기반 density factor — 한 번만 계산, 모든 node 에 전파.
+        // Full 임계값 이하: 1.0 / Full~Min 사이: 선형 보간 / Min 임계값 이상: MinDensityScale
+        // 부가 라벨은 노드 수 또는 총 요소 수가 임계 초과 시 강제 hide.
+        int totalElements = Nodes.Count + Edges.Count;
+        double densityScale;
+        if (Nodes.Count <= DensityFullThreshold)
+        {
+            densityScale = 1d;
+        }
+        else if (Nodes.Count >= DensityMinThreshold)
+        {
+            densityScale = MinDensityScale;
+        }
+        else
+        {
+            // (Nodes.Count - Full) / (Min - Full) ∈ [0,1] 구간을 (1.0 - MinDensityScale) 만큼 감쇠
+            double t = (Nodes.Count - DensityFullThreshold)
+                       / (double)(DensityMinThreshold - DensityFullThreshold);
+            densityScale = 1d - t * (1d - MinDensityScale);
+        }
+        bool suppressMinorLabel = Nodes.Count > MinorLabelSuppressNodeCount
+                                  || totalElements > MinorLabelSuppressTotalElements;
+        foreach (DiagramNodeViewModel n in Nodes)
+        {
+            n.SetSceneDensity(densityScale, suppressMinorLabel);
+        }
+
         ApplyAdaptiveRenderingState();
 
         RawGeometryBounds = ComputeSourceContentBounds(includeVisualInflation: false);
@@ -160,11 +192,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
         FitContentBounds = TranslateBoundsToContent(_fitBoundsSnapshot.FinalFitBounds);
         LogBoundsOutlierDiagnostics();
 
-        if (ShouldApplyInitialLandscapeRotation(FitContentBounds))
-        {
-            _rotationAngle = 90d;
-            _hasAppliedAutomaticLandscapeRotation = true;
-        }
     }
 
     /// <summary>
@@ -537,8 +564,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        ApplyAutomaticLandscapeRotationIfNeeded(viewportWidth, viewportHeight);
-
         if (FitMode == DiagramFitMode.Fit || !IsInitialFitReady)
         {
             string fitTrigger = _hasAppliedViewportFit
@@ -568,8 +593,6 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        ApplyAutomaticLandscapeRotationIfNeeded(_viewportWidth, _viewportHeight);
-
         string fitTrigger = _hasAppliedViewportFit
             ? "settled-fit:" + trigger
             : "initial-fit:" + trigger;
@@ -598,9 +621,37 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     public void SetRotationAngle(double angle)
     {
-        _hasUserSelectedRotation = true;
+        double zoom = Zoom;
+        double offsetX = OffsetX;
+        double offsetY = OffsetY;
+        double oldRotation = RotationAngle;
+        bool canPreserveViewportCenter = HasSettledViewportSize(_viewportWidth, _viewportHeight)
+            && zoom > 0d;
+
+        Point localAnchor = default;
+        if (canPreserveViewportCenter)
+        {
+            double viewportCenterX = _viewportWidth / 2d;
+            double viewportCenterY = _viewportHeight / 2d;
+            Point oldViewAnchor = new(
+                (viewportCenterX - offsetX) / zoom,
+                (viewportCenterY - offsetY) / zoom);
+            localAnchor = InverseTransformViewPoint(oldViewAnchor, oldRotation);
+        }
+
         RotationAngle = angle;
-        ResetToFit();
+        FitMode = DiagramFitMode.Manual;
+
+        if (!canPreserveViewportCenter)
+        {
+            SetCamera(zoom, offsetX, offsetY);
+            return;
+        }
+
+        Point newViewAnchor = TransformLocalPoint(localAnchor.X, localAnchor.Y);
+        double newOffsetX = (_viewportWidth / 2d) - (newViewAnchor.X * zoom);
+        double newOffsetY = (_viewportHeight / 2d) - (newViewAnchor.Y * zoom);
+        SetCamera(zoom, newOffsetX, newOffsetY);
     }
 
     public void ResetRotation()
@@ -858,12 +909,28 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
     private Point TransformLocalPoint(double x, double y)
     {
-        return NormalizeRotation(RotationAngle) switch
+        return TransformLocalPoint(x, y, RotationAngle);
+    }
+
+    private Point TransformLocalPoint(double x, double y, double rotationAngle)
+    {
+        return NormalizeRotation(rotationAngle) switch
         {
             90d => new Point(ContentBounds.Height - y, x),
             180d => new Point(ContentBounds.Width - x, ContentBounds.Height - y),
             270d => new Point(y, ContentBounds.Width - x),
             _ => new Point(x, y)
+        };
+    }
+
+    private Point InverseTransformViewPoint(Point point, double rotationAngle)
+    {
+        return NormalizeRotation(rotationAngle) switch
+        {
+            90d => new Point(point.Y, ContentBounds.Height - point.X),
+            180d => new Point(ContentBounds.Width - point.X, ContentBounds.Height - point.Y),
+            270d => new Point(ContentBounds.Width - point.Y, point.X),
+            _ => point
         };
     }
 
@@ -1985,11 +2052,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private void SetCamera(double zoom, double offsetX, double offsetY)
     {
         double clampedZoom = ClampZoom(zoom);
-        Point clampedOffset = ClampOffset(clampedZoom, offsetX, offsetY);
 
         Zoom = clampedZoom;
-        OffsetX = clampedOffset.X;
-        OffsetY = clampedOffset.Y;
+        OffsetX = offsetX;
+        OffsetY = offsetY;
     }
 
     private void SetFitCamera(double zoom, double offsetX, double offsetY)
@@ -2136,70 +2202,9 @@ public sealed class DiagramRendererViewModel : ObservableObject
             && (bounds.Height * zoom) <= availableHeight + 0.5d;
     }
 
-    private Point ClampOffset(double zoom, double offsetX, double offsetY)
-    {
-        if (_viewportWidth <= 0d || _viewportHeight <= 0d)
-        {
-            return new Point(offsetX, offsetY);
-        }
-
-        Rect bounds = ViewRenderBounds;
-
-        double clampedOffsetX = ClampAxis(offsetX, bounds.X, bounds.Width, zoom, _viewportWidth);
-        double clampedOffsetY = ClampAxis(offsetY, bounds.Y, bounds.Height, zoom, _viewportHeight);
-
-        return new Point(clampedOffsetX, clampedOffsetY);
-    }
-
-    private static double ClampAxis(double offset, double worldMin, double worldSize, double zoom, double viewportSize)
-    {
-        double scaledSize = Math.Max(0d, worldSize * zoom);
-        double softMargin = ClampRange(viewportSize * SoftClampRatio, SoftClampMinMargin, SoftClampMaxMargin);
-
-        if (scaledSize >= viewportSize)
-        {
-            // 콘텐츠가 뷰포트보다 큼: 사용자가 자유롭게 팬 가능하되, 콘텐츠가 완전히 화면 밖으로 사라지지 않도록 soft margin을 둔다.
-            // 콘텐츠의 viewport 좌측 가장자리: offset + worldMin * zoom  →  softMargin 이하 유지
-            // 콘텐츠의 viewport 우측 가장자리: offset + (worldMin + worldSize) * zoom  →  viewportSize - softMargin 이상 유지
-            double minOffset = viewportSize - softMargin - ((worldMin + worldSize) * zoom);
-            double maxOffset = softMargin - (worldMin * zoom);
-            return Math.Clamp(offset, minOffset, maxOffset);
-        }
-
-        // 콘텐츠가 뷰포트보다 작음: 콘텐츠 중심이 뷰포트 중앙에 오는 오프셋 ± 허용 드리프트로 제한.
-        double worldCenter = worldMin + (worldSize / 2d);
-        double centeredOffset = (viewportSize / 2d) - (worldCenter * zoom);
-        double allowedDrift = ClampRange(viewportSize * SmallSceneDriftRatio, SmallSceneDriftMin, SmallSceneDriftMax);
-        double minCenteredOffset = centeredOffset - allowedDrift;
-        double maxCenteredOffset = centeredOffset + allowedDrift;
-
-        return Math.Clamp(offset, minCenteredOffset, maxCenteredOffset);
-    }
-
     private static double ClampRange(double value, double min, double max)
     {
         return Math.Clamp(value, min, max);
-    }
-
-    private static bool ShouldApplyInitialLandscapeRotation(Rect bounds)
-    {
-        return HasUsableBounds(bounds)
-            && bounds.Height > bounds.Width;
-    }
-
-    private void ApplyAutomaticLandscapeRotationIfNeeded(double viewportWidth, double viewportHeight)
-    {
-        if (_hasUserSelectedRotation
-            || _hasAppliedAutomaticLandscapeRotation
-            || viewportWidth <= viewportHeight
-            || !ShouldApplyInitialLandscapeRotation(FitContentBounds))
-        {
-            return;
-        }
-
-        RotationAngle = 90d;
-        _hasAppliedAutomaticLandscapeRotation = true;
-        FitMode = DiagramFitMode.Fit;
     }
 
     private static double NormalizeRotation(double angle)
@@ -2915,6 +2920,9 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private bool _isConnectedHighlight;
     private bool _isFlowHighlight;
     private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
+    // 노드 수 많은 도면(>100)에서 아이콘 max 크기를 축소해 viewport 가독성 + 렌더 부담 동시 완화.
+    private double _sceneDensityScale = 1d;
+    private bool _suppressMinorLabel;
 
     public DiagramNodeViewModel(DiagramNode node)
     {
@@ -3277,12 +3285,23 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private Visibility ResolveMinorLabelVisibility(DiagramLabelDetailLevel labelDetailLevel)
     {
+        // 밀집 도면 강제 hide — 텍스트 layout 비용 + 시각 노이즈 동시 컷.
+        if (_suppressMinorLabel)
+        {
+            return Visibility.Collapsed;
+        }
         return Visibility == Visibility.Visible
             && labelDetailLevel == DiagramLabelDetailLevel.Detail
             && !string.IsNullOrWhiteSpace(NodeType)
             && !IsTextLikeNode
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    internal void SetSceneDensity(double densityScale, bool suppressMinorLabel)
+    {
+        _sceneDensityScale = Math.Clamp(densityScale, 0.3d, 1d);
+        _suppressMinorLabel = suppressMinorLabel;
     }
 
     private double ResolveNodeOpacity(DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
@@ -3312,12 +3331,14 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private (double MinScreenShortSide, double MaxScreenLongSide) ResolveSymbolDisplayBounds()
     {
-        return TemplateKind switch
+        (double minS, double maxL) = TemplateKind switch
         {
             "valve" or "instrument" or "alarm" => (14d, 36d),
             "tank" or "pump" or "equipment" or "asset" => (24d, 80d),
             _ => (18d, 48d)
         };
+        // 밀집 도면에서는 최대 크기를 축소 — 아이콘이 viewport 를 덮어 가독성 떨어지는 것 방지.
+        return (minS, maxL * _sceneDensityScale);
     }
 
     private double ResolvePreferredSymbolDisplayScale()
@@ -4038,18 +4059,34 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
 
 internal static class DiagramVisualHelper
 {
+    // 같은 색 brush 가 노드/엣지 수백 개에 매번 새로 생성되던 것을 frozen 한 개 공유로.
+    // GC + WPF dependency tracker 부담 컷.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Brush> s_brushCache = new(StringComparer.Ordinal);
+
     public static Brush ToBrush(string? value, string fallback)
     {
         string candidate = string.IsNullOrWhiteSpace(value) ? fallback : value;
+        string cacheKey = candidate + "|" + fallback;
+        return s_brushCache.GetOrAdd(cacheKey, _ => BuildFrozenBrush(candidate, fallback));
+    }
+
+    private static Brush BuildFrozenBrush(string candidate, string fallback)
+    {
+        Brush brush;
         try
         {
-            Brush? brush = new BrushConverter().ConvertFromString(candidate) as Brush;
-            return brush ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
+            brush = (new BrushConverter().ConvertFromString(candidate) as Brush)
+                ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
         }
         catch (FormatException)
         {
-            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
+            brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
         }
+        if (brush.CanFreeze)
+        {
+            brush.Freeze();
+        }
+        return brush;
     }
 
     public static Brush EnsureContrastBrush(Brush brush, string fallback)
