@@ -1,6 +1,6 @@
 """YH 엔진 — YH-Ai pid-pipeline (DXF deterministic + AI fallback) 래퍼.
 
-기반 스크립트: AI/pipeline/yh/run.py → web/services/hybrid_extract.build_hybrid_structure_from_dxf.
+기반 스크립트: AI/pipeline/strict/run.py → strict/services/hybrid_extract.build_hybrid_structure_from_dxf.
 deterministic 디폴트: 가중치 없이 P/R/F1 = 1.0 (검증된 회귀선).
 AI fallback (옵션): AI/models/v2_best.pt 로 보강.
 """
