@@ -110,7 +110,12 @@ public sealed class DiagramRendererViewModel : ObservableObject
         OriginalBackgroundBrush = DiagramVisualHelper.ToBrush(scene.BackgroundStyle.Background, "#10263B");
         _backgroundBrush = OriginalBackgroundBrush;
 
-        Edges = scene.Edges
+        // Approach A: 노드 위치는 DXF 원본 그대로, 엣지만 직각(0°/90°) 라우팅으로 재계산.
+        // OrthogonalEdgeRouter 가 from/to 매칭되는 엣지에 한해 Z-shape 으로 재라우팅하고,
+        // dangling/self-loop 엣지는 원본 segments 보존.
+        IReadOnlyList<DiagramEdge> routedEdges = OrthogonalEdgeRouter.Route(scene.Edges, scene.Nodes);
+
+        Edges = routedEdges
             .OrderBy(edge => edge.ZIndex)
             .Select(edge => new DiagramEdgeViewModel(edge))
             .ToArray();
@@ -138,6 +143,20 @@ public sealed class DiagramRendererViewModel : ObservableObject
             .Where(node => !string.IsNullOrWhiteSpace(node.Id))
             .GroupBy(node => node.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        // 노드/엣지 수 기반 density factor — 한 번만 계산, 모든 node 에 전파.
+        // <50 nodes: 1.0 / 50-200: 1.0→0.5 선형 / >200: 0.5
+        // 부가 라벨은 100 노드 또는 총 요소 300 초과 시 강제 hide.
+        int totalElements = Nodes.Count + Edges.Count;
+        double densityScale;
+        if (Nodes.Count <= 50) { densityScale = 1d; }
+        else if (Nodes.Count >= 200) { densityScale = 0.5d; }
+        else { densityScale = 1d - ((Nodes.Count - 50) / 150d) * 0.5d; }
+        bool suppressMinorLabel = Nodes.Count > 100 || totalElements > 300;
+        foreach (DiagramNodeViewModel n in Nodes)
+        {
+            n.SetSceneDensity(densityScale, suppressMinorLabel);
+        }
 
         ApplyAdaptiveRenderingState();
 
@@ -2915,6 +2934,9 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private bool _isConnectedHighlight;
     private bool _isFlowHighlight;
     private DiagramBackgroundMode _backgroundMode = DiagramBackgroundMode.Default;
+    // 노드 수 많은 도면(>100)에서 아이콘 max 크기를 축소해 viewport 가독성 + 렌더 부담 동시 완화.
+    private double _sceneDensityScale = 1d;
+    private bool _suppressMinorLabel;
 
     public DiagramNodeViewModel(DiagramNode node)
     {
@@ -3277,12 +3299,23 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private Visibility ResolveMinorLabelVisibility(DiagramLabelDetailLevel labelDetailLevel)
     {
+        // 밀집 도면 강제 hide — 텍스트 layout 비용 + 시각 노이즈 동시 컷.
+        if (_suppressMinorLabel)
+        {
+            return Visibility.Collapsed;
+        }
         return Visibility == Visibility.Visible
             && labelDetailLevel == DiagramLabelDetailLevel.Detail
             && !string.IsNullOrWhiteSpace(NodeType)
             && !IsTextLikeNode
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    internal void SetSceneDensity(double densityScale, bool suppressMinorLabel)
+    {
+        _sceneDensityScale = Math.Clamp(densityScale, 0.3d, 1d);
+        _suppressMinorLabel = suppressMinorLabel;
     }
 
     private double ResolveNodeOpacity(DiagramLabelDetailLevel labelDetailLevel, bool isEmphasized)
@@ -3312,12 +3345,14 @@ public sealed class DiagramNodeViewModel : ObservableObject
 
     private (double MinScreenShortSide, double MaxScreenLongSide) ResolveSymbolDisplayBounds()
     {
-        return TemplateKind switch
+        (double minS, double maxL) = TemplateKind switch
         {
             "valve" or "instrument" or "alarm" => (14d, 36d),
             "tank" or "pump" or "equipment" or "asset" => (24d, 80d),
             _ => (18d, 48d)
         };
+        // 밀집 도면에서는 최대 크기를 축소 — 아이콘이 viewport 를 덮어 가독성 떨어지는 것 방지.
+        return (minS, maxL * _sceneDensityScale);
     }
 
     private double ResolvePreferredSymbolDisplayScale()
@@ -4038,18 +4073,34 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
 
 internal static class DiagramVisualHelper
 {
+    // 같은 색 brush 가 노드/엣지 수백 개에 매번 새로 생성되던 것을 frozen 한 개 공유로.
+    // GC + WPF dependency tracker 부담 컷.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Brush> s_brushCache = new(StringComparer.Ordinal);
+
     public static Brush ToBrush(string? value, string fallback)
     {
         string candidate = string.IsNullOrWhiteSpace(value) ? fallback : value;
+        string cacheKey = candidate + "|" + fallback;
+        return s_brushCache.GetOrAdd(cacheKey, _ => BuildFrozenBrush(candidate, fallback));
+    }
+
+    private static Brush BuildFrozenBrush(string candidate, string fallback)
+    {
+        Brush brush;
         try
         {
-            Brush? brush = new BrushConverter().ConvertFromString(candidate) as Brush;
-            return brush ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
+            brush = (new BrushConverter().ConvertFromString(candidate) as Brush)
+                ?? new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
         }
         catch (FormatException)
         {
-            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
+            brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)!);
         }
+        if (brush.CanFreeze)
+        {
+            brush.Freeze();
+        }
+        return brush;
     }
 
     public static Brush EnsureContrastBrush(Brush brush, string fallback)
