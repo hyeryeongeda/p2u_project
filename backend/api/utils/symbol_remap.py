@@ -443,11 +443,14 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
         return {**result, "nodes": kept_nodes}
 
     # 2. 무방향 인접 그래프 + 원본 edge 매핑 (양 끝 보존 시 재사용).
+    # from_node/to_node fallback — baseline/robust/strict/omni 등 AI graph 포맷
+    # 엔진이 from_node/to_node 키를 쓰는데 normalize 우회 경로에서 그대로 들어올 때
+    # 못 읽어서 BFS 재배선 실패 + 결과 edge 누락이 났던 버그 (cf. 088e40a remap 쪽 fix).
     adj: dict[str, set[str]] = defaultdict(set)
     direct_edges: dict[tuple[str, str], dict[str, Any]] = {}
     for edge in edges:
-        src = edge.get("from") or edge.get("source") or ""
-        tgt = edge.get("to") or edge.get("target") or ""
+        src = edge.get("from") or edge.get("from_node") or edge.get("source") or ""
+        tgt = edge.get("to") or edge.get("to_node") or edge.get("target") or ""
         if not src or not tgt or src == tgt:
             continue
         adj[src].add(tgt)
@@ -481,12 +484,30 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
                     queue.append(nb)
 
     # 4. 새 edge 목록 — 직접 연결이면 원본 보존, transitive 면 합성.
+    # 응답 schema 일관성: 모든 edge 가 {id, from, to, ...} 키만 갖도록 정규화.
+    # source/target, from_node/to_node, edge_id 등 변형 키는 표준 키로 흡수.
+    def _canonicalize_edge(e: dict[str, Any]) -> dict[str, Any]:
+        out = dict(e)
+        if "from" not in out:
+            if "from_node" in out:   out["from"] = out.pop("from_node")
+            elif "source" in out:    out["from"] = out.pop("source")
+        else:
+            out.pop("from_node", None); out.pop("source", None)
+        if "to" not in out:
+            if "to_node" in out:     out["to"]   = out.pop("to_node")
+            elif "target" in out:    out["to"]   = out.pop("target")
+        else:
+            out.pop("to_node", None); out.pop("target", None)
+        if "id" not in out and "edge_id" in out:
+            out["id"] = out.pop("edge_id")
+        return out
+
     new_edges: list[dict[str, Any]] = []
     synth_idx = 0
     for pair in sorted(edge_pairs):
         original = direct_edges.get(pair)
         if original is not None:
-            new_edges.append(original)
+            new_edges.append(_canonicalize_edge(original))
         else:
             new_edges.append({
                 "id": f"RE_{synth_idx:04d}",
@@ -498,12 +519,16 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
             synth_idx += 1
 
     # 5. 유지 노드 + class_name/class_index 부착.
+    # node 도 id 키 통일 (id 우선, 없으면 node_id 흡수). 프론트 파서가 두 키 모두
+    # 받는 fallback 있지만, 응답에서 통일된 키만 노출하는 게 안전.
     kept_nodes = []
     for node in nodes:
         nid = node.get("id") or node.get("node_id")
         if nid not in kept_cls:
             continue
         out = dict(node)
+        if "id" not in out and "node_id" in out:
+            out["id"] = out.pop("node_id")
         cls = kept_cls[nid]
         out["class_name"] = cls
         out["class_index"] = FRONTEND_CLASS_INDEX[cls]

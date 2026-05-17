@@ -75,8 +75,27 @@ celery_app.conf.update(
 )
 
 
+DEFAULT_ENGINE_QUEUE = "engine_precision"
+
+
 def queue_for_engine(engine_name: str | None) -> str:
-    """엔진명 → Celery 큐명. 미지정/미등록 시 omni 로 fallback."""
+    """엔진명 → Celery 큐명.
+
+    - 미지정(None/빈문자) → DEFAULT_ENGINE_QUEUE (precision).
+    - 알 수 없는 엔진명 → ValueError raise + 로그.
+      (이전엔 omni 로 silent fallback 했는데, omni worker 가 없거나 오타면
+       task 가 PROCESSING 상태로 영구 hang 하는 사고가 있었음.)
+    """
     if not engine_name:
-        return "engine_omni"
-    return ENGINE_QUEUES.get(engine_name, "engine_omni")
+        return DEFAULT_ENGINE_QUEUE
+    q = ENGINE_QUEUES.get(engine_name)
+    if q is None:
+        import logging
+        logging.getLogger(__name__).error(
+            "queue_for_engine: unknown engine '%s' — valid=%s",
+            engine_name, sorted(ENGINE_QUEUES.keys()),
+        )
+        raise ValueError(
+            f"unknown engine '{engine_name}'. valid: {sorted(ENGINE_QUEUES.keys())}"
+        )
+    return q

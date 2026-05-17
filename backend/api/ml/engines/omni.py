@@ -303,15 +303,24 @@ _OCR_INSTANCE: Any = None
 
 
 def _get_ocr():
-    """PaddleOCR 인스턴스 재사용 (한국어+영문 자동). worker 내 lazy 1회."""
+    """PaddleOCR 인스턴스 재사용 (한국어+영문 자동). worker 내 lazy 1회.
+
+    use_gpu 는 ENV `OMNI_OCR_USE_GPU` 로 제어 (기본 False).
+    worker-gpu-base 에 libcudnn8 이 baked 안 돼 있어 GPU mode 시 cudnn dlopen 실패 →
+    PaddleOCR 전체가 fall through. CPU mode 면 detect/connect 와 무관하게 OCR 단계만
+    CPU 로 처리. 속도 손실 ~1-3s/page 이지만 안정적.
+    """
     global _OCR_INSTANCE
     if _OCR_INSTANCE is not None:
         return _OCR_INSTANCE
     from paddleocr import PaddleOCR
+    use_gpu = os.environ.get("OMNI_OCR_USE_GPU", "").lower() in ("1", "true", "yes")
     try:
-        _OCR_INSTANCE = PaddleOCR(use_angle_cls=True, lang="korean", show_log=False)
+        _OCR_INSTANCE = PaddleOCR(
+            use_angle_cls=True, lang="korean", show_log=False, use_gpu=use_gpu,
+        )
     except TypeError:
-        # PaddleOCR API 변경 (show_log 인자 제거된 버전)
+        # PaddleOCR API 변경 (show_log/use_gpu 인자 제거된 신버전 — 기본 GPU 자동 감지)
         _OCR_INSTANCE = PaddleOCR(use_angle_cls=True, lang="korean")
     return _OCR_INSTANCE
 
