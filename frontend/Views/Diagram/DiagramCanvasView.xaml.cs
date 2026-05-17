@@ -14,6 +14,20 @@ namespace frontend.Views.Diagram;
 
 public partial class DiagramCanvasView : UserControl
 {
+    public static readonly DependencyProperty ShowSelectionOverlayProperty =
+        DependencyProperty.Register(
+            nameof(ShowSelectionOverlay),
+            typeof(bool),
+            typeof(DiagramCanvasView),
+            new PropertyMetadata(true));
+
+    public static readonly DependencyProperty ShowLoadingOverlayProperty =
+        DependencyProperty.Register(
+            nameof(ShowLoadingOverlay),
+            typeof(bool),
+            typeof(DiagramCanvasView),
+            new PropertyMetadata(true));
+
     private const int RotationAnimationMilliseconds = 180;
     private const double MinimumUsableViewportDimension = 1d;
     private const double ViewportSyncChangeThreshold = 2d;
@@ -30,6 +44,9 @@ public partial class DiagramCanvasView : UserControl
     private int _postRenderInitialFitPassCount;
     private double _lastSyncedViewportWidth;
     private double _lastSyncedViewportHeight;
+    private double _viewportMeasurementOverrideWidth;
+    private double _viewportMeasurementOverrideHeight;
+    private bool _hasViewportMeasurementOverride;
     private string _pendingViewportSyncReason = "layout";
 
     public DiagramCanvasView()
@@ -38,6 +55,45 @@ public partial class DiagramCanvasView : UserControl
         DataContextChanged += OnDataContextChanged;
         IsVisibleChanged += OnIsVisibleChanged;
         Unloaded += OnUnloaded;
+    }
+
+    public bool ShowSelectionOverlay
+    {
+        get => (bool)GetValue(ShowSelectionOverlayProperty);
+        set => SetValue(ShowSelectionOverlayProperty, value);
+    }
+
+    public bool ShowLoadingOverlay
+    {
+        get => (bool)GetValue(ShowLoadingOverlayProperty);
+        set => SetValue(ShowLoadingOverlayProperty, value);
+    }
+
+    public void SetViewportMeasurementOverride(double viewportWidth, double viewportHeight)
+    {
+        if (viewportWidth <= MinimumUsableViewportDimension
+            || viewportHeight <= MinimumUsableViewportDimension
+            || double.IsNaN(viewportWidth)
+            || double.IsNaN(viewportHeight)
+            || double.IsInfinity(viewportWidth)
+            || double.IsInfinity(viewportHeight))
+        {
+            return;
+        }
+
+        if (_hasViewportMeasurementOverride
+            && Math.Abs(viewportWidth - _viewportMeasurementOverrideWidth) < ViewportSyncChangeThreshold
+            && Math.Abs(viewportHeight - _viewportMeasurementOverrideHeight) < ViewportSyncChangeThreshold)
+        {
+            return;
+        }
+
+        _hasViewportMeasurementOverride = true;
+        _viewportMeasurementOverrideWidth = viewportWidth;
+        _viewportMeasurementOverrideHeight = viewportHeight;
+        _lastSyncedViewportWidth = 0d;
+        _lastSyncedViewportHeight = 0d;
+        QueueViewportSync("viewport-override");
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -451,6 +507,12 @@ public partial class DiagramCanvasView : UserControl
 
     private void SyncViewportToViewModel(string reason)
     {
+        if (_hasViewportMeasurementOverride)
+        {
+            SyncViewportToViewModel(_viewportMeasurementOverrideWidth, _viewportMeasurementOverrideHeight, reason);
+            return;
+        }
+
         SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight, reason);
     }
 

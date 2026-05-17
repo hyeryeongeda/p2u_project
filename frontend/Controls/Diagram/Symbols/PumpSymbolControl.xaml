@@ -12,11 +12,8 @@
           Visibility="{Binding Visibility}"
           Opacity="{Binding NodeOpacity}"
           ToolTip="{Binding NodeToolTip}"
+          RenderTransform="{Binding Rotation, Converter={StaticResource RotationTransformConverter}}"
           RenderTransformOrigin="0.5,0.5">
-        <Grid.RenderTransform>
-            <RotateTransform Angle="{Binding Rotation}" />
-        </Grid.RenderTransform>
-
         <Image Source="{Binding AssetImageSource}"
                Stretch="Fill"
                RenderOptions.BitmapScalingMode="LowQuality">
