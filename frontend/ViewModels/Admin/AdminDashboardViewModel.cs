@@ -45,7 +45,17 @@ public sealed class AdminDashboardViewModel : ViewModelBase
         SelectUserApprovalTabCommand = new RelayCommand(() => SelectedTab = AdminDashboardTab.UserApproval);
         SelectMemberManagementTabCommand = new RelayCommand(() => SelectedTab = AdminDashboardTab.MemberManagement);
 
+        // 회원가입 승인이 완료되면 구성원 관리 탭의 인원 카운트를 즉시 갱신한다.
+        // UserApprovalViewModel 이 먼저 해제되는 일은 없으나, 혹시 모를 이중 구독 방지를 위해
+        // DisposeCore 에서 반드시 구독을 해제한다.
+        UserApproval.UserApproved += OnUserApproved;
+
         _selectedTab = AdminDashboardTab.UserApproval;
+    }
+
+    private void OnUserApproved()
+    {
+        _ = MemberManagement.RequestRefreshCountsAsync();
     }
 
     /// <summary>상단 공통 헤더에 바인딩되는 사용자 메뉴 컨텍스트.</summary>
@@ -92,6 +102,8 @@ public sealed class AdminDashboardViewModel : ViewModelBase
 
     protected override void DisposeCore()
     {
+        // 이벤트 구독 해제 — 자식 VM dispose 전에 먼저 끊는다.
+        UserApproval.UserApproved -= OnUserApproved;
         // 자식 VM 도 함께 정리하여 AppSession.PropertyChanged 구독을 해제한다.
         UserApproval.Dispose();
         MemberManagement.Dispose();
