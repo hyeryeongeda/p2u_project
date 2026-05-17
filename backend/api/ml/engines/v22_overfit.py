@@ -185,12 +185,15 @@ class V22OverfitEngine:
                 ai = None
             if ai and ai.get("connections"):
                 graph.setdefault("edges", [])
-                for c in ai["connections"]:
+                for idx, c in enumerate(ai["connections"]):
                     a, b = c.get("a"), c.get("b")
                     if not a or not b:
                         continue
+                    # id 누락/중복 방지: ai.json connection id 가 비어 있거나 같은 값을
+                    # 여러 번 쓰는 경우가 있어 enumerate idx 로 fallback.
+                    cid = c.get("id") or f"idx{idx:04d}"
                     graph["edges"].append({
-                        "edge_id": f"C_{c.get('id', '')}",  # R_xxxx → C_R_xxxx 로 prefix
+                        "edge_id": f"C_{cid}",  # R_xxxx → C_R_xxxx 로 prefix
                         "from_node": a,
                         "to_node": b,
                         "polyline_px": [],   # geometry 없음 (FE 가 직선)
