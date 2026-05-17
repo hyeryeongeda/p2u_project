@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """yh pipeline entry point — YH-Ai DXF hybrid (INSERT deterministic + AI fallback).
 
-기반: 본 디렉토리 `web/services/hybrid_extract.build_hybrid_structure_from_dxf`.
+기반: `strict.services.hybrid_extract.build_hybrid_structure_from_dxf` (2026-05-17 평탄화).
     - INSERT block 직접 파싱 (deterministic, P/R/F1 = 1.0)
     - 옵션 AI fallback: 렌더 PNG 위 v2 YOLO
 
@@ -23,10 +23,9 @@ AI_ROOT = HERE.parent.parent             # AI/
 DEFAULT_MODELS_DIR = Path(os.environ.get("EXEC_V3_MODELS_DIR", str(AI_ROOT / "models")))
 DEFAULT_AI_WEIGHTS = DEFAULT_MODELS_DIR / "v2_best.pt"
 
-# sys.path 두 개 추가:
-#   - HERE         : web.services.X / 직접 sub-package import 용
-#   - HERE.parent  : 'strict' 를 top-level package 로 인식 (from strict.m_X import ...)
-sys.path.insert(0, str(HERE))
+# sys.path 한 번 추가:
+#   - HERE.parent  : 'strict' 를 top-level package 로 인식
+#                    (from strict.m_X import ..., from strict.services.X import ...)
 sys.path.insert(0, str(HERE.parent))
 
 
@@ -64,12 +63,12 @@ def main() -> int:
             # image_analyze.DEFAULT_WEIGHTS 를 monkey-patch (또는 사용 시 weights 인자 전달)
             os.environ["YH_AI_WEIGHTS"] = str(weights)
 
-    # YH 의 hybrid_extract import (sys.path 에 yh/ 추가했으므로 web.services.hybrid_extract 가능)
+    # hybrid_extract — 옛 web/services/ 가 AI/pipeline/strict/services/ 로 평탄화됨 (2026-05-17)
     try:
-        from web.services.hybrid_extract import build_hybrid_structure_from_dxf
+        from strict.services.hybrid_extract import build_hybrid_structure_from_dxf
     except ImportError as e:
         print(f"[yh] import failed: {e}", file=sys.stderr)
-        print("[yh] yh/strict + yh/web 디렉토리 확인 필요", file=sys.stderr)
+        print("[yh] strict/services/hybrid_extract.py + 의존(dxf_structure/image_analyze/structure) 확인 필요", file=sys.stderr)
         return 3
 
     # Build hybrid structure
