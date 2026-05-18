@@ -667,10 +667,17 @@ public class HomeViewModel : ViewModelBase
                     item.Status = snapshot.Status;
                 }
 
-                item.Progress = DrawingProgressNormalizer.NormalizeDisplayProgress(
+                item.Progress = ResolveDisplayProgress(
                     statusForDisplay,
                     snapshot.Progress,
-                    fallback: item.Progress);
+                    item.Progress);
+                if (DrawingStatusMapper.IsProcessing(statusForDisplay)
+                    || DrawingStatusMapper.IsUploaded(statusForDisplay))
+                {
+                    item.CurrentStepText = ResolveStageLabel(
+                        AnalysisProgressStage.Analyzing,
+                        snapshot.ProgressStep);
+                }
 
                 RenderDiagnosticsLogger.LogDashboardStatusRefreshTrace(
                     item.Id,
@@ -721,15 +728,25 @@ public class HomeViewModel : ViewModelBase
         {
             statusForDisplay = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
             item.Status = statusForDisplay;
-            item.CurrentStepText = ResolveStageLabel(Session.Analysis.AnalysisStage);
+            item.CurrentStepText = ResolveStageLabel(
+                Session.Analysis.AnalysisStage,
+                Session.Analysis.AnalysisProgressStep);
         }
 
-        item.Progress = DrawingProgressNormalizer.NormalizeDisplayProgress(
+        item.Progress = ResolveDisplayProgress(
             statusForDisplay,
             Session.Analysis.AnalysisProgress,
-            fallback: item.Progress);
+            item.Progress);
 
         return true;
+    }
+
+    private static int ResolveDisplayProgress(string? status, int? progress, int currentProgress)
+    {
+        int nextProgress = DrawingProgressNormalizer.NormalizeDisplayProgress(status, progress);
+        return progress.HasValue && nextProgress > 0
+            ? DrawingProgressNormalizer.PreserveNonDecreasingProgress(status, currentProgress, nextProgress)
+            : nextProgress;
     }
 
     protected override void DisposeCore()
@@ -1277,8 +1294,13 @@ public class HomeViewModel : ViewModelBase
             }
             listItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Processing);
             // 진행률/단계 텍스트를 카드 내부에 노출하기 위해 세션 상태를 복사.
-            listItem.Progress = Session.Analysis.AnalysisProgress;
-            listItem.CurrentStepText = ResolveStageLabel(Session.Analysis.AnalysisStage);
+            listItem.Progress = ResolveDisplayProgress(
+                listItem.Status,
+                Session.Analysis.AnalysisProgress,
+                listItem.Progress);
+            listItem.CurrentStepText = ResolveStageLabel(
+                Session.Analysis.AnalysisStage,
+                Session.Analysis.AnalysisProgressStep);
             _processingItem = listItem;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
             return;
@@ -1308,6 +1330,7 @@ public class HomeViewModel : ViewModelBase
             && Session.Analysis.AnalysisStage == AnalysisProgressStage.Failed)
         {
             _processingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
+            _processingItem.Progress = 0;
             _processingItem.CurrentStepText = "처리 실패";
             _processingItem = null;
             _openProcessingDetailCommand.RaiseCanExecuteChanged();
@@ -1337,8 +1360,13 @@ public class HomeViewModel : ViewModelBase
             or AnalysisProgressStage.LoadingResult;
     }
 
-    private static string ResolveStageLabel(AnalysisProgressStage stage)
+    private static string ResolveStageLabel(AnalysisProgressStage stage, string? progressStep = null)
     {
+        if (!string.IsNullOrWhiteSpace(progressStep))
+        {
+            return AnalysisProgressStepMapper.ResolveDashboardText(progressStep, stage);
+        }
+
         return stage switch
         {
             AnalysisProgressStage.Preparing => "준비 중...",

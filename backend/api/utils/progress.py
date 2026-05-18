@@ -29,6 +29,113 @@ PROGRESS_PREFIX = "progress:"
 DETAIL_PREFIX   = "progress_detail:"
 DEFAULT_TTL_SECONDS = 60 * 60  # 1시간
 
+STEP_MESSAGES: dict[str, str] = {
+    "preparing": "분석 준비 중",
+    "uploading": "도면 업로드 중",
+    "parsing": "도면 파싱 중",
+    "rendering": "도면 렌더링 중",
+    "symbol_detect": "심볼 인식 중",
+    "ocr": "텍스트 인식 중",
+    "text_match": "텍스트 매칭 중",
+    "topology": "연결 관계 분석 중",
+    "graph_build": "그래프 생성 중",
+    "exporting": "결과 생성 중",
+    "saving": "분석 결과 저장 중",
+    "result_ready": "UI 표시 준비 중",
+    "completed": "분석 완료",
+    "failed": "분석 실패",
+}
+
+_STEP_ALIASES: dict[str, str] = {
+    "prepare_dxf": "parsing",
+    "convert_dwg": "parsing",
+    "convert_dxf": "parsing",
+    "wrap_image": "parsing",
+    "render": "rendering",
+    "a_render": "rendering",
+    "detect_boundary": "parsing",
+    "detect_two_stage": "symbol_detect",
+    "b_detect": "symbol_detect",
+    "f_classify": "symbol_detect",
+    "ocr_paddle": "ocr",
+    "c_text_extract": "ocr",
+    "associate_text": "text_match",
+    "d_text_match": "text_match",
+    "extract_lines": "topology",
+    "e_pipe": "topology",
+    "build_graph": "graph_build",
+    "g_export": "exporting",
+}
+
+_STATUS_STEP_FALLBACKS: dict[str, str] = {
+    "UPLOADED": "preparing",
+    "PROCESSING": "preparing",
+    "COMPLETED": "completed",
+    "FAILED": "failed",
+    "CANCELED": "failed",
+    "CANCELLED": "failed",
+}
+
+
+def normalize_progress_step(step: str | None) -> str | None:
+    """Return a frontend-safe progress step key, or None for unknown raw stages."""
+    if not step:
+        return None
+
+    key = step.strip().replace("-", "_").replace(" ", "_").lower()
+    if not key:
+        return None
+
+    if key in STEP_MESSAGES:
+        return key
+
+    return _STEP_ALIASES.get(key)
+
+
+def progress_step_message(step: str | None) -> str | None:
+    normalized = normalize_progress_step(step)
+    return STEP_MESSAGES.get(normalized) if normalized else None
+
+
+def build_progress_detail(
+    step: str | None,
+    current: int | None = None,
+    total: int | None = None,
+    message: str | None = None,
+) -> dict[str, Any] | None:
+    normalized = normalize_progress_step(step)
+    if normalized is None:
+        return None
+
+    payload: dict[str, Any] = {
+        "step": normalized,
+        "message": message or STEP_MESSAGES[normalized],
+    }
+    if current is not None:
+        payload["current"] = current
+    if total is not None:
+        payload["total"] = total
+    return payload
+
+
+def normalize_progress_detail(detail: dict | None, status: str | None = None) -> dict | None:
+    if detail:
+        normalized = build_progress_detail(
+            str(detail.get("step") or detail.get("stage") or ""),
+            detail.get("current"),
+            detail.get("total"),
+            detail.get("message"),
+        )
+        if normalized is not None:
+            return normalized
+
+    if status:
+        fallback = _STATUS_STEP_FALLBACKS.get(str(status).strip().upper())
+        if fallback:
+            return build_progress_detail(fallback)
+
+    return None
+
 
 # ---------- async (FastAPI 런타임) ----------
 async def set_progress(drawing_id: DrawingId, percent: int) -> None:
@@ -61,10 +168,19 @@ def clear_progress_sync(drawing_id: DrawingId) -> None:
 
 
 # ---------- 세부 진행 (step / current / total) ----------
-def set_progress_detail_sync(drawing_id: DrawingId, step: str, current: int, total: int) -> None:
+def set_progress_detail_sync(
+    drawing_id: DrawingId,
+    step: str,
+    current: int = 0,
+    total: int = 1,
+    message: str | None = None,
+) -> None:
     """스테이지 내 세부 진행 저장 (sync, Celery worker용)."""
     import json
-    payload = json.dumps({"step": step, "current": current, "total": total})
+    detail = build_progress_detail(step, current, total, message)
+    if detail is None:
+        return
+    payload = json.dumps(detail, ensure_ascii=False)
     _sync_redis.setex(f"{DETAIL_PREFIX}{drawing_id}", DEFAULT_TTL_SECONDS, payload)
 
 

@@ -318,6 +318,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 _session.Notifications.SetError(BuildFailureMessage(error));
 
                 request.PendingItem.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
+                request.PendingItem.Progress = 0;
                 request.PendingItem.CurrentStepText = "처리 실패";
             }
         });
@@ -457,6 +458,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
                 _session.Notifications.SetError(BuildFailureMessage(error));
 
                 request.Item.Status = DrawingStatusMapper.ToApiValue(DrawingStatus.Failed);
+                request.Item.Progress = 0;
                 request.Item.CurrentStepText = "처리 실패";
             }
         });
@@ -490,6 +492,9 @@ public sealed class AnalysisRunner : IAnalysisRunner
 
             _session.Analysis.UpdateProgress(update);
             _session.Notifications.SetStatus(update.Message);
+            pendingItem.CurrentStepText = AnalysisProgressStepMapper.ResolveDashboardText(
+                update.ProgressStep,
+                update.Stage);
         });
     }
 
@@ -710,6 +715,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             FileName = FirstNotEmpty(update.ServerOriginalFileName, pendingItem.FileName, displayName) ?? displayName,
             SourceFile = pendingItem.SourceFile,
             InputFormat = pendingItem.InputFormat,
+            AnalysisModelKey = pendingItem.AnalysisModelKey,
             OwnerId = pendingItem.OwnerId,
             OwnerName = pendingItem.OwnerName,
             DepartmentName = pendingItem.DepartmentName,
@@ -738,6 +744,7 @@ public sealed class AnalysisRunner : IAnalysisRunner
             FileName = pendingItem.FileName,
             SourceFile = pendingItem.SourceFile,
             InputFormat = pendingItem.InputFormat,
+            AnalysisModelKey = pendingItem.AnalysisModelKey,
             OwnerId = pendingItem.OwnerId,
             OwnerName = pendingItem.OwnerName,
             DepartmentName = pendingItem.DepartmentName,

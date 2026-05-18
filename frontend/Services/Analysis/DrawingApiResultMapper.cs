@@ -83,6 +83,28 @@ internal static class DrawingApiResultMapper
             ?? FindProgress(payload, "progress", "percent", "percentage", "progressPercent", "progress_percent");
     }
 
+    public static string? GetProgressStep(DrawingStatusResponseDto response)
+    {
+        JsonElement? progressDetail = FindProgressDetail(response);
+
+        return AnalysisProgressStepMapper.Normalize(FirstNotEmpty(
+            response.ProgressDetail?.Step,
+            response.ProgressDetail?.Stage,
+            response.ProgressDetailCamel?.Step,
+            response.ProgressDetailCamel?.Stage,
+            FindString(progressDetail, "step", "stage")));
+    }
+
+    public static string? GetProgressDetailMessage(DrawingStatusResponseDto response)
+    {
+        JsonElement? progressDetail = FindProgressDetail(response);
+
+        return FirstNotEmpty(
+            response.ProgressDetail?.Message,
+            response.ProgressDetailCamel?.Message,
+            FindString(progressDetail, "message"));
+    }
+
     public static string? GetStatusMessage(DrawingStatusResponseDto response)
     {
         JsonElement? payload = FindPayload(response.Data, response.Result, response.Extra);
@@ -92,6 +114,13 @@ internal static class DrawingApiResultMapper
             response.Detail,
             response.Error,
             IsSuccessWrapperMessage(response.Message) ? null : response.Message);
+    }
+
+    private static JsonElement? FindProgressDetail(DrawingStatusResponseDto response)
+    {
+        JsonElement? payload = FindPayload(response.Data, response.Result, response.Extra);
+        return FindElement(payload, "progress_detail", "progressDetail")
+            ?? FindElement(response.Extra, "progress_detail", "progressDetail");
     }
 
     public static AnalysisResult ToAnalysisResult(string drawingId, string json)

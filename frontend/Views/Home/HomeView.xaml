@@ -881,10 +881,9 @@
                                                 </Grid>
 
                                                 <!-- 등록 일자 (진행 중일 때는 숨김; 그 외 idle/완료 모두 동일하게 노출) -->
-                                                <TextBlock Margin="0,6,0,0"
-                                                           Text="{Binding DisplayCreatedDate}">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource InfoCaptionTextStyle}">
+                                                <StackPanel Margin="0,6,0,0">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
                                                             <Setter Property="Visibility" Value="Visible" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsProcessing}" Value="True">
@@ -892,8 +891,15 @@
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
+                                                    </StackPanel.Style>
+                                                    <TextBlock Style="{StaticResource InfoCaptionTextStyle}"
+                                                               Text="{Binding DisplayRegisteredAtLabel}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Margin="0,3,0,0"
+                                                               Style="{StaticResource InfoCaptionTextStyle}"
+                                                               Text="{Binding DisplayAnalysisModelLabel}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
                                             </StackPanel>
 
                                             <!--
@@ -944,6 +950,30 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+
+                                                <Border Margin="0,0,12,0"
+                                                        Padding="12,6"
+                                                        Background="#FFF1F0"
+                                                        BorderBrush="#D04848"
+                                                        BorderThickness="1"
+                                                        CornerRadius="6"
+                                                        VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AnalysisStatus}" Value="Failed">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="분석 실패"
+                                                               FontSize="{StaticResource Font.Body.M}"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#D04848"
+                                                               VerticalAlignment="Center" />
+                                                </Border>
 
                                                 <Button Command="{Binding DataContext.OpenDrawingCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                         CommandParameter="{Binding}">

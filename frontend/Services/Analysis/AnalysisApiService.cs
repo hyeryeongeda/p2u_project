@@ -17,8 +17,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const string DrawingsPath = "/api/v1/drawings";
     private const int FailedProgress = 0;
     private const int UploadingProgress = 0;
-    private const int RunRequestProgress = 15;
-    private const int PollingStartedProgress = 30;
+    private const int RunRequestProgress = 0;
+    private const int PollingStartedProgress = 0;
     private const int LoadingResultProgress = 90;
     private const int StatusCompletedProgress = 95;
     private const int CompletedProgress = 100;
@@ -92,7 +92,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Uploading,
             UploadingProgress,
             "도면 파일을 업로드하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Uploading));
 
         DrawingUploadResponseDto uploadResponse = await ExecuteAsync(
             DrawingApiOperation.Upload,
@@ -136,7 +137,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.RequestingAnalysis,
             RunRequestProgress,
             "도면 이름을 저장하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         string confirmedTitle = await UpdateDrawingTitleAsync(drawingId, requestedTitle, cancellationToken);
         uploadTitle = FirstNotEmpty(confirmedTitle, uploadTitle, requestedTitle);
@@ -161,13 +163,15 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             serverDrawingId: drawingId,
             serverDrawingNo: drawingNo,
             serverOriginalFileName: originalFilename,
-            serverTitle: uploadTitle));
+            serverTitle: uploadTitle,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.RequestingAnalysis,
             RunRequestProgress,
             "분석을 요청하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         RenderDiagnosticsLogger.LogDrawingIdTrace(
             nameof(AnalysisApiService),
@@ -205,7 +209,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Analyzing,
             PollingStartedProgress,
             "AI가 도면을 분석하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
 
@@ -213,7 +218,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.LoadingResult,
             LoadingResultProgress,
             "분석 결과를 불러오는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.ResultReady));
 
         AnalysisResult analysisResult = await GetAnalysisResultAsync(drawingId, cancellationToken);
 
@@ -221,7 +227,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Completed,
             CompletedProgress,
             "분석이 완료되었습니다.",
-            false));
+            false,
+            progressStep: AnalysisProgressStepMapper.Completed));
 
         return analysisResult;
     }
@@ -243,7 +250,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Analyzing,
             0,
             "기존 도면의 분석 상태를 확인하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken);
 
@@ -251,7 +259,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.LoadingResult,
             LoadingResultProgress,
             "분석 결과를 불러오는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.ResultReady));
 
         AnalysisResult analysisResult = await GetAnalysisResultAsync(drawingId, cancellationToken);
 
@@ -259,7 +268,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Completed,
             CompletedProgress,
             "분석이 완료되었습니다.",
-            false));
+            false,
+            progressStep: AnalysisProgressStepMapper.Completed));
 
         return analysisResult;
     }
@@ -287,7 +297,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.RequestingAnalysis,
             RunRequestProgress,
             "기존 도면의 분석을 다시 요청하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         await ExecuteAsync(
             DrawingApiOperation.Run,
@@ -318,7 +329,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.Analyzing,
             PollingStartedProgress,
             "AI가 도면을 분석하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.Preparing));
 
         await PollUntilCompletedAsync(drawingId, progressCallback, cancellationToken, requestRun: true);
 
@@ -326,7 +338,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             AnalysisProgressStage.LoadingResult,
             LoadingResultProgress,
             "분석 결과를 불러오는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.ResultReady));
 
         return await GetAnalysisResultAsync(drawingId, cancellationToken);
     }
@@ -602,7 +615,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         return new DrawingStatusSnapshot(
             drawingId.Trim(),
             DrawingApiResultMapper.GetStatus(statusResponse),
-            DrawingApiResultMapper.GetProgress(statusResponse));
+            DrawingApiResultMapper.GetProgress(statusResponse),
+            DrawingApiResultMapper.GetProgressStep(statusResponse),
+            DrawingApiResultMapper.GetProgressDetailMessage(statusResponse));
     }
 
     public async Task DeleteDrawingAsync(string drawingId, CancellationToken cancellationToken)
@@ -681,6 +696,8 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         bool requestRun = false)
     {
         int consecutiveUnknownStatusAttempts = 0;
+        int lastDisplayProgress = 0;
+        bool hasReliableRunningProgress = false;
 
         for (int attempt = 1; attempt <= _maxPollingAttempts; attempt++)
         {
@@ -710,18 +727,44 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             string status = DrawingApiResultMapper.GetStatus(statusResponse);
             AnalysisStatusState state = ParseStatus(status);
             int? apiProgress = DrawingApiResultMapper.GetProgress(statusResponse);
-            AnalysisProgressStage stage = ResolveStage(state);
-            int progress = ResolveProgress(state, apiProgress);
+            string? progressStep = DrawingApiResultMapper.GetProgressStep(statusResponse);
+            if (state == AnalysisStatusState.Completed
+                && string.Equals(progressStep, AnalysisProgressStepMapper.Completed, StringComparison.OrdinalIgnoreCase))
+            {
+                progressStep = AnalysisProgressStepMapper.ResultReady;
+            }
+            string? progressMessage = DrawingApiResultMapper.GetProgressDetailMessage(statusResponse);
+            AnalysisProgressStage stage = AnalysisProgressStepMapper.ResolveStage(progressStep, ResolveStage(state));
+            int progress = ResolveProgress(
+                state,
+                apiProgress,
+                lastDisplayProgress,
+                hasReliableRunningProgress);
             bool isIndeterminate = !apiProgress.HasValue && state is not AnalysisStatusState.Completed;
             consecutiveUnknownStatusAttempts = state == AnalysisStatusState.Unknown
                 ? consecutiveUnknownStatusAttempts + 1
                 : 0;
 
+            if (state is AnalysisStatusState.Pending or AnalysisStatusState.Running)
+            {
+                int normalizedApiProgress = apiProgress.HasValue
+                    ? DrawingProgressNormalizer.Normalize(apiProgress.Value)
+                    : 0;
+                if (normalizedApiProgress > 0
+                    && normalizedApiProgress < DrawingProgressNormalizer.CompletedDisplayMaxProgress)
+                {
+                    hasReliableRunningProgress = true;
+                }
+
+                lastDisplayProgress = progress;
+            }
+
             progressCallback(new AnalysisProgressUpdate(
                 stage,
                 progress,
-                ResolveStatusMessage(state, consecutiveUnknownStatusAttempts),
-                isIndeterminate));
+                ResolveStatusMessage(state, consecutiveUnknownStatusAttempts, progressMessage),
+                isIndeterminate,
+                progressStep: progressStep));
 
             RenderDiagnosticsLogger.LogAnalysisPollingTrace(
                 "polling-start",
@@ -890,15 +933,32 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         };
     }
 
-    private static int ResolveProgress(AnalysisStatusState state, int? apiProgress)
+    private static int ResolveProgress(
+        AnalysisStatusState state,
+        int? apiProgress,
+        int currentDisplayProgress = 0,
+        bool hasReliableRunningProgress = false)
     {
         if (apiProgress.HasValue)
         {
-            return DrawingProgressNormalizer.NormalizeDisplayProgress(
+            int normalizedApiProgress = DrawingProgressNormalizer.Normalize(apiProgress.Value);
+            if (state is AnalysisStatusState.Pending or AnalysisStatusState.Running
+                && normalizedApiProgress >= DrawingProgressNormalizer.CompletedDisplayMaxProgress
+                && !hasReliableRunningProgress
+                && currentDisplayProgress <= 0)
+            {
+                return 0;
+            }
+
+            int displayProgress = DrawingProgressNormalizer.NormalizeDisplayProgress(
                 ToApiStatusValue(state),
                 apiProgress.Value,
                 completedMaxProgress: StatusCompletedProgress,
                 incompleteMaxProgress: LoadingResultProgress);
+
+            return state is AnalysisStatusState.Pending or AnalysisStatusState.Running
+                ? Math.Max(currentDisplayProgress, displayProgress)
+                : displayProgress;
         }
 
         return state switch
@@ -923,11 +983,20 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
         };
     }
 
-    private static string ResolveStatusMessage(AnalysisStatusState state, int unknownAttemptCount = 0)
+    private static string ResolveStatusMessage(
+        AnalysisStatusState state,
+        int unknownAttemptCount = 0,
+        string? progressDetailMessage = null)
     {
         if (state == AnalysisStatusState.Unknown && unknownAttemptCount > 0)
         {
             return $"서버의 분석 상태를 해석하는 중입니다. ({unknownAttemptCount}/{MaxConsecutiveUnknownStatusAttempts})";
+        }
+
+        if (!string.IsNullOrWhiteSpace(progressDetailMessage)
+            && state is AnalysisStatusState.Pending or AnalysisStatusState.Running or AnalysisStatusState.Completed)
+        {
+            return progressDetailMessage.Trim();
         }
 
         return state switch

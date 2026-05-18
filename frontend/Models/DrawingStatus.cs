@@ -29,7 +29,7 @@ public static class DrawingStatusMapper
             "UPLOADED" or "QUEUED" or "PENDING" or "WAITING" or "CREATED" or "READY" => DrawingStatus.Uploaded,
             "PROCESSING" or "RUNNING" or "ANALYZING" or "INPROGRESS" or "STARTED" => DrawingStatus.Processing,
             "COMPLETED" or "COMPLETE" or "DONE" or "SUCCESS" or "SUCCEEDED" or "FINISHED" => DrawingStatus.Completed,
-            "FAILED" or "FAIL" or "ERROR" or "ERRORED" => DrawingStatus.Failed,
+            "FAILED" or "FAIL" or "FAILURE" or "ERROR" or "ERRORED" or "ANALYSISFAILED" or "ANALYSISFAILURE" => DrawingStatus.Failed,
             "CANCELED" or "CANCELLED" => DrawingStatus.Cancelled,
             _ => DrawingStatus.Unknown
         };

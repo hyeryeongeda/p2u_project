@@ -13,7 +13,7 @@
 
         <!--
             =====================================================
-            단계 브레드크럼 스타일 (파싱 → 심볼 인식 → 토폴로지 → UI 생성)
+            단계 브레드크럼 스타일 (파싱 → 인식 → 연결 관계 → 결과 생성)
             BreadcrumbStepState (Pending/Active/Done) 에 따라
             컬러/굵기/아이콘 visibility 가 바뀐다.
             =====================================================
@@ -186,7 +186,7 @@
                            Text="{Binding HeaderTitle}"
                            TextTrimming="CharacterEllipsis" />
 
-                <!-- 단계 브레드크럼: 파싱 → 심볼 인식 → 토폴로지 → UI 생성 -->
+                <!-- 단계 브레드크럼: 파싱 → 인식 → 연결 관계 → 결과 생성 -->
                 <Border Grid.Row="2"
                         Padding="20,14"
                         Background="{StaticResource SoftSurfaceBrush}"
@@ -208,7 +208,7 @@
                                     DataContext="{Binding SymbolStepState}">
                             <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
                             <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                       Text="심볼 인식" />
+                                       Text="인식" />
                             <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
@@ -217,7 +217,7 @@
                                     DataContext="{Binding TopologyStepState}">
                             <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
                             <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                       Text="토폴로지" />
+                                       Text="연결 관계" />
                             <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource BreadcrumbArrowStyle}" />
@@ -226,7 +226,7 @@
                                     DataContext="{Binding UiStepState}">
                             <TextBlock Style="{StaticResource BreadcrumbStepCheckStyle}" />
                             <TextBlock Style="{StaticResource BreadcrumbStepLabelStyle}"
-                                       Text="UI 생성" />
+                                       Text="결과 생성" />
                             <TextBlock Style="{StaticResource BreadcrumbStepActiveSuffixStyle}" />
                         </StackPanel>
                     </StackPanel>

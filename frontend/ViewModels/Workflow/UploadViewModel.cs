@@ -64,14 +64,16 @@ public class UploadViewModel : ViewModelBase
 
         UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
 
-        _selectFileCommand = new RelayCommand(SelectFile);
-        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile);
-        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile);
+        _selectFileCommand = new RelayCommand(SelectFile, () => !IsStartingAnalysis);
+        _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsStartingAnalysis);
+        _removeFileCommand = new RelayCommand(RemoveFile, () => HasSelectedFile && !IsStartingAnalysis);
         _startAnalysisCommand = new RelayCommand(StartAnalysis, () => CanStartAnalysis);
 
         SelectFileCommand = _selectFileCommand;
         ReplaceFileCommand = _replaceFileCommand;
         RemoveFileCommand = _removeFileCommand;
+        CancelSelectedFileCommand = _removeFileCommand;
+        ReselectFileCommand = _replaceFileCommand;
         StartAnalysisCommand = _startAnalysisCommand;
         BackCommand = new RelayCommand(GoBack);
     }
@@ -96,7 +98,7 @@ public class UploadViewModel : ViewModelBase
 
     public string Title => "도면을 올려주세요";
 
-    public string Description => "파일을 선택한 뒤 도면 이름을 확인하고 등록하면 분석 단계로 이동합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
+    public string Description => "파일을 선택하면 도면 이름과 분석 모델을 확인한 뒤 분석을 시작합니다. 업로드 전에 형식과 용량을 먼저 검사합니다.";
 
     public int DrawingNameMaxLength => MaxDrawingNameLength;
 
@@ -126,9 +128,29 @@ public class UploadViewModel : ViewModelBase
 
     public bool HasDrawingNameValidationMessage => !string.IsNullOrWhiteSpace(DrawingNameValidationMessage);
 
-    public string StartAnalysisButtonText => "등록 후 분석 시작";
+    public string StartAnalysisButtonText => IsStartingAnalysis ? "등록 준비 중..." : "등록하고 분석 시작";
 
-    public string UploadFooterHint => "파일을 선택한 뒤 도면명을 확인하고 분석을 시작하세요.";
+    public string UploadFooterHint => HasSelectedFile
+        ? "도면 이름과 분석 모델을 확인해 주세요."
+        : "파일을 선택하면 도면 이름과 분석 모델을 확인한 뒤 분석을 시작합니다.";
+
+    public string ReviewPanelTitle => "도면 등록 정보 확인";
+
+    public string ReviewPanelDescription => "선택된 파일 정보를 확인하고 업로드 전에 도면 이름과 분석 모델을 확정하세요.";
+
+    public string FileSelectionStatusText => HasSelectedFile ? "파일 선택 완료" : "파일 선택 전";
+
+    public string DropZoneIconGlyph => HasSelectedFile ? "\uE001" : "\uE898";
+
+    public string DropZoneHeadline => HasSelectedFile ? "파일 선택 완료" : "파일을 여기에 끌어다 놓으세요";
+
+    public string DropZoneLeadText => HasSelectedFile ? "도면 이름과 분석 모델을 확인해 주세요. " : "또는 ";
+
+    public string SelectFileButtonText => HasSelectedFile ? "다시 선택" : "파일 선택";
+
+    public string DropZoneFootnoteText => HasSelectedFile
+        ? $"{SelectedFileName} · {SelectedFileExtension} · {SelectedFileSize}"
+        : "파일을 선택하면 도면 이름과 분석 모델을 확인한 뒤 분석을 시작합니다.";
 
     public string SelectedFileName => Session.Workflow.SelectedDrawingFile?.FileName ?? "-";
 
@@ -136,9 +158,19 @@ public class UploadViewModel : ViewModelBase
 
     public string SelectedFileSize => Session.Workflow.SelectedDrawingFile?.DisplaySize ?? "-";
 
+    public string SelectedFileSizeText => SelectedFileSize;
+
     public string SelectedFilePath => Session.Workflow.SelectedDrawingFile?.FilePath ?? "선택된 파일이 없습니다.";
 
     public bool HasSelectedFile => Session.Workflow.SelectedDrawingFile is not null;
+
+    public bool IsFileSelected => HasSelectedFile;
+
+    public bool IsFileReviewVisible => HasSelectedFile;
+
+    public bool IsDropZoneVisible => !IsFileReviewVisible && !IsStartingAnalysis;
+
+    public bool IsReviewInputEnabled => HasSelectedFile && !IsStartingAnalysis;
 
     public bool IsSupportedFormat => Session.Workflow.SelectedDrawingFile is not null
         && IsSupportedExtension(Session.Workflow.SelectedDrawingFile.Extension);
@@ -175,9 +207,7 @@ public class UploadViewModel : ViewModelBase
         {
             if (SetProperty(ref _isStartingAnalysis, value))
             {
-                OnPropertyChanged(nameof(ValidationMessage));
-                OnPropertyChanged(nameof(CanStartAnalysis));
-                RaiseCommandState();
+                NotifyReviewStateChanged();
             }
         }
     }
@@ -193,6 +223,10 @@ public class UploadViewModel : ViewModelBase
     public ICommand ReplaceFileCommand { get; }
 
     public ICommand RemoveFileCommand { get; }
+
+    public ICommand CancelSelectedFileCommand { get; }
+
+    public ICommand ReselectFileCommand { get; }
 
     public ICommand StartAnalysisCommand { get; }
 
@@ -215,6 +249,12 @@ public class UploadViewModel : ViewModelBase
 
     public void HandleDroppedFile(string filePath)
     {
+        if (IsStartingAnalysis)
+        {
+            Session.Notifications.SetStatus("도면 등록 준비 중에는 파일을 다시 선택할 수 없습니다.");
+            return;
+        }
+
         LoadFileFromPath(filePath, startAnalysisAfterSelection: false);
     }
 
@@ -227,18 +267,7 @@ public class UploadViewModel : ViewModelBase
                 DrawingName = string.Empty;
             }
 
-            OnPropertyChanged(nameof(SelectedFileName));
-            OnPropertyChanged(nameof(SelectedFileExtension));
-            OnPropertyChanged(nameof(SelectedFileSize));
-            OnPropertyChanged(nameof(SelectedFilePath));
-            OnPropertyChanged(nameof(HasSelectedFile));
-            OnPropertyChanged(nameof(IsSupportedFormat));
-            OnPropertyChanged(nameof(IsWithinSizeLimit));
-            OnPropertyChanged(nameof(ValidationMessage));
-            OnPropertyChanged(nameof(DrawingNameValidationMessage));
-            OnPropertyChanged(nameof(HasDrawingNameValidationMessage));
-            OnPropertyChanged(nameof(CanStartAnalysis));
-            RaiseCommandState();
+            NotifyFileSelectionStateChanged();
         }
 
         if (e.PropertyName is nameof(NotificationState.StatusMessage))
@@ -286,6 +315,7 @@ public class UploadViewModel : ViewModelBase
     private void RemoveFile()
     {
         DrawingName = string.Empty;
+        SelectedAnalysisModelKey = DefaultAnalysisModelKey;
         IsStartingAnalysis = false;
         Session.ClearDrawingSelection();
     }
@@ -304,12 +334,13 @@ public class UploadViewModel : ViewModelBase
         IsStartingAnalysis = true;
 
         // 1) 대시보드에 즉시 "생성 중/대기 중" 행으로 노출되도록 PendingDrawings 에 새 아이템을 추가.
+        string? analysisModelKey = ResolveAnalysisModelKeyForRequest(Session.Workflow.SelectedDrawingFile);
         DrawingListItem pendingItem = CreatePendingDrawingItem(
             Session.Workflow.SelectedDrawingFile!,
             confirmedDrawingName,
             Session.Auth.CurrentUserName,
-            Session.Auth.CurrentUserId);
-        string? analysisModelKey = ResolveAnalysisModelKeyForRequest(Session.Workflow.SelectedDrawingFile);
+            Session.Auth.CurrentUserId,
+            analysisModelKey ?? DefaultAnalysisModelKey);
         RenderDiagnosticsLogger.LogAnalysisFlowTrace(
             "upload-new",
             pendingItem,
@@ -354,7 +385,8 @@ public class UploadViewModel : ViewModelBase
         DrawingFile file,
         string drawingName,
         string? ownerName,
-        string? ownerId)
+        string? ownerId,
+        string? analysisModelKey)
     {
         string title = NormalizeDrawingName(drawingName);
         if (string.IsNullOrWhiteSpace(title))
@@ -371,6 +403,7 @@ public class UploadViewModel : ViewModelBase
             SourceFile = file.FilePath,
             InputFormat = (file.Extension ?? string.Empty).TrimStart('.'),
             FileSizeBytes = file.FileSizeBytes,
+            AnalysisModelKey = analysisModelKey ?? DefaultAnalysisModelKey,
             OwnerId = ownerId ?? string.Empty,
             OwnerName = ownerName ?? string.Empty,
             Scope = DrawingScope.Mine,
@@ -427,10 +460,11 @@ public class UploadViewModel : ViewModelBase
         }
 
         Session.PrepareForDrawing(drawingFile);
+        SelectedAnalysisModelKey = DefaultAnalysisModelKey;
         DrawingName = BuildDefaultDrawingName(drawingFile);
         IsStartingAnalysis = false;
         Session.Notifications.ClearError();
-        Session.Notifications.SetStatus($"{drawingFile.FileName} 업로드 준비가 완료되었습니다. 도면명을 확인한 뒤 분석을 시작하세요.");
+        Session.Notifications.SetStatus($"{drawingFile.FileName} 파일 선택이 완료되었습니다. 도면 이름과 분석 모델을 확인해 주세요.");
 
         if (startAnalysisAfterSelection)
         {
@@ -570,6 +604,45 @@ public class UploadViewModel : ViewModelBase
         _replaceFileCommand.RaiseCanExecuteChanged();
         _removeFileCommand.RaiseCanExecuteChanged();
         _startAnalysisCommand.RaiseCanExecuteChanged();
+    }
+
+    private void NotifyFileSelectionStateChanged()
+    {
+        OnPropertyChanged(nameof(SelectedFileName));
+        OnPropertyChanged(nameof(SelectedFileExtension));
+        OnPropertyChanged(nameof(SelectedFileSize));
+        OnPropertyChanged(nameof(SelectedFileSizeText));
+        OnPropertyChanged(nameof(SelectedFilePath));
+        OnPropertyChanged(nameof(HasSelectedFile));
+        OnPropertyChanged(nameof(IsFileSelected));
+        OnPropertyChanged(nameof(IsFileReviewVisible));
+        OnPropertyChanged(nameof(IsDropZoneVisible));
+        OnPropertyChanged(nameof(IsReviewInputEnabled));
+        OnPropertyChanged(nameof(IsSupportedFormat));
+        OnPropertyChanged(nameof(IsWithinSizeLimit));
+        OnPropertyChanged(nameof(FileSelectionStatusText));
+        OnPropertyChanged(nameof(DropZoneIconGlyph));
+        OnPropertyChanged(nameof(DropZoneHeadline));
+        OnPropertyChanged(nameof(DropZoneLeadText));
+        OnPropertyChanged(nameof(SelectFileButtonText));
+        OnPropertyChanged(nameof(DropZoneFootnoteText));
+        OnPropertyChanged(nameof(UploadFooterHint));
+        OnPropertyChanged(nameof(ValidationMessage));
+        OnPropertyChanged(nameof(DrawingNameValidationMessage));
+        OnPropertyChanged(nameof(HasDrawingNameValidationMessage));
+        OnPropertyChanged(nameof(CanStartAnalysis));
+        RaiseCommandState();
+    }
+
+    private void NotifyReviewStateChanged()
+    {
+        OnPropertyChanged(nameof(IsDropZoneVisible));
+        OnPropertyChanged(nameof(IsReviewInputEnabled));
+        OnPropertyChanged(nameof(StartAnalysisButtonText));
+        OnPropertyChanged(nameof(UploadFooterHint));
+        OnPropertyChanged(nameof(ValidationMessage));
+        OnPropertyChanged(nameof(CanStartAnalysis));
+        RaiseCommandState();
     }
 }
 

@@ -45,11 +45,11 @@ public class MockAnalysisService : IAnalysisService
 
         AnalysisProgressUpdate[] steps =
         [
-            new(AnalysisProgressStage.Uploading, UploadingProgress, "도면 파일을 업로드하는 중입니다...", true),
-            new(AnalysisProgressStage.RequestingAnalysis, RequestingAnalysisProgress, "분석을 요청하는 중입니다...", true),
-            new(AnalysisProgressStage.Analyzing, AnalyzingProgress, "AI가 도면을 분석하는 중입니다...", true),
-            new(AnalysisProgressStage.LoadingResult, LoadingResultProgress, "분석 결과를 불러오는 중입니다...", true),
-            new(AnalysisProgressStage.Completed, CompletedProgress, "분석이 완료되었습니다.", false)
+            new(AnalysisProgressStage.Uploading, UploadingProgress, "도면 파일을 업로드하는 중입니다...", true, progressStep: AnalysisProgressStepMapper.Uploading),
+            new(AnalysisProgressStage.RequestingAnalysis, RequestingAnalysisProgress, "분석을 요청하는 중입니다...", true, progressStep: AnalysisProgressStepMapper.Preparing),
+            new(AnalysisProgressStage.Analyzing, AnalyzingProgress, "심볼 인식 중", true, progressStep: AnalysisProgressStepMapper.SymbolDetect),
+            new(AnalysisProgressStage.LoadingResult, LoadingResultProgress, "UI 표시 준비 중", true, progressStep: AnalysisProgressStepMapper.ResultReady),
+            new(AnalysisProgressStage.Completed, CompletedProgress, "분석이 완료되었습니다.", false, progressStep: AnalysisProgressStepMapper.Completed)
         ];
 
         foreach (AnalysisProgressUpdate step in steps)
@@ -84,14 +84,16 @@ public class MockAnalysisService : IAnalysisService
             AnalysisProgressStage.Analyzing,
             AnalyzingProgress,
             "기존 mock 도면의 분석 상태를 확인하는 중입니다...",
-            true));
+            true,
+            progressStep: AnalysisProgressStepMapper.SymbolDetect));
         await Task.Delay(IntermediateStepDelayMilliseconds, cancellationToken);
 
         progressCallback(new AnalysisProgressUpdate(
             AnalysisProgressStage.Completed,
             CompletedProgress,
             "분석이 완료되었습니다.",
-            false));
+            false,
+            progressStep: AnalysisProgressStepMapper.Completed));
 
         return CreateMockResult(new DrawingFile
         {

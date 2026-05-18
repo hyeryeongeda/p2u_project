@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using frontend.Core;
 
 namespace frontend.Models;
@@ -41,6 +42,8 @@ public class DrawingListItem : ObservableObject
 
     public string InputFormat { get; init; } = string.Empty;
 
+    public string AnalysisModelKey { get; init; } = string.Empty;
+
     public string OwnerId { get; init; } = string.Empty;
 
     public string OwnerName { get; init; } = string.Empty;
@@ -76,11 +79,25 @@ public class DrawingListItem : ObservableObject
 
     public long FileSizeBytes { get; init; }
 
+    public bool HasCreatedAtValue { get; init; } = true;
+
     /// <summary>UI 표시용 등록 일자(yyyy-MM-dd).</summary>
-    public string DisplayCreatedDate => CreatedAt.ToString("yyyy-MM-dd");
+    public string DisplayCreatedDate => HasCreatedAtValue
+        ? CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        : "-";
+
+    public string DisplayRegisteredAtText => HasCreatedAtValue
+        ? CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        : "-";
+
+    public string DisplayRegisteredAtLabel => $"등록일시: {DisplayRegisteredAtText}";
 
     /// <summary>UI 표시용 수정 일자(yyyy-MM-dd).</summary>
-    public string DisplayModifiedDate => ModifiedAt.ToString("yyyy-MM-dd");
+    public string DisplayModifiedDate => ModifiedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public string DisplayAnalysisModelName => ToAnalysisModelDisplayName(AnalysisModelKey);
+
+    public string DisplayAnalysisModelLabel => $"분석 모델: {DisplayAnalysisModelName}";
 
     public string DisplayAuthorName
     {
@@ -177,5 +194,25 @@ public class DrawingListItem : ObservableObject
     {
         get => _isSelectedForDeletion;
         set => SetProperty(ref _isSelectedForDeletion, value);
+    }
+
+    private static string ToAnalysisModelDisplayName(string? value)
+    {
+        string normalized = (value ?? string.Empty).Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "" or "default" or "v21" => "기본 모델",
+            "pid" => "PID 모델",
+            "v22" => "v22 모델",
+            "v23" => "v23 모델",
+            "yh" => "YH 모델",
+            "precision" => "Precision 모델",
+            "baseline" => "Baseline 모델",
+            "robust" => "Robust 모델",
+            "strict" => "Strict 모델",
+            "omni" => "Omni 모델",
+            "unknown" => "모델 정보 없음",
+            _ => "모델 정보 없음"
+        };
     }
 }

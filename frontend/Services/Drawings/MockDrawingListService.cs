@@ -31,8 +31,9 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "김혜령",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
-            CreatedAt = new DateTime(2026, 4, 24),
-            ModifiedAt = new DateTime(2026, 4, 25)
+            CreatedAt = new DateTime(2026, 4, 24, 14, 32, 0),
+            ModifiedAt = new DateTime(2026, 4, 25, 9, 10, 0),
+            AnalysisModelKey = "default"
         },
         new()
         {
@@ -42,8 +43,9 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "박민수",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Department,
-            CreatedAt = new DateTime(2026, 4, 18),
-            ModifiedAt = new DateTime(2026, 4, 22)
+            CreatedAt = new DateTime(2026, 4, 18, 11, 5, 0),
+            ModifiedAt = new DateTime(2026, 4, 22, 16, 40, 0),
+            AnalysisModelKey = "yh"
         },
         new()
         {
@@ -53,8 +55,9 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = string.Empty,
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
-            CreatedAt = new DateTime(2026, 4, 10),
-            ModifiedAt = new DateTime(2026, 4, 23)
+            CreatedAt = new DateTime(2026, 4, 10, 8, 45, 0),
+            ModifiedAt = new DateTime(2026, 4, 23, 12, 15, 0),
+            AnalysisModelKey = "v22"
         },
         new()
         {
@@ -64,8 +67,9 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "이서연",
             DepartmentName = "QA팀",
             Scope = DrawingScope.Department,
-            CreatedAt = new DateTime(2026, 3, 28),
-            ModifiedAt = new DateTime(2026, 4, 5)
+            CreatedAt = new DateTime(2026, 3, 28, 17, 20, 0),
+            ModifiedAt = new DateTime(2026, 4, 5, 10, 5, 0),
+            AnalysisModelKey = "pid"
         },
         new()
         {
@@ -75,8 +79,9 @@ public sealed class MockDrawingListService : IDrawingListService
             OwnerName = "최지훈",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
-            CreatedAt = new DateTime(2026, 4, 30),
-            ModifiedAt = new DateTime(2026, 4, 30)
+            CreatedAt = new DateTime(2026, 4, 30, 15, 55, 0),
+            ModifiedAt = new DateTime(2026, 4, 30, 18, 5, 0),
+            AnalysisModelKey = "unknown"
         }
     };
 

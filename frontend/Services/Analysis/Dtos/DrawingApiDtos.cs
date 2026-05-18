@@ -115,6 +115,12 @@ internal sealed class DrawingStatusResponseDto
     [JsonPropertyName("progress")]
     public JsonElement? Progress { get; init; }
 
+    [JsonPropertyName("progress_detail")]
+    public DrawingProgressDetailDto? ProgressDetail { get; init; }
+
+    [JsonPropertyName("progressDetail")]
+    public DrawingProgressDetailDto? ProgressDetailCamel { get; init; }
+
     [JsonPropertyName("message")]
     public string? Message { get; init; }
 
@@ -132,6 +138,24 @@ internal sealed class DrawingStatusResponseDto
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; init; }
+}
+
+internal sealed class DrawingProgressDetailDto
+{
+    [JsonPropertyName("step")]
+    public string? Step { get; init; }
+
+    [JsonPropertyName("stage")]
+    public string? Stage { get; init; }
+
+    [JsonPropertyName("message")]
+    public string? Message { get; init; }
+
+    [JsonPropertyName("current")]
+    public int? Current { get; init; }
+
+    [JsonPropertyName("total")]
+    public int? Total { get; init; }
 }
 
 internal sealed class DrawingResultResponseDto
@@ -321,6 +345,21 @@ public sealed class DrawingSummaryDto
 
     [JsonPropertyName("pipeline_route")]
     public string? PipelineRouteSnake { get; init; }
+
+    [JsonPropertyName("engine")]
+    public string? Engine { get; init; }
+
+    [JsonPropertyName("analysisModel")]
+    public string? AnalysisModel { get; init; }
+
+    [JsonPropertyName("analysis_model")]
+    public string? AnalysisModelSnake { get; init; }
+
+    [JsonPropertyName("model")]
+    public string? Model { get; init; }
+
+    [JsonPropertyName("model_key")]
+    public string? ModelKeySnake { get; init; }
 
     [JsonPropertyName("status")]
     public string? Status { get; init; }

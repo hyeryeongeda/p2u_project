@@ -76,6 +76,7 @@ def run_analysis(drawing_id: str) -> None:
     """
     drawing_uuid = uuid.UUID(drawing_id)
     set_progress_sync(drawing_uuid, PROGRESS_STARTED)
+    set_progress_detail_sync(drawing_uuid, "preparing")
 
     db = SessionLocal()
     try:
@@ -100,9 +101,13 @@ def run_analysis(drawing_id: str) -> None:
             # 같은 % 중복 / 200ms 미만 간격을 throttler 가 흡수한다.
             throttler = ProgressThrottler(min_interval=0.2)
             _last_logged_stage = {"name": None, "pct": -1}
+            _last_detail_stage = {"name": None}
 
             def _set(pct: int, stage: str) -> None:
                 throttler.emit_sync(drawing_uuid, pct)
+                if stage != _last_detail_stage["name"]:
+                    set_progress_detail_sync(drawing_uuid, stage)
+                    _last_detail_stage["name"] = stage
                 # 로그는 stage 전환 시점 또는 10% 단위로만 — fine-grained tile 로그 폭주 방지.
                 if (stage != _last_logged_stage["name"]
                         or pct - _last_logged_stage["pct"] >= 10):
@@ -129,6 +134,7 @@ def run_analysis(drawing_id: str) -> None:
             )
 
             # 2) 39-class → 10-class 필터 + edge 재배선
+            set_progress_detail_sync(drawing_uuid, "exporting")
             result = remap_to_frontend_classes(result)
 
             # 3) DB 저장 — cancel/force-delete 가 먼저 끼어들었으면 결과를 덮어쓰지 않는다.
@@ -152,6 +158,7 @@ def run_analysis(drawing_id: str) -> None:
             drawing.result_filtered = None
             drawing.status = DrawingStatus.COMPLETED
             drawing.parsed_at = datetime.now(timezone.utc)
+            set_progress_detail_sync(drawing_uuid, "saving")
             db.commit()
             set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
 
@@ -161,9 +168,11 @@ def run_analysis(drawing_id: str) -> None:
             # 5) 오버레이 이미지 생성/저장 (DXF/DWG 포함 모든 포맷).
             #    실패해도 분석 자체는 성공으로 유지 — 오버레이는 부가 산출물.
             from services import overlay_service
+            set_progress_detail_sync(drawing_uuid, "result_ready")
             overlay_service.build_and_persist_overlay_sync(drawing, db)
 
             set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)
+            set_progress_detail_sync(drawing_uuid, "completed")
             clear_progress_detail_sync(drawing_uuid)
 
             # 작업 디렉터리 정리 (성공 시에만 — 실패 시 디버깅 위해 남김)
@@ -225,6 +234,7 @@ def _mark_failed(drawing: Drawing, db, drawing_uuid: uuid.UUID, reason: str) -> 
     db.commit()
     # 실패 시 진행률 키 정리. 중간값(예: 70) 잔존이 사용자에게 "처리 중" 으로 보이는 혼란 방지.
     clear_progress_sync(drawing_uuid)
+    set_progress_detail_sync(drawing_uuid, "failed")
     clear_progress_detail_sync(drawing_uuid)
     logger.info("marked FAILED: %s reason=%s", drawing_uuid, reason)
 
@@ -233,10 +243,15 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     """USE_DUMMY_INFERENCE=True 일 때 — 진행률만 시뮬, 결과는 stub 저장."""
     PROGRESS_ML_INFERENCE = 10
     PROGRESS_ML_DONE = 80
+    set_progress_detail_sync(drawing_uuid, "preparing")
     set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE)
     steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE
     for step in range(1, steps + 1):
         time.sleep(settings.DUMMY_INFERENCE_SLEEP)
+        if step == 1:
+            set_progress_detail_sync(drawing_uuid, "symbol_detect")
+        elif step == steps // 2:
+            set_progress_detail_sync(drawing_uuid, "graph_build")
         set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE + step)
 
     result = {
@@ -270,10 +285,13 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     drawing.result_filtered = None
     drawing.status = DrawingStatus.COMPLETED
     drawing.parsed_at = datetime.now(timezone.utc)
+    set_progress_detail_sync(drawing_uuid, "saving")
     db.commit()
     set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
     _save_result_file(drawing_uuid, drawing.parsed_at, result)
     # 오버레이는 dummy result(1000x1000 단일 박스) 라도 동일하게 생성 → 흐름 점검 용.
     from services import overlay_service
+    set_progress_detail_sync(drawing_uuid, "result_ready")
     overlay_service.build_and_persist_overlay_sync(drawing, db)
     set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)
+    set_progress_detail_sync(drawing_uuid, "completed")

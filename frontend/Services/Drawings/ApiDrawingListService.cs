@@ -61,6 +61,9 @@ public sealed class ApiDrawingListService : IDrawingListService
         string? rawDrawingName = FirstNotEmpty(value.DrawingName, value.DrawingNameSnake, FindString(value.Extra, "drawingName", "drawing_name"));
         string? rawTitle = FirstNotEmpty(value.Title, value.Name, FindString(value.Extra, "title", "name"));
         string? rawStatus = FirstNotEmpty(value.Status, FindString(value.Extra, "status"));
+        int? rawProgress = DrawingProgressNormalizer.Normalize(value.Progress)
+            ?? DrawingProgressNormalizer.Normalize(value.ProgressPercentSnake)
+            ?? FindProgress(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent");
 
         string id = FirstGuid(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
             ?? FirstNotEmpty(rawDrawingIdSnake, rawDrawingId, rawUuid, rawId)
@@ -78,12 +81,12 @@ public sealed class ApiDrawingListService : IDrawingListService
             "\uC774\uB984 \uC5C6\uC74C")
             ?? "\uC774\uB984 \uC5C6\uC74C";
 
-        DateTime createdAt = ParseDate(
-            FirstNotEmpty(
-                value.CreatedAt,
-                value.CreatedAtSnake,
-                FindString(value.Extra, "createdAt", "created_at")),
-            DateTime.Now);
+        string? rawCreatedAt = FirstNotEmpty(
+            value.CreatedAt,
+            value.CreatedAtSnake,
+            FindString(value.Extra, "createdAt", "created_at"));
+        DateTime? parsedCreatedAt = TryParseDate(rawCreatedAt);
+        DateTime createdAt = parsedCreatedAt ?? DateTime.Now;
 
         DateTime modifiedAt = ParseDate(
             FirstNotEmpty(
@@ -104,6 +107,15 @@ public sealed class ApiDrawingListService : IDrawingListService
             value.InputFormat,
             value.InputFormatSnake,
             FindString(value.Extra, "inputFormat", "input_format"))
+            ?? string.Empty;
+
+        string analysisModelKey = FirstNotEmpty(
+            value.Engine,
+            value.AnalysisModel,
+            value.AnalysisModelSnake,
+            value.Model,
+            value.ModelKeySnake,
+            FindString(value.Extra, "engine", "analysisModel", "analysis_model", "model", "modelKey", "model_key"))
             ?? string.Empty;
 
         string? rawAuthorName = FirstNotEmpty(
@@ -175,6 +187,7 @@ public sealed class ApiDrawingListService : IDrawingListService
                 Path.GetFileName(sourceFile),
                 title) ?? title,
             InputFormat = inputFormat,
+            AnalysisModelKey = analysisModelKey,
             Status = DrawingStatusMapper.NormalizeStatusValue(
                 rawStatus),
             OwnerId = ownerId,
@@ -185,14 +198,12 @@ public sealed class ApiDrawingListService : IDrawingListService
                 value.PipelineRoute,
                 value.PipelineRouteSnake,
                 FindString(value.Extra, "pipelineRoute", "pipeline_route")) ?? string.Empty,
-            Progress = DrawingProgressNormalizer.Normalize(value.Progress)
-                ?? DrawingProgressNormalizer.Normalize(value.ProgressPercentSnake)
-                ?? FindProgress(value.Extra, "progress", "percent", "percentage", "progressPercent", "progress_percent")
-                ?? 0,
+            Progress = DrawingProgressNormalizer.NormalizeDisplayProgress(rawStatus, rawProgress),
             FileSizeBytes = value.SizeBytes
                 ?? value.SizeBytesSnake
                 ?? FindLong(value.Extra, "sizeBytes", "size_bytes")
-                ?? 0
+                ?? 0,
+            HasCreatedAtValue = parsedCreatedAt.HasValue
         };
 
         RenderDiagnosticsLogger.LogDrawingListItemTrace(
@@ -264,9 +275,14 @@ public sealed class ApiDrawingListService : IDrawingListService
 
     private static DateTime ParseDate(string? value, DateTime fallback)
     {
+        return TryParseDate(value) ?? fallback;
+    }
+
+    private static DateTime? TryParseDate(string? value)
+    {
         if (string.IsNullOrWhiteSpace(value))
         {
-            return fallback;
+            return null;
         }
 
         if (DateTimeOffset.TryParse(
@@ -284,7 +300,7 @@ public sealed class ApiDrawingListService : IDrawingListService
             DateTimeStyles.AssumeLocal,
             out DateTime dateTime)
             ? dateTime
-            : fallback;
+            : null;
     }
 
     private static string? FindString(Dictionary<string, JsonElement>? extra, params string[] names)

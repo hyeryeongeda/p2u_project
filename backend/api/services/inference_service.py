@@ -23,7 +23,7 @@ from services.drawing_service import (
     ensure_owner,
     get_drawing_or_404,
 )
-from utils.progress import get_progress, get_progress_detail
+from utils.progress import get_progress, get_progress_detail, normalize_progress_detail
 from utils.exceptions import (
     AlreadyProcessing,
     ResultNotReady,
@@ -135,7 +135,7 @@ async def get_status(
         get_progress(drawing_id),
         get_progress_detail(drawing_id),
     )
-    return drawing, progress, detail
+    return drawing, progress, normalize_progress_detail(detail, drawing.status.value)
 
 
 async def get_result(
