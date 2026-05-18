@@ -89,8 +89,6 @@ services:
     env_file: .env
     environment:
       <<: *app_env
-      # v21 (pp) 가 사용할 weight. 모든 엔진 .pt 가 AI/models/ 에 통합 — weight 교체는 AI/models/ 갱신 + worker restart.
-      PP_WEIGHTS: /opt/ai/models/v21_best.pt
       # matplotlib headless (dxf_to_pdf.py 가 import).
       MPLBACKEND: Agg
       # Dockerfile.worker 의 ENV 가 이미지에 누락된 케이스 보강.
@@ -112,7 +110,7 @@ services:
     volumes:
       - ./api:/app                          # 코드 핫리로드
       # AI/ 폴더 통째 mount (host monorepo). pipeline/ + lib/ + models/ 모두 노출.
-      # 모든 엔진의 weight (v21_best.pt, symbol_detect_v7.pt, symbol_detect_v9.pt …) 도 이 안의 models/ 에 통합.
+      # 모든 엔진의 weight (.pt) 도 이 안의 models/ 에 통합.
       # context: . (=backend/) 밖이라 build 에선 못 보지만 mount 로 런타임에 노출.
       # prod 에선 별도 노드에 AI 배치 후 같은 경로로 mount.
       - ../AI:/opt/ai

@@ -307,7 +307,7 @@ if ($hasDockerNvidia -and $hasWslNvidiaSmi) {
 
 if ($gpuAvailable) {
     Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
-    $composeFiles = "-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml"
+    $composeFiles = "-f docker-compose.yml -f docker-compose.engines.yml"
 } else {
     Write-Host "  ⚠ GPU 미인식 → CPU fallback 모드 (느림, 옛 worker 가 모든 engine 큐 처리)" -ForegroundColor Yellow
     $composeFiles = "-f docker-compose.yml -f docker-compose.cpu-fallback.yml"

@@ -225,7 +225,6 @@ if ($gpuAvailable) {
     Write-Host "  → GPU mode: engines.yml + 5 worker" -ForegroundColor Green
     $composeArgs = @(
         "-f", "backend/docker-compose.yml",
-        "-f", "backend/docker-compose.gpu.yml",
         "-f", "backend/docker-compose.engines.yml"
     )
 } else {

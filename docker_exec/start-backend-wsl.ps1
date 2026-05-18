@@ -234,7 +234,7 @@ if ($hasDockerNvidia -and $hasWslNvidiaSmi) {
 }
 
 if ($gpuAvailable) {
-    $composeFiles = "-f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml"
+    $composeFiles = "-f docker-compose.yml -f docker-compose.engines.yml"
 } else {
     $composeFiles = "-f docker-compose.yml -f docker-compose.cpu-fallback.yml"
 }

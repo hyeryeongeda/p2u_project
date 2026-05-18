@@ -172,7 +172,6 @@ if ($hasDockerNvidia -and $hasHostNvidiaSmi) {
 if ($gpuAvailable) {
     $composeArgs = @(
         "-f", "backend/docker-compose.yml",
-        "-f", "backend/docker-compose.gpu.yml",
         "-f", "backend/docker-compose.engines.yml"
     )
 } else {

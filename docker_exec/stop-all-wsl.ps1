@@ -33,7 +33,7 @@ Write-Host "[wsl] backend down ($bdir)..." -ForegroundColor Cyan
 # 두 compose 조합 모두 시도 (옛 단일 worker / 새 5엔진 둘 다 대응)
 # 한 줄 || 체인 — 백슬래시 line continuation 쓰면 CRLF 끼었을 때
 # bash가 `\\r\n` 으로 해석해 syntax error ('ash: ... near `||`).
-$composeDown = "docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.engines.yml down 2>/dev/null || docker compose -f docker-compose.yml down 2>/dev/null || docker compose down 2>/dev/null"
+$composeDown = "docker compose -f docker-compose.yml -f docker-compose.engines.yml down 2>/dev/null || docker compose -f docker-compose.yml -f docker-compose.cpu-fallback.yml down 2>/dev/null || docker compose -f docker-compose.yml down 2>/dev/null || docker compose down 2>/dev/null"
 $stopCmd = @"
 cd $bdir 2>/dev/null || { echo '⚠ $bdir 없음 — skip'; exit 0; }
 $composeDown

@@ -2,22 +2,19 @@
 #
 # 사용 (gpu 머신):
 #   docker compose -f docker-compose.yml \
-#                  -f docker-compose.gpu.yml \
 #                  -f docker-compose.engines.yml \
 #                  build worker-base                           # 1) base 먼저
 #   docker compose -f docker-compose.yml \
-#                  -f docker-compose.gpu.yml \
 #                  -f docker-compose.engines.yml \
 #                  build worker-precision worker-baseline \
 #                        worker-robust worker-strict worker-omni   # 2) 엔진별
 #   docker compose -f docker-compose.yml \
-#                  -f docker-compose.gpu.yml \
 #                  -f docker-compose.engines.yml \
 #                  up -d
 #
-# 옛 단일 worker (worker:) 는 비활성. 새 5개 worker 로 대체.
-# 기존 docker-compose.yml 의 worker service 가 살아있으면 양쪽 다 도는 셈이라
-# `--scale worker=0` 또는 docker-compose.yml 에서 그 service 주석 권장.
+# 옛 단일 worker (docker-compose.yml 의 worker:) 는 이 파일이 자동으로 비활성화한다
+# (services.worker.profiles=["disabled"]). CPU fallback 모드에서는 이 파일을 로드하지
+# 않으므로 옛 worker 가 살아남아 모든 engine_* 큐를 처리한다.
 
 x-app-env: &app_env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -41,8 +38,13 @@ x-engine-worker-defaults: &engine_worker_defaults
     AI_PIPELINE_DIR: /opt/ai/pipeline
     AI_MODELS_DIR: /opt/ai/models
     AI_GPU_DEVICE: ${AI_GPU_DEVICE:-0}
+    AI_TORCH_INDEX: ${AI_TORCH_INDEX:-https://download.pytorch.org/whl/cu124}
     NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
     NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-compute,utility}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-auto}
+    WORKER_GPU_MEM_PER_PROCESS_MB: ${WORKER_GPU_MEM_PER_PROCESS_MB:-6000}
+    WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-8}
+    WORKER_PREFETCH_MULTIPLIER: ${WORKER_PREFETCH_MULTIPLIER:-1}
   volumes:
     - ./api:/app
     - ../AI:/opt/ai
@@ -139,11 +141,12 @@ services:
       # 를 import 하는데 그 경로가 PYTHONPATH 에 없어 실패하던 케이스 보강.
       PYTHONPATH: /app:/app/inference_kits/pid_extract/src
 
-  # ----- 옛 단일 worker 비활성 (선택) -----
-  # 기존 docker-compose.yml 의 worker service 가 같이 뜨지 않게 하려면
-  # 아래 주석 해제하거나 `--scale worker=0` 사용.
-  # worker:
-  #   profiles: ["disabled"]
+  # ----- 옛 단일 worker 비활성 -----
+  # 이 파일이 로드되면 docker-compose.yml 의 worker service 는 disabled profile 로
+  # 옮겨져 자동으로 뜨지 않는다. CPU fallback 모드에서는 이 파일을 로드하지 않으므로
+  # 옛 worker 가 정상 부팅되어 모든 engine_* 큐를 처리한다.
+  worker:
+    profiles: ["disabled"]
 
 volumes:
   ai_venv:
