@@ -1723,7 +1723,7 @@ public class ResultReviewViewModel : ViewModelBase
             DepartmentName = departmentName,
             IsCurrentUser = isMe,
             AvatarText = ResolveAvatarInitial(displayName),
-            SubtitleSuffix = string.Empty,
+            SubtitleSuffix = "도면 소유자",
             CanCancel = false
         };
     }
@@ -2276,6 +2276,14 @@ public class ResultReviewViewModel : ViewModelBase
         string? currentUserId = Session.Auth.CurrentUserId;
         if (!string.IsNullOrWhiteSpace(currentUserId)
             && string.Equals(item.UserId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // 도면 소유자는 이미 모든 권한을 보유하므로 공유 후보 목록에서 제외한다.
+        string? ownerId = Session.Workflow.CurrentDrawingItem?.OwnerId;
+        if (!string.IsNullOrWhiteSpace(ownerId)
+            && string.Equals(item.UserId.Trim(), ownerId.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
