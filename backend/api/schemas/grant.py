@@ -23,7 +23,22 @@ class GrantCreateRequest(BaseModel):
     """
     model_config = ConfigDict(extra="forbid")
 
-    grantee_user_id: uuid.UUID | None = None
+    grantee_user_id: uuid.UUID | None = Field(
+        default=None,
+        description="공유 받을 사람 user_id (INDIVIDUAL 모드 필수, TEAM 모드 무시)",
+    )
+    grantee_user_name: str | None = Field(
+        default=None,
+        description="공유 받을 사람 이름 (표시용, 서버는 DB의 user.name 을 신뢰 소스로 사용)",
+    )
+    requested_by: uuid.UUID | None = Field(
+        default=None,
+        description="공유 요청한 사람 user_id (표시용, 서버는 JWT 의 current_user 를 신뢰 소스로 사용)",
+    )
+    requested_by_name: str | None = Field(
+        default=None,
+        description="공유 요청한 사람 이름 (표시용, 서버는 DB의 user.name 을 신뢰 소스로 사용)",
+    )
     expires_at: datetime | None = None
     duration_days: int | None = Field(default=None, ge=1, le=36500)
 
