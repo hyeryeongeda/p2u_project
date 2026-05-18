@@ -26,6 +26,7 @@ from celery_app import celery_app
 from config import settings
 from database import SessionLocal
 from models.drawing import Drawing, DrawingStatus
+from models.notification import NotificationType
 from ml.engines import UnsupportedInputFormat
 from utils.exceptions import (
     DwgConversionFailed,
@@ -161,6 +162,29 @@ def run_analysis(drawing_id: str) -> None:
             set_progress_detail_sync(drawing_uuid, "saving")
             db.commit()
             set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
+
+            # 알림: owner 에게 drawing.completed.
+            # 알림 실패가 분석 자체를 뒤집지 않게 try/except 보호.
+            # notification_service.create_sync 가 자체 commit 을 하므로 위 분석
+            # 결과 commit 과 분리된다 (정합성 영향 없음).
+            try:
+                from services.notification_service import create_sync as _notify_sync
+                _notify_sync(
+                    db,
+                    recipients=[drawing.user_id],
+                    type=NotificationType.DRAWING_COMPLETED,
+                    payload={
+                        "drawing_id": str(drawing.id),
+                        "drawing_no": drawing.drawing_no,
+                        "drawing_original_filename": drawing.original_filename,
+                    },
+                )
+            except Exception:
+                logger.warning(
+                    "drawing.completed notification failed (drawing_id=%s)",
+                    drawing_uuid,
+                    exc_info=True,
+                )
 
             # 4) 우리 backend 표준 결과 파일
             _save_result_file(drawing_uuid, drawing.parsed_at, result)

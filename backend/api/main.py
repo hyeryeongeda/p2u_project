@@ -19,6 +19,7 @@ from routers import (
     drawings,
     grants,
     health,
+    notifications,
     users,
 )
 from utils.responses import register_exception_handlers
@@ -230,3 +231,8 @@ app.include_router(
 app.include_router(admin_users.router, prefix=f"{API_PREFIX}/admin", tags=["Admin"])
 app.include_router(drawings.router, prefix=f"{API_PREFIX}/drawings", tags=["Drawing"])
 app.include_router(grants.router, prefix=f"{API_PREFIX}/grants", tags=["Grant"])
+app.include_router(
+    notifications.router,
+    prefix=f"{API_PREFIX}/notifications",
+    tags=["Notification"],
+)

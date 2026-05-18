@@ -20,6 +20,8 @@ from services import (
     department_manager_service,
     department_policy_service,
     access_grant_service,
+    notification_publisher,
+    notification_service,
 )
 
 __all__ = [
@@ -34,4 +36,6 @@ __all__ = [
     "department_manager_service",
     "department_policy_service",
     "access_grant_service",
+    "notification_publisher",
+    "notification_service",
 ]

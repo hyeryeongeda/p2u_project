@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -28,10 +29,12 @@ from models.drawing_access_grant import (
     DrawingGrantScope,
     DrawingGrantStatus,
 )
+from models.notification import NotificationType
 from models.user import User, UserStatus
 from services import (
     department_policy_service,
     drawing_service,
+    notification_service,
     permission_service,
 )
 from utils.exceptions import (
@@ -49,6 +52,8 @@ from utils.exceptions import (
     SelfGrantForbidden,
 )
 
+logger = logging.getLogger(__name__)
+
 
 # ---------- 헬퍼 ----------
 async def _get_grant_or_404(
@@ -62,11 +67,170 @@ async def _get_grant_or_404(
                 User.department
             ),
             selectinload(DrawingAccessGrant.drawing),
+            selectinload(DrawingAccessGrant.requester),
         ),
     )
     if grant is None:
         raise NotFound("Grant not found")
     return grant
+
+
+# ---------- 알림 페이로드/디스패치 ----------
+def _build_grant_payload(
+    grant: DrawingAccessGrant,
+    drawing: Drawing,
+    grantee: User | None,
+    requester_user: User | None = None,
+    approver_user: User | None = None,
+) -> dict:
+    """알림 시점 스냅샷 dict. JSONB 직렬화 가능하도록 UUID/enum 은 str 화.
+
+    필드 누락이 있어도 클라가 type 으로 분기해 표시하므로 None 허용.
+    """
+    out: dict = {
+        "grant_id": str(grant.id),
+        "drawing_id": str(drawing.id) if drawing else None,
+        "drawing_no": getattr(drawing, "drawing_no", None),
+        "drawing_original_filename": getattr(drawing, "original_filename", None),
+        "scope": grant.scope.value if grant.scope else None,
+    }
+    if grantee is not None:
+        out["grantee_id"] = str(grantee.id)
+        out["grantee_name"] = grantee.name
+    else:
+        out["grantee_id"] = str(grant.grantee_user_id)
+        out["grantee_name"] = None
+    if requester_user is not None:
+        out["requester_id"] = str(requester_user.id)
+        out["requester_name"] = requester_user.name
+    if approver_user is not None:
+        out["approver_id"] = str(approver_user.id)
+        out["approver_name"] = approver_user.name
+    return out
+
+
+async def _notify_grant_requested(
+    db: AsyncSession,
+    *,
+    grant: DrawingAccessGrant,
+    drawing: Drawing,
+    grantee: User,
+    requester_user: User,
+    owner_dept_id: uuid.UUID | None,
+) -> None:
+    """PENDING_* grant 생성 시 — 승인 권한자 매니저들에게 알림.
+
+    PENDING_LEAD : owner 부서(+조상) 매니저 체인
+    PENDING_CHIEF: grant.lca_department_id 체인
+    매니저 0명이면 조용히 종료 (이미 auto-approve 분기에서 흡수됨).
+    요청자 본인은 매니저여도 알림 제외.
+
+    예외는 호출자(API)에 전파하지 않는다 — 도메인 변경은 이미 commit 됐고,
+    알림 실패가 grant 응답을 500 으로 망치는 것보다 누락 로그가 낫다.
+    """
+    try:
+        if grant.status == DrawingGrantStatus.PENDING_LEAD:
+            if owner_dept_id is None:
+                return
+            managers = await permission_service.get_managers_of_department_chain(
+                db, owner_dept_id
+            )
+        elif grant.status == DrawingGrantStatus.PENDING_CHIEF:
+            if grant.lca_department_id is None:
+                return
+            managers = await permission_service.get_managers_of_department_chain(
+                db, grant.lca_department_id
+            )
+        else:
+            return
+
+        if not managers:
+            return
+
+        payload = _build_grant_payload(
+            grant, drawing, grantee, requester_user=requester_user
+        )
+        await notification_service.create_async(
+            db,
+            recipients=list(managers),
+            type=NotificationType.GRANT_REQUESTED,
+            payload=payload,
+            exclude_user_id=requester_user.id,
+        )
+    except Exception:
+        logger.warning(
+            "grant.requested notification failed (grant_id=%s)",
+            grant.id,
+            exc_info=True,
+        )
+
+
+async def _notify_grant_approved(
+    db: AsyncSession,
+    *,
+    grant: DrawingAccessGrant,
+    drawing: Drawing,
+    grantee: User,
+    requester_user: User | None,
+    approver_user: User,
+    auto: bool,
+) -> None:
+    """승인 알림 — requester + grantee 에게 (approver 자기 자신은 제외).
+
+    auto-approve 케이스: requester == approver == owner. exclude_user_id 로
+    approver 를 빼면 grantee 만 남는다 (요구사항: 매니저 직접 부여 시 grantee
+    한 명만). 예외는 호출자에 전파하지 않는다.
+    """
+    try:
+        payload = _build_grant_payload(
+            grant, drawing, grantee,
+            requester_user=requester_user, approver_user=approver_user,
+        )
+        payload["auto"] = auto
+        await notification_service.create_async(
+            db,
+            recipients=[grant.requested_by, grant.grantee_user_id],
+            type=NotificationType.GRANT_APPROVED,
+            payload=payload,
+            exclude_user_id=approver_user.id,
+        )
+    except Exception:
+        logger.warning(
+            "grant.approved notification failed (grant_id=%s)",
+            grant.id,
+            exc_info=True,
+        )
+
+
+async def _notify_grant_rejected(
+    db: AsyncSession,
+    *,
+    grant: DrawingAccessGrant,
+    drawing: Drawing,
+    grantee: User,
+    requester_user: User | None,
+    approver_user: User,
+) -> None:
+    """거절 알림 — requester + grantee + 사유. 예외 호출자에 전파 안 함."""
+    try:
+        payload = _build_grant_payload(
+            grant, drawing, grantee,
+            requester_user=requester_user, approver_user=approver_user,
+        )
+        payload["rejection_reason"] = grant.rejection_reason
+        await notification_service.create_async(
+            db,
+            recipients=[grant.requested_by, grant.grantee_user_id],
+            type=NotificationType.GRANT_REJECTED,
+            payload=payload,
+            exclude_user_id=approver_user.id,
+        )
+    except Exception:
+        logger.warning(
+            "grant.rejected notification failed (grant_id=%s)",
+            grant.id,
+            exc_info=True,
+        )
 
 
 async def _get_user_or_404(db: AsyncSession, user_id: uuid.UUID) -> User:
@@ -507,6 +671,27 @@ async def request_grant(
             if grantee is not None:
                 set_committed_value(g, "grantee", grantee)
             set_committed_value(g, "drawing", drawing)
+
+        # 알림: 각 grant 별로 PENDING_* 매니저 또는 auto-approve grantee.
+        # commit 이후 발화이므로 publish 실패해도 grant 자체는 영속화.
+        for g in grants:
+            grantee = targets_by_id.get(g.grantee_user_id)
+            if grantee is None:
+                continue
+            if g.status == DrawingGrantStatus.APPROVED:
+                # TEAM auto-approve — requester == owner == approver.
+                # exclude_user_id 로 requester 제외하면 grantee 만 남는다.
+                await _notify_grant_approved(
+                    db,
+                    grant=g, drawing=drawing, grantee=grantee,
+                    requester_user=requester, approver_user=requester, auto=True,
+                )
+            else:
+                await _notify_grant_requested(
+                    db,
+                    grant=g, drawing=drawing, grantee=grantee,
+                    requester_user=requester, owner_dept_id=owner_dept_id,
+                )
         return grants
 
     # INDIVIDUAL 모드
@@ -552,6 +737,20 @@ async def request_grant(
     await db.refresh(grant)
     set_committed_value(grant, "grantee", grantee)
     set_committed_value(grant, "drawing", drawing)
+
+    # 알림: PENDING_* 면 매니저들에게, APPROVED(auto-approve) 면 grantee 에게.
+    if grant.status == DrawingGrantStatus.APPROVED:
+        await _notify_grant_approved(
+            db,
+            grant=grant, drawing=drawing, grantee=grantee,
+            requester_user=requester, approver_user=requester, auto=True,
+        )
+    else:
+        await _notify_grant_requested(
+            db,
+            grant=grant, drawing=drawing, grantee=grantee,
+            requester_user=requester, owner_dept_id=owner_dept_id,
+        )
     return [grant]
 
 
@@ -600,6 +799,18 @@ async def approve_grant(
     grant.approved_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(grant)
+
+    # 알림 — grantee + requester (approver 자기 자신은 제외).
+    # _get_grant_or_404 가 grantee/drawing/requester 를 eager load 했으므로
+    # commit 이후에도 attribute 접근 가능 (expire_on_commit=False).
+    drawing = grant.drawing or await drawing_service.get_drawing_or_404(
+        db, grant.drawing_id
+    )
+    await _notify_grant_approved(
+        db,
+        grant=grant, drawing=drawing, grantee=grant.grantee,
+        requester_user=grant.requester, approver_user=approver, auto=False,
+    )
     return grant
 
 
@@ -624,6 +835,15 @@ async def reject_grant(
     grant.rejection_reason = reason
     await db.commit()
     await db.refresh(grant)
+
+    drawing = grant.drawing or await drawing_service.get_drawing_or_404(
+        db, grant.drawing_id
+    )
+    await _notify_grant_rejected(
+        db,
+        grant=grant, drawing=drawing, grantee=grant.grantee,
+        requester_user=grant.requester, approver_user=approver,
+    )
     return grant
 
 
