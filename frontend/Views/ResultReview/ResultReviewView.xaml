@@ -1201,7 +1201,7 @@
                                                    FontSize="14"
                                                    FontWeight="Bold"
                                                    Foreground="{StaticResource PrimaryTextBrush}"
-                                                   Text="공유 요청" />
+                                                   Text="{Binding SharePanelRightTitle}" />
                                         <TextBlock Grid.Column="2"
                                                    Margin="0,0,10,0"
                                                    VerticalAlignment="Center"
@@ -1344,7 +1344,7 @@
                                                 Padding="14,8"
                                                 Style="{StaticResource ExportButtonStyle}"
                                                 Command="{Binding SubmitSelectedShareRequestsCommand}"
-                                                Content="→ 공유 요청"
+                                                Content="{Binding ShareSubmitButtonLabel}"
                                                 IsEnabled="{Binding CanCreateDrawingShare}" />
                                     </Grid>
                                 </Grid>
@@ -1530,227 +1530,129 @@
                                        FontFamily="Segoe MDL2 Assets"
                                        FontSize="18" />
                         </ToggleButton>
-                        <Button Style="{StaticResource ExportButtonStyle}"
-                                Content="도면 이미지 저장"
-                                Click="OnSaveFullScreenDiagramImageClick"
-                                IsEnabled="{Binding HasDiagramRenderer}"
-                                ToolTip="현재 전체화면 도면을 PNG 이미지로 저장" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Grid x:Name="FullScreenDiagramImageCaptureTarget"
-                  Grid.Row="1"
-                  Margin="16,14,16,16"
-                  Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
-                  ClipToBounds="True"
-                  SizeChanged="OnFullScreenDiagramViewportSizeChanged">
-                <Canvas ClipToBounds="True">
-                    <Border x:Name="FullScreenDiagramHostBorder"
-                            Width="{Binding ActualWidth, ElementName=FullScreenDiagramImageCaptureTarget}"
-                            Height="{Binding ActualHeight, ElementName=FullScreenDiagramImageCaptureTarget}"
-                            MinHeight="320"
-                            Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
-                            SizeChanged="OnFullScreenDiagramHostSizeChanged">
-                        <Border.RenderTransform>
-                            <TranslateTransform x:Name="FullScreenDiagramHostViewportTranslate" />
-                        </Border.RenderTransform>
-                        <Grid ClipToBounds="True">
-                            <diagramViews:DiagramCanvasView x:Name="FullScreenDiagramCanvas"
-                                                            DataContext="{Binding DiagramRenderer}"
-                                                            ShowLoadingOverlay="False"
-                                                            ShowSelectionOverlay="False"
-                                                            HorizontalAlignment="Stretch"
-                                                            VerticalAlignment="Stretch">
-                                <diagramViews:DiagramCanvasView.Style>
-                                    <Style TargetType="{x:Type diagramViews:DiagramCanvasView}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding DataContext.HasDiagramRenderer, ElementName=ResultReviewRoot}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </diagramViews:DiagramCanvasView.Style>
-                            </diagramViews:DiagramCanvasView>
+                <!-- Grid.Row="1": 전체화면 다이어그램 뷰포트 -->
+                <Grid Grid.Row="1"
+                      ClipToBounds="True">
+                    <Canvas ClipToBounds="True">
+                        <Grid x:Name="FullScreenDiagramImageCaptureTarget"
+                              Width="{Binding ActualWidth, ElementName=DiagramFullScreenOverlay}"
+                              Height="{Binding ActualHeight, ElementName=DiagramFullScreenOverlay}">
+                            <Border x:Name="FullScreenDiagramHostBorder"
+                                    Width="{Binding ActualWidth, ElementName=DiagramFullScreenOverlay}"
+                                    Height="{Binding ActualHeight, ElementName=DiagramFullScreenOverlay}"
+                                    Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
+                                    SizeChanged="OnFullScreenDiagramHostSizeChanged">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="FullScreenDiagramHostViewportTranslate" />
+                                </Border.RenderTransform>
+                                <Grid ClipToBounds="True">
+                                    <diagramViews:DiagramCanvasView x:Name="FullScreenDiagramCanvas"
+                                                                    DataContext="{Binding DiagramRenderer}"
+                                                                    ShowLoadingOverlay="False"
+                                                                    ShowSelectionOverlay="False"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    VerticalAlignment="Stretch">
+                                        <diagramViews:DiagramCanvasView.Style>
+                                            <Style TargetType="{x:Type diagramViews:DiagramCanvasView}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.HasDiagramRenderer, ElementName=ResultReviewRoot}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </diagramViews:DiagramCanvasView.Style>
+                                    </diagramViews:DiagramCanvasView>
+                                </Grid>
+                            </Border>
                         </Grid>
-                    </Border>
-                </Canvas>
+                    </Canvas>
 
-                <Border HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Padding="16,10"
-                        Background="#CC0B1F2F"
-                        BorderBrush="#668FD8F5"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        IsHitTestVisible="False"
-                        Panel.ZIndex="95">
-                    <Border.Style>
-                        <Style TargetType="{x:Type Border}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding HasDiagramRenderer}" Value="True" />
-                                        <Condition Binding="{Binding DiagramRenderer.IsInitialFitReady}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <TextBlock Text="도면을 화면에 맞추는 중..."
-                               Foreground="#F4FBFF"
-                               FontSize="13"
-                               FontWeight="SemiBold" />
-                </Border>
-
-                <Border HorizontalAlignment="Left"
-                        VerticalAlignment="Bottom"
-                        Margin="16"
-                        MaxWidth="420"
-                        Padding="14,12"
-                        Background="#E60B1F2F"
-                        BorderBrush="#668FD8F5"
-                        BorderThickness="1"
-                        CornerRadius="10"
-                        IsHitTestVisible="False"
-                        Panel.ZIndex="90">
-                    <Border.Style>
-                        <Style TargetType="{x:Type Border}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding HasDiagramRenderer}" Value="True" />
-                                        <Condition Binding="{Binding DiagramRenderer.SelectionInfoVisibility}" Value="Visible" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <StackPanel>
-                        <TextBlock Text="{Binding DiagramRenderer.SelectionInfoTitle}"
-                                   Foreground="#9BE7FF"
-                                   FontSize="12"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Margin="0,5,0,0"
-                                   Text="{Binding DiagramRenderer.SelectionInfoPrimary}"
+                    <Border HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Padding="16,10"
+                            Background="#CC0B1F2F"
+                            BorderBrush="#668FD8F5"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            IsHitTestVisible="False"
+                            Panel.ZIndex="95">
+                        <Border.Style>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasDiagramRenderer}" Value="True" />
+                                            <Condition Binding="{Binding DiagramRenderer.IsInitialFitReady}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="도면을 화면에 맞추는 중..."
                                    Foreground="#F4FBFF"
-                                   FontSize="14"
-                                   FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding DiagramRenderer.SelectionInfoSecondary}"
-                                   Foreground="#D6EAF7"
-                                   FontSize="12"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap" />
-                        <TextBlock Margin="0,4,0,0"
-                                   Text="{Binding DiagramRenderer.SelectionInfoTertiary}"
-                                   Foreground="#B7CBD8"
-                                   FontSize="12"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </Grid>
-
-        <Grid Grid.RowSpan="2"
-              Background="#80000000"
-              Visibility="{Binding IsReviewProceedConfirmationVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-            <Border Width="420"
-                    Padding="24"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Background="{StaticResource WhiteBrush}"
-                    BorderBrush="{StaticResource CardBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="8">
-                <StackPanel>
-                    <TextBlock FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource PrimaryTextBrush}"
-                               Text="결과 검토 확인" />
-                    <TextBlock Margin="0,12,0,0"
-                               FontSize="13"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               TextWrapping="Wrap"
-                               Text="결과를 확인한 뒤 진행해 주세요. 이 동작은 서버 자동 저장 상태만 확인하며, 도면 이미지 저장은 PNG 다운로드와 별도로 처리됩니다." />
-                    <WrapPanel Margin="0,22,0,0"
-                               HorizontalAlignment="Right">
-                        <Button Margin="0,0,8,0"
-                                Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                Command="{Binding CancelReviewProceedCommand}"
-                                Content="취소" />
-                        <Button Style="{StaticResource ExportButtonStyle}"
-                                Command="{Binding ConfirmReviewProceedCommand}"
-                                Content="확인 후 진행" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!--
-            도면 접근 권한 안내 팝업
-            - AccessDenialReason = NoPermission(403) 또는 Expired(401) 인 동안 노출된다.
-            - 도면 캔버스(DiagramHostBorder)는 IsDiagramHostVisible 바인딩으로 동시에 숨겨진다.
-            - 확인 버튼을 누르면 ConfirmAccessDeniedCommand → HomeViewModel 로 이동.
-        -->
-        <Grid Grid.RowSpan="2"
-              Panel.ZIndex="30"
-              Background="#80000000"
-              Visibility="{Binding IsAccessDeniedDialogVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-            <Border Width="440"
-                    MaxWidth="520"
-                    Padding="28"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Background="{StaticResource WhiteBrush}"
-                    BorderBrush="{StaticResource CardBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10">
-                <StackPanel>
-                    <Border Width="44"
-                            Height="44"
-                            HorizontalAlignment="Center"
-                            CornerRadius="22"
-                            Background="{StaticResource SoftSurfaceBrush}">
-                        <TextBlock Text="&#xE72E;"
-                                   FontFamily="Segoe MDL2 Assets"
-                                   FontSize="20"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{StaticResource PrimaryTextBrush}" />
+                                   FontSize="13"
+                                   FontWeight="SemiBold" />
                     </Border>
 
-                    <TextBlock Margin="0,18,0,0"
-                               FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="{StaticResource PrimaryTextBrush}"
-                               TextAlignment="Center"
-                               Text="{Binding AccessDeniedTitle}" />
-
-                    <TextBlock Margin="0,12,0,0"
-                               FontSize="13"
-                               LineHeight="20"
-                               Foreground="{StaticResource SecondaryTextBrush}"
-                               TextWrapping="Wrap"
-                               TextAlignment="Center"
-                               Text="{Binding AccessDeniedMessage}" />
-
-                    <WrapPanel Margin="0,24,0,0"
-                               HorizontalAlignment="Right">
-                        <Button Style="{StaticResource ExportButtonStyle}"
-                                Command="{Binding ConfirmAccessDeniedCommand}"
-                                Content="{Binding AccessDeniedPrimaryButtonLabel}" />
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
+                    <Border HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            Margin="16"
+                            MaxWidth="420"
+                            Padding="14,12"
+                            Background="#E60B1F2F"
+                            BorderBrush="#668FD8F5"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            IsHitTestVisible="False"
+                            Panel.ZIndex="90">
+                        <Border.Style>
+                            <Style TargetType="{x:Type Border}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasDiagramRenderer}" Value="True" />
+                                            <Condition Binding="{Binding DiagramRenderer.SelectionInfoVisibility}" Value="Visible" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock Text="{Binding DiagramRenderer.SelectionInfoTitle}"
+                                       Foreground="#9BE7FF"
+                                       FontSize="12"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,5,0,0"
+                                       Text="{Binding DiagramRenderer.SelectionInfoPrimary}"
+                                       Foreground="#F4FBFF"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap" />
+                            <TextBlock Margin="0,4,0,0"
+                                       Text="{Binding DiagramRenderer.SelectionInfoSecondary}"
+                                       Foreground="#D6EAF7"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap" />
+                            <TextBlock Margin="0,4,0,0"
+                                       Text="{Binding DiagramRenderer.SelectionInfoTertiary}"
+                                       Foreground="#B7CBD8"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
         </Grid>
     </Grid>
 </UserControl>

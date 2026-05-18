@@ -701,8 +701,8 @@ public class ResultReviewViewModel : ViewModelBase
                 return "팀원 목록을 불러오는 중입니다.";
             }
 
-            // 본인이 소유자가 아니면 백엔드 호출 자체를 건너뛴다(요청 권한 없음).
-            if (!IsCurrentDrawingOwner)
+            // 소유자도 매니저도 아니면 백엔드 호출을 건너뛴다(요청 권한 없음).
+            if (!IsCurrentDrawingOwner && !IsCurrentUserManager)
             {
                 return "도면 소유자만 공유를 요청할 수 있습니다.";
             }
@@ -710,6 +710,14 @@ public class ResultReviewViewModel : ViewModelBase
             if (string.IsNullOrWhiteSpace(Session.Auth.DepartmentId))
             {
                 return "사용자 부서 정보가 아직 도착하지 않아 팀원 목록을 가져올 수 없습니다. 잠시 후 자동으로 다시 시도합니다.";
+            }
+
+            // _lastShareCandidateRawCount < 0 은 아직 API 호출이 시도되지 않은 초기 상태를 의미한다.
+            // (부서 정보가 API 응답보다 늦게 도착해 첫 로드가 건너뛰어진 경우 등)
+            // '다시 불러오기' 버튼을 안내하고, 자동 재시도가 곧 시작됨을 알린다.
+            if (_lastShareCandidateRawCount < 0)
+            {
+                return "팀원 목록 조회 준비 중입니다. '다시 불러오기'를 눌러 주세요.";
             }
 
             if (HasShareCandidates)
@@ -723,11 +731,12 @@ public class ResultReviewViewModel : ViewModelBase
                 return "같은 팀에 등록된 팀원이 없습니다. (백엔드에서 0건 응답)";
             }
 
-            // 필터 차단 시 백엔드 role 원본 값을 함께 노출 — 어떤 문자열이 와서 매칭이 안 되는지 즉시 확인.
+            // 필터 차단: 백엔드 role 원본 값을 함께 노출 — 어떤 값이 와서 매칭이 안 되는지 즉시 확인.
+            // role 이 비어 있는 경우 폴백 필터(팀장 이름 제외)가 적용되어 대부분은 포함된다.
             string rolesDump = _lastShareCandidateRawRoles.Count == 0
                 ? "(role 값 비어 있음)"
                 : string.Join(", ", _lastShareCandidateRawRoles.Select(r => string.IsNullOrWhiteSpace(r) ? "(빈값)" : r));
-            return $"팀원 {_lastShareCandidateRawCount}명을 받았지만 공유 가능한 권한(엔지니어)으로 매칭되는 사용자가 없습니다. " +
+            return $"팀원 {_lastShareCandidateRawCount}명을 받았지만 표시 가능한 사용자가 없습니다. " +
                    $"백엔드 role: [{rolesDump}]";
         }
     }
@@ -794,14 +803,33 @@ public class ResultReviewViewModel : ViewModelBase
 
     public bool IsCurrentDrawingOwner => IsCurrentUserOwnerOf(Session.Workflow.CurrentDrawingItem);
 
+    /// <summary>현재 로그인한 사용자가 매니저(또는 팀장 등) 역할인지 여부.</summary>
+    public bool IsCurrentUserManager => UserRolePolicy.IsManager(Session.Auth.CurrentUserRole);
+
+    /// <summary>
+    /// 우측 공유 패널 타이틀.
+    /// 매니저: "공유 하기" / 일반(엔지니어·소유자): "공유 요청"
+    /// </summary>
+    public string SharePanelRightTitle => IsCurrentUserManager ? "공유 하기" : "공유 요청";
+
+    /// <summary>
+    /// 하단 실행 버튼 레이블.
+    /// 매니저: "→ 공유 하기" / 일반: "→ 공유 요청"
+    /// </summary>
+    public string ShareSubmitButtonLabel => IsCurrentUserManager ? "→ 공유 하기" : "→ 공유 요청";
+
     public bool CanManageCurrentDrawingShare =>
         IsCurrentDrawingOwner || Session.Auth.Permissions.CanManageDrawingAccess;
 
+    /// <summary>
+    /// 공유 액션(요청 또는 즉시 공유) 실행 가능 여부.
+    /// 도면 소유자이거나 매니저 권한을 가진 경우 허용한다.
+    /// </summary>
     public bool CanCreateDrawingShare =>
         _drawingAccessGrantService.SupportsMutations
         && !IsLoadingSharedUsers
         && !IsLoadingShareCandidates
-        && IsCurrentDrawingOwner;
+        && (IsCurrentDrawingOwner || IsCurrentUserManager);
 
     public bool CanLoadShareCandidates =>
         CanCreateDrawingShare;
@@ -1570,7 +1598,16 @@ public class ResultReviewViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+            // 매니저(CanManageCurrentDrawingShare)는 공유 관리 권한을 가지므로,
+            // 백엔드가 403을 반환하더라도 에러 메시지를 표시하지 않는다.
+            // (비소유자 매니저는 grants 조회 API에서 403을 받을 수 있지만 공유 하기 기능은 유지)
+            bool isForbidden = ex is ApiException apiEx
+                               && apiEx.StatusCode == System.Net.HttpStatusCode.Forbidden;
+            if (!(isForbidden && CanManageCurrentDrawingShare))
+            {
+                SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+            }
+
             RebuildShareParticipants(Array.Empty<DrawingAccessGrantItem>());
         }
         finally
@@ -1582,7 +1619,8 @@ public class ResultReviewViewModel : ViewModelBase
         // 도면 공유 박스의 우측 '공유 요청' 영역은 항상 노출되므로,
         // 공유 현황 갱신이 끝난 뒤(=IsLoadingSharedUsers 해제 후)에 후보 목록도 함께 새로고침한다.
         // (finally 안에서 호출하면 IsLoadingSharedUsers 가 true 라 CanCreateDrawingShare 가 항상 false 가 됨)
-        if (grantsLoaded && CanCreateDrawingShare)
+        // 매니저는 grants 조회 403 이후에도 공유 후보 목록을 로드해야 하므로 별도 플래그로 처리한다.
+        if ((grantsLoaded || IsCurrentUserManager) && CanCreateDrawingShare)
         {
             await LoadShareCandidatesAsync();
         }
@@ -1986,7 +2024,13 @@ public class ResultReviewViewModel : ViewModelBase
         {
             Debug.WriteLine($"[ResultReview] ShareCandidates load failed: {ex}");
             SharePanelStatusMessage = string.Empty;
-            SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+            // 매니저는 공유 관리 권한이 있으므로 403 오류 메시지를 표시하지 않는다.
+            bool isForbidden = ex is ApiException apiEx2
+                               && apiEx2.StatusCode == System.Net.HttpStatusCode.Forbidden;
+            if (!(isForbidden && CanManageCurrentDrawingShare))
+            {
+                SharePanelErrorMessage = BuildSharePanelLoadErrorMessage(ex);
+            }
         }
         finally
         {
@@ -1999,14 +2043,19 @@ public class ResultReviewViewModel : ViewModelBase
     {
         if (!CanCreateDrawingShare)
         {
-            Session.Notifications.SetStatus("현재 도면은 공유 요청을 만들 수 없습니다.");
+            Session.Notifications.SetStatus("현재 도면은 공유 액션을 실행할 수 없습니다.");
             return;
         }
+
+        // 매니저 여부를 캡처 — 비동기 구간에서 값이 바뀌지 않도록 지역 변수에 보관.
+        bool isManager = IsCurrentUserManager;
 
         string? drawingId = FirstNotEmpty(Session.Workflow.CurrentDrawingItem?.Id, Session.Analysis.AnalysisResult?.DrawingId);
         if (string.IsNullOrWhiteSpace(drawingId))
         {
-            SharePanelErrorMessage = "공유 요청을 만들 도면 ID가 없습니다.";
+            SharePanelErrorMessage = isManager
+                ? "공유할 도면 ID가 없습니다."
+                : "공유 요청을 만들 도면 ID가 없습니다.";
             return;
         }
 
@@ -2016,7 +2065,9 @@ public class ResultReviewViewModel : ViewModelBase
 
         if (selected.Count == 0)
         {
-            SharePanelErrorMessage = "공유 요청을 보낼 직원을 선택해 주세요.";
+            SharePanelErrorMessage = isManager
+                ? "공유할 팀원을 선택해 주세요."
+                : "공유 요청을 보낼 직원을 선택해 주세요.";
             return;
         }
 
@@ -2024,7 +2075,9 @@ public class ResultReviewViewModel : ViewModelBase
         {
             if (!Guid.TryParse(candidate.UserId, out _))
             {
-                SharePanelErrorMessage = $"{candidate.DisplayName} 사용자의 식별자가 올바르지 않아 공유 요청을 보낼 수 없습니다.";
+                SharePanelErrorMessage = isManager
+                    ? $"{candidate.DisplayName} 사용자의 식별자가 올바르지 않아 공유할 수 없습니다."
+                    : $"{candidate.DisplayName} 사용자의 식별자가 올바르지 않아 공유 요청을 보낼 수 없습니다.";
                 return;
             }
         }
@@ -2034,7 +2087,7 @@ public class ResultReviewViewModel : ViewModelBase
 
         IsLoadingSharedUsers = true;
         SharePanelErrorMessage = string.Empty;
-        SharePanelStatusMessage = "공유 요청을 보내는 중입니다.";
+        SharePanelStatusMessage = isManager ? "도면을 공유하는 중입니다." : "공유 요청을 보내는 중입니다.";
 
         List<string> succeeded = new();
         List<(string DisplayName, string Reason)> failedResults = new();
@@ -2045,18 +2098,22 @@ public class ResultReviewViewModel : ViewModelBase
             {
                 try
                 {
+                    // 공유 권한 요청(grant) 생성 — 소유자·매니저 공통.
+                    // 매니저가 호출하면 백엔드가 JWT의 role을 확인해 자동으로 APPROVED 상태로 반환하므로
+                    // 별도의 PATCH /grants/{id}/approve 호출은 불필요하다.
                     await _drawingAccessGrantService.CreateGrantAsync(
                         drawingId,
                         candidate.UserId,
                         durationDays,
                         cts.Token);
+
                     succeeded.Add(candidate.DisplayName);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     failedResults.Add((
                         candidate.DisplayName,
-                        BuildSharePanelMutationErrorMessage("\uC2E4\uD328", ex)));
+                        BuildSharePanelMutationErrorMessage("실패", ex)));
                 }
             }
 
@@ -2067,29 +2124,32 @@ public class ResultReviewViewModel : ViewModelBase
                 ClearShareCandidateSelection();
             }
 
+            string actionLabel = isManager ? "공유했습니다" : "공유 요청을 보냈습니다";
+            string actionFailLabel = isManager ? "공유" : "공유 요청";
+
             if (failedResults.Count == 0)
             {
-                SharePanelStatusMessage = $"{succeeded.Count}명에게 공유 요청을 보냈습니다.";
+                SharePanelStatusMessage = $"{succeeded.Count}명에게 {actionLabel}.";
                 Session.Notifications.SetStatus(SharePanelStatusMessage);
             }
             else if (succeeded.Count > 0)
             {
-                SharePanelStatusMessage = $"{succeeded.Count}명에게 공유 요청을 보냈습니다.";
-                SharePanelErrorMessage = $"{failedResults.Count}\uBA85 \uACF5\uC720 \uC694\uCCAD\uC774 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4. {BuildShareRequestFailureSummary(failedResults)}";
-                Session.Notifications.SetStatus("\uC77C\uBD80 \uACF5\uC720 \uC694\uCCAD\uC774 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.");
+                SharePanelStatusMessage = $"{succeeded.Count}명에게 {actionLabel}.";
+                SharePanelErrorMessage = $"{failedResults.Count}명 {actionFailLabel}이 실패했습니다. {BuildShareRequestFailureSummary(failedResults)}";
+                Session.Notifications.SetStatus($"일부 {actionFailLabel}이 실패했습니다.");
             }
             else
             {
                 SharePanelStatusMessage = string.Empty;
-                SharePanelErrorMessage = $"\uACF5\uC720 \uC694\uCCAD\uC774 \uBAA8\uB450 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4. {BuildShareRequestFailureSummary(failedResults)}";
-                Session.Notifications.SetStatus("\uACF5\uC720 \uC694\uCCAD\uC774 \uBAA8\uB450 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.");
+                SharePanelErrorMessage = $"{actionFailLabel}이 모두 실패했습니다. {BuildShareRequestFailureSummary(failedResults)}";
+                Session.Notifications.SetStatus($"{actionFailLabel}이 모두 실패했습니다.");
             }
         }
         catch (OperationCanceledException)
         {
             SharePanelStatusMessage = string.Empty;
-            SharePanelErrorMessage = "공유 요청 처리 시간이 초과되었습니다.";
-            Session.Notifications.SetStatus("공유 요청 처리가 실패했습니다.");
+            SharePanelErrorMessage = isManager ? "공유 처리 시간이 초과되었습니다." : "공유 요청 처리 시간이 초과되었습니다.";
+            Session.Notifications.SetStatus(isManager ? "공유 처리가 실패했습니다." : "공유 요청 처리가 실패했습니다.");
         }
         finally
         {
@@ -2140,19 +2200,17 @@ public class ResultReviewViewModel : ViewModelBase
             return false;
         }
 
-        // role 정책 (A): 관리자/팀장 제외, 엔지니어만 공유 후보로 노출.
-        // 백엔드 응답 schema 에 role 이 채워 오면(소문자 'admin'/'manager'/'engineer')
-        // IsGeneralEmployee 가 ADMIN/MANAGER 를 정확히 걸러 낸다 — 이것이 정상 경로.
+        // role 정책 (A): role 값이 있으면 IsGeneralEmployee 로 필터링.
+        // 소문자 'engineer' / 대문자 'ENGINEER' 등 대소문자 구분 없이 매칭 (OrdinalIgnoreCase).
+        // ADMIN/MANAGER 는 제외, ENGINEER/USER/EMPLOYEE/MEMBER/STAFF 는 포함.
         if (!string.IsNullOrWhiteSpace(item.Role))
         {
             return UserRolePolicy.IsGeneralEmployee(item.Role);
         }
 
-        // [임시 폴백] 백엔드가 /api/v1/departments/{id}/members 응답에 role 을 아직 안 보낼 때.
-        // 이름이 '팀장' 또는 '부서장' 으로 끝나는 계정은 관리자로 간주해 제외.
-        // (실제 사람 이름은 '팀장'/'부서장' 으로 끝나지 않는 한국 조직 관행에 기반)
-        // 백엔드가 role 을 정상 송출하기 시작하면 이 폴백은 자동으로 우회되며,
-        // IsGeneralEmployee 의 엄격한 ADMIN/MANAGER 제외가 그대로 동작한다.
+        // role 정책 (B): 백엔드가 role 을 보내지 않는 경우 폴백 처리.
+        // 매니저가 공유 후보 목록을 조회할 때, role 이 없는 팀원은 일반 직원으로 간주하여 포함한다.
+        // 단, 이름이 '팀장'/'부서장'으로 끝나면 관리자로 간주해 제외 (한국 조직명 휴리스틱).
         // TODO: 백엔드가 role 을 안정적으로 응답에 포함시키면 본 폴백 블록 제거.
         if (LooksLikeTeamLeadName(item.Name))
         {
@@ -2256,6 +2314,9 @@ public class ResultReviewViewModel : ViewModelBase
         OnPropertyChanged(nameof(SharePanelErrorMessage));
         OnPropertyChanged(nameof(HasSharePanelErrorMessage));
         OnPropertyChanged(nameof(IsCurrentDrawingOwner));
+        OnPropertyChanged(nameof(IsCurrentUserManager));
+        OnPropertyChanged(nameof(SharePanelRightTitle));
+        OnPropertyChanged(nameof(ShareSubmitButtonLabel));
         OnPropertyChanged(nameof(CanManageCurrentDrawingShare));
         OnPropertyChanged(nameof(CanCreateDrawingShare));
         OnPropertyChanged(nameof(CanLoadShareCandidates));
@@ -3349,44 +3410,28 @@ public class ResultReviewViewModel : ViewModelBase
         public bool IsCurrentUser { get; init; }
 
         /// <summary>아바타 원 안에 표시할 한 글자(보통 성씨).</summary>
-        public string AvatarText { get; init; } = "?";
+        public string AvatarText { get; init; } = string.Empty;
 
-        /// <summary>부서명 뒤에 이어 붙일 보조 문구 (예: '2일 전', '김지훈 요청 · 방금 · 부서장 승인 대기').</summary>
-        public string SubtitleSuffix { get; init; } = string.Empty;
+        /// <summary>공유 현황 리스트에서 이름 옆에 표시될 보조 텍스트(예: " · 나").</summary>
+        public string PrimaryNameDisplay =>
+            IsCurrentUser ? $"{DisplayName} · 나" : DisplayName;
 
-        /// <summary>요청 취소 가능 여부 (Pending 상태에서 소유자 또는 요청자 본인일 때).</summary>
-        public bool CanCancel { get; init; }
+        /// <summary>
+        /// 부제목 행(부서명 + 선택적 SubtitleSuffix).
+        /// 소유자는 "부서 · 소유자", 승인은 "부서 · 승인 일시", 대기는 "부서 · 요청 정보".
+        /// </summary>
+        public string SubtitleDisplay =>
+            string.IsNullOrWhiteSpace(SubtitleSuffix)
+                ? DepartmentName
+                : $"{DepartmentName} · {SubtitleSuffix}";
 
-        public bool IsOwner => Kind == ParticipantKind.Owner;
-
-        public bool IsApproved => Kind == ParticipantKind.Approved;
-
+        /// <summary>승인 대기 상태(Pending) 여부.</summary>
         public bool IsPending => Kind == ParticipantKind.Pending;
 
-        public bool HasBadge => IsOwner || IsPending;
+        /// <summary>부제목 뒤에 붙는 보조 텍스트(승인 시점·요청 시점 등).</summary>
+        public string SubtitleSuffix { get; init; } = string.Empty;
 
-        public string BadgeText => Kind switch
-        {
-            ParticipantKind.Owner => "소유자",
-            ParticipantKind.Pending => "승인 대기",
-            _ => string.Empty
-        };
-
-        /// <summary>이름 표시 ('나' 표기 포함).</summary>
-        public string PrimaryNameDisplay => IsCurrentUser
-            ? $"{DisplayName} · 나"
-            : DisplayName;
-
-        /// <summary>부서/시점 등을 조합한 부제 (예: '설계1팀 · 2일 전').</summary>
-        public string SubtitleDisplay
-        {
-            get
-            {
-                string department = string.IsNullOrWhiteSpace(DepartmentName) ? "부서 정보 없음" : DepartmentName;
-                return string.IsNullOrWhiteSpace(SubtitleSuffix)
-                    ? department
-                    : $"{department} · {SubtitleSuffix}";
-            }
-        }
+        /// <summary>요청 취소 버튼을 표시·활성화할지 여부(Pending 상태이고 본인 요청인 경우).</summary>
+        public bool CanCancel { get; init; }
     }
 }
