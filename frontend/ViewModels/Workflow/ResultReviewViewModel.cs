@@ -49,6 +49,7 @@ public class ResultReviewViewModel : ViewModelBase
     private readonly RelayCommand _submitSelectedShareRequestsCommand;
     private readonly AsyncRelayCommand _reloadShareCandidatesCommand;
     private readonly RelayCommand<DrawingShareParticipant> _cancelShareRequestCommand;
+    private readonly RelayCommand<DrawingShareParticipant> _approveShareRequestCommand;
     private readonly RelayCommand _copyRawResultJsonCommand;
     private readonly RelayCommand _enterDiagramFullScreenCommand;
     private readonly RelayCommand _exitDiagramFullScreenCommand;
@@ -164,6 +165,12 @@ public class ResultReviewViewModel : ViewModelBase
             participant => _ = CancelShareRequestAsync(participant),
             CanCancelShareRequest);
         CancelShareRequestCommand = _cancelShareRequestCommand;
+
+        // 대기 중인 공유 요청(PENDING) '승인' 버튼: 매니저 전용, 백엔드 PATCH /api/v1/grants/{id}/approve 호출.
+        _approveShareRequestCommand = new RelayCommand<DrawingShareParticipant>(
+            participant => _ = ApproveShareRequestAsync(participant),
+            CanApproveShareRequest);
+        ApproveShareRequestCommand = _approveShareRequestCommand;
     }
 
     public UserMenuContext UserMenu { get; }
@@ -871,6 +878,7 @@ public class ResultReviewViewModel : ViewModelBase
     public ICommand SubmitSelectedShareRequestsCommand { get; }
     public ICommand ReloadShareCandidatesCommand { get; }
     public ICommand CancelShareRequestCommand { get; }
+    public ICommand ApproveShareRequestCommand { get; }
 
     public override void OnNavigatedTo()
     {
@@ -1780,6 +1788,11 @@ public class ResultReviewViewModel : ViewModelBase
                                  && !string.IsNullOrWhiteSpace(currentUserId)
                                  && string.Equals(grant.RequestedBy.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase)));
 
+        // 매니저(또는 어드민)는 대기 중인 모든 요청을 즉시 승인할 수 있다.
+        bool canApprove = _drawingAccessGrantService.SupportsMutations
+                          && !string.IsNullOrWhiteSpace(grant.Id)
+                          && IsCurrentUserManager;
+
         bool isMe = !string.IsNullOrWhiteSpace(grant.GranteeUserId)
                     && !string.IsNullOrWhiteSpace(currentUserId)
                     && string.Equals(grant.GranteeUserId.Trim(), currentUserId.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -1794,7 +1807,8 @@ public class ResultReviewViewModel : ViewModelBase
             IsCurrentUser = isMe,
             AvatarText = ResolveAvatarInitial(displayName),
             SubtitleSuffix = suffix,
-            CanCancel = canCancel
+            CanCancel = canCancel,
+            CanApprove = canApprove
         };
     }
 
@@ -1934,6 +1948,72 @@ public class ResultReviewViewModel : ViewModelBase
             SharePanelStatusMessage = string.Empty;
             SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("공유 요청을 취소하지 못했습니다.", ex);
             Session.Notifications.SetStatus("공유 요청 취소에 실패했습니다.");
+        }
+        finally
+        {
+            IsLoadingSharedUsers = false;
+            RaiseSharePanelStateChanged();
+        }
+    }
+
+    private bool CanApproveShareRequest(DrawingShareParticipant? participant)
+    {
+        return participant is not null
+               && participant.Kind == DrawingShareParticipant.ParticipantKind.Pending
+               && participant.CanApprove
+               && !string.IsNullOrWhiteSpace(participant.GrantId)
+               && !IsLoadingSharedUsers
+               && _drawingAccessGrantService.SupportsMutations;
+    }
+
+    /// <summary>
+    /// 대기 중인 공유 요청(PENDING)을 즉시 승인한다. 매니저·어드민 전용.
+    /// 백엔드: PATCH /api/v1/grants/{grant_id}/approve
+    /// 승인 성공 시 공유 현황 목록을 자동 갱신한다.
+    /// </summary>
+    private async Task ApproveShareRequestAsync(DrawingShareParticipant? participant)
+    {
+        if (!CanApproveShareRequest(participant) || participant is null)
+        {
+            return;
+        }
+
+        IsLoadingSharedUsers = true;
+        SharePanelErrorMessage = string.Empty;
+        SharePanelStatusMessage = $"{participant.DisplayName}님의 공유 요청을 승인하는 중입니다.";
+        try
+        {
+            Debug.WriteLine(
+                $"[ResultReview] ApproveShareRequest sending PATCH: " +
+                $"grantId='{participant.GrantId}', userId='{participant.UserId}', " +
+                $"displayName='{participant.DisplayName}'");
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(15));
+            await _drawingAccessGrantService.ApproveGrantAsync(participant.GrantId, cts.Token);
+            await RefreshSharedUsersAsync();
+            SharePanelStatusMessage = $"{participant.DisplayName}님의 공유 요청을 승인했습니다.";
+            Session.Notifications.SetStatus(SharePanelStatusMessage);
+        }
+        catch (OperationCanceledException)
+        {
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = "승인 처리 시간이 초과되었습니다.";
+            Session.Notifications.SetStatus("승인 처리가 실패했습니다.");
+        }
+        catch (ApiException apiEx)
+        {
+            Debug.WriteLine(
+                $"[ResultReview] ApproveShareRequest failed: status={apiEx.StatusCode}, body={apiEx.ResponseBody}");
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("승인 실패", apiEx);
+            Session.Notifications.SetStatus("승인 처리가 실패했습니다.");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ResultReview] ApproveShareRequest unexpected error: {ex}");
+            SharePanelStatusMessage = string.Empty;
+            SharePanelErrorMessage = BuildSharePanelMutationErrorMessage("승인 실패", ex);
+            Session.Notifications.SetStatus("승인 처리가 실패했습니다.");
         }
         finally
         {
@@ -2325,6 +2405,7 @@ public class ResultReviewViewModel : ViewModelBase
         _reloadShareCandidatesCommand.RaiseCanExecuteChanged();
         _submitSelectedShareRequestsCommand.RaiseCanExecuteChanged();
         _cancelShareRequestCommand.RaiseCanExecuteChanged();
+        _approveShareRequestCommand.RaiseCanExecuteChanged();
     }
 
     private bool IsCurrentUserOwnerOf(DrawingListItem? drawingItem)
@@ -3433,5 +3514,8 @@ public class ResultReviewViewModel : ViewModelBase
 
         /// <summary>요청 취소 버튼을 표시·활성화할지 여부(Pending 상태이고 본인 요청인 경우).</summary>
         public bool CanCancel { get; init; }
+
+        /// <summary>승인 버튼을 표시·활성화할지 여부(Pending 상태이고 매니저/어드민인 경우).</summary>
+        public bool CanApprove { get; init; }
     }
 }

@@ -77,6 +77,44 @@
             </Setter>
         </Style>
 
+        <!-- 공유 현황 목록: 매니저 승인 버튼 (블루 액센트, SecondaryOutlineButtonStyle 동일 템플릿 기반) -->
+        <Style x:Key="ApproveShareButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="{StaticResource AccentFillBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AccentFillBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="ZoomToolButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
@@ -1107,10 +1145,34 @@
                                                                        TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
 
-                                                        <!-- 우측: 승인 대기 뱃지 + 요청 취소 버튼 (소유자 뱃지는 디자인 가이드에 따라 제거) -->
+                                                        <!-- 우측: 승인 버튼(매니저) + 요청 취소 버튼 -->
                                                         <StackPanel Grid.Column="2"
                                                                     Orientation="Horizontal"
                                                                     VerticalAlignment="Center">
+                                                            <!-- ✓ 승인 버튼 (Pending + CanApprove, 매니저 전용) -->
+                                                            <Button Margin="0,0,0,0"
+                                                                    Padding="10,4"
+                                                                    VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.ApproveShareRequestCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    Content="✓ 승인"
+                                                                    FontSize="11"
+                                                                    IsEnabled="{Binding CanApprove}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource ApproveShareButtonStyle}">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                        <Style.Triggers>
+                                                                            <MultiDataTrigger>
+                                                                                <MultiDataTrigger.Conditions>
+                                                                                    <Condition Binding="{Binding IsPending}" Value="True" />
+                                                                                    <Condition Binding="{Binding CanApprove}" Value="True" />
+                                                                                </MultiDataTrigger.Conditions>
+                                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                            </MultiDataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
                                                             <!-- 요청 취소 버튼 (Pending + CanCancel) -->
                                                             <Button Margin="8,0,0,0"
                                                                     Padding="10,4"
@@ -1562,6 +1624,7 @@
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding DataContext.HasDiagramRenderer, ElementName=ResultReviewRoot}" Value="True">
                                                         <Setter Property="Visibility" Value="Visible" />
+                                        
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -1595,64 +1658,14 @@
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
-                        <TextBlock Text="도면을 화면에 맞추는 중..."
-                                   Foreground="#F4FBFF"
+                        <TextBlock HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
                                    FontSize="13"
-                                   FontWeight="SemiBold" />
-                    </Border>
-
-                    <Border HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom"
-                            Margin="16"
-                            MaxWidth="420"
-                            Padding="14,12"
-                            Background="#E60B1F2F"
-                            BorderBrush="#668FD8F5"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            IsHitTestVisible="False"
-                            Panel.ZIndex="90">
-                        <Border.Style>
-                            <Style TargetType="{x:Type Border}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding HasDiagramRenderer}" Value="True" />
-                                            <Condition Binding="{Binding DiagramRenderer.SelectionInfoVisibility}" Value="Visible" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <StackPanel>
-                            <TextBlock Text="{Binding DiagramRenderer.SelectionInfoTitle}"
-                                       Foreground="#9BE7FF"
-                                       FontSize="12"
-                                       FontWeight="SemiBold" />
-                            <TextBlock Margin="0,5,0,0"
-                                       Text="{Binding DiagramRenderer.SelectionInfoPrimary}"
-                                       Foreground="#F4FBFF"
-                                       FontSize="14"
-                                       FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis"
-                                       TextWrapping="NoWrap" />
-                            <TextBlock Margin="0,4,0,0"
-                                       Text="{Binding DiagramRenderer.SelectionInfoSecondary}"
-                                       Foreground="#D6EAF7"
-                                       FontSize="12"
-                                       TextTrimming="CharacterEllipsis"
-                                       TextWrapping="NoWrap" />
-                            <TextBlock Margin="0,4,0,0"
-                                       Text="{Binding DiagramRenderer.SelectionInfoTertiary}"
-                                       Foreground="#B7CBD8"
-                                       FontSize="12"
-                                       TextTrimming="CharacterEllipsis"
-                                       TextWrapping="NoWrap" />
-                        </StackPanel>
+                                   FontWeight="Medium"
+                                   Foreground="#E0F4FF"
+                                   Text="도면 로딩 중..." />
                     </Border>
                 </Grid>
-        </Grid>
+            </Grid>
     </Grid>
 </UserControl>
