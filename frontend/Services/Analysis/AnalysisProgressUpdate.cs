@@ -34,7 +34,8 @@ public sealed class AnalysisProgressUpdate
         string? serverDrawingId = null,
         string? serverDrawingNo = null,
         string? serverOriginalFileName = null,
-        string? serverTitle = null)
+        string? serverTitle = null,
+        string? progressStep = null)
     {
         Stage = stage;
         Progress = Math.Clamp(progress, 0, 100);
@@ -46,6 +47,7 @@ public sealed class AnalysisProgressUpdate
         ServerDrawingNo = serverDrawingNo;
         ServerOriginalFileName = serverOriginalFileName;
         ServerTitle = serverTitle;
+        ProgressStep = AnalysisProgressStepMapper.Normalize(progressStep);
     }
 
     public AnalysisProgressStage Stage { get; }
@@ -63,4 +65,6 @@ public sealed class AnalysisProgressUpdate
     public string? ServerOriginalFileName { get; }
 
     public string? ServerTitle { get; }
+
+    public string? ProgressStep { get; }
 }

@@ -134,10 +134,11 @@ class RunAnalysisResponse(BaseModel):
 
 # ---------- 세부 진행 ----------
 class ProgressDetail(BaseModel):
-    """스테이지 내 세부 진행 (pid 엔진 전용). 다른 엔진은 null."""
+    """스테이지 내 세부 진행. step은 프론트 매핑용 canonical snake_case key."""
     step: str
-    current: int
-    total: int
+    message: str | None = None
+    current: int | None = None
+    total: int | None = None
 
 
 # ---------- 상태 조회 응답 ----------

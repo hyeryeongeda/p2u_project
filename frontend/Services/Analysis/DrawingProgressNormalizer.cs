@@ -73,13 +73,62 @@ public static class DrawingProgressNormalizer
         int completedMaxProgress = CompletedDisplayMaxProgress,
         int incompleteMaxProgress = IncompleteDisplayMaxProgress)
     {
-        int normalized = progress.HasValue ? Normalize(progress.Value) : Normalize(fallback);
         DrawingStatus drawingStatus = DrawingStatusMapper.Parse(status);
 
-        int maxProgress = drawingStatus == DrawingStatus.Completed
-            ? completedMaxProgress
-            : incompleteMaxProgress;
+        if (drawingStatus == DrawingStatus.Completed)
+        {
+            int completedProgress = progress.HasValue
+                ? Normalize(progress.Value)
+                : completedMaxProgress;
+            return Math.Clamp(completedProgress, 0, completedMaxProgress);
+        }
 
-        return Math.Clamp(normalized, 0, maxProgress);
+        if (drawingStatus is DrawingStatus.Failed or DrawingStatus.Cancelled)
+        {
+            return 0;
+        }
+
+        if (!progress.HasValue)
+        {
+            return 0;
+        }
+
+        int normalized = Normalize(progress.Value);
+        if (normalized >= CompletedDisplayMaxProgress)
+        {
+            return Math.Clamp(incompleteMaxProgress, 0, CompletedDisplayMaxProgress);
+        }
+
+        return Math.Clamp(normalized, 0, CompletedDisplayMaxProgress);
+    }
+
+    public static int PreserveNonDecreasingProgress(
+        AnalysisProgressStage stage,
+        int currentProgress,
+        int nextProgress)
+    {
+        int current = Normalize(currentProgress);
+        int next = Normalize(nextProgress);
+
+        if (stage is AnalysisProgressStage.Completed or AnalysisProgressStage.Failed)
+        {
+            return next;
+        }
+
+        return Math.Max(current, next);
+    }
+
+    public static int PreserveNonDecreasingProgress(
+        string? status,
+        int currentProgress,
+        int nextProgress)
+    {
+        DrawingStatus drawingStatus = DrawingStatusMapper.Parse(status);
+        int current = Normalize(currentProgress);
+        int next = Normalize(nextProgress);
+
+        return drawingStatus == DrawingStatus.Processing
+            ? Math.Max(current, next)
+            : next;
     }
 }

@@ -23,6 +23,7 @@ public sealed class AnalysisState : ObservableObject
     private bool _isAnalysisProgressIndeterminate;
     private int _analysisProgress;
     private AnalysisProgressStage _analysisStage = AnalysisProgressStage.Preparing;
+    private string? _analysisProgressStep = AnalysisProgressStepMapper.Preparing;
     private AnalysisResult? _analysisResult;
     private bool _simulateNextAnalysisFailure;
 
@@ -48,6 +49,12 @@ public sealed class AnalysisState : ObservableObject
     {
         get => _analysisStage;
         private set => SetProperty(ref _analysisStage, value);
+    }
+
+    public string? AnalysisProgressStep
+    {
+        get => _analysisProgressStep;
+        private set => SetProperty(ref _analysisProgressStep, AnalysisProgressStepMapper.Normalize(value));
     }
 
     public AnalysisResult? AnalysisResult
@@ -80,14 +87,25 @@ public sealed class AnalysisState : ObservableObject
         IsAnalysisProgressIndeterminate = true;
         AnalysisProgress = 0;
         AnalysisStage = initialStage;
+        AnalysisProgressStep = initialStage switch
+        {
+            AnalysisProgressStage.Uploading => AnalysisProgressStepMapper.Uploading,
+            AnalysisProgressStage.RequestingAnalysis => AnalysisProgressStepMapper.Preparing,
+            AnalysisProgressStage.Analyzing => AnalysisProgressStepMapper.Preparing,
+            _ => AnalysisProgressStepMapper.Preparing
+        };
         AnalysisResult = null;
     }
 
     /// <summary>진행 콜백을 받아 Progress/Stage/Indeterminate 를 한 번에 반영.</summary>
     public void UpdateProgress(AnalysisProgressUpdate update)
     {
-        AnalysisProgress = update.Progress;
+        AnalysisProgress = DrawingProgressNormalizer.PreserveNonDecreasingProgress(
+            update.Stage,
+            AnalysisProgress,
+            update.Progress);
         AnalysisStage = update.Stage;
+        AnalysisProgressStep = update.ProgressStep;
         IsAnalysisProgressIndeterminate = update.IsIndeterminate;
     }
 
@@ -98,6 +116,7 @@ public sealed class AnalysisState : ObservableObject
         AnalysisProgress = 100;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Completed;
+        AnalysisProgressStep = AnalysisProgressStepMapper.Completed;
         IsAnalyzing = false;
     }
 
@@ -105,16 +124,20 @@ public sealed class AnalysisState : ObservableObject
     public void FailAnalysis()
     {
         IsAnalyzing = false;
+        AnalysisProgress = 0;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Failed;
+        AnalysisProgressStep = AnalysisProgressStepMapper.Failed;
     }
 
     /// <summary>분석 명시적 취소. Stage 는 Preparing 으로 되돌려 다음 시작에 영향을 주지 않게 한다.</summary>
     public void CancelAnalysis()
     {
         IsAnalyzing = false;
+        AnalysisProgress = 0;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Preparing;
+        AnalysisProgressStep = AnalysisProgressStepMapper.Preparing;
     }
 
     /// <summary>
@@ -127,6 +150,7 @@ public sealed class AnalysisState : ObservableObject
         IsAnalyzing = false;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Analyzing;
+        AnalysisProgressStep = null;
     }
 
     /// <summary>
@@ -144,6 +168,7 @@ public sealed class AnalysisState : ObservableObject
         AnalysisStage = stage;
         AnalysisProgress = progress;
         IsAnalysisProgressIndeterminate = indeterminate;
+        AnalysisProgressStep = null;
     }
 
     /// <summary>모든 분석 상태를 초기값으로(새 워크플로우 진입 시 사용).</summary>
@@ -153,6 +178,7 @@ public sealed class AnalysisState : ObservableObject
         AnalysisProgress = 0;
         IsAnalysisProgressIndeterminate = false;
         AnalysisStage = AnalysisProgressStage.Preparing;
+        AnalysisProgressStep = AnalysisProgressStepMapper.Preparing;
         AnalysisResult = null;
     }
 

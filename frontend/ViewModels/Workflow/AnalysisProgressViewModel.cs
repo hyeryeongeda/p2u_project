@@ -102,6 +102,8 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public AnalysisProgressStage CurrentStage => Session.Analysis.AnalysisStage;
 
+    public string? CurrentProgressStep => Session.Analysis.AnalysisProgressStep;
+
     public string ProgressPercentText => HasCompletedAnalysis
         ? "100%"
         : HasError
@@ -112,16 +114,16 @@ public class AnalysisProgressViewModel : ViewModelBase
 
     public string ProgressStageText => IsExistingProcessingResume
         ? "분석 진행 상태 확인 중"
-        : ResolveStageTitle(CurrentStage);
+        : AnalysisProgressStepMapper.ResolveDisplayText(CurrentProgressStep, CurrentStage);
 
     /// <summary>
-    /// "파싱 → 심볼 인식 → 토폴로지 → UI 생성" 4단계 브레드크럼의 각 단계 상태.
-    /// AnalysisProgressStage 를 4개 단계의 done/active/pending 상태로 매핑.
+    /// "파싱 → 인식 → 연결 관계 → 결과 생성" 4단계 브레드크럼의 각 단계 상태.
+    /// backend progress_detail.step 을 우선 사용하고, 없으면 AnalysisProgressStage 로 fallback 한다.
     /// </summary>
-    public BreadcrumbStepState ParsingStepState => ResolveStepState(0, CurrentStage, HasError);
-    public BreadcrumbStepState SymbolStepState => ResolveStepState(1, CurrentStage, HasError);
-    public BreadcrumbStepState TopologyStepState => ResolveStepState(2, CurrentStage, HasError);
-    public BreadcrumbStepState UiStepState => ResolveStepState(3, CurrentStage, HasError);
+    public BreadcrumbStepState ParsingStepState => ResolveStepState(0, CurrentProgressStep, CurrentStage, HasError);
+    public BreadcrumbStepState SymbolStepState => ResolveStepState(1, CurrentProgressStep, CurrentStage, HasError);
+    public BreadcrumbStepState TopologyStepState => ResolveStepState(2, CurrentProgressStep, CurrentStage, HasError);
+    public BreadcrumbStepState UiStepState => ResolveStepState(3, CurrentProgressStep, CurrentStage, HasError);
 
     public string ProgressDetailsText => HasCompletedAnalysis
         ? "결과를 불러왔습니다. 검토 화면으로 이동할 수 있습니다."
@@ -218,6 +220,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         if (e.PropertyName is nameof(AnalysisState.AnalysisProgress)
             or nameof(AnalysisState.IsAnalysisProgressIndeterminate)
             or nameof(AnalysisState.AnalysisStage)
+            or nameof(AnalysisState.AnalysisProgressStep)
             or nameof(NotificationState.StatusMessage)
             or nameof(NotificationState.ErrorMessage)
             or nameof(AnalysisState.IsAnalyzing)
@@ -367,6 +370,7 @@ public class AnalysisProgressViewModel : ViewModelBase
         OnPropertyChanged(nameof(AnalysisProgress));
         OnPropertyChanged(nameof(IsProgressIndeterminate));
         OnPropertyChanged(nameof(CurrentStage));
+        OnPropertyChanged(nameof(CurrentProgressStep));
         OnPropertyChanged(nameof(ProgressPercentText));
         OnPropertyChanged(nameof(ProgressStageText));
         OnPropertyChanged(nameof(ParsingStepState));
@@ -452,25 +456,21 @@ public class AnalysisProgressViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// 와이어프레임의 4단계 브레드크럼 (파싱 / 심볼 인식 / 토폴로지 / UI 생성) 매핑.
-    /// 각 단계의 활성 시점을 AnalysisProgressStage 에 대해 0~3 인덱스로 정의한다.
+    /// 와이어프레임의 4단계 브레드크럼 (파싱 / 인식 / 연결 관계 / 결과 생성) 매핑.
+    /// backend step 을 우선 사용하고 없으면 AnalysisProgressStage 에서 활성 인덱스를 정한다.
     /// </summary>
-    private static BreadcrumbStepState ResolveStepState(int stepIndex, AnalysisProgressStage stage, bool hasError)
+    private static BreadcrumbStepState ResolveStepState(
+        int stepIndex,
+        string? progressStep,
+        AnalysisProgressStage stage,
+        bool hasError)
     {
         if (hasError || stage == AnalysisProgressStage.Failed || stage == AnalysisProgressStage.Unknown)
         {
             return BreadcrumbStepState.Pending;
         }
 
-        // stage 별 "현재 활성 단계" 인덱스를 결정.
-        int activeIndex = stage switch
-        {
-            AnalysisProgressStage.Preparing or AnalysisProgressStage.Uploading => 0,           // 파싱
-            AnalysisProgressStage.RequestingAnalysis or AnalysisProgressStage.Analyzing => 1,  // 심볼 인식
-            AnalysisProgressStage.LoadingResult => 2,                                          // 토폴로지
-            AnalysisProgressStage.Completed => 4,                                              // 모두 완료
-            _ => -1
-        };
+        int activeIndex = AnalysisProgressStepMapper.ResolveBreadcrumbIndex(progressStep, stage);
 
         if (activeIndex < 0)
         {
