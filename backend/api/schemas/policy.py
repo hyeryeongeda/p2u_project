@@ -16,6 +16,7 @@ class DepartmentPolicyResponse(BaseModel):
     share_mode: DrawingShareMode
     auto_approve_intra_team: bool
     auto_approve_cross_team: bool
+    allow_manager_share_without_owner_consent: bool
     allow_re_request_after_reject: bool
     re_request_cooldown_hours: int
     max_grant_duration_days: int | None
@@ -36,6 +37,7 @@ class DepartmentPolicyUpdateRequest(BaseModel):
     share_mode: DrawingShareMode | None = None
     auto_approve_intra_team: bool | None = None
     auto_approve_cross_team: bool | None = None
+    allow_manager_share_without_owner_consent: bool | None = None
     allow_re_request_after_reject: bool | None = None
     re_request_cooldown_hours: int | None = Field(default=None, ge=0, le=24 * 365)
     max_grant_duration_days: int | None = Field(default=None, ge=1, le=36500)

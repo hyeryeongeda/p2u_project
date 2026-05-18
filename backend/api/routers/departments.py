@@ -328,6 +328,9 @@ async def update_policy(
         share_mode=payload.share_mode,
         auto_approve_intra_team=payload.auto_approve_intra_team,
         auto_approve_cross_team=payload.auto_approve_cross_team,
+        allow_manager_share_without_owner_consent=(
+            payload.allow_manager_share_without_owner_consent
+        ),
         allow_re_request_after_reject=payload.allow_re_request_after_reject,
         re_request_cooldown_hours=payload.re_request_cooldown_hours,
         max_grant_duration_days=payload.max_grant_duration_days,

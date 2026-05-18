@@ -421,22 +421,34 @@ async def preview_team_grant_targets(
         GrantPermanentDisallowed 422 raise)
       - 둘 다 None 이면 정책 default 로 동작 (실제 request 와 동일)
 
-    호출 권한: drawing owner (request_grant 와 동일).
+    호출 권한: drawing owner, 또는 정책이 매니저 우회를 허용할 때 owner 부서 매니저.
     """
     drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
-    if drawing.user_id != requester.id:
-        raise ResourceForbidden(
-            "Only the drawing owner can preview team grant"
-        )
 
     owner = await _get_user_or_404(db, drawing.user_id)
     if owner.department_id is None:
-        # 부서 없는 owner — share_mode default(INDIVIDUAL) 로 간주
+        # 부서 없는 owner — share_mode default(INDIVIDUAL) 로 간주.
+        # 매니저 우회도 부서 정책이 없으므로 owner 본인만 허용.
+        if drawing.user_id != requester.id:
+            raise ResourceForbidden(
+                "Only the drawing owner can preview team grant"
+            )
         return [], DrawingShareMode.INDIVIDUAL
 
     policy = await department_policy_service.get_policy_or_default(
         db, owner.department_id
     )
+
+    if drawing.user_id != requester.id:
+        if not (
+            policy.allow_manager_share_without_owner_consent
+            and await permission_service.is_manager_of_chain(
+                db, requester.id, owner.department_id
+            )
+        ):
+            raise ResourceForbidden(
+                "Only the drawing owner or an owner-department manager can preview team grant"
+            )
 
     # share_mode 가드: TEAM 이 아니면 미리보기 의미 없음 — 빈 목록 + 모드 반환
     if policy.share_mode != DrawingShareMode.TEAM:
@@ -474,6 +486,7 @@ async def _build_single_grant(
     policy: DepartmentPolicy,
     expires_at: datetime | None,
     now: datetime,
+    requester_is_owner_dept_manager: bool = False,
 ) -> DrawingAccessGrant:
     """1명에 대한 grant 객체를 만들어 add + flush. **commit 은 호출자가**.
 
@@ -520,9 +533,18 @@ async def _build_single_grant(
             )
         no_intra_manager = not intra_managers
 
+        # 요청자(owner 가 아닐 수 있음)가 owner 부서 매니저면 자동 승인.
+        # 매니저가 본인이 검토 후 부여한 grant 를 또 본인이 승인하는 2-step 을
+        # 막기 위함 — request_grant 의 매니저 우회 분기에서 set 됨.
+        requester_is_lead = (
+            requester_is_owner_dept_manager
+            or (requester.id in intra_managers)
+        )
+
         if (
             policy.auto_approve_intra_team
             or owner_is_lead
+            or requester_is_lead
             or no_intra_manager
         ):
             auto_approve = True
@@ -544,11 +566,18 @@ async def _build_single_grant(
         owner_is_chief = (
             owner.id in lca_managers if lca_dept_id is not None else False
         )
+        # 요청자 본인이 LCA 매니저인 경우도 자동 승인 (본인 승인 self-loop 방지).
+        # 매니저 우회 분기(owner 부서 매니저)도 cross-team 상황에서는 LCA 체인
+        # 매니저 여부에 따라 결정 — owner 부서 매니저 ≠ 반드시 LCA 매니저.
+        requester_is_chief = (
+            requester.id in lca_managers if lca_dept_id is not None else False
+        )
 
         if (
             policy.auto_approve_cross_team
             or no_eligible_approver
             or owner_is_chief
+            or requester_is_chief
         ):
             auto_approve = True
             if no_eligible_approver:
@@ -593,12 +622,15 @@ async def request_grant(
     TEAM       : grantee_user_id 무시. owner 부서 ACTIVE 멤버 (owner 본인,
                  이미 active grant 보유자 제외) 전원에 대해 grant 생성.
                  결과 list[N]. 대상이 0명이면 빈 list.
+
+    요청자 자격:
+      - owner 본인은 항상 허용.
+      - 정책 `allow_manager_share_without_owner_consent` 가 TRUE 면
+        owner 부서(또는 그 조상)의 매니저도 owner 동의 없이 공유 가능.
+        매니저가 요청한 grant 는 매니저 권한 안에서 발급되는 것이므로
+        해당 부서/LCA 체인 매니저 자격으로 자동 승인된다.
     """
     drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
-
-    # owner 만 공유 요청 가능. ADMIN 우회 제거.
-    if drawing.user_id != requester.id:
-        raise ResourceForbidden("Only the drawing owner can request grants")
 
     owner = await _get_user_or_404(db, drawing.user_id)
     owner_dept_id = owner.department_id
@@ -611,6 +643,23 @@ async def request_grant(
     else:
         # owner 부서가 없는 엣지 케이스 — transient default (INDIVIDUAL).
         policy = department_policy_service.make_default()
+
+    # owner 가 아닌 요청자: 매니저 우회 정책이 켜져 있고 owner 부서 매니저인지 확인.
+    is_owner = drawing.user_id == requester.id
+    requester_is_owner_dept_manager = False
+    if not is_owner:
+        if (
+            policy.allow_manager_share_without_owner_consent
+            and owner_dept_id is not None
+            and await permission_service.is_manager_of_chain(
+                db, requester.id, owner_dept_id
+            )
+        ):
+            requester_is_owner_dept_manager = True
+        else:
+            raise ResourceForbidden(
+                "Only the drawing owner or an owner-department manager can request grants"
+            )
 
     now = datetime.now(timezone.utc)
     expires_at = _resolve_expires_at(
@@ -651,6 +700,7 @@ async def request_grant(
                     policy=policy,
                     expires_at=expires_at,
                     now=now,
+                    requester_is_owner_dept_manager=requester_is_owner_dept_manager,
                 )
                 grants.append(grant)
             await db.commit()
@@ -722,6 +772,7 @@ async def request_grant(
             policy=policy,
             expires_at=expires_at,
             now=now,
+            requester_is_owner_dept_manager=requester_is_owner_dept_manager,
         )
         await db.commit()
     except IntegrityError:
@@ -973,10 +1024,29 @@ async def list_for_drawing(
     skip: int = 0,
     limit: int = 50,
 ) -> tuple[list[DrawingAccessGrant], int]:
-    """특정 도면의 grant 목록 (owner 만). ADMIN 우회 제거."""
+    """특정 도면의 grant 목록.
+
+    허용: drawing owner, 또는 정책이 매니저 우회를 허용할 때 owner 부서 매니저.
+    """
     drawing = await drawing_service.get_drawing_or_404(db, drawing_id)
     if drawing.user_id != actor.id:
-        raise ResourceForbidden("Only the drawing owner can view its grants")
+        owner = await _get_user_or_404(db, drawing.user_id)
+        allowed = False
+        if owner.department_id is not None:
+            policy = await department_policy_service.get_policy_or_default(
+                db, owner.department_id
+            )
+            if (
+                policy.allow_manager_share_without_owner_consent
+                and await permission_service.is_manager_of_chain(
+                    db, actor.id, owner.department_id
+                )
+            ):
+                allowed = True
+        if not allowed:
+            raise ResourceForbidden(
+                "Only the drawing owner or an owner-department manager can view its grants"
+            )
 
     base = select(DrawingAccessGrant).where(
         DrawingAccessGrant.drawing_id == drawing_id
