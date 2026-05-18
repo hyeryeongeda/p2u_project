@@ -1,0 +1,62 @@
+<Window x:Class="frontend.Tools.SceneTesterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:diagramViewModels="clr-namespace:frontend.ViewModels.Diagram"
+        xmlns:diagramViews="clr-namespace:frontend.Views.Diagram"
+        Title="Scene Tester — JSON live viewer"
+        Width="1280"
+        Height="800"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B1A2A">
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type diagramViewModels:DiagramRendererViewModel}">
+            <diagramViews:DiagramCanvasView />
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Top"
+                Background="#102236"
+                Padding="10"
+                BorderBrush="#1F3A55"
+                BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="JSON:"
+                           Foreground="#E8F6FF"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0"
+                           FontWeight="SemiBold" />
+                <TextBox x:Name="PathBox"
+                         Width="650"
+                         VerticalContentAlignment="Center"
+                         Padding="6,4"
+                         FontFamily="Consolas" />
+                <Button x:Name="BrowseBtn"
+                        Content="..."
+                        Margin="6,0,0,0"
+                        Padding="10,4"
+                        Click="OnBrowseClick" />
+                <Button x:Name="LoadBtn"
+                        Content="Load / Reload"
+                        Margin="6,0,0,0"
+                        Padding="10,4"
+                        Click="OnLoadClick" />
+                <CheckBox x:Name="WatchBox"
+                          Content="Watch &amp; auto-reload"
+                          Foreground="#E8F6FF"
+                          Margin="14,0,0,0"
+                          VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText"
+                           Foreground="#90E0FF"
+                           VerticalAlignment="Center"
+                           Margin="18,0,0,0"
+                           FontFamily="Consolas" />
+            </StackPanel>
+        </Border>
+        <Border Background="#091B2A">
+            <ContentControl x:Name="RendererHost"
+                            Content="{Binding Renderer}"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch" />
+        </Border>
+    </DockPanel>
+</Window>

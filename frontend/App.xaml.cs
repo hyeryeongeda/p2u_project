@@ -22,6 +22,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Debug: JSON 단일 파일을 그대로 렌더해서 필드값 수정→재렌더 확인하는 mini 윈도우.
+        // PID_SCENE_TESTER=1 이면 일반 앱 부팅 스킵하고 이 창만 띄움.
+        if (string.Equals(Environment.GetEnvironmentVariable("PID_SCENE_TESTER"), "1", StringComparison.Ordinal))
+        {
+            var tester = new Tools.SceneTesterWindow();
+            MainWindow = tester;
+            tester.Show();
+            return;
+        }
+
         AppSession appSession = new();
         ViewModelFactory viewModelFactory = new();
         IFileDialogService fileDialogService = new FileDialogService();
