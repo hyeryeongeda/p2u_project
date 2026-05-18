@@ -66,6 +66,12 @@ class DepartmentPolicy(Base):
     auto_approve_cross_team: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="false", default=False
     )
+    # 매니저가 owner 동의 없이 owner 부서 도면을 직접 공유할 수 있는지.
+    # 기본 TRUE — 매니저는 부서 도면을 대신 공유할 권한이 있다고 본다.
+    # FALSE 면 owner 본인만 공유 요청 가능 (기존 엄격 모드).
+    allow_manager_share_without_owner_consent: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="true", default=True
+    )
     # 거절 후 같은 (drawing, grantee) 로 재요청 허용 여부
     allow_re_request_after_reject: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true", default=True

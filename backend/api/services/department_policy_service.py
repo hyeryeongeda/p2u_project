@@ -16,6 +16,7 @@ DEFAULT_POLICY_FIELDS = {
     "share_mode": DrawingShareMode.INDIVIDUAL,
     "auto_approve_intra_team": False,
     "auto_approve_cross_team": False,
+    "allow_manager_share_without_owner_consent": True,
     "allow_re_request_after_reject": True,
     "re_request_cooldown_hours": 0,
     "max_grant_duration_days": None,
@@ -58,6 +59,7 @@ async def upsert_policy(
     share_mode: DrawingShareMode | None = None,
     auto_approve_intra_team: bool | None = None,
     auto_approve_cross_team: bool | None = None,
+    allow_manager_share_without_owner_consent: bool | None = None,
     allow_re_request_after_reject: bool | None = None,
     re_request_cooldown_hours: int | None = None,
     max_grant_duration_days: int | None = None,
@@ -75,6 +77,10 @@ async def upsert_policy(
         policy.auto_approve_intra_team = auto_approve_intra_team
     if auto_approve_cross_team is not None:
         policy.auto_approve_cross_team = auto_approve_cross_team
+    if allow_manager_share_without_owner_consent is not None:
+        policy.allow_manager_share_without_owner_consent = (
+            allow_manager_share_without_owner_consent
+        )
     if allow_re_request_after_reject is not None:
         policy.allow_re_request_after_reject = allow_re_request_after_reject
     if re_request_cooldown_hours is not None:

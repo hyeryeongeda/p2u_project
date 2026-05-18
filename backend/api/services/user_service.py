@@ -116,9 +116,29 @@ async def search_users_for_share(
             current_user.role != UserRole.ADMIN
             and drawing.user_id != current_user.id
         ):
-            raise ResourceForbidden(
-                "Only the drawing owner or admin can scope search by drawing"
+            # owner / admin 이 아니면 — owner 부서 매니저가 정책상 owner 동의 없이
+            # 공유 가능하면 검색도 허용 (request_grant 와 동일 권한 모델).
+            from services import department_policy_service, permission_service
+
+            allowed_as_manager = False
+            owner_dept_id = await db.scalar(
+                select(User.department_id).where(User.id == drawing.user_id)
             )
+            if owner_dept_id is not None:
+                policy = await department_policy_service.get_policy_or_default(
+                    db, owner_dept_id
+                )
+                if (
+                    policy.allow_manager_share_without_owner_consent
+                    and await permission_service.is_manager_of_chain(
+                        db, current_user.id, owner_dept_id
+                    )
+                ):
+                    allowed_as_manager = True
+            if not allowed_as_manager:
+                raise ResourceForbidden(
+                    "Only the drawing owner, admin, or owner-department manager can scope search by drawing"
+                )
         # owner 제외 (status==ACTIVE 필터에 의해 DELETED owner 는 이미 제외되지만,
         # ACTIVE owner 본인이 검색 결과에 자기 자신을 grantee 후보로 보는 걸 막는다).
         base = base.where(User.id != drawing.user_id)

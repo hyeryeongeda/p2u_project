@@ -197,6 +197,9 @@ public sealed class DepartmentPolicyDto
     [JsonPropertyName("auto_approve_cross_team")]
     public bool AutoApproveCrossTeam { get; init; }
 
+    [JsonPropertyName("allow_manager_share_without_owner_consent")]
+    public bool AllowManagerShareWithoutOwnerConsent { get; init; } = true;
+
     [JsonPropertyName("default_grant_duration_days")]
     public int? DefaultGrantDurationDays { get; init; }
 
@@ -228,6 +231,10 @@ public sealed class UpdateDepartmentPolicyRequestDto
     [JsonPropertyName("auto_approve_cross_team")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? AutoApproveCrossTeam { get; init; }
+
+    [JsonPropertyName("allow_manager_share_without_owner_consent")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AllowManagerShareWithoutOwnerConsent { get; init; }
 
     [JsonPropertyName("default_grant_duration_days")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
