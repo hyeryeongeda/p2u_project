@@ -1,7 +1,7 @@
 """normalize drawings.engine legacy values
 
-Revision ID: k9b0c1d2e3f4
-Revises: j8a9b0c1d2e3
+Revision ID: j8a9b0c1d2e3
+Revises: i7f8a9b0c1d2
 Create Date: 2026-05-17 00:00:00.000000
 
 엔진 식별자가 옛 이름 (v21/pid/v22/v23/yh) 으로 저장된 row 를 신 이름
@@ -24,8 +24,8 @@ from typing import Sequence, Union
 from alembic import op
 
 
-revision: str = "k9b0c1d2e3f4"
-down_revision: Union[str, Sequence[str], None] = "j8a9b0c1d2e3"
+revision: str = "j8a9b0c1d2e3"
+down_revision: Union[str, Sequence[str], None] = "i7f8a9b0c1d2"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
