@@ -151,18 +151,14 @@ class V23OodEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v23 pipeline failed (rc={rc}):\n{tail}")
 
-        # single_extract 가 out_dir 안에 graph.json / ai.json / backend.json 중 하나 출력 (실제 출력 파일명 확인 필요).
+        # ai_graph_schema 준수 graph.json 만 사용. backend.json / ai.json 폴백 제거
+        # (2026-05-18 root fix) — 옛 schema 잡으면 silent failure 유발.
         out_subdir = out_dir / run_name
-        for candidate in ("graph.json", "backend.json", "ai.json"):
-            p = out_subdir / candidate
-            if p.exists():
-                result_path = p
-                break
-        else:
-            # subdir 전체 listing
+        result_path = out_subdir / "graph.json"
+        if not result_path.exists():
             files = list(out_subdir.glob("*.json")) if out_subdir.exists() else []
             tail = "\n".join(log_lines[-40:])
-            raise RuntimeError(f"v23 wrote no graph json at {out_subdir} (json files: {files}):\n{tail}")
+            raise RuntimeError(f"robust: graph.json missing at {result_path} (json files: {files}):\n{tail}")
 
         import json
         graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
