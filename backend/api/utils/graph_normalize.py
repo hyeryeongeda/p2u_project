@@ -377,15 +377,12 @@ def normalize_to_backend_schema(
     result["edges"] = edges_out
 
     # ---------- groups (pipe union-find) ----------
-    # SSH precision reference 의 핵심 의미 (hyperedge). 통째 보존.
-    groups_in = graph.get("groups") or []
-    if groups_in:
-        result["groups"] = list(groups_in)
+    # ai_graph_schema.md 상 필수 — strict 처럼 빈 리스트로 emit 하는 엔진에서도
+    # 키 자체는 보존해야 함 (Unity JsonUtility 가 키 누락에 민감, FE 회귀 유발).
+    result["groups"] = list(graph.get("groups") or [])
 
     # ---------- stats (요약 metric) ----------
-    # SSH 의 reach_pct / direct_connected 등 핵심 metric. 있으면 그대로 보존.
-    stats_in = graph.get("stats") or {}
-    if stats_in:
-        result["stats"] = dict(stats_in)
+    # 동일하게 빈 dict 라도 키 보존 — 엔진간 결과 shape 일관성 위해.
+    result["stats"] = dict(graph.get("stats") or {})
 
     return result

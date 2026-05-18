@@ -157,17 +157,14 @@ class V22OverfitEngine:
             tail = "\n".join(log_lines[-40:])
             raise RuntimeError(f"v22 pipeline failed (rc={rc}):\n{tail}")
 
-        # graph.json (ai_graph_schema 준수) → backend.json (구버전) → ai.json 순으로 탐색.
+        # ai_graph_schema 준수 graph.json 만 사용. backend.json / ai.json 폴백 제거
+        # (2026-05-18 root fix) — 옛 schema 잡으면 normalize 가 silent 로 깨진 결과를
+        # 흘려보내며 strict 만 죽는 양상으로 보였음.
         out_subdir = out_dir / run_name
-        result_path = None
-        for candidate in ("graph.json", "backend.json", "ai.json"):
-            p = out_subdir / candidate
-            if p.exists():
-                result_path = p
-                break
-        if result_path is None:
+        result_path = out_subdir / "graph.json"
+        if not result_path.exists():
             tail = "\n".join(log_lines[-40:])
-            raise RuntimeError(f"v22 pipeline wrote no output at {out_subdir}:\n{tail}")
+            raise RuntimeError(f"baseline: graph.json missing at {result_path}:\n{tail}")
 
         import json
         graph = json.loads(result_path.read_text(encoding="utf-8-sig"))
@@ -177,8 +174,8 @@ class V22OverfitEngine:
         # hyperedge 형태로 보관됨 (rule="dxf_graph_reach" — group 통한 도달성).
         # FE 가 그래프를 그리려면 양쪽 다 필요 → connections 를 edges 로 변환해 보강.
         # graph.json 의 pipe edges 는 그대로 두고, connections 는 별도 prefix 로 추가.
-        ai_path = result_path.with_name("ai.json") if result_path.name != "ai.json" else result_path
-        if ai_path.exists() and ai_path != result_path:
+        ai_path = out_subdir / "ai.json"
+        if ai_path.exists():
             try:
                 ai = json.loads(ai_path.read_text(encoding="utf-8-sig"))
             except Exception:
