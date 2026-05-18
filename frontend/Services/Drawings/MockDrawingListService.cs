@@ -26,57 +26,62 @@ public sealed class MockDrawingListService : IDrawingListService
         new()
         {
             Id = "DR-2026-001",
-            Title = "Plant Distribution (High Density)",
+            Title = "precision",
             SceneFileName = "Dashboard/plant-distribution-high-density-scene",
             OwnerName = "김혜령",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 24),
-            ModifiedAt = new DateTime(2026, 4, 25)
+            ModifiedAt = new DateTime(2026, 4, 25),
+            Status = "COMPLETED"
         },
         new()
         {
             Id = "DR-2026-002",
-            Title = "Branch Manifold (Mid)",
+            Title = "strict",
             SceneFileName = "Dashboard/branch-manifold-mid-scene",
             OwnerName = "박민수",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Department,
             CreatedAt = new DateTime(2026, 4, 18),
-            ModifiedAt = new DateTime(2026, 4, 22)
+            ModifiedAt = new DateTime(2026, 4, 22),
+            Status = "COMPLETED"
         },
         new()
         {
             Id = "DR-2026-003",
-            Title = "Asset Fallback Scene",
+            Title = "baseline",
             SceneFileName = "Dashboard/asset-fallback-scene",
             OwnerName = string.Empty,
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 10),
-            ModifiedAt = new DateTime(2026, 4, 23)
+            ModifiedAt = new DateTime(2026, 4, 23),
+            Status = "COMPLETED"
         },
         new()
         {
             Id = "DR-2026-004",
-            Title = "Response Layout Showcase",
+            Title = "omni",
             SceneFileName = "Dashboard/response-layout-showcase",
             OwnerName = "이서연",
             DepartmentName = "QA팀",
             Scope = DrawingScope.Department,
             CreatedAt = new DateTime(2026, 3, 28),
-            ModifiedAt = new DateTime(2026, 4, 5)
+            ModifiedAt = new DateTime(2026, 4, 5),
+            Status = "COMPLETED"
         },
         new()
         {
             Id = "DR-2026-005",
-            Title = "DXF3 Graph Total 2026-04-30",
+            Title = "robust",
             SceneFileName = "Dashboard/dxf3_graph_total_2026_04_30",
             OwnerName = "최지훈",
             DepartmentName = "FE팀",
             Scope = DrawingScope.Mine,
             CreatedAt = new DateTime(2026, 4, 30),
-            ModifiedAt = new DateTime(2026, 4, 30)
+            ModifiedAt = new DateTime(2026, 4, 30),
+            Status = "COMPLETED"
         }
     };
 
