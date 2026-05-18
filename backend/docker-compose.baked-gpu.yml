@@ -8,14 +8,31 @@ x-app-env: &app_env
   RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672//
 
 services:
+  # alembic migration 을 별도 one-shot 컨테이너로 분리 (docker-compose.yml 과 동일 패턴).
+  api-migrate:
+    build:
+      context: .
+      dockerfile: api/Dockerfile.web
+    command: alembic upgrade head
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment: *app_env
+    volumes:
+      - ./api:/app
+    restart: "no"
+
   api:
     build:
       context: .
       dockerfile: api/Dockerfile.web
-    command: sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "${API_HOST_PORT:-18000}:8000"
     depends_on:
+      api-migrate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
@@ -24,6 +41,7 @@ services:
         condition: service_healthy
     env_file: .env
     environment: *app_env
+    restart: unless-stopped
     volumes:
       - ./api:/app
 

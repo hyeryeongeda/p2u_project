@@ -14,14 +14,35 @@ x-app-env: &app_env
   RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672//
 
 services:
+  # alembic migration 을 별도 one-shot 컨테이너로 분리.
+  # 옛 구조(`sh -c "alembic ... && uvicorn ..."`)는 migration 실패 시 uvicorn 이
+  # 아예 안 떠서 컨테이너가 즉시 종료 → "api 가 자꾸 터진다" 의 주범. 분리하면
+  # 실패가 api-migrate 한 컨테이너로 격리되고, api 는 service_completed_successfully
+  # 조건이 만족될 때만 부팅한다.
+  api-migrate:
+    build:
+      context: .
+      dockerfile: api/Dockerfile.web
+    command: alembic upgrade head
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment: *app_env
+    volumes:
+      - ./api:/app
+    restart: "no"
+
   api:
     build:
       context: .
       dockerfile: api/Dockerfile.web
-    command: sh -c "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "${API_HOST_PORT:-18000}:8000"
     depends_on:
+      api-migrate:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
@@ -30,6 +51,7 @@ services:
         condition: service_healthy
     env_file: .env
     environment: *app_env
+    restart: unless-stopped
     volumes:
       - ./api:/app                          # 코드 수정 시 재빌드 없이 반영
       # weight 디렉터리 read-only mount — /health/ready 가 stat 만 함.

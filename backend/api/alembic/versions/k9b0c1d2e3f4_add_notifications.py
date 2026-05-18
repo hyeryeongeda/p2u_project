@@ -1,7 +1,7 @@
 """add notifications table
 
-Revision ID: j8a9b0c1d2e3
-Revises: i7f8a9b0c1d2
+Revision ID: k9b0c1d2e3f4
+Revises: j8a9b0c1d2e3
 Create Date: 2026-05-16 00:00:00.000000
 
 사용자 알림 저장소. 한 이벤트가 N명에게 전달되면 N행으로 fan-out 저장된다.
@@ -22,8 +22,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 
 
-revision: str = "j8a9b0c1d2e3"
-down_revision: Union[str, Sequence[str], None] = "i7f8a9b0c1d2"
+revision: str = "k9b0c1d2e3f4"
+down_revision: Union[str, Sequence[str], None] = "j8a9b0c1d2e3"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
