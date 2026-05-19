@@ -5,10 +5,8 @@
 ```
                        ┌──── RabbitMQ ────┐
                        │  engine_precision│ ←───── worker-gpu-precision (pid)
-                       │  engine_baseline │ ←───── worker-gpu-baseline  (v22)
-                       │  engine_robust   │ ←───── worker-gpu-robust    (v23)
-   API → inference     │  engine_strict   │ ←───── worker-gpu-strict    (yh)
-        _service       │  engine_omni     │ ←───── worker-gpu-omni
+   API → inference     │  engine_baseline │ ←───── worker-gpu-baseline  (v22)
+        _service       │  engine_strict   │ ←───── worker-gpu-strict    (yh)
                        │  celery (default)│ ←───── (health/example/overlay)
                        └──────────────────┘
 
@@ -17,10 +15,12 @@ Docker layer 구조:
         │
         ├── worker-gpu-precision   (+ transformers, weights mount)
         ├── worker-gpu-baseline    (+ sahi, shapely, networkx, scikit-image)
-        ├── worker-gpu-robust      (+ sahi, shapely, networkx, scikit-image)
-        ├── worker-gpu-strict      (+ paddleocr, easyocr, paddlepaddle-gpu)
-        └── worker-gpu-omni        (+ paddleocr, paddlepaddle-gpu, sahi, scikit-image)
+        └── worker-gpu-strict      (+ paddleocr, easyocr, paddlepaddle-gpu)
 ```
+
+> robust(v23)/omni 엔진은 이전 번들에 포함돼 있었으나 worker-gpu-all 번들에서 제외됨.
+> 코드(`ml/engines/omni.py`, `v23_ood.py`)와 Dockerfile은 보존되어 있으니 부활 시
+> `REGISTRY` 등록 + compose 서비스 추가 + 이미지 재빌드만 하면 됨.
 
 ## 🛠️ 빌드 (순서 중요 — base 먼저)
 
@@ -38,8 +38,7 @@ docker compose -f docker-compose.yml \
 docker compose -f docker-compose.yml \
                -f docker-compose.gpu.yml \
                -f docker-compose.engines.yml \
-               build worker-precision worker-baseline \
-                     worker-robust worker-strict worker-omni
+               build worker-precision worker-baseline worker-strict
 ```
 
 ## 🚀 실행
@@ -48,7 +47,7 @@ docker compose -f docker-compose.yml \
 # 옛 단일 worker 끄기 (있으면)
 docker compose stop worker || true
 
-# 5 worker + API + DB + redis + rabbitmq 한 번에 up
+# 3 worker + API + DB + redis + rabbitmq 한 번에 up
 docker compose -f docker-compose.yml \
                -f docker-compose.gpu.yml \
                -f docker-compose.engines.yml \
@@ -56,7 +55,7 @@ docker compose -f docker-compose.yml \
 
 # 상태 확인
 docker compose ps
-docker compose logs -f worker-precision worker-omni
+docker compose logs -f worker-precision worker-baseline worker-strict
 ```
 
 ## 🔑 weight 배치 (한 번)
@@ -72,8 +71,6 @@ ls ~/AI/models/
 |---|---|
 | symbol_detect_v9.pt + essential_v2 + valve_binary + fine_cls | precision |
 | v22_overfit_v2.pt | baseline |
-| v23_kfold_f{1,2,3}.pt + vec_clf_phase3.pt | robust, omni |
-| v25_kfold_fold2_best.pt | omni (PDF 업그레이드 옵션) |
 | v2_best.pt | strict (옵션 — 없어도 deterministic 동작) |
 
 ## 🧪 검증
@@ -85,16 +82,14 @@ docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers
 # 출력 예:
 #   engine_precision   0   1
 #   engine_baseline    0   1
-#   engine_robust      0   1
 #   engine_strict      0   1
-#   engine_omni        0   1
 ```
 
 ## 🎯 분석 dispatch (변경 없음)
 
 API 호출은 동일:
 ```bash
-curl -F "file=@drawing.pdf" -F "engine=omni" \
+curl -F "file=@drawing.dxf" -F "engine=precision" \
      http://localhost:18000/api/drawings/upload
 curl -X POST http://localhost:18000/api/drawings/{id}/run
 ```
@@ -106,7 +101,7 @@ curl -X POST http://localhost:18000/api/drawings/{id}/run
 
 - `backend/api/celery_app.py` — `ENGINE_QUEUES` dict, `queue_for_engine()`
 - `backend/api/services/inference_service.py` — `apply_async(queue=target_queue)`
-- 큐 이름: `engine_precision / engine_baseline / engine_robust / engine_strict / engine_omni`
+- 큐 이름: `engine_precision / engine_baseline / engine_strict`
 
 ## 🔄 옛 단일 worker 와의 호환
 
@@ -115,10 +110,10 @@ curl -X POST http://localhost:18000/api/drawings/{id}/run
   ```yaml
   worker:
     command: ["celery", "-A", "celery_app", "worker",
-              "-Q", "engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni,celery",
+              "-Q", "engine_precision,engine_baseline,engine_strict,celery",
               "--loglevel=info"]
   ```
-- 또는 옛 `worker` 끄고 5 worker 로 완전 이동 (권장).
+- 또는 옛 `worker` 끄고 3 worker 로 완전 이동 (권장).
 
 ## 📊 자원 사용 가이드
 
@@ -126,18 +121,16 @@ curl -X POST http://localhost:18000/api/drawings/{id}/run
 |---|:---:|:---:|:---:|
 | precision | 2 | 4~6 GB | 4 GB |
 | baseline  | 2 | 2~3 GB | 3 GB |
-| robust    | 1 | 6~8 GB (3-fold × 4-scale) | 4 GB |
 | strict    | 2 | 2~4 GB | 4 GB (paddleocr) |
-| omni      | 2 | 4~6 GB | 4 GB (paddleocr) |
-| **합계 (peak)** | — | ~25 GB | ~20 GB |
+| **합계 (peak)** | — | ~13 GB | ~11 GB |
 
-→ H100/H200 단일 GPU 80GB 면 충분. RTX 4090 24GB 면 동시 사용 시 OOM 가능 (concurrency 1 로 조정).
+→ RTX 4090 24GB 도 여유 있음.
 
 ## 🛡️ 격리의 효과
 
 | 시나리오 | 영향 |
 |---|---|
-| robust 의 ultralytics 업그레이드 | 다른 4 엔진 영향 0 |
+| baseline 의 ultralytics 업그레이드 | 다른 2 엔진 영향 0 |
 | strict 의 paddleocr OOM | strict 만 영향, 다른 엔진 정상 |
 | precision 학습 환경 numpy 2.4 vs base 2.x | 동일 base 사용으로 ±0% drift |
 | 새 엔진 v26 추가 | Dockerfile.worker.v26 만 추가, 기존 무영향 |
@@ -158,7 +151,7 @@ curl -X POST http://localhost:18000/api/drawings/{id}/run
 # docker-compose.yml (옛 단일 worker)
 worker:
   command: ["celery", "-A", "celery_app", "worker",
-            "-Q", "engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni,celery",
+            "-Q", "engine_precision,engine_baseline,engine_strict,celery",
             "--loglevel=info"]
 ```
 
