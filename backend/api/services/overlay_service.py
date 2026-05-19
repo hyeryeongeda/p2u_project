@@ -95,6 +95,49 @@ def _bbox_for(node: dict, center_convention: bool) -> tuple[float, float, float,
     return (x, y, x + w, y + h)
 
 
+def _make_dxf_to_pixel(dxf_bbox: list | tuple, scene_w: int, scene_h: int):
+    """DXF 모델 좌표 → raster 픽셀 좌표 affine 변환 (Y 축 flip 포함).
+
+    엔진(strict 등) 이 coord_space="dxf_model" 을 표시하면 호출. 변환 후 정렬된
+    (x0,y0,x1,y1) 픽셀 좌표를 반환하는 함수를 만들어 _draw_annotations 가 사용.
+    """
+    bx0, by0, bx1, by1 = (float(v) for v in dxf_bbox[:4])
+    bw = bx1 - bx0
+    bh = by1 - by0
+    if bw <= 0 or bh <= 0:
+        return None
+    sx = scene_w / bw
+    sy = scene_h / bh
+
+    def _tf(x: float, y: float) -> tuple[float, float]:
+        px = (x - bx0) * sx
+        py = (by1 - y) * sy        # DXF y up → raster y down
+        return (px, py)
+
+    return _tf
+
+
+def _get_engine_overlay_hints(engine_name: str | None, result: dict,
+                              source_path: Path, input_format: str) -> dict:
+    """엔진 인스턴스의 overlay_hints 를 안전하게 호출. 실패 시 빈 dict."""
+    if not engine_name:
+        return {}
+    try:
+        from ml.engines import REGISTRY
+        eng = REGISTRY.get(engine_name)
+    except Exception:
+        logger.exception("[overlay] engine REGISTRY import failed")
+        return {}
+    if eng is None or not hasattr(eng, "overlay_hints"):
+        return {}
+    try:
+        hints = eng.overlay_hints(result, source_path, input_format)
+    except Exception:
+        logger.exception("[overlay] engine.overlay_hints failed for %s", engine_name)
+        return {}
+    return hints or {}
+
+
 def _render_pdf_to_image(source_path: Path, target_size: tuple[int, int]):
     from PIL import Image
     import fitz  # PyMuPDF
@@ -272,7 +315,16 @@ def _render_source(source_path: Path, input_format: str,
 
 
 def _draw_annotations(img, result: dict, *, engine: str | None,
-                      line_width: int, font_size: int, draw_labels: bool):
+                      line_width: int, font_size: int, draw_labels: bool,
+                      center_convention: bool | None = None,
+                      coord_transform=None):
+    """노드/엣지 박스를 raster 위에 그림.
+
+    coord_transform: (dx, dy) -> (px, py) 함수. 노드 좌표가 raster pixel 이 아닌
+    엔진(strict 의 DXF 모델 좌표 등) 에서 호출. None 이면 좌표를 그대로 사용.
+    center_convention: (x,y) 가 박스 중심이면 True. None 이면 _CENTER_CONVENTION_ENGINES
+    로 판정 (옛 호환 경로).
+    """
     from PIL import ImageDraw, ImageFont
 
     draw = ImageDraw.Draw(img, "RGBA")
@@ -281,7 +333,8 @@ def _draw_annotations(img, result: dict, *, engine: str | None,
     except OSError:
         font = ImageFont.load_default()
 
-    center_convention = (engine or "").lower() in _CENTER_CONVENTION_ENGINES
+    if center_convention is None:
+        center_convention = (engine or "").lower() in _CENTER_CONVENTION_ENGINES
     edge_color = (0, 102, 204, 200)
     edge_width = max(1, line_width - 1)
 
@@ -293,6 +346,9 @@ def _draw_annotations(img, result: dict, *, engine: str | None,
                 x2 = float(seg["x2"]); y2 = float(seg["y2"])
             except (KeyError, TypeError, ValueError):
                 continue
+            if coord_transform is not None:
+                x1, y1 = coord_transform(x1, y1)
+                x2, y2 = coord_transform(x2, y2)
             draw.line([(x1, y1), (x2, y2)], fill=edge_color, width=edge_width)
 
     for n in result.get("nodes", []) or []:
@@ -300,6 +356,14 @@ def _draw_annotations(img, result: dict, *, engine: str | None,
         if bbox is None:
             continue
         x1, y1, x2, y2 = bbox
+        if coord_transform is not None:
+            x1, y1 = coord_transform(x1, y1)
+            x2, y2 = coord_transform(x2, y2)
+            # Y 축 flip 후 정렬 — PIL 은 (x0<x1, y0<y1) 요구.
+            if x1 > x2:
+                x1, x2 = x2, x1
+            if y1 > y2:
+                y1, y2 = y2, y1
         cls = (n.get("type") or n.get("category") or "annotation").lower()
         if cls not in _PALETTE and n.get("category"):
             cls = str(n.get("category")).lower()
@@ -338,8 +402,17 @@ def _build_overlay_bytes(source_path: Path, input_format: str,
         raise NotFound("Result scene size is invalid")
 
     meta = (result or {}).get("_meta") or {}
+
+    # 엔진 hook 으로 overlay 힌트 수집 (좌표공간/dxf_bbox/center_convention …).
+    # 엔진별 좌표계 차이를 엔진이 직접 책임. 빈 dict 면 raster pixel 기본 동작.
+    hints = _get_engine_overlay_hints(engine, result, source_path, input_format)
     # PID+DXF: AI pipeline 이 저장한 뷰포트 → 검출 좌표계와 1:1 정합.
-    dxf_bbox: list | None = meta.get("dxf_bbox")
+    # 우선순위: hints.dxf_bbox > _meta.dxf_bbox.
+    dxf_bbox: list | None = hints.get("dxf_bbox") or meta.get("dxf_bbox")
+    coord_space: str = hints.get("coord_space") or "pixel"
+    center_convention = hints.get("center_convention")
+    if center_convention is None:
+        center_convention = (engine or "").lower() in _CENTER_CONVENTION_ENGINES
     # V21+DXF/DWG/이미지: 검출에 실제 사용된 PDF 경로 → 재렌더하면 좌표계 일치.
     # 원본이 이미 PDF 이면 source_path 와 동일하므로 조건 생략.
     source_pdf_path: str | None = meta.get("source_pdf")
@@ -352,12 +425,26 @@ def _build_overlay_bytes(source_path: Path, input_format: str,
     else:
         img = _render_source(source_path, input_format, target_size=(width, height),
                              dxf_bbox=dxf_bbox)
+
+    # 노드 좌표가 DXF 모델 공간이면 affine 변환 함수 생성 (Y flip 포함).
+    # raster pixel 공간이면 transform 불필요.
+    coord_transform = None
+    if coord_space == "dxf_model" and dxf_bbox is not None:
+        coord_transform = _make_dxf_to_pixel(dxf_bbox, width, height)
+        if coord_transform is None:
+            logger.warning(
+                "[overlay] engine=%s coord_space=dxf_model 인데 dxf_bbox 가 축퇴 — "
+                "원본 좌표 그대로 사용", engine,
+            )
+
     img = _draw_annotations(
         img, result,
         engine=engine,
         line_width=line_width,
         font_size=font_size,
         draw_labels=draw_labels,
+        center_convention=center_convention,
+        coord_transform=coord_transform,
     )
     buf = io.BytesIO()
     img.convert("RGB").save(buf, "JPEG", quality=85, optimize=True)

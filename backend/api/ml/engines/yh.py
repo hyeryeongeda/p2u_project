@@ -162,3 +162,49 @@ class YHEngine:
             "result_path": str(graph_path),
         })
         return result
+
+    def overlay_hints(self, result: dict, source_path: Path,
+                      input_format: str) -> dict:
+        """strict subprocess 의 ai.json 에서 DXF 모델 좌표 bbox 추출.
+
+        strict pipeline 은 객체 위치를 DXF 모델 좌표 (mm·음수 가능) 로 내놓는다.
+        ai.json.objects[].bounding_box (topX/topY/bottomX/bottomY) 를 모아 viewport
+        bbox 를 만들고, overlay_service 가 그 bbox 로 DXF 를 raster 화 + 좌표 변환.
+
+        ai.json 위치는 _meta.result_path (= graph.json) 의 형제 파일.
+        """
+        meta = (result or {}).get("_meta") or {}
+        graph_path = meta.get("result_path")
+        if not graph_path:
+            return {}
+        ai_path = Path(graph_path).with_name("ai.json")
+        if not ai_path.exists():
+            return {}
+        try:
+            import json
+            ai = json.loads(ai_path.read_text(encoding="utf-8-sig"))
+        except Exception:
+            logger.exception("[yh] overlay_hints: ai.json read failed")
+            return {}
+
+        xs: list[float] = []
+        ys: list[float] = []
+        for o in ai.get("objects") or []:
+            b = o.get("bounding_box") or {}
+            try:
+                xs.extend([float(b["topX"]), float(b["bottomX"])])
+                ys.extend([float(b["topY"]), float(b["bottomY"])])
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not xs or not ys:
+            return {}
+
+        x_min, x_max = min(xs), max(xs)
+        y_min, y_max = min(ys), max(ys)
+        # 5% margin — 박스 가장자리가 잘리지 않도록.
+        mx = max((x_max - x_min) * 0.05, 1.0)
+        my = max((y_max - y_min) * 0.05, 1.0)
+        return {
+            "dxf_bbox": [x_min - mx, y_min - my, x_max + mx, y_max + my],
+            "coord_space": "dxf_model",
+        }

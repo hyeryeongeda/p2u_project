@@ -66,6 +66,29 @@ class InferenceEngine(Protocol):
         """
         ...
 
+    def overlay_hints(self, result: dict, source_path: Path,
+                      input_format: str) -> dict:
+        """엔진별 overlay 렌더링 힌트. **선택 사항** — 기본 구현은 빈 dict.
+
+        반환 가능한 키:
+            dxf_bbox: [xmin, ymin, xmax, ymax]
+                DXF/DWG 원본을 raster 로 다시 렌더할 때 사용할 모델공간 뷰포트.
+                있으면 _render_dxf_to_image 가 이 bbox 로 raster 화 → 검출 좌표계와
+                1:1 정합 보장.
+            coord_space: "pixel" (기본) | "dxf_model"
+                result.nodes 의 (x,y,width,height) 가 어느 좌표 공간인지.
+                "dxf_model" 이면 overlay_service 가 dxf_bbox + scene size 로 affine
+                변환 (Y 축 flip 포함) 후 raster 픽셀에 그림.
+            center_convention: bool (기본 False)
+                (x,y) 가 박스 중심이면 True (예: v21 raster YOLO).
+            extra_meta: dict
+                _meta 에 머지될 추가 정보. UI 가 사용.
+
+        구현이 없으면 overlay_service 가 기본값 (pixel 좌표, top-left 컨벤션) 적용.
+        Protocol 측 default — 각 엔진이 필요할 때만 override.
+        """
+        return {}
+
 
 class UnsupportedInputFormat(Exception):
     """엔진이 지원하지 않는 input_format 으로 호출됨."""
