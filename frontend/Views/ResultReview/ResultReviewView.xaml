@@ -658,8 +658,9 @@
                             <Grid ClipToBounds="True">
                                 <Canvas ClipToBounds="True">
                                     <Border x:Name="DiagramHostBorder"
-                                            Width="{Binding ActualWidth, ElementName=DiagramVisibleViewportBorder}"
+                                            Width="1024"
                                             Height="580"
+                                            MinWidth="320"
                                             MinHeight="320"
                                             Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
                                             SizeChanged="OnDiagramHostSizeChanged">
@@ -1606,6 +1607,7 @@
                             <Border x:Name="FullScreenDiagramHostBorder"
                                     Width="{Binding ActualWidth, ElementName=DiagramFullScreenOverlay}"
                                     Height="{Binding ActualHeight, ElementName=DiagramFullScreenOverlay}"
+                                    MinWidth="320"
                                     Background="{Binding DiagramRenderer.FrameBackgroundBrush, FallbackValue=#091B2A, TargetNullValue=#091B2A}"
                                     SizeChanged="OnFullScreenDiagramHostSizeChanged">
                                 <Border.RenderTransform>
