@@ -292,6 +292,17 @@ public class AnalysisProgressViewModel : ViewModelBase
             && TryGetExistingServerDrawingId(out _)
             && DrawingStatusMapper.IsFailed(item.Status))
         {
+            // omni/robust 제거 후 raster(특히 PDF) 입력을 받는 엔진이 없다. 과거 PDF 로
+            // 분석돼 실패 상태로 남은 도면이 재시도되면 백엔드가 UnsupportedInputFormat(422)
+            // 로 떨어뜨리며 사용자에겐 일반 "입력값이 올바르지 않습니다" 만 보이므로,
+            // 진입 시점에 미리 차단하고 원인을 명시한다.
+            if (!IsRetrySupportedInputFormat(item))
+            {
+                Session.Notifications.SetStatus(
+                    "이 형식의 도면은 더 이상 재분석할 수 없습니다. DXF 또는 DWG 로 다시 업로드해 주세요.");
+                return;
+            }
+
             bool started = _analysisRunner.ResumeExisting(item, requestRun: true);
             if (!started)
             {
@@ -299,6 +310,24 @@ public class AnalysisProgressViewModel : ViewModelBase
             }
         }
     }
+
+    private static bool IsRetrySupportedInputFormat(DrawingListItem item)
+    {
+        string normalized = NormalizeInputFormat(item.InputFormat);
+        if (string.IsNullOrEmpty(normalized) && !string.IsNullOrWhiteSpace(item.FileName))
+        {
+            normalized = NormalizeInputFormat(Path.GetExtension(item.FileName));
+        }
+        if (string.IsNullOrEmpty(normalized))
+        {
+            // 형식이 비어 있으면 정책 판단을 백엔드에 위임 — 잘못된 차단을 피한다.
+            return true;
+        }
+        return normalized is "dwg" or "dxf";
+    }
+
+    private static string NormalizeInputFormat(string? value)
+        => (value ?? string.Empty).Trim().TrimStart('.').ToLowerInvariant();
 
     private void OpenResultReview()
     {

@@ -19,12 +19,10 @@ public class UploadViewModel : ViewModelBase
     private const string DefaultAnalysisModelKey = "default";
     private const string PrecisionAnalysisModelKey = "precision";
     private const string BaselineAnalysisModelKey = "baseline";
-    private const string RobustAnalysisModelKey = "robust";
     private const string StrictAnalysisModelKey = "strict";
-    private const string OmniAnalysisModelKey = "omni";
     private const int MaxDrawingNameLength = 240;
 
-    private static readonly string[] SupportedExtensions = [".pdf", ".dwg", ".dxf"];
+    private static readonly string[] SupportedExtensions = [".dwg", ".dxf"];
     private static readonly string SupportedFormatsLabel = string.Join(", ", SupportedExtensions)
         .Replace(".", string.Empty, StringComparison.Ordinal)
         .ToUpperInvariant();
@@ -33,9 +31,7 @@ public class UploadViewModel : ViewModelBase
         new("기본 모델", DefaultAnalysisModelKey),
         new("Precision 모델 (DXF/DWG)", PrecisionAnalysisModelKey),
         new("Baseline 모델 (DXF/DWG)", BaselineAnalysisModelKey),
-        new("Robust 모델", RobustAnalysisModelKey),
-        new("Strict 모델 (DXF/DWG)", StrictAnalysisModelKey),
-        new("Omni 모델 (다형식)", OmniAnalysisModelKey)
+        new("Strict 모델 (DXF/DWG)", StrictAnalysisModelKey)
     ];
 
     private readonly INavigationService _navigationService;
@@ -574,9 +570,7 @@ public class UploadViewModel : ViewModelBase
         {
             PrecisionAnalysisModelKey => PrecisionAnalysisModelKey,
             BaselineAnalysisModelKey => BaselineAnalysisModelKey,
-            RobustAnalysisModelKey => RobustAnalysisModelKey,
             StrictAnalysisModelKey => StrictAnalysisModelKey,
-            OmniAnalysisModelKey => OmniAnalysisModelKey,
             DefaultAnalysisModelKey => DefaultAnalysisModelKey,
             _ => DefaultAnalysisModelKey
         };
@@ -584,12 +578,6 @@ public class UploadViewModel : ViewModelBase
 
     private static bool IsAnalysisModelSupportedForExtension(string modelKey, string? extension)
     {
-        // omni / robust: 모든 지원 형식 허용
-        if (modelKey is OmniAnalysisModelKey or RobustAnalysisModelKey)
-        {
-            return true;
-        }
-
         // precision / baseline / strict: DXF·DWG 전용
         if (modelKey is PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey)
         {
