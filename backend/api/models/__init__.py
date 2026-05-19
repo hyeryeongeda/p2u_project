@@ -1,5 +1,6 @@
 """ORM 모델 패키지."""
 from models.base import Base
+from models.debug_inference_mapping import DebugInferenceMapping
 from models.department import Department
 from models.department_manager import DepartmentManager
 from models.department_policy import DepartmentPolicy
@@ -29,4 +30,5 @@ __all__ = [
     "ACTIVE_GRANT_STATUSES",
     "Notification",
     "NotificationType",
+    "DebugInferenceMapping",
 ]

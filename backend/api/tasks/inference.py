@@ -319,6 +319,31 @@ def _resolve_map_entry(mapping: dict, sha: str) -> tuple[Path, int | None] | Non
     return None
 
 
+def _load_debug_db_mapping(db, sha: str) -> tuple[dict, int | None] | None:
+    """DB(debug_inference_mappings) 에서 sha256 룩업.
+
+    hit 면 (result_json, duration_seconds) 반환. miss/에러면 None.
+    """
+    try:
+        from sqlalchemy import select
+        from models.debug_inference_mapping import DebugInferenceMapping
+        row = db.execute(
+            select(DebugInferenceMapping).where(
+                DebugInferenceMapping.sha256 == sha
+            )
+        ).scalar_one_or_none()
+    except Exception:
+        logger.warning("debug DB mapping lookup failed (sha=%s)",
+                       sha, exc_info=True)
+        return None
+    if row is None:
+        return None
+    if not isinstance(row.result_json, dict):
+        logger.warning("debug DB mapping result_json not dict (sha=%s)", sha)
+        return None
+    return row.result_json, _coerce_positive_int(row.duration_seconds)
+
+
 def _read_result_json(p: Path) -> dict | None:
     """_save_result_file 포맷 ({"result":{...}}) 또는 result 통째로 둘 다 허용."""
     import json
@@ -343,17 +368,25 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
     (호출자가 분석 실패 처리, stub 폴백 X).
 
     우선순위:
-      1) DEBUG_INFERENCE_MAP_PATH JSON 매핑(sha256) — entry 에 duration_seconds 가능
-      2) DEBUG_INFERENCE_JSON_PATH 단일 파일
-      3) 같은 drawing 의 기존 drawing.result (재분석)
-      4) 가장 최근 COMPLETED drawing 의 result
+      1) DB debug_inference_mappings(sha256) — duration 동반 가능
+      2) DEBUG_INFERENCE_MAP_PATH JSON 매핑(sha256) — entry 에 duration_seconds 가능
+      3) DEBUG_INFERENCE_JSON_PATH 단일 파일
+      4) 같은 drawing 의 기존 drawing.result (재분석)
+      5) 가장 최근 COMPLETED drawing 의 result
     """
     sha = _sha256_of_file(drawing.source_file) if drawing.source_file else None
     if sha:
         logger.info("[debug] drawing source sha256=%s path=%s",
                     sha, drawing.source_file)
 
-        # 1) 파일 매핑
+        # 1) DB 매핑
+        db_hit = _load_debug_db_mapping(db, sha)
+        if db_hit is not None:
+            result, dur = db_hit
+            logger.info("[debug] DB mapping hit (duration=%s)", dur)
+            return result, dur
+
+        # 2) 파일 매핑
         mapping = _load_debug_map()
         if mapping:
             resolved = _resolve_map_entry(mapping, sha)
@@ -372,7 +405,7 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
                                     "(duration=%s)", mapped_path, dur)
                         return result, dur
 
-    # 2) 단일 JSON 경로
+    # 3) 단일 JSON 경로
     path = settings.DEBUG_INFERENCE_JSON_PATH
     if path:
         p = Path(path)
@@ -383,7 +416,7 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
         else:
             logger.warning("DEBUG_INFERENCE_JSON_PATH not found: %s", p)
 
-    # 3) 같은 drawing 의 기존 result
+    # 4) 같은 drawing 의 기존 result
     try:
         existing = drawing.result
     except Exception:
@@ -391,7 +424,7 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
     if isinstance(existing, dict) and existing:
         return existing, None
 
-    # 4) 최근 COMPLETED
+    # 5) 최근 COMPLETED
     try:
         from sqlalchemy import select
         stmt = (
