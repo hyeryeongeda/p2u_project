@@ -66,6 +66,26 @@ class Settings(BaseSettings):
     USE_DUMMY_INFERENCE: bool = True
     DUMMY_INFERENCE_SLEEP: float = 0.2  # step 당 sleep, 70 step → 약 14s
 
+    # Debug replay — USE_DUMMY_INFERENCE=true 일 때만 동작.
+    # 결과 결정 우선순위:
+    #   1) DEBUG_INFERENCE_JSON_PATH 의 JSON 파일이 있으면 그 내용
+    #      (top-level "result" 키가 있으면 그 값, 없으면 파일 통째로)
+    #   2) 같은 drawing 의 기존 drawing.result (재분석 케이스)
+    #   3) 가장 최근 COMPLETED drawing 의 result
+    #   4) 위 모두 없으면 stub 1-node 결과
+    # 시뮬 시간은 DEBUG_INFERENCE_DURATION_SECONDS 동안 균등 분배.
+    # DUMMY_INFERENCE_SLEEP 가 양수면 그 값을 step sleep 으로 우선 적용 (이전 호환).
+    DEBUG_INFERENCE_JSON_PATH: Path | None = None
+    DEBUG_INFERENCE_DURATION_SECONDS: int = 60
+    # sha256(원본 파일) → 결과 JSON 매핑 파일. 형식 (둘 다 허용):
+    #   { "<sha256>": "/abs/path/to/result.json",
+    #     "<sha256>": { "result_json": "/abs/path/to/result.json",
+    #                    "source_path": "/uploads/B.dxf", "note": "..." } }
+    # 매핑 우선순위는 DEBUG_INFERENCE_JSON_PATH 보다 위 (파일별 분기 가능).
+    # 워커는 첫 호출 시 source 파일의 sha256 을 INFO 로그에 찍어주므로
+    # 그 값을 보고 매핑에 추가하면 된다.
+    DEBUG_INFERENCE_MAP_PATH: Path | None = None
+
     # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
     # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
     TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24

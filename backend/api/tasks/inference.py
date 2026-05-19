@@ -263,36 +263,210 @@ def _mark_failed(drawing: Drawing, db, drawing_uuid: uuid.UUID, reason: str) -> 
     logger.info("marked FAILED: %s reason=%s", drawing_uuid, reason)
 
 
+def _sha256_of_file(path: str | Path) -> str | None:
+    """원본 파일의 sha256 hex. 실패 시 None (디버그 매핑 룩업용)."""
+    try:
+        import hashlib
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except Exception:
+        logger.warning("sha256 failed for %s", path, exc_info=True)
+        return None
+
+
+def _load_debug_map() -> dict:
+    """settings.DEBUG_INFERENCE_MAP_PATH JSON 을 로드. 없거나 깨졌으면 빈 dict."""
+    map_path = settings.DEBUG_INFERENCE_MAP_PATH
+    if not map_path:
+        return {}
+    p = Path(map_path)
+    if not p.is_file():
+        return {}
+    try:
+        import json
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        logger.warning("debug map load failed: %s", p, exc_info=True)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _coerce_positive_int(v) -> int | None:
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def _resolve_map_entry(mapping: dict, sha: str) -> tuple[Path, int | None] | None:
+    """매핑 파일 entry 를 (result_json_path, duration_override) 로 풀어준다.
+
+    entry 형식 (둘 다 허용):
+      "<sha>": "/abs/path/to/result.json"                                    # 단순
+      "<sha>": {"result_json": "...", "duration_seconds": 30, "note": ...}   # 확장
+    """
+    entry = mapping.get(sha)
+    if isinstance(entry, str):
+        return Path(entry), None
+    if isinstance(entry, dict):
+        rj = entry.get("result_json") or entry.get("result")
+        if isinstance(rj, str):
+            return Path(rj), _coerce_positive_int(entry.get("duration_seconds"))
+    return None
+
+
+def _read_result_json(p: Path) -> dict | None:
+    """_save_result_file 포맷 ({"result":{...}}) 또는 result 통째로 둘 다 허용."""
+    import json
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        logger.warning("debug json load failed: %s", p, exc_info=True)
+        return None
+    if isinstance(raw, dict) and isinstance(raw.get("result"), dict):
+        return raw["result"]
+    if isinstance(raw, dict):
+        return raw
+    logger.warning("debug json not a dict: %s", p)
+    return None
+
+
+def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
+    """USE_DUMMY_INFERENCE=true 일 때 띄울 결과와 시뮬 시간 override 를 결정.
+
+    반환: (result_json, duration_override_seconds) — duration 은 None 이면
+    settings.DEBUG_INFERENCE_DURATION_SECONDS 사용. 모두 못 찾으면 None
+    (호출자가 분석 실패 처리, stub 폴백 X).
+
+    우선순위:
+      1) DEBUG_INFERENCE_MAP_PATH JSON 매핑(sha256) — entry 에 duration_seconds 가능
+      2) DEBUG_INFERENCE_JSON_PATH 단일 파일
+      3) 같은 drawing 의 기존 drawing.result (재분석)
+      4) 가장 최근 COMPLETED drawing 의 result
+    """
+    sha = _sha256_of_file(drawing.source_file) if drawing.source_file else None
+    if sha:
+        logger.info("[debug] drawing source sha256=%s path=%s",
+                    sha, drawing.source_file)
+
+        # 1) 파일 매핑
+        mapping = _load_debug_map()
+        if mapping:
+            resolved = _resolve_map_entry(mapping, sha)
+            if resolved is None:
+                logger.info("[debug] sha256 not in file map (%d entries)",
+                            len(mapping))
+            else:
+                mapped_path, dur = resolved
+                if not mapped_path.is_file():
+                    logger.warning("[debug] mapped result_json missing: %s",
+                                   mapped_path)
+                else:
+                    result = _read_result_json(mapped_path)
+                    if result is not None:
+                        logger.info("[debug] using file-mapped result: %s "
+                                    "(duration=%s)", mapped_path, dur)
+                        return result, dur
+
+    # 2) 단일 JSON 경로
+    path = settings.DEBUG_INFERENCE_JSON_PATH
+    if path:
+        p = Path(path)
+        if p.is_file():
+            result = _read_result_json(p)
+            if result is not None:
+                return result, None
+        else:
+            logger.warning("DEBUG_INFERENCE_JSON_PATH not found: %s", p)
+
+    # 3) 같은 drawing 의 기존 result
+    try:
+        existing = drawing.result
+    except Exception:
+        existing = None
+    if isinstance(existing, dict) and existing:
+        return existing, None
+
+    # 4) 최근 COMPLETED
+    try:
+        from sqlalchemy import select
+        stmt = (
+            select(Drawing)
+            .where(
+                Drawing.status == DrawingStatus.COMPLETED,
+                Drawing.id != drawing.id,
+                Drawing.result.isnot(None),
+            )
+            .order_by(Drawing.parsed_at.desc().nullslast())
+            .limit(1)
+        )
+        latest = db.execute(stmt).scalar_one_or_none()
+        if latest is not None and isinstance(latest.result, dict):
+            return latest.result, None
+    except Exception:
+        logger.warning("debug fallback (latest completed) lookup failed",
+                       exc_info=True)
+
+    return None
+
+
 def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
-    """USE_DUMMY_INFERENCE=True 일 때 — 진행률만 시뮬, 결과는 stub 저장."""
+    """USE_DUMMY_INFERENCE=True 일 때 — 진행률만 시뮬, 결과는 debug JSON / DB.
+
+    결과 결정은 sleep 시작 전에 미리 한다. 매핑/JSON_PATH/DB 어디에도 없으면
+    30% 까지 진행한 뒤 RuntimeError 를 던져 outer except → _mark_failed 로 가게 한다.
+    """
     PROGRESS_ML_INFERENCE = 10
     PROGRESS_ML_DONE = 80
     set_progress_detail_sync(drawing_uuid, "preparing")
     set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE)
-    steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE
-    for step in range(1, steps + 1):
-        time.sleep(settings.DUMMY_INFERENCE_SLEEP)
+
+    normal_steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE  # 70
+
+    def _sleep_per_step(duration_seconds: int | float | None) -> float:
+        # DUMMY_INFERENCE_SLEEP 가 양수면 그대로 (이전 호환).
+        # 아니면 duration / normal_steps 균등 분배.
+        if settings.DUMMY_INFERENCE_SLEEP and settings.DUMMY_INFERENCE_SLEEP > 0:
+            return settings.DUMMY_INFERENCE_SLEEP
+        eff = duration_seconds if (duration_seconds and duration_seconds > 0) \
+            else settings.DEBUG_INFERENCE_DURATION_SECONDS
+        return max(eff, 0) / max(normal_steps, 1)
+
+    # 결과를 미리 결정. 큰 파일이면 sha256 계산이 몇 초 걸릴 수 있으니 preparing 단계에서 처리.
+    loaded = _load_debug_result(drawing, db)
+
+    if loaded is None:
+        # 30% 까지만 진행 후 실패. duration override 가 없으니 기본 분배 sleep 사용.
+        sleep_per_step = _sleep_per_step(None)
+        FAIL_TARGET = 30
+        fail_steps = FAIL_TARGET - PROGRESS_ML_INFERENCE
+        for step in range(1, fail_steps + 1):
+            time.sleep(sleep_per_step)
+            set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE + step)
+        logger.warning(
+            "[debug] no result json available for drawing %s — failing at %d%%",
+            drawing_uuid, FAIL_TARGET,
+        )
+        # outer try/except 가 잡아 _mark_failed 로 FAILED 처리.
+        raise RuntimeError("debug_result_not_found")
+
+    result, duration_override = loaded
+    sleep_per_step = _sleep_per_step(duration_override)
+    if duration_override:
+        logger.info("[debug] using duration override: %ss", duration_override)
+
+    # 결과 있음 — 정상 시뮬 (10 → 80%).
+    for step in range(1, normal_steps + 1):
+        time.sleep(sleep_per_step)
         if step == 1:
             set_progress_detail_sync(drawing_uuid, "symbol_detect")
-        elif step == steps // 2:
+        elif step == normal_steps // 2:
             set_progress_detail_sync(drawing_uuid, "graph_build")
         set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE + step)
-
-    result = {
-        "schema_version": "dummy",
-        "scene": {"width": 1000, "height": 1000},
-        "nodes": [
-            {"id": "S_0001", "type": "symbol", "category": "VALVE",
-             "symbol_type": "GATE_VALVE", "class_name": "gate_valve",
-             "tag": "DUMMY", "x": 100, "y": 100,
-             "width": 40, "height": 40, "rotation": 0, "confidence": 1.0},
-        ],
-        "edges": [],
-        "_meta": {
-            "model": "dummy", "device": "cpu", "line_source": "none",
-            "totals": {"symbols": 1, "texts": 0, "edges": 0}, "warnings": [],
-        },
-    }
     try:
         db.refresh(drawing)
     except Exception:
