@@ -19,6 +19,7 @@ using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.Services.Storage;
 using frontend.Services.Users;
 using frontend.State;
@@ -87,6 +88,7 @@ public class ResultReviewViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         IResultStorageService resultStorageService,
         IDrawingAccessGrantService drawingAccessGrantService,
         IUserDirectoryService userDirectoryService,
@@ -99,7 +101,7 @@ public class ResultReviewViewModel : ViewModelBase
         _userDirectoryService = userDirectoryService ?? throw new ArgumentNullException(nameof(userDirectoryService));
         _drawingResultService = drawingResultService;
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
         RecognizedObjects = new ObservableCollection<ResultObjectListItem>();
         RecognizedConnections = new ObservableCollection<ResultConnectionListItem>();
         SharedUsers = new ObservableCollection<SharedUserListItem>();

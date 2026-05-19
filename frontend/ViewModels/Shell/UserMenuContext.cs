@@ -4,6 +4,7 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Auth;
 using UserDisplayNameHelper = frontend.Models.UserDisplayName;
@@ -29,13 +30,17 @@ public class UserMenuContext : ObservableObject, IDisposable
     public UserMenuContext(
         AppSession session,
         INavigationService navigationService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        INotificationService? notificationService = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
+        NotificationCenter = new NotificationCenterViewModel(
+            notificationService ?? new MockNotificationService());
 
         _session.PropertyChanged += OnSessionPropertyChanged;
+        NotificationCenter.PropertyChanged += OnNotificationCenterPropertyChanged;
 
         ToggleCommand = new RelayCommand(() => IsOpen = !IsOpen);
         EditProfileCommand = new RelayCommand(EditProfile);
@@ -46,6 +51,8 @@ public class UserMenuContext : ObservableObject, IDisposable
         GoToShareManagementCommand = new RelayCommand(
             GoToShareManagement,
             () => Permissions.CanReviewDrawingShareRequests);
+
+        _ = NotificationCenter.RefreshUnreadCountAsync();
     }
 
     /// <summary>
@@ -135,8 +142,16 @@ public class UserMenuContext : ObservableObject, IDisposable
     public bool IsOpen
     {
         get => _isOpen;
-        set => SetProperty(ref _isOpen, value);
+        set
+        {
+            if (SetProperty(ref _isOpen, value) && value)
+            {
+                NotificationCenter.IsOpen = false;
+            }
+        }
     }
+
+    public NotificationCenterViewModel NotificationCenter { get; }
 
     public ICommand ToggleCommand { get; }
     public ICommand EditProfileCommand { get; }
@@ -163,12 +178,14 @@ public class UserMenuContext : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasRoleBadge));
         OnPropertyChanged(nameof(RoleBadgeText));
         (GoToShareManagementCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        _ = NotificationCenter.RefreshUnreadCountAsync();
     }
 
     public void Dispose()
     {
         if (_disposed) { return; }
         _session.PropertyChanged -= OnSessionPropertyChanged;
+        NotificationCenter.PropertyChanged -= OnNotificationCenterPropertyChanged;
         _disposed = true;
     }
 
@@ -180,6 +197,16 @@ public class UserMenuContext : ObservableObject, IDisposable
             or nameof(AuthState.Permissions))
         {
             Refresh();
+        }
+    }
+
+    private void OnNotificationCenterPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NotificationCenterViewModel.IsOpen)
+            && NotificationCenter.IsOpen
+            && IsOpen)
+        {
+            IsOpen = false;
         }
     }
 
@@ -220,6 +247,7 @@ public class UserMenuContext : ObservableObject, IDisposable
     private void Logout()
     {
         IsOpen = false;
+        NotificationCenter.IsOpen = false;
 
         // 토큰/세션 컨텍스트 정리 후 로그인 화면으로.
         // SignOut() 이 식별자/Id/Role/Name + Permissions 까지 일관되게 비운다.

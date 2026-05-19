@@ -8,6 +8,7 @@ using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Dialog;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 
@@ -53,6 +54,7 @@ public class UploadViewModel : ViewModelBase
         INavigationService navigationService,
         IFileDialogService fileDialogService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         IAnalysisRunner analysisRunner,
         IAnalysisEngineCatalog analysisEngineCatalog)
         : base(session)
@@ -62,7 +64,7 @@ public class UploadViewModel : ViewModelBase
         _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
         ArgumentNullException.ThrowIfNull(analysisEngineCatalog);
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         _selectFileCommand = new RelayCommand(SelectFile, () => !IsStartingAnalysis);
         _replaceFileCommand = new RelayCommand(SelectFile, () => HasSelectedFile && !IsStartingAnalysis);

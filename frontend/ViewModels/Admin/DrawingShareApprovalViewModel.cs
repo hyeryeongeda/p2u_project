@@ -11,6 +11,7 @@ using frontend.Models;
 using frontend.Services.Api;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 
@@ -31,13 +32,14 @@ public sealed class DrawingShareApprovalViewModel : ViewModelBase
         INavigationService navigationService,
         IDrawingAccessGrantService grantService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         bool isEmbedded = false)
         : base(session)
     {
         _grantService = grantService ?? throw new ArgumentNullException(nameof(grantService));
         IsEmbedded = isEmbedded;
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
         IncomingRequests = new ObservableCollection<DrawingGrantRequestItemViewModel>();
 
         RefreshCommand = new AsyncRelayCommand(

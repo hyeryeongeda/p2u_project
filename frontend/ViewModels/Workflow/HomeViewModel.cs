@@ -16,6 +16,7 @@ using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 
@@ -60,6 +61,7 @@ public class HomeViewModel : ViewModelBase
         INavigationService navigationService,
         IDrawingListService drawingListService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         IDrawingResultService? drawingResultService = null,
         bool isEmbedded = false)
         : base(session)
@@ -69,7 +71,7 @@ public class HomeViewModel : ViewModelBase
         _drawingResultService = drawingResultService;
         IsEmbedded = isEmbedded;
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         DrawingsView = CollectionViewSource.GetDefaultView(_allItems);
         DrawingsView.Filter = FilterByText;

@@ -3,6 +3,7 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 using frontend.ViewModels.Workflow;
@@ -25,6 +26,7 @@ public sealed class ManagerDashboardViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         HomeViewModel homeViewModel,
         DrawingShareApprovalViewModel drawingShareApprovalViewModel)
         : base(session)
@@ -40,7 +42,7 @@ public sealed class ManagerDashboardViewModel : ViewModelBase
         System.Diagnostics.Debug.Assert(DrawingShareApproval.IsEmbedded,
             "ManagerDashboardViewModel 는 임베드 모드(IsEmbedded=true) 의 DrawingShareApprovalViewModel 을 받아야 합니다.");
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         SelectDrawingListTabCommand = new RelayCommand(() => SelectedTab = ManagerDashboardTab.DrawingList);
         SelectShareApprovalTabCommand = new RelayCommand(() => SelectedTab = ManagerDashboardTab.ShareApproval);

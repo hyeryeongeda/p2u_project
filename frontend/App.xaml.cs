@@ -5,6 +5,7 @@ using frontend.Services.Analysis;
 using frontend.Services.Dialog;
 using frontend.Services.Drawings;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.Services.Storage;
 using frontend.Services.Users;
 using frontend.State;
@@ -71,6 +72,9 @@ public partial class App : Application
         IUserDirectoryService userDirectoryService = useRealApi
             ? new ApiUserDirectoryService(apiClient)
             : new MockUserDirectoryService();
+        INotificationService notificationService = useRealApi
+            ? new ApiNotificationService(apiClient)
+            : new MockNotificationService();
         IDrawingResultService? drawingResultService = analysisApiService;
         RenderDiagnosticsLogger.LogApiModeTrace(
             rawUseRealApi,
@@ -90,27 +94,28 @@ public partial class App : Application
             ? new ApiAnalysisEngineCatalog(apiClient)
             : new MockAnalysisEngineCatalog();
 
-        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService));
-        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider, analysisRunner, analysisEngineCatalog));
-        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisRunner, authTokenProvider));
-        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, resultStorageService, drawingAccessGrantService, userDirectoryService, drawingResultService));
+        viewModelFactory.Register(() => new HomeViewModel(appSession, navigationService, drawingListService, authTokenProvider, notificationService, drawingResultService));
+        viewModelFactory.Register(() => new UploadViewModel(appSession, navigationService, fileDialogService, authTokenProvider, notificationService, analysisRunner, analysisEngineCatalog));
+        viewModelFactory.Register(() => new AnalysisProgressViewModel(appSession, navigationService, analysisRunner, authTokenProvider, notificationService));
+        viewModelFactory.Register(() => new ResultReviewViewModel(appSession, navigationService, authTokenProvider, notificationService, resultStorageService, drawingAccessGrantService, userDirectoryService, drawingResultService));
         viewModelFactory.Register(() => new SaveResultViewModel(appSession, navigationService, resultStorageService));
         viewModelFactory.Register(() => new SignUpViewModel(appSession, navigationService, authApiService));
         viewModelFactory.Register(() => new LoginViewModel(appSession, navigationService, authApiService, authTokenProvider, userPreferencesService));
         viewModelFactory.Register(() => new SignUpCompleteViewModel(appSession, navigationService));
-        viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider));
+        viewModelFactory.Register(() => new DrawingShareApprovalViewModel(appSession, navigationService, drawingAccessGrantService, authTokenProvider, notificationService));
         viewModelFactory.Register(() =>
         {
             // 매니저 대시보드는 두 자식 화면(도면 목록 / 도면권한-공유관리)의 ViewModel 인스턴스를 직접 보유한다.
             // 두 자식 VM 은 임베드 모드(isEmbedded: true)로 생성되어 자체 AppHeaderView 를 숨긴다.
             HomeViewModel embeddedHome =
-                new(appSession, navigationService, drawingListService, authTokenProvider, drawingResultService, isEmbedded: true);
+                new(appSession, navigationService, drawingListService, authTokenProvider, notificationService, drawingResultService, isEmbedded: true);
             DrawingShareApprovalViewModel embeddedShareApproval =
-                new(appSession, navigationService, drawingAccessGrantService, authTokenProvider, isEmbedded: true);
+                new(appSession, navigationService, drawingAccessGrantService, authTokenProvider, notificationService, isEmbedded: true);
             return new ManagerDashboardViewModel(
                 appSession,
                 navigationService,
                 authTokenProvider,
+                notificationService,
                 embeddedHome,
                 embeddedShareApproval);
         });
@@ -120,17 +125,18 @@ public partial class App : Application
             // 두 자식 VM 은 본 대시보드의 ContentControl 안에서만 렌더링되므로 standalone 팩토리 등록은 두지 않는다.
             // 임베드 모드는 생성자 인자(isEmbedded: true) 로 한 번 확정되어 이후 변하지 않는다.
             UserApprovalViewModel embeddedApproval =
-                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider, isEmbedded: true);
+                new(appSession, navigationService, adminUserApiService, authApiService, authTokenProvider, notificationService, isEmbedded: true);
             MemberManagementViewModel embeddedMembers =
-                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider, isEmbedded: true);
+                new(appSession, navigationService, adminUserApiService, authApiService, departmentApiService, authTokenProvider, notificationService, isEmbedded: true);
             return new AdminDashboardViewModel(
                 appSession,
                 navigationService,
                 authTokenProvider,
+                notificationService,
                 embeddedApproval,
                 embeddedMembers);
         });
-        viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider));
+        viewModelFactory.Register(() => new MyPageViewModel(appSession, navigationService, authApiService, authTokenProvider, notificationService));
 
         // 인증 없이 접근 가능한 공개 화면 등록 (S306-285).
         navigationService.AllowUnauthenticated<LoginViewModel>();

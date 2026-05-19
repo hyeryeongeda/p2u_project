@@ -3,6 +3,7 @@ using System.Windows.Input;
 using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 
@@ -24,6 +25,7 @@ public sealed class AdminDashboardViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         UserApprovalViewModel userApprovalViewModel,
         MemberManagementViewModel memberManagementViewModel)
         : base(session)
@@ -40,7 +42,7 @@ public sealed class AdminDashboardViewModel : ViewModelBase
         System.Diagnostics.Debug.Assert(MemberManagement.IsEmbedded,
             "AdminDashboardViewModel 는 임베드 모드(IsEmbedded=true) 의 MemberManagementViewModel 을 받아야 합니다.");
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         SelectUserApprovalTabCommand = new RelayCommand(() => SelectedTab = AdminDashboardTab.UserApproval);
         SelectMemberManagementTabCommand = new RelayCommand(() => SelectedTab = AdminDashboardTab.MemberManagement);

@@ -9,6 +9,7 @@ using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
@@ -40,6 +41,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
         AdminUserApiService adminUserApiService,
         AuthApiService authApiService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         bool isEmbedded = false)
         : base(session)
     {
@@ -48,7 +50,7 @@ public sealed class UserApprovalViewModel : ViewModelBase
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
 
         IsEmbedded = isEmbedded;
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         PendingUsers = new ObservableCollection<PendingUserItemViewModel>();
         DepartmentOptions = new ObservableCollection<DepartmentOption>();

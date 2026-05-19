@@ -12,6 +12,7 @@ using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
@@ -79,6 +80,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         AuthApiService authApiService,
         DepartmentApiService departmentApiService,
         IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService,
         bool isEmbedded = false)
         : base(session)
     {
@@ -88,7 +90,7 @@ public sealed class MemberManagementViewModel : ViewModelBase
         _departmentApiService = departmentApiService ?? throw new ArgumentNullException(nameof(departmentApiService));
 
         IsEmbedded = isEmbedded;
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         DepartmentNodes = new ObservableCollection<DepartmentNodeViewModel>();
         Members = new ObservableCollection<MemberItemViewModel>();
