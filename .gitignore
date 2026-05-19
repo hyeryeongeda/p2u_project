@@ -40,6 +40,9 @@ backend/docker-compose.override.yml
 # tar.gz 본체는 ai-models-v2.tar.gz 등 패턴으로 이미 ignore.
 docker_exec/*.tar.gz.sha256
 
+# 모델 패키지 체크섬 매니페스트 (빌드/패키징 산출물 — 자동 생성).
+docker_exec/*.manifest.sha256
+
 # backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)
 # NOTE: 디렉터리 unignore 만으론 그 안의 파일이 추적됨. 각 디렉터리 안 와일드카드도 ignore.
 backend/api/backups/*
