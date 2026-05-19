@@ -289,6 +289,84 @@ def _ensure_landscape_scene(result: dict[str, Any]) -> dict[str, Any]:
     return {**result, "scene": new_scene, "nodes": new_nodes, "edges": new_edges}
 
 
+def _reverse_segments(
+    segs: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Polyline 의 방향을 뒤집는다.
+
+    Segments 는 graph_normalize 가 만든 ``[{"x1","y1","x2","y2",...}, ...]`` 형식.
+    역순으로 뒤집으면서 각 segment 내부의 endpoint 도 swap 해, 결과 polyline 의
+    방향이 반대가 되도록 한다. x1/y1/x2/y2 외 부수 필드는 보존.
+    """
+    if not segs:
+        return []
+    reversed_out: list[dict[str, Any]] = []
+    for s in reversed(segs):
+        if not isinstance(s, dict):
+            # 비표준 entry — 형식 변환 없이 그대로 (순서만 뒤집힘)
+            reversed_out.append(s)
+            continue
+        flipped = dict(s)
+        flipped["x1"], flipped["x2"] = s.get("x2"), s.get("x1")
+        flipped["y1"], flipped["y2"] = s.get("y2"), s.get("y1")
+        reversed_out.append(flipped)
+    return reversed_out
+
+
+def _concat_path_segments(
+    start: str,
+    end: str,
+    parent: dict[str, tuple[str, dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """BFS parent chain 을 따라 start→end 의 pipe_segments 를 순서대로 이어붙임.
+
+    edge 의 ``from`` 이 walk 방향과 반대면 segments 를 reverse 해서 항상 start→end
+    방향이 되도록 유지한다. (e.g. BFS 가 A→B→C 로 갔는데 input edge 는 B←A 로
+    저장돼 있으면 그 hop 만 뒤집어 붙임.)
+
+    parent 에 end 노드가 없거나 chain 이 깨져 있으면 빈 리스트 반환.
+    """
+    if end == start:
+        return []
+    # end 부터 거꾸로 (prev, cur, edge) 기록.
+    steps: list[tuple[str, str, dict[str, Any]]] = []
+    walker = end
+    guard = 0
+    while walker != start:
+        if walker not in parent:
+            return []
+        prev_node, edge_used = parent[walker]
+        steps.append((prev_node, walker, edge_used))
+        walker = prev_node
+        guard += 1
+        if guard > 10000:  # 안전 가드 — parent dict 가 순환이 있으면 abort.
+            return []
+    steps.reverse()  # 이제 start→end 순.
+
+    concatenated: list[dict[str, Any]] = []
+    for prev_node, _cur_node, edge in steps:
+        segs = edge.get("pipe_segments") or edge.get("polyline_px") or []
+        if not isinstance(segs, list) or not segs:
+            continue
+        # polyline_px 의 [[x,y], ...] 형식은 점 리스트 → 무시 (graph_normalize 통과 후
+        # 면 항상 segments dict 리스트가 들어옴. 만약 통과 안 한 raw edge 라면
+        # 그건 보통 direct edge 경로라 여기 안 옴).
+        if not isinstance(segs[0], dict):
+            continue
+        edge_src = (
+            edge.get("from")
+            or edge.get("from_node")
+            or edge.get("source")
+            or ""
+        )
+        # edge 의 src 가 우리 walk 의 prev_node 와 다르면 BFS 가 edge 를 반대로
+        # 탔다는 뜻 → segments reverse 해서 prev→cur 방향에 맞춤.
+        if edge_src != prev_node:
+            segs = _reverse_segments(segs)
+        concatenated.extend(segs)
+    return concatenated
+
+
 def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
     """SSAFY 39-class 검출 결과를 프론트엔드 10-class 포맷으로 변환.
 
@@ -446,40 +524,61 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
     # from_node/to_node fallback — baseline/robust/strict/omni 등 AI graph 포맷
     # 엔진이 from_node/to_node 키를 쓰는데 normalize 우회 경로에서 그대로 들어올 때
     # 못 읽어서 BFS 재배선 실패 + 결과 edge 누락이 났던 버그 (cf. 088e40a remap 쪽 fix).
-    adj: dict[str, set[str]] = defaultdict(set)
+    # adj_edges 는 이웃과 함께 어떤 edge 로 갔는지도 들고 다닌다 — BFS path
+    # 따라가며 pipe_segments 를 이어붙이기 위함.
+    adj_edges: dict[str, list[tuple[str, dict[str, Any]]]] = defaultdict(list)
     direct_edges: dict[tuple[str, str], dict[str, Any]] = {}
     for edge in edges:
         src = edge.get("from") or edge.get("from_node") or edge.get("source") or ""
         tgt = edge.get("to") or edge.get("to_node") or edge.get("target") or ""
         if not src or not tgt or src == tgt:
             continue
-        adj[src].add(tgt)
-        adj[tgt].add(src)
+        adj_edges[src].append((tgt, edge))
+        adj_edges[tgt].append((src, edge))
         pair = (src, tgt) if src < tgt else (tgt, src)
         # 동일 pair 중복이면 첫 번째 원본만 사용 (재현 가능).
         direct_edges.setdefault(pair, edge)
 
     # 3. 유지 노드 간 transitive 연결 — 제거 노드 체인을 통한 BFS.
+    # parent chain 을 기록해 합성 edge 의 pipe_segments 를 BFS 경로의 edge 들
+    # 좌표를 (방향 맞춰) 이어붙여 채운다. 이전엔 빈 리스트라 FE 가 그릴 선이 없어
+    # silent drop 했음.
     edge_pairs: set[tuple[str, str]] = set()
+    synth_segments: dict[tuple[str, str], list[dict[str, Any]]] = {}
+
     for kept_id in kept_cls:
         visited: set[str] = {kept_id}
+        # parent[node] = (prev_node, edge_used) — 도착 시 chain 역추적용.
+        parent: dict[str, tuple[str, dict[str, Any]]] = {}
         queue: deque[str] = deque()
-        for nb in adj[kept_id]:
+
+        for nb, edge in adj_edges[kept_id]:
             if nb in visited:
                 continue
             visited.add(nb)
+            parent[nb] = (kept_id, edge)
             if nb in kept_cls:
+                # 1 hop direct — direct_edges 가 원본 geometry 보유. synth path 불필요.
                 edge_pairs.add((kept_id, nb) if kept_id < nb else (nb, kept_id))
             elif nb in removed_ids:
                 queue.append(nb)
+
         while queue:
             cur = queue.popleft()
-            for nb in adj[cur]:
+            for nb, edge in adj_edges[cur]:
                 if nb in visited:
                     continue
                 visited.add(nb)
+                parent[nb] = (cur, edge)
                 if nb in kept_cls:
-                    edge_pairs.add((kept_id, nb) if kept_id < nb else (nb, kept_id))
+                    pair = (kept_id, nb) if kept_id < nb else (nb, kept_id)
+                    edge_pairs.add(pair)
+                    # transitive (≥2 hops) 만 경로 기록. direct edge 가 있으면 그쪽 우선.
+                    # BFS = 최단 경로 보장, 첫 발견 path 만 저장.
+                    if pair not in direct_edges and pair not in synth_segments:
+                        synth_segments[pair] = _concat_path_segments(
+                            kept_id, nb, parent,
+                        )
                 elif nb in removed_ids:
                     queue.append(nb)
 
@@ -509,11 +608,14 @@ def filter_to_frontend_classes(result: dict[str, Any] | None) -> dict[str, Any] 
         if original is not None:
             new_edges.append(_canonicalize_edge(original))
         else:
+            # 합성 edge — BFS 경로상 edge 들의 pipe_segments 를 방향 맞춰 이어붙임.
+            # 경로 reconstruct 실패/segment 없는 hop 만 있는 경우엔 []. 그 경우 FE
+            # 는 그릴 좌표가 없어 drop — 정상 동작 (애초에 visualize 할 geometry 없음).
             new_edges.append({
                 "id": f"RE_{synth_idx:04d}",
                 "from": pair[0],
                 "to": pair[1],
-                "pipe_segments": [],
+                "pipe_segments": synth_segments.get(pair, []),
                 "direction": "undirected",
             })
             synth_idx += 1
