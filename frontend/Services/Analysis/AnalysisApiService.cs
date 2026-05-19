@@ -417,7 +417,11 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             DrawingApiOperation.Result,
             () =>
             {
-                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result?filter=true";
+                // ?filter=true 는 BE 가 10-class 화이트리스트 + BFS 재배선을 적용한
+                // 결과를 돌려준다. 합성 edge (RE_NNNN) 의 polyline 이 실제 도면 위
+                // 파이프 경로와 어긋나 보일 수 있어 기본은 raw 응답 사용 — 모든
+                // 심볼/edge 와 원본 좌표가 보존된다. (파일 다운로드는 raw/download.)
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result";
                 RenderDiagnosticsLogger.LogDrawingIdTrace(
                     nameof(AnalysisApiService),
                     "result-request",
@@ -443,19 +447,23 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
 
         RenderDiagnosticsLogger.LogDrawingIdTrace(
             nameof(AnalysisApiService),
-            "result-download-request",
+            "result-raw-download-request",
             ("drawing_id", drawingId));
 
         return ExecuteAsync(
             DrawingApiOperation.Result,
             () =>
             {
-                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/download";
+                // /result/download 은 BE 가 10-class 화이트리스트 + BFS 재배선을 적용한
+                // 결과를 돌려준다 — 합성 edge (RE_NNNN) 의 polyline 이 실제 도면 위
+                // 파이프 경로와 어긋나 보일 수 있음. raw/download 는 엔진 원본 그대로라
+                // 모든 심볼/edge 와 원본 좌표가 그대로 보존되어 시각화가 정확.
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result/raw/download";
                 RenderDiagnosticsLogger.LogEndpointCallTrace(
                     nameof(AnalysisApiService),
                     "GET",
                     path,
-                    "result-download");
+                    "result-raw-download");
                 return _apiClient.GetAsync<string>(
                     path,
                     cancellationToken);
