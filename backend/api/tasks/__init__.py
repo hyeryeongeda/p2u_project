@@ -32,8 +32,8 @@ def _boot_worker(**_) -> None:
         from config import settings
         from ml import model_loader
         device = rt.device if rt else "cpu"
-        # 5개 엔진 (precision/baseline/robust/strict/omni) 은 각자 자기 weight 를
-        # 첫 task 호출 시 로드한다. 옛 PP_WEIGHTS 는 cpu-fallback 의 단일 worker 가
+        # 3개 엔진 (precision/baseline/strict) 은 각자 자기 weight 를 첫 task
+        # 호출 시 로드한다. 옛 PP_WEIGHTS 는 cpu-fallback 의 단일 worker 가
         # 폴백 추론에 쓰는 경로일 때만 의미 있으므로, 파일이 실제 존재할 때만 probe.
         if settings.PP_WEIGHTS and settings.PP_WEIGHTS.exists():
             model_loader.load(settings.PP_WEIGHTS, device)

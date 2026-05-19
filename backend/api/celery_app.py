@@ -2,19 +2,16 @@
 
 엔진별 worker container 분리 (2026-05-16):
     - 각 엔진마다 worker container 가 자기 전용 큐에서 task 만 소비.
-    - Task 1개 (`run_analysis`) 가 routing key 로 5개 큐에 분배.
+    - Task 1개 (`run_analysis`) 가 routing key 로 3개 큐에 분배.
     - dispatcher 는 inference_service.py 가 engine 이름 → 큐 매핑.
 
 큐 매핑:
     engine_precision   ← worker-gpu-precision
     engine_baseline    ← worker-gpu-baseline
-    engine_robust      ← worker-gpu-robust
     engine_strict      ← worker-gpu-strict
-    engine_omni        ← worker-gpu-omni
 
 옛 단일 worker 운영 시: 모든 큐를 한 worker 가 listen 하도록 docker-compose.yml 의
-worker 가 -Q engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni 로
-변경하면 동일 동작.
+worker 가 -Q engine_precision,engine_baseline,engine_strict 로 변경하면 동일 동작.
 """
 from celery import Celery
 from kombu import Queue
@@ -29,9 +26,7 @@ from config import settings
 ENGINE_QUEUES: dict[str, str] = {
     "precision": "engine_precision",
     "baseline":  "engine_baseline",
-    "robust":    "engine_robust",
     "strict":    "engine_strict",
-    "omni":      "engine_omni",
 }
 
 
@@ -55,9 +50,7 @@ celery_app.conf.update(
     task_queues=(
         Queue("engine_precision"),
         Queue("engine_baseline"),
-        Queue("engine_robust"),
         Queue("engine_strict"),
-        Queue("engine_omni"),
         Queue("celery"),    # 일반 큐 (health, example, overlay)
     ),
     task_default_queue="celery",
@@ -82,8 +75,8 @@ def queue_for_engine(engine_name: str | None) -> str:
 
     - 미지정(None/빈문자) → DEFAULT_ENGINE_QUEUE (precision).
     - 알 수 없는 엔진명 → ValueError raise + 로그.
-      (이전엔 omni 로 silent fallback 했는데, omni worker 가 없거나 오타면
-       task 가 PROCESSING 상태로 영구 hang 하는 사고가 있었음.)
+      (silent fallback 으로 보낸 task 가 receiver 없는 큐에서 PROCESSING
+       상태로 영구 hang 하던 사고 이력 — 모르는 이름은 fail-fast.)
     """
     if not engine_name:
         return DEFAULT_ENGINE_QUEUE
