@@ -1,4 +1,4 @@
-# 엔진별 worker 분리 운영 — 5개 worker container.
+# 엔진별 worker 분리 운영 — 3개 worker container (precision/baseline/strict).
 #
 # 사용 (gpu 머신):
 #   docker compose -f docker-compose.yml \
@@ -6,8 +6,7 @@
 #                  build worker-base                           # 1) base 먼저
 #   docker compose -f docker-compose.yml \
 #                  -f docker-compose.engines.yml \
-#                  build worker-precision worker-baseline \
-#                        worker-robust worker-strict worker-omni   # 2) 엔진별
+#                  build worker-precision worker-baseline worker-strict   # 2) 엔진별
 #   docker compose -f docker-compose.yml \
 #                  -f docker-compose.engines.yml \
 #                  up -d
@@ -95,20 +94,6 @@ services:
       # 두 디렉토리 모두 sys.path 에 노출 필요.
       PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline/baseline/lib/sd:/opt/ai/pipeline/baseline/lib/pc
 
-  # ----- robust (v23) -----
-  worker-robust:
-    image: worker-gpu-robust:latest
-    build:
-      context: .
-      dockerfile: api/Dockerfile.worker.robust
-    <<: *engine_worker_defaults
-    environment:
-      <<: *engine_worker_env
-      ENGINE_NAME: robust
-      # robust 도 baseline 과 유사한 디렉토리 구조 (core/m1_render/...).
-      # lib 위치 미상이라 pipeline/robust 까지만 추가 (필요 시 보강).
-      PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline/robust
-
   # ----- strict (yh) -----
   worker-strict:
     image: worker-gpu-strict:latest
@@ -126,20 +111,6 @@ services:
       #   /opt/ai/pipeline/strict — 평탄화 전 형태 (`services.X`) 호환
       # (post-flatten 2026-05-17: 옛 web.services.* → strict.services.*).
       PYTHONPATH: /app:/app/inference_kits/pid_extract/src:/opt/ai/pipeline:/opt/ai/pipeline/strict
-
-  # ----- omni (multi-input) -----
-  worker-omni:
-    image: worker-gpu-omni:latest
-    build:
-      context: .
-      dockerfile: api/Dockerfile.worker.omni
-    <<: *engine_worker_defaults
-    environment:
-      <<: *engine_worker_env
-      ENGINE_NAME: omni
-      # in-process 엔진. DWG → DXF 변환 시 dxf_to_pdf (backend inference_kits)
-      # 를 import 하는데 그 경로가 PYTHONPATH 에 없어 실패하던 케이스 보강.
-      PYTHONPATH: /app:/app/inference_kits/pid_extract/src
 
   # ----- 옛 단일 worker 비활성 -----
   # 이 파일이 로드되면 docker-compose.yml 의 worker service 는 disabled profile 로

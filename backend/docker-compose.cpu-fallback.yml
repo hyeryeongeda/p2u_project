@@ -13,11 +13,11 @@
 
 services:
   worker:
-    # CPU worker 가 모든 engine 큐를 listen → 5엔진 task 가 여기로 흘러옴.
+    # CPU worker 가 모든 engine 큐를 listen → 3엔진 task 가 여기로 흘러옴.
     # GPU worker (engines.yml) 가 같이 떠있을 때는 둘이 round-robin 분배,
     # 이 파일 단독 사용 시 (CPU fallback) 모든 task 처리.
     command: ["celery", "-A", "celery_app", "worker",
-              "-Q", "celery,engine_precision,engine_baseline,engine_robust,engine_strict,engine_omni",
+              "-Q", "celery,engine_precision,engine_baseline,engine_strict",
               "-n", "worker.cpu-fallback@%h",
               "--loglevel=info",
               "--concurrency=2"]
