@@ -26,9 +26,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
     private const string DefaultAnalysisModelKey = "default";
     private const string PrecisionAnalysisModelKey = "precision";
     private const string BaselineAnalysisModelKey = "baseline";
-    private const string RobustAnalysisModelKey = "robust";
     private const string StrictAnalysisModelKey = "strict";
-    private const string OmniAnalysisModelKey = "omni";
 
     private readonly ApiClient _apiClient;
     private readonly IAuthTokenProvider? _authTokenProvider;
@@ -877,11 +875,9 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             return requestedModelKey!;
         }
 
-        return pipelineRoute switch
-        {
-            "dwg" or "dxf" => PrecisionAnalysisModelKey,
-            _ => OmniAnalysisModelKey
-        };
+        // omni/robust 제거 후 raster 입력 지원 엔진이 없음 → precision 으로 보내고
+        // 백엔드 UnsupportedInputFormat 이 명확한 에러 응답을 내도록 위임.
+        return PrecisionAnalysisModelKey;
     }
 
     private static bool IsEngineSupportedForInput(string engine, string pipelineRoute)
@@ -890,8 +886,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             || string.Equals(pipelineRoute, "dxf", StringComparison.OrdinalIgnoreCase);
         return engine switch
         {
-            PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey or RobustAnalysisModelKey => isVector,
-            OmniAnalysisModelKey => true,
+            PrecisionAnalysisModelKey or BaselineAnalysisModelKey or StrictAnalysisModelKey => isVector,
             _ => false
         };
     }
