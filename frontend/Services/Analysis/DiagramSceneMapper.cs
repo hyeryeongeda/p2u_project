@@ -94,7 +94,9 @@ internal static class DiagramSceneMapper
     {
         double width = ResolveSize(symbol.Bbox.Width, symbol.Bbox.XMax - symbol.Bbox.XMin, 96d);
         double height = ResolveSize(symbol.Bbox.Height, symbol.Bbox.YMax - symbol.Bbox.YMin, 96d);
-        bool hasAlias = DiagramSymbolAliasMapper.TryResolve(GetSymbolMappingCandidates(symbol), out DiagramSymbolAliasResolution alias);
+        string?[] mappingCandidates = GetSymbolMappingCandidates(symbol).ToArray();
+        bool hasAlias = DiagramSymbolAliasMapper.TryResolve(mappingCandidates, out DiagramSymbolAliasResolution alias);
+        bool isOtherSymbol = DiagramSymbolVisibilityPolicy.IsOtherSymbol(mappingCandidates);
 
         return new DiagramNode
         {
@@ -115,7 +117,7 @@ internal static class DiagramSceneMapper
             StateColor = ResolveStateColor(symbol),
             AlarmState = ResolveAlarmState(symbol.State),
             FillLevel = ResolveFillLevel(symbol),
-            IsVisible = true,
+            IsVisible = !isOtherSymbol,
             Style = BuildNodeStyle(symbol),
             LabelStyle = new DiagramTextStyle
             {
@@ -182,13 +184,16 @@ internal static class DiagramSceneMapper
     private static DiagramNode MapLegacyNode(DiagramNodeDto dto)
     {
         string type = FirstNotEmpty(dto.Type, dto.TemplateKey, dto.TemplateKeySnake, dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? "node";
+        string templateKey = ResolveLegacyTemplateKey(dto, type);
+        string symbolAssetKey = FirstNotEmpty(dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? string.Empty;
+        bool isOtherSymbol = DiagramSymbolVisibilityPolicy.IsOtherSymbol(type, templateKey, symbolAssetKey, dto.Label);
 
         return new DiagramNode
         {
             Id = dto.Id ?? string.Empty,
             Type = type,
-            TemplateKey = ResolveLegacyTemplateKey(dto, type),
-            SymbolAssetKey = FirstNotEmpty(dto.SymbolAssetKey, dto.SymbolAssetKeySnake) ?? string.Empty,
+            TemplateKey = templateKey,
+            SymbolAssetKey = symbolAssetKey,
             X = dto.X,
             Y = dto.Y,
             Width = dto.Width > 0 ? dto.Width : 96,
@@ -202,7 +207,7 @@ internal static class DiagramSceneMapper
             StateColor = FirstNotEmpty(dto.StateColor, dto.StateColorSnake) ?? string.Empty,
             AlarmState = FirstNotEmpty(dto.AlarmState, dto.AlarmStateSnake) ?? string.Empty,
             FillLevel = NormalizeRatio(dto.FillLevel ?? dto.FillLevelSnake),
-            IsVisible = IsVisible(dto.Visibility),
+            IsVisible = IsVisible(dto.Visibility) && !isOtherSymbol,
             Style = MapStyle(dto.Style),
             LabelStyle = MapTextStyle(
                 dto.LabelStyle ?? dto.LabelStyleSnake,

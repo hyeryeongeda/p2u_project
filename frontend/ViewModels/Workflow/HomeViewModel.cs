@@ -1210,7 +1210,7 @@ public class HomeViewModel : ViewModelBase
             RenderDiagnosticsLogger.LogAnalysisFlowTrace(
                 "open-completed",
                 item,
-                "GET /api/v1/drawings/{id}/result",
+                "GET /api/v1/drawings/{id}/result?filter=true",
                 willCallUpload: false,
                 willCallRun: false,
                 willPollStatus: false,

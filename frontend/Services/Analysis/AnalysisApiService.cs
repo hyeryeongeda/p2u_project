@@ -417,7 +417,7 @@ public sealed class AnalysisApiService : IAnalysisService, IDrawingResultService
             DrawingApiOperation.Result,
             () =>
             {
-                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result";
+                string path = $"{DrawingsPath}/{Uri.EscapeDataString(drawingId)}/result?filter=true";
                 RenderDiagnosticsLogger.LogDrawingIdTrace(
                     nameof(AnalysisApiService),
                     "result-request",
