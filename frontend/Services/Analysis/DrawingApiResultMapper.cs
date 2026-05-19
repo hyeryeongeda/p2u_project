@@ -145,7 +145,7 @@ internal static class DrawingApiResultMapper
         }
 
         JsonElement payload = FindPayload(root) ?? root;
-        RenderDiagnosticsLogger.LogRawResultSummary("real-api", "GET /api/v1/drawings/{drawing_id}/result?filter=true", drawingId, root, payload);
+        RenderDiagnosticsLogger.LogRawResultSummary("real-api", "GET /api/v1/drawings/{drawing_id}/result", drawingId, root, payload);
 
         // AI graph payloads also expose top-level edges, so detect them before the
         // broader AnalysisDocument adapter treats them as document edges.
