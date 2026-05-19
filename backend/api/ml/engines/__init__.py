@@ -8,30 +8,24 @@
 운영 엔진 (선택지):
     - precision : exec_v3 DXF vector 파이프라인 (4-weight 세트). 디폴트.
     - baseline  : v22-overfit-v2 detector + DXF-native pipe extraction.
-    - robust    : v23-kfold detector + Phase 3 vector classifier.
     - strict    : YH-Ai DXF deterministic + AI fallback.
-    - omni      : DXF/DWG/PDF(벡터·이미지)/JPG/PNG/TIFF 통합. raster 경로 단일화.
 
-V21 엔진 (raster YOLO+SAHI+PaddleOCR) 은 코드는 보존하되 REGISTRY 미등록 →
-API/UI 노출 안 함.
+V21/robust/omni 엔진은 코드는 보존하되 REGISTRY 미등록 → API/UI 노출 안 함.
+robust/omni 는 worker 이미지 번들에서도 제외되어 큐가 떠있지 않다.
 """
 from __future__ import annotations
 
 from .base import InferenceEngine, ProgressCb, UnsupportedInputFormat
-from .omni import OmniEngine
 from .pid import PIDEngine
 from .v22_overfit import V22OverfitEngine
-from .v23_ood import V23OodEngine
 from .yh import YHEngine
 
 # 엔진 인스턴스 — worker 내에서 재사용.
-# 무거운 자원 (YOLO/PaddleOCR/transformer) 은 각 엔진이 lazy 로 잡음.
+# 무거운 자원 (YOLO/transformer) 은 각 엔진이 lazy 로 잡음.
 REGISTRY: dict[str, InferenceEngine] = {
     PIDEngine.name: PIDEngine(),
     V22OverfitEngine.name: V22OverfitEngine(),
-    V23OodEngine.name: V23OodEngine(),
     YHEngine.name: YHEngine(),
-    OmniEngine.name: OmniEngine(),
 }
 
 DEFAULT_ENGINE = PIDEngine.name
@@ -54,7 +48,7 @@ def get_engine(name: str | None) -> InferenceEngine:
 def resolve_engine_name(name: str | None, input_format: str | None = None) -> str:
     """Return the effective engine id for a request.
 
-    precision/baseline/robust/strict 는 DXF/DWG 전용. omni 는 모든 형식 지원.
+    precision/baseline/strict 모두 DXF/DWG 전용.
     명시 engine 이 없으면 DEFAULT_ENGINE (precision) 사용.
     """
     if name:
