@@ -10,6 +10,7 @@ using frontend.Models;
 using frontend.Services.Analysis;
 using frontend.Services.Api;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Shell;
 
@@ -39,13 +40,14 @@ public class AnalysisProgressViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         IAnalysisRunner analysisRunner,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _analysisRunner = analysisRunner ?? throw new ArgumentNullException(nameof(analysisRunner));
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         _retryCommand = new RelayCommand(RetryAnalysis, () => CanRetryAnalysis);
         _cancelCommand = new RelayCommand(() => _ = CancelAnalysisAsync(), () => Session.Analysis.IsAnalyzing && !IsCancelingAnalysis);

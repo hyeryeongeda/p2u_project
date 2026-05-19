@@ -9,6 +9,7 @@ using frontend.Core;
 using frontend.Services.Api;
 using frontend.Services.Api.Dtos;
 using frontend.Services.Navigation;
+using frontend.Services.Notifications;
 using frontend.State;
 using frontend.ViewModels.Auth;
 using frontend.ViewModels.Shell;
@@ -60,14 +61,15 @@ public sealed class MyPageViewModel : ViewModelBase
         AppSession session,
         INavigationService navigationService,
         AuthApiService authApiService,
-        IAuthTokenProvider authTokenProvider)
+        IAuthTokenProvider authTokenProvider,
+        INotificationService notificationService)
         : base(session)
     {
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
         _authApiService = authApiService ?? throw new ArgumentNullException(nameof(authApiService));
         _authTokenProvider = authTokenProvider ?? throw new ArgumentNullException(nameof(authTokenProvider));
 
-        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider);
+        UserMenu = new UserMenuContext(session, navigationService, authTokenProvider, notificationService);
 
         GoBackCommand = new RelayCommand(GoBack);
         StartEditPasswordCommand = new RelayCommand(StartEditPassword, () => !IsEditingPassword);
