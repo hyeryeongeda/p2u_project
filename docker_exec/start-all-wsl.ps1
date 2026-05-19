@@ -358,6 +358,18 @@ $frontend = Start-Process "dotnet" -ArgumentList "run --project frontend/fronten
 $frontend.Id | Out-File -Encoding ascii ".frontend.pid"
 Write-Host "  Frontend PID: $($frontend.Id)" -ForegroundColor Cyan
 
+# WSL keep-alive — PS 종료 후 wsl.exe 호출이 끊기면 .wslconfig 의 vmIdleTimeout
+# (기본 60s) 에 걸려 WSL2 VM 이 자동 shutdown 됨. 그러면 systemd 가 모든 컨테이너에
+# SIGTERM 을 뿌리고 dockerd 도 같이 죽어서 backend 전체가 사라짐.
+# Start-Process 로 띄운 wsl.exe 는 PS 부모와 독립적이므로 PS 종료 후에도 살아남아
+# 'WSL 활동 중' 상태를 유지 → VM idle timeout 발동 안 함.
+# stop-all-wsl.ps1 가 .wsl-keepalive.pid 를 읽어 종료시킨다.
+$keepAlive = Start-Process -FilePath "wsl" `
+    -ArgumentList "bash","-c","sleep infinity" `
+    -WindowStyle Hidden -PassThru
+$keepAlive.Id | Out-File -Encoding ascii ".wsl-keepalive.pid"
+Write-Host "  WSL keep-alive PID: $($keepAlive.Id) (VM idle shutdown 방지)" -ForegroundColor Cyan
+
 Write-Progress -Id 0 -Activity "P&ID Worker 부팅 (WSL)" -Completed
 Write-Host ""
 Write-Host "==============================================="

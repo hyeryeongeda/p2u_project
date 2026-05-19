@@ -21,6 +21,16 @@ if (Test-Path ".frontend.pid") {
     Write-Host "Frontend PID 파일 없음 - skip" -ForegroundColor DarkGray
 }
 
+# ── 1.5) WSL keep-alive 종료 ──────────────────
+# 종료 안 하면 sleep infinity 가 계속 떠 있어 WSL VM 도 종료 안 됨.
+# backend 내림 → keep-alive 끄기 → 60s 후 VM 자연 종료, 메모리 회수.
+if (Test-Path ".wsl-keepalive.pid") {
+    $kaPid = [int](Get-Content ".wsl-keepalive.pid")
+    Stop-Process -Id $kaPid -Force -ErrorAction SilentlyContinue
+    Remove-Item ".wsl-keepalive.pid"
+    Write-Host "WSL keep-alive 종료 (pid $kaPid)" -ForegroundColor Yellow
+}
+
 # ── 2) Backend (WSL) ─────────────────────────
 $WslHome = (wsl bash -c 'echo $HOME').Trim()
 if ([string]::IsNullOrWhiteSpace($WslHome)) { $WslHome = '/root' }

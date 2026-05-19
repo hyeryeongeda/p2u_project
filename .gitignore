@@ -33,6 +33,9 @@ backend/docker-compose.override.yml
 # docker_exec/start-all*.ps1 가 저장하는 frontend 프로세스 PID (ephemeral)
 .frontend.pid
 
+# docker_exec/start-all-wsl.ps1 가 띄우는 WSL keep-alive wsl.exe PID (ephemeral)
+.wsl-keepalive.pid
+
 # docker_exec/start-*.ps1 의 tar.gz 추출 skip sentinel (SHA256 캐시).
 # tar.gz 본체는 ai-models-v2.tar.gz 등 패턴으로 이미 ignore.
 docker_exec/*.tar.gz.sha256
