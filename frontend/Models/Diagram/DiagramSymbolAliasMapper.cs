@@ -29,6 +29,12 @@ internal static class DiagramSymbolAliasMapper
             return false;
         }
 
+        if (DiagramSymbolVisibilityPolicy.IsOtherSymbolAliasKey(key))
+        {
+            resolution = new DiagramSymbolAliasResolution("other", "other", string.Empty);
+            return true;
+        }
+
         if (key is "tank" or "tankheater")
         {
             resolution = new DiagramSymbolAliasResolution("tank", "tank", "tank");

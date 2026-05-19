@@ -62,6 +62,7 @@ internal static class AiGraphSceneMapper
 
             string id = FirstNotEmpty(node.NodeId, node.Tag, $"node-{fallbackIndex}") ?? $"node-{fallbackIndex}";
             AiGraphNodeMapping mapping = ResolveNodeMapping(node);
+            bool isOtherSymbol = DiagramSymbolVisibilityPolicy.IsOtherSymbol(GetNodeMappingCandidates(node));
             string label = FirstNotEmpty(
                     TryGetExtraString(node, "class_final", "class_text", "class", "class_hint", "class_image"),
                     node.Tag,
@@ -89,7 +90,7 @@ internal static class AiGraphSceneMapper
                 StateColor = ResolveNodeStateColor(mapping.TemplateKey, node.Essential),
                 AlarmState = string.Empty,
                 FillLevel = mapping.TemplateKey == "tank" ? 0.45d : 0d,
-                IsVisible = true,
+                IsVisible = !isOtherSymbol,
                 Style = BuildNodeStyle(mapping.TemplateKey),
                 LabelStyle = new DiagramTextStyle
                 {

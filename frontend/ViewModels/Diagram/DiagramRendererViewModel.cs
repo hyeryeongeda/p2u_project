@@ -109,18 +109,21 @@ public sealed class DiagramRendererViewModel : ObservableObject
         SceneHeight = scene.Height;
         OriginalBackgroundBrush = DiagramVisualHelper.ToBrush(scene.BackgroundStyle.Background, "#10263B");
         _backgroundBrush = OriginalBackgroundBrush;
+        IReadOnlyList<DiagramNode> renderNodes = scene.Nodes
+            .Where(DiagramSymbolVisibilityPolicy.ShouldRender)
+            .ToArray();
 
         // Approach A: 노드 위치는 DXF 원본 그대로, 엣지만 직각(0°/90°) 라우팅으로 재계산.
         // OrthogonalEdgeRouter 가 from/to 매칭되는 엣지에 한해 Z-shape 으로 재라우팅하고,
         // dangling/self-loop 엣지는 원본 segments 보존.
-        IReadOnlyList<DiagramEdge> routedEdges = OrthogonalEdgeRouter.Route(scene.Edges, scene.Nodes);
+        IReadOnlyList<DiagramEdge> routedEdges = OrthogonalEdgeRouter.Route(scene.Edges, renderNodes);
 
         Edges = routedEdges
             .OrderBy(edge => edge.ZIndex)
             .Select(edge => new DiagramEdgeViewModel(edge))
             .ToArray();
 
-        Nodes = scene.Nodes
+        Nodes = renderNodes
             .OrderBy(node => node.ZIndex)
             .Select(node => new DiagramNodeViewModel(node))
             .ToArray();
