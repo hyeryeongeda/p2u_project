@@ -23,6 +23,9 @@ public partial class ResultReviewView : UserControl
     private const double DiagramHostMinHeight = 320d;
     private const double DiagramHostMaxHeight = 1400d;
     private const double FullScreenDiagramHostMaxHeight = 3200d;
+    private const double DiagramHostMinWidth = 320d;
+    private const double DiagramHostMaxWidth = 2800d;
+    private const double FullScreenDiagramHostMaxWidth = 5600d;
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
     private const double DiagramVisibleViewportBottomMargin = 28d;
     private const double MinimumSettledDiagramHostDimension = 100d;
@@ -264,19 +267,39 @@ public partial class ResultReviewView : UserControl
 
         double targetHostHeight = Math.Clamp(width / aspectRatio, DiagramHostMinHeight, DiagramHostMaxHeight);
         double targetViewportHeight = ResolveVisibleDiagramViewportHeight(viewport, targetHostHeight);
+        // X 차원도 Y 와 같은 분리 패턴으로 동적 계산.
+        //   Y: outer.Width / aspect → clamp [MinH, MaxH] → inner host Height
+        //   X: visibleHeight * aspect → clamp [MinW, MaxW] → inner host Width
+        // 입력이 visibleHeight (스크롤 영역 높이) 라서 window WIDTH 변화에는 무관 —
+        // 가로 스크롤 없는 구조에서도 window 폭 축소 시 inner.Width 가 같이 줄지 않게 됨.
+        double targetHostWidth = ResolveDynamicHostWidth(viewport, aspectRatio);
 
         bool hostHeightChanged = SetHeightIfChanged(host, targetHostHeight);
         bool viewportHeightChanged = SetHeightIfChanged(viewport, targetViewportHeight);
-        SyncDiagramCanvasViewportMeasurement(width, targetViewportHeight);
+        bool hostWidthChanged = SetWidthIfChanged(host, targetHostWidth);
+        // 렌더러 측에도 inner host width 를 viewport 폭으로 전달 — Y 와 일관.
+        // 이전엔 outer.ActualWidth (= window 폭) 가 그대로 넘어가 Fit 모드에서
+        // window 축소가 즉시 diagram 재축소로 이어졌음.
+        SyncDiagramCanvasViewportMeasurement(targetHostWidth, targetViewportHeight);
         UpdateDiagramHostViewportOffset();
 
-        if (!hostHeightChanged && !viewportHeightChanged)
+        if (!hostHeightChanged && !viewportHeightChanged && !hostWidthChanged)
         {
             ScheduleInitialDiagramFitAfterHostSettled();
             return;
         }
 
         ScheduleInitialDiagramFitAfterHostSettled();
+    }
+
+    private double ResolveDynamicHostWidth(FrameworkElement viewport, double aspectRatio)
+    {
+        double visibleHeight = ResolveAvailableVisibleHeight(viewport);
+        if (double.IsNaN(visibleHeight) || visibleHeight <= 0d)
+        {
+            return DiagramHostMaxWidth;
+        }
+        return Math.Clamp(visibleHeight * aspectRatio, DiagramHostMinWidth, DiagramHostMaxWidth);
     }
 
     private double ResolveVisibleDiagramViewportHeight(FrameworkElement viewport, double hostHeight)
@@ -332,15 +355,46 @@ public partial class ResultReviewView : UserControl
         return true;
     }
 
+    private static bool SetWidthIfChanged(FrameworkElement element, double width)
+    {
+        double currentWidth = double.IsNaN(element.Width) ? element.ActualWidth : element.Width;
+        if (Math.Abs(currentWidth - width) <= DiagramHostHeightChangeEpsilon)
+        {
+            return false;
+        }
+
+        element.Width = width;
+        return true;
+    }
+
     private void UpdateDiagramHostViewportOffset()
     {
+        // window 가 inner host 보다 넓을 때 inner 를 outer 안에 가로 중앙 정렬한다.
+        // Canvas 는 자식의 HorizontalAlignment 를 무시하므로 TranslateTransform 으로 처리.
+        Border? viewport = DiagramVisibleViewportBorder;
+        Border? host = DiagramHostBorder;
+        if (viewport is not null && host is not null)
+        {
+            double outerWidth = viewport.ActualWidth;
+            double innerWidth = double.IsNaN(host.Width) ? host.ActualWidth : host.Width;
+            DiagramHostViewportTranslate.X = (outerWidth > innerWidth && innerWidth > 0d)
+                ? (outerWidth - innerWidth) / 2d
+                : 0d;
+        }
+        else
+        {
+            DiagramHostViewportTranslate.X = 0d;
+        }
         DiagramHostViewportTranslate.Y = 0d;
         SyncDiagramCanvasViewportMeasurement();
     }
 
     private void SyncDiagramCanvasViewportMeasurement()
     {
-        double width = DiagramVisibleViewportBorder.ActualWidth;
+        // 렌더러 viewport 폭은 inner host 의 너비를 사용 (window 폭 변화로부터 분리).
+        double width = DiagramHostBorder.ActualWidth > 0d
+            ? DiagramHostBorder.ActualWidth
+            : (double.IsNaN(DiagramHostBorder.Width) ? DiagramVisibleViewportBorder.ActualWidth : DiagramHostBorder.Width);
         double height = DiagramVisibleViewportBorder.ActualHeight > 0d
             ? DiagramVisibleViewportBorder.ActualHeight
             : DiagramVisibleViewportBorder.Height;
@@ -654,7 +708,11 @@ public partial class ResultReviewView : UserControl
         FullScreenDiagramImageCaptureTarget.UpdateLayout();
         width = FullScreenDiagramImageCaptureTarget.ActualWidth;
         height = FullScreenDiagramImageCaptureTarget.ActualHeight;
-        SyncFullScreenDiagramCanvasViewportMeasurement(width, height);
+        // 렌더러 viewport 폭은 inner host width 사용 (UpdateFullScreenDiagramHostHeight 와 통일).
+        double innerWidth = FullScreenDiagramHostBorder.ActualWidth > 0d
+            ? FullScreenDiagramHostBorder.ActualWidth
+            : (double.IsNaN(FullScreenDiagramHostBorder.Width) ? width : FullScreenDiagramHostBorder.Width);
+        SyncFullScreenDiagramCanvasViewportMeasurement(innerWidth, height);
         return width > 0d && height > 0d;
     }
 
@@ -688,14 +746,37 @@ public partial class ResultReviewView : UserControl
         double targetHostHeight = Math.Max(
             visibleHeight,
             Math.Clamp(width / aspectRatio, DiagramHostMinHeight, maxHeight));
+        // X 도 Y 와 같은 분리 패턴 — visibleHeight * aspect 로 동적 계산, 최소 width 확보.
+        // 4K+ 모니터에서 window 너비 자체가 클 때도 inner 가 그만큼 확장될 수 있도록
+        // maxWidth 를 visible width 와 함께 max 처리. (Y 의 maxHeight 처리 동일.)
+        double maxWidth = Math.Max(FullScreenDiagramHostMaxWidth, width);
+        double targetHostWidth = Math.Max(
+            width,
+            Math.Clamp(visibleHeight * aspectRatio, DiagramHostMinWidth, maxWidth));
 
         SetHeightIfChanged(FullScreenDiagramHostBorder, targetHostHeight);
+        SetWidthIfChanged(FullScreenDiagramHostBorder, targetHostWidth);
         UpdateFullScreenDiagramHostViewportOffset();
-        SyncFullScreenDiagramCanvasViewportMeasurement(width, visibleHeight);
+        // 렌더러도 inner host width 를 viewport 폭으로 인식 (Y 와 일관).
+        SyncFullScreenDiagramCanvasViewportMeasurement(targetHostWidth, visibleHeight);
     }
 
     private void UpdateFullScreenDiagramHostViewportOffset()
     {
+        // window 가 inner host 보다 넓을 때 가로 중앙 정렬 (Canvas 가 alignment 무시하므로 transform 사용).
+        Border? host = FullScreenDiagramHostBorder;
+        double outerWidth = FullScreenDiagramImageCaptureTarget?.ActualWidth ?? 0d;
+        if (host is not null)
+        {
+            double innerWidth = double.IsNaN(host.Width) ? host.ActualWidth : host.Width;
+            FullScreenDiagramHostViewportTranslate.X = (outerWidth > innerWidth && innerWidth > 0d)
+                ? (outerWidth - innerWidth) / 2d
+                : 0d;
+        }
+        else
+        {
+            FullScreenDiagramHostViewportTranslate.X = 0d;
+        }
         FullScreenDiagramHostViewportTranslate.Y = 0d;
     }
 
