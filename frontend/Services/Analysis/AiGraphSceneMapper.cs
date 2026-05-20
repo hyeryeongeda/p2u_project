@@ -26,6 +26,7 @@ internal static class AiGraphSceneMapper
         ArgumentNullException.ThrowIfNull(dto);
 
         DiagramNode[] nodes = MapNodes(dto.Nodes).ToArray();
+        DiagramAnnotation[] annotations = MapTextAnnotations(dto.Nodes).ToArray();
         DiagramScene scene = new()
         {
             Width = ResolveSceneDimension(dto.ImageSizePx, 0, DefaultSceneWidth),
@@ -37,7 +38,7 @@ internal static class AiGraphSceneMapper
             Nodes = nodes,
             Edges = MapEdges(dto.Edges, nodes),
             Panels = Array.Empty<DiagramPanel>(),
-            Annotations = Array.Empty<DiagramAnnotation>()
+            Annotations = annotations
         };
 
         return DiagramSceneNormalizer.Normalize(scene, FirstNotEmpty(dto.ImagePath, "ai-graph") ?? "ai-graph");
@@ -55,6 +56,11 @@ internal static class AiGraphSceneMapper
 
         foreach (AiGraphNodeDto node in nodes)
         {
+            if (IsTextOnlyNode(node))
+            {
+                continue;
+            }
+
             if (!TryResolveNodeBounds(node, out AiGraphNodeBounds bounds))
             {
                 continue;
@@ -104,6 +110,55 @@ internal static class AiGraphSceneMapper
         }
 
         return mappedNodes;
+    }
+
+    private static IReadOnlyList<DiagramAnnotation> MapTextAnnotations(IReadOnlyList<AiGraphNodeDto>? nodes)
+    {
+        if (nodes is null || nodes.Count == 0)
+        {
+            return Array.Empty<DiagramAnnotation>();
+        }
+
+        List<DiagramAnnotation> annotations = [];
+        int fallbackIndex = 0;
+
+        foreach (AiGraphNodeDto node in nodes)
+        {
+            if (!IsTextOnlyNode(node)
+                || !TryResolveAnnotationBounds(node, out AiGraphNodeBounds bounds))
+            {
+                continue;
+            }
+
+            string text = FirstNotEmpty(
+                    node.Tag,
+                    TryGetExtraString(node, "matched_tag_text", "text", "content", "label", "name", "class_text"),
+                    node.NodeId,
+                    $"text-{fallbackIndex}")
+                ?? $"text-{fallbackIndex}";
+
+            annotations.Add(new DiagramAnnotation
+            {
+                Id = FirstNotEmpty(node.NodeId, $"text-{fallbackIndex}") ?? $"text-{fallbackIndex}",
+                Text = text,
+                X = bounds.X,
+                Y = bounds.Y,
+                Width = bounds.Width,
+                Height = bounds.Height,
+                ZIndex = 40,
+                IsVisible = true,
+                Style = new DiagramTextStyle
+                {
+                    Color = "#D6EAF7",
+                    FontWeight = "SemiBold",
+                    FontSize = 13d
+                }
+            });
+
+            fallbackIndex++;
+        }
+
+        return annotations;
     }
 
     private static IReadOnlyList<DiagramEdge> MapEdges(
@@ -263,6 +318,25 @@ internal static class AiGraphSceneMapper
 
         bounds = default;
         return false;
+    }
+
+    private static bool TryResolveAnnotationBounds(AiGraphNodeDto node, out AiGraphNodeBounds bounds)
+    {
+        if (TryReadBoundingBox(node, out AiGraphRawBounds rawBounds))
+        {
+            double left = Math.Min(rawBounds.X1, rawBounds.X2);
+            double top = Math.Min(rawBounds.Y1, rawBounds.Y2);
+            double right = Math.Max(rawBounds.X1, rawBounds.X2);
+            double bottom = Math.Max(rawBounds.Y1, rawBounds.Y2);
+            bounds = new AiGraphNodeBounds(
+                left,
+                top,
+                Math.Max(1d, right - left),
+                Math.Max(1d, bottom - top));
+            return IsFinite(bounds.X) && IsFinite(bounds.Y);
+        }
+
+        return TryResolveNodeBounds(node, out bounds);
     }
 
     private static AiGraphNodeBounds NormalizeBounds(AiGraphRawBounds rawBounds)
@@ -541,6 +615,164 @@ internal static class AiGraphSceneMapper
         }
 
         return new AiGraphNodeMapping("unknown", string.Empty, "unknown");
+    }
+
+    private static bool IsTextOnlyNode(AiGraphNodeDto node)
+    {
+        return IsTextOnlyToken(node.Type)
+            || IsTextOnlyToken(node.Category)
+            || HasAnyTextOnlyToken(node, "source", "kind", "role", "node_type", "object_type")
+            || (HasTextMatchEvidence(node) && IsTextMatchPromotedSymbol(node));
+    }
+
+    private static bool IsTextOnlyToken(string? value)
+    {
+        string key = NormalizeLookupToken(value);
+        return key is "TEXT"
+            or "OCR"
+            or "OCRTEXT"
+            or "LABEL"
+            or "LABELTEXT"
+            or "ANNOTATION"
+            or "NOTE"
+            or "TEXTBOX"
+            or "TEXTBLOCK"
+            or "TEXTSYMBOL"
+            or "DANGLINGTEXT"
+            or "DANGLINGTEXTSYMBOL";
+    }
+
+    private static bool HasTextMatchEvidence(AiGraphNodeDto node)
+    {
+        if (HasAnyTextEvidenceToken(node, "source", "kind", "role", "rule", "stage"))
+        {
+            return true;
+        }
+
+        if (node.Extra is not null
+            && TryGetExtraProperty(node.Extra, "class_evidence", out JsonElement evidence))
+        {
+            return HasTextEvidence(evidence);
+        }
+
+        return false;
+    }
+
+    private static bool HasAnyTextOnlyToken(AiGraphNodeDto node, params string[] keys)
+    {
+        foreach (string key in keys)
+        {
+            if (IsTextOnlyToken(TryGetExtraString(node, key)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasAnyTextEvidenceToken(AiGraphNodeDto node, params string[] keys)
+    {
+        foreach (string key in keys)
+        {
+            if (IsTextEvidenceToken(TryGetExtraString(node, key)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasTextEvidence(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.Object)
+        {
+            if (TryReadObjectString(value, out string textMatch, "text_match", "textMatch")
+                && !string.IsNullOrWhiteSpace(textMatch))
+            {
+                return true;
+            }
+
+            if (TryReadObjectString(value, out string rule, "rule", "source", "stage")
+                && IsTextEvidenceToken(rule))
+            {
+                return true;
+            }
+        }
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            return IsTextEvidenceToken(value.GetString());
+        }
+
+        return false;
+    }
+
+    private static bool TryReadObjectString(JsonElement value, out string text, params string[] keys)
+    {
+        foreach (string key in keys)
+        {
+            if (TryGetProperty(value, key, out JsonElement property))
+            {
+                text = property.ValueKind == JsonValueKind.String
+                    ? property.GetString() ?? string.Empty
+                    : property.ToString();
+                return true;
+            }
+        }
+
+        text = string.Empty;
+        return false;
+    }
+
+    private static bool IsTextEvidenceToken(string? value)
+    {
+        string key = NormalizeLookupToken(value);
+        return key.Contains("TEXT", StringComparison.Ordinal)
+            || key.Contains("OCR", StringComparison.Ordinal);
+    }
+
+    private static bool IsTextMatchPromotedSymbol(AiGraphNodeDto node)
+    {
+        foreach (string? candidate in GetPrimaryClassificationCandidates(node))
+        {
+            string key = NormalizeLookupToken(candidate);
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            if (IsGenericOrPressureToken(key))
+            {
+                return true;
+            }
+
+            if (DiagramSymbolAliasMapper.TryResolve(candidate, out _))
+            {
+                return false;
+            }
+        }
+
+        return IsGenericOrPressureToken(NormalizeLookupToken(node.Type))
+            || IsGenericOrPressureToken(NormalizeLookupToken(TryGetExtraString(node, "template_key", "templateKey")));
+    }
+
+    private static IEnumerable<string?> GetPrimaryClassificationCandidates(AiGraphNodeDto node)
+    {
+        yield return TryGetExtraString(node, "class_final");
+        yield return TryGetExtraString(node, "fine_class");
+        yield return TryGetExtraString(node, "class_name");
+        yield return TryGetExtraString(node, "symbol_type");
+        yield return TryGetExtraString(node, "class_text");
+        yield return TryGetExtraString(node, "class");
+    }
+
+    private static bool IsGenericOrPressureToken(string key)
+    {
+        return key is "SYMBOL" or "GENERIC" or "UNKNOWN" or "PRESSURETRANSMITTER" or "PRESSURETRANSMITTERNOALARM" or "PT"
+            || key.Contains("PRESSURETRANSMITTER", StringComparison.Ordinal)
+            || (key.Contains("PRESSURE", StringComparison.Ordinal) && key.Contains("TRANSMITTER", StringComparison.Ordinal));
     }
 
     private static IEnumerable<string?> GetNodeMappingCandidates(AiGraphNodeDto node)

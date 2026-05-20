@@ -39,10 +39,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private const double MinimumUsableViewportDimension = 1d;
     private const double MinimumSettledViewportDimension = 100d;
 
-    // Fit은 잘림 방지가 최우선이되, toolbar 아래의 실제 viewport를 최대한 활용하도록 여백을 제한한다.
-    private const double FitViewportPaddingRatio = 0.035d;
-    private const double FitViewportPaddingMin = 24d;
-    private const double FitViewportPaddingMax = 48d;
+    // Fit은 잘림 방지가 최우선. 일반 화면에서 도면 가장자리가 살짝 잘려 보이는 사용자 시연이 있어
+    // 둘레 padding 을 100px 로 키운다. (small viewport 보호 위해 Min=80, 통상 viewport 100~120.)
+    private const double FitViewportPaddingRatio = 0.06d;
+    private const double FitViewportPaddingMin = 80d;
+    private const double FitViewportPaddingMax = 120d;
     private const double FitAspectPriorityTolerance = 1.08d;
     private const double SceneContentAspectDivergenceRatio = 1.35d;
     private const double SymbolVisualMargin = 12d;
@@ -74,6 +75,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
     private DiagramFitMode _fitMode = DiagramFitMode.Fit;
     private double _viewportWidth;
     private double _viewportHeight;
+    private double _viewportOriginX;
+    private double _viewportOriginY;
     private bool _isPanning;
     private double _panStartViewportX;
     private double _panStartViewportY;
@@ -184,15 +187,24 @@ public sealed class DiagramRendererViewModel : ObservableObject
             _fitIncludedEdges.Add(edge);
         }
 
+        // inner canvas / translate 는 fit 이 실제로 사용하는 bounds(노드+연결 엣지+라벨+주석)
+        // 기준으로 잡는다. dangling / exterior decoration edge 가 scene 끝까지 (예: X≈44838)
+        // 점·짧은 segment 로 남아 있는 도면 (시연용 도면5 graph.json: nodes X=[822,5483] 인데
+        // edge X=[1,44838]) 에서 RawContentBounds 가 거의 scene 전체로 부풀어 RenderWidth=44837
+        // → fit zoom 이 X 에 압도돼 노드가 좌측 작은 영역에 뭉쳐 보이던 X 축 미스매치를 막는다.
+        // (RawContentBounds 자체는 outlier 진단용으로 유지.)
+        Rect innerBounds = ResolveInnerRenderBounds(_fitBoundsSnapshot.FinalFitBounds, RawContentBounds);
+        Rect viewportFitBounds = ResolveViewportFitBounds(_fitBoundsSnapshot.FinalFitBounds, innerBounds);
+
         VisualInflatedBounds = RawContentBounds;
-        RenderWidth = Math.Max(1d, RawContentBounds.Width);
-        RenderHeight = Math.Max(1d, RawContentBounds.Height);
-        ContentTranslateX = -RawContentBounds.X;
-        ContentTranslateY = -RawContentBounds.Y;
+        RenderWidth = Math.Max(1d, innerBounds.Width);
+        RenderHeight = Math.Max(1d, innerBounds.Height);
+        ContentTranslateX = -innerBounds.X;
+        ContentTranslateY = -innerBounds.Y;
         EffectiveContentBounds = new Rect(0d, 0d, RenderWidth, RenderHeight);
         ContentBounds = EffectiveContentBounds;
-        FitSourceBounds = _fitBoundsSnapshot.FinalFitBounds;
-        FitContentBounds = TranslateBoundsToContent(_fitBoundsSnapshot.FinalFitBounds);
+        FitSourceBounds = viewportFitBounds;
+        FitContentBounds = TranslateBoundsToContent(viewportFitBounds);
         LogBoundsOutlierDiagnostics();
 
     }
@@ -550,7 +562,16 @@ public sealed class DiagramRendererViewModel : ObservableObject
         private set => SetProperty(ref _isInitialFitReady, value);
     }
 
-    public void UpdateViewportSize(double viewportWidth, double viewportHeight, string trigger = "viewport")
+    private double ViewportCenterX => _viewportOriginX + (_viewportWidth / 2d);
+
+    private double ViewportCenterY => _viewportOriginY + (_viewportHeight / 2d);
+
+    public void UpdateViewportSize(
+        double viewportWidth,
+        double viewportHeight,
+        double viewportOriginX = 0d,
+        double viewportOriginY = 0d,
+        string trigger = "viewport")
     {
         if (viewportWidth <= MinimumUsableViewportDimension
             || viewportHeight <= MinimumUsableViewportDimension)
@@ -560,6 +581,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
         _viewportWidth = viewportWidth;
         _viewportHeight = viewportHeight;
+        _viewportOriginX = double.IsFinite(viewportOriginX) ? viewportOriginX : 0d;
+        _viewportOriginY = double.IsFinite(viewportOriginY) ? viewportOriginY : 0d;
 
         if (!HasSettledViewportSize(viewportWidth, viewportHeight))
         {
@@ -634,8 +657,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         Point localAnchor = default;
         if (canPreserveViewportCenter)
         {
-            double viewportCenterX = _viewportWidth / 2d;
-            double viewportCenterY = _viewportHeight / 2d;
+            double viewportCenterX = ViewportCenterX;
+            double viewportCenterY = ViewportCenterY;
             Point oldViewAnchor = new(
                 (viewportCenterX - offsetX) / zoom,
                 (viewportCenterY - offsetY) / zoom);
@@ -652,8 +675,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         }
 
         Point newViewAnchor = TransformLocalPoint(localAnchor.X, localAnchor.Y);
-        double newOffsetX = (_viewportWidth / 2d) - (newViewAnchor.X * zoom);
-        double newOffsetY = (_viewportHeight / 2d) - (newViewAnchor.Y * zoom);
+        double newOffsetX = ViewportCenterX - (newViewAnchor.X * zoom);
+        double newOffsetY = ViewportCenterY - (newViewAnchor.Y * zoom);
         SetCamera(zoom, newOffsetX, newOffsetY);
     }
 
@@ -825,7 +848,7 @@ public sealed class DiagramRendererViewModel : ObservableObject
         {
             // 콘텐츠 정보가 없으면 기본 줌 1.0으로 두고 뷰포트 중앙에 위치시킨다.
             _lastFitScale = 1d;
-            SetFitCamera(1d, _viewportWidth / 2d, _viewportHeight / 2d);
+            SetFitCamera(1d, ViewportCenterX, ViewportCenterY);
             return;
         }
 
@@ -846,8 +869,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
         //    => offset = viewportCenter - worldCenter * zoom
         double worldCenterX = bounds.X + (bounds.Width / 2d);
         double worldCenterY = bounds.Y + (bounds.Height / 2d);
-        double viewportCenterX = _viewportWidth / 2d;
-        double viewportCenterY = _viewportHeight / 2d;
+        double viewportCenterX = ViewportCenterX;
+        double viewportCenterY = ViewportCenterY;
 
         double centeredOffsetX = viewportCenterX - (worldCenterX * fitZoom);
         double centeredOffsetY = viewportCenterY - (worldCenterY * fitZoom);
@@ -871,8 +894,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
 
             double actualCenterX = actualViewBounds.X + (actualViewBounds.Width / 2d);
             double actualCenterY = actualViewBounds.Y + (actualViewBounds.Height / 2d);
-            centeredOffsetX = (_viewportWidth / 2d) - (actualCenterX * fitZoom);
-            centeredOffsetY = (_viewportHeight / 2d) - (actualCenterY * fitZoom);
+            centeredOffsetX = ViewportCenterX - (actualCenterX * fitZoom);
+            centeredOffsetY = ViewportCenterY - (actualCenterY * fitZoom);
             centeredOffsetX = Math.Round(centeredOffsetX * 2d) / 2d;
             centeredOffsetY = Math.Round(centeredOffsetY * 2d) / 2d;
             bounds = actualViewBounds;
@@ -1182,10 +1205,10 @@ public sealed class DiagramRendererViewModel : ObservableObject
         double actualDeltaY = Math.Max(0d, Math.Abs(actualViewBounds.Y - bounds.Y));
         double actualDeltaWidth = Math.Max(0d, Math.Abs(actualViewBounds.Width - bounds.Width));
         double actualDeltaHeight = Math.Max(0d, Math.Abs(actualViewBounds.Height - bounds.Height));
-        bool contains = finalLeft >= -0.5d
-            && finalTop >= -0.5d
-            && finalLeft + finalWidth <= _viewportWidth + 0.5d
-            && finalTop + finalHeight <= _viewportHeight + 0.5d;
+        bool contains = finalLeft >= _viewportOriginX - 0.5d
+            && finalTop >= _viewportOriginY - 0.5d
+            && finalLeft + finalWidth <= _viewportOriginX + _viewportWidth + 0.5d
+            && finalTop + finalHeight <= _viewportOriginY + _viewportHeight + 0.5d;
 
         Debug.WriteLine(
             string.Create(
@@ -1726,6 +1749,49 @@ public sealed class DiagramRendererViewModel : ObservableObject
         return new EdgeFitGeometry(allBounds, nonZeroBounds, zeroLengthSegmentCount, totalNonZeroLength);
     }
 
+    private static Rect ResolveInnerRenderBounds(Rect fitBounds, Rect rawContentBounds)
+    {
+        if (!HasUsableBounds(fitBounds))
+        {
+            return HasUsableBounds(rawContentBounds) ? rawContentBounds : new Rect(0d, 0d, 1d, 1d);
+        }
+
+        if (!HasUsableBounds(rawContentBounds))
+        {
+            return fitBounds;
+        }
+
+        // X축은 outlier edge 필터링 결과를 유지하되, Y축은 실제 렌더 콘텐츠 높이를 보존한다.
+        double top = Math.Min(fitBounds.Top, rawContentBounds.Top);
+        double bottom = Math.Max(fitBounds.Bottom, rawContentBounds.Bottom);
+        return new Rect(
+            fitBounds.X,
+            top,
+            Math.Max(1d, fitBounds.Width),
+            Math.Max(1d, bottom - top));
+    }
+
+    private static Rect ResolveViewportFitBounds(Rect fitBounds, Rect innerBounds)
+    {
+        if (!HasUsableBounds(fitBounds))
+        {
+            return innerBounds;
+        }
+
+        if (!HasUsableBounds(innerBounds))
+        {
+            return fitBounds;
+        }
+
+        double top = Math.Min(fitBounds.Top, innerBounds.Top);
+        double bottom = Math.Max(fitBounds.Bottom, innerBounds.Bottom);
+        return new Rect(
+            fitBounds.X,
+            top,
+            Math.Max(1d, fitBounds.Width),
+            Math.Max(1d, bottom - top));
+    }
+
     private Rect TranslateBoundsToContent(Rect bounds)
     {
         if (!HasUsableBounds(bounds))
@@ -2042,8 +2108,8 @@ public sealed class DiagramRendererViewModel : ObservableObject
             return;
         }
 
-        double viewportX = _viewportWidth / 2d;
-        double viewportY = _viewportHeight / 2d;
+        double viewportX = ViewportCenterX;
+        double viewportY = ViewportCenterY;
         double worldX = (viewportX - OffsetX) / oldZoom;
         double worldY = (viewportY - OffsetY) / oldZoom;
         double newOffsetX = viewportX - (worldX * newZoom);
@@ -2494,57 +2560,11 @@ public sealed class DiagramRendererViewModel : ObservableObject
             node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
         }
 
-        HideCollidingLabels();
-
         OnPropertyChanged(nameof(ShouldShowNodeLabel));
         OnPropertyChanged(nameof(ShouldShowMinorLabel));
         OnPropertyChanged(nameof(SymbolDisplayScale));
         NotifySelectionInfoChanged();
         OnPropertyChanged(nameof(DiagnosticsSummary));
-    }
-
-    // 라벨 충돌 회피 — 추정 텍스트 bbox 가 겹치면 면적 작은 쪽(=덜 중요한 심볼) 의
-    // 라벨 숨김. 매 ApplyAdaptiveRendering 사이클 끝에 1회. O(n²) 이지만 노드 ~수백 단위라
-    // 무시 가능.
-    private void HideCollidingLabels()
-    {
-        var items = new List<(DiagramNodeViewModel Node, double X, double Y, double W, double H, double Priority)>();
-        foreach (DiagramNodeViewModel node in Nodes)
-        {
-            if (node.LabelVisibility != Visibility.Visible) continue;
-            if (string.IsNullOrWhiteSpace(node.DisplayLabel)) continue;
-
-            // 추정 텍스트 폭 — 슬롯(LabelMaxWidth) 가 아니라 실제 문자 길이 기반.
-            // 비례 폰트 평균 0.55 char-width × FontSize. 약간 마진(+6) 추가.
-            double estTextW = Math.Min(
-                node.LabelMaxWidth,
-                node.DisplayLabel.Length * node.DisplayLabelFontSize * 0.55 + 6d);
-            double estTextH = node.DisplayLabelFontSize * 1.3d;
-            double textX = node.DisplayX + (node.DisplayWidth - estTextW) / 2d;
-            double textY = node.DisplayY + node.LabelOffsetY;
-            double priority = node.DisplayWidth * node.DisplayHeight; // 큰 심볼 우선
-            items.Add((node, textX, textY, estTextW, estTextH, priority));
-        }
-
-        items.Sort((a, b) => b.Priority.CompareTo(a.Priority));
-
-        var kept = new List<(double X, double Y, double W, double H)>(items.Count);
-        foreach (var item in items)
-        {
-            bool collides = false;
-            for (int i = 0; i < kept.Count; i++)
-            {
-                var k = kept[i];
-                if (item.X < k.X + k.W && item.X + item.W > k.X
-                    && item.Y < k.Y + k.H && item.Y + item.H > k.Y)
-                {
-                    collides = true;
-                    break;
-                }
-            }
-            if (collides) item.Node.HideLabelForCollision();
-            else kept.Add((item.X, item.Y, item.W, item.H));
-        }
     }
 
     private bool TryGetSelectedEdge(out DiagramEdgeViewModel? selectedEdge)
@@ -2955,8 +2975,6 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private double _displayLabelFontSize;
     private double _innerLabelMaxWidth;
     private double _labelMaxWidth;
-    private double _labelOffsetX;
-    private double _labelOffsetY;
     private double _defaultLabelFontSize;
     private double _nodeOpacity = 1d;
     private double _symbolDisplayScale = 1d;
@@ -3165,20 +3183,6 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _labelMaxWidth, value);
     }
 
-    // 라벨 Canvas 오버레이의 절대 좌표 — 부모 Grid Width=DisplayWidth 제약 우회용.
-    // TextBlock 을 Canvas 안에 두면 measure 가 infinity 라 LabelMaxWidth 까지 자랄 수 있다.
-    public double LabelOffsetX
-    {
-        get => _labelOffsetX;
-        private set => SetProperty(ref _labelOffsetX, value);
-    }
-
-    public double LabelOffsetY
-    {
-        get => _labelOffsetY;
-        private set => SetProperty(ref _labelOffsetY, value);
-    }
-
     public double DefaultLabelFontSize
     {
         get => _defaultLabelFontSize;
@@ -3201,17 +3205,6 @@ public sealed class DiagramNodeViewModel : ObservableObject
     {
         get => _labelVisibility;
         private set => SetProperty(ref _labelVisibility, value);
-    }
-
-    // collision-hide post-pass 가 호출. 다음 ApplyAdaptiveRendering 사이클에서 다시
-    // ResolveLabelVisibility 로 원복되므로 매 zoom/pan 마다 재계산 OK.
-    internal void HideLabelForCollision()
-    {
-        if (_labelVisibility == Visibility.Visible)
-        {
-            _labelVisibility = Visibility.Collapsed;
-            OnPropertyChanged(nameof(LabelVisibility));
-        }
     }
 
     public Visibility MinorLabelVisibility
@@ -3315,11 +3308,8 @@ public sealed class DiagramNodeViewModel : ObservableObject
         NodeOpacity = ResolveNodeOpacity(labelDetailLevel, isEmphasized);
         DisplayLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, false);
         DefaultLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, true);
-        LabelMaxWidth = Math.Max(90d, displayWidth + 18d);
-        InnerLabelMaxWidth = Math.Max(60d, displayWidth - 12d);
-        // 라벨이 심볼 중심 기준 정렬되도록 음수 X offset 허용 — Canvas 가 부모 폭 제약 무시.
-        LabelOffsetX = (displayWidth - LabelMaxWidth) / 2d;
-        LabelOffsetY = displayHeight + 4d;
+        LabelMaxWidth = Math.Max(10d, displayWidth + 18d);
+        InnerLabelMaxWidth = Math.Max(10d, displayWidth - 12d);
     }
 
     private static string BuildDisplayLabel(
@@ -4111,7 +4101,7 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         double screenSize = Math.Clamp(FontSize * safeZoom, minScreenSize, maxScreenSize);
 
         DisplayVisibility = Visibility.Visible;
-        DisplayText = labelDetailLevel == DiagramLabelDetailLevel.Detail ? Text : BuildDisplayText(Text);
+        DisplayText = Text;
         DisplayOpacity = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 1d : 0.78d;
         DisplayFontSize = screenSize / safeZoom;
         DisplayForeground = ResolveDisplayForeground();
@@ -4124,16 +4114,6 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
             : Foreground;
     }
 
-    private static string BuildDisplayText(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return string.Empty;
-        }
-
-        string trimmed = text.Trim();
-        return trimmed.Length <= 18 ? trimmed : trimmed[..18] + "...";
-    }
 }
 
 internal static class DiagramVisualHelper

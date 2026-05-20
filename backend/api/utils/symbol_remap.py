@@ -138,12 +138,123 @@ _FINE_CLASS_TO_FRONTEND: dict[str, str] = {
 }
 
 
+def _normalize_alias_key(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value).strip().lower()
+    text = text.replace("value", "valve")
+    text = text.replace("vaccum", "vacuum")
+    text = text.replace("[similar]", "")
+    text = text.replace("(similar)", "")
+    text = text.replace("similar", "")
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+_TEXT_ONLY_KEYS = frozenset({
+    "text",
+    "ocr",
+    "ocrtext",
+    "label",
+    "labeltext",
+    "annotation",
+    "note",
+    "textbox",
+    "textblock",
+    "textsymbol",
+    "danglingtext",
+    "danglingtextsymbol",
+})
+
+_GENERIC_OR_PRESSURE_KEYS = frozenset({
+    "symbol",
+    "generic",
+    "unknown",
+    "pressuretransmitter",
+    "pressuretransmitternoalarm",
+    "pt",
+})
+
+_FRONTEND_ALIAS_KEYS = frozenset(
+    _normalize_alias_key(value)
+    for aliases in (FRONTEND_CLASS_INDEX, _SYMBOL_TYPE_TO_FRONTEND, _FINE_CLASS_TO_FRONTEND)
+    for value in aliases
+)
+
+
+def _is_text_only_node(node: dict[str, Any]) -> bool:
+    """OCR/text fallback nodes must not be promoted to frontend symbols."""
+    for field in (
+        "type",
+        "category",
+        "source",
+        "kind",
+        "role",
+        "node_type",
+        "object_type",
+        "class_name",
+        "class_final",
+        "fine_class",
+        "symbol_type",
+    ):
+        if _normalize_alias_key(node.get(field)) in _TEXT_ONLY_KEYS:
+            return True
+
+    return _has_text_match_evidence(node) and _is_text_match_promoted_node(node)
+
+
+def _has_text_match_evidence(node: dict[str, Any]) -> bool:
+    for field in ("source", "kind", "role", "rule", "stage"):
+        key = _normalize_alias_key(node.get(field))
+        if "text" in key or "ocr" in key:
+            return True
+
+    evidence = node.get("class_evidence")
+    if isinstance(evidence, dict):
+        if str(evidence.get("text_match") or "").strip():
+            return True
+        for field in ("rule", "source", "stage"):
+            key = _normalize_alias_key(evidence.get(field))
+            if "text" in key or "ocr" in key:
+                return True
+
+    return False
+
+
+def _is_pressure_key(key: str) -> bool:
+    return (
+        key in _GENERIC_OR_PRESSURE_KEYS
+        or "pressuretransmitter" in key
+        or ("pressure" in key and "transmitter" in key)
+    )
+
+
+def _is_text_match_promoted_node(node: dict[str, Any]) -> bool:
+    for field in ("class_name", "class_final", "fine_class", "symbol_type"):
+        key = _normalize_alias_key(node.get(field))
+        if not key:
+            continue
+        if key in _TEXT_ONLY_KEYS or _is_pressure_key(key):
+            return True
+        if key in _FRONTEND_ALIAS_KEYS:
+            return False
+
+    for field in ("type", "template_key", "templateKey"):
+        key = _normalize_alias_key(node.get(field))
+        if key in _GENERIC_OR_PRESSURE_KEYS or _is_pressure_key(key):
+            return True
+
+    return False
+
+
 def _identify_frontend_class(node: dict[str, Any]) -> str | None:
     """엔진 종류 무관하게 노드의 10-class 소속을 식별. 비-10-class 면 None.
 
     조회 순서: symbol_type (UPPER_SNAKE, pid 의 lossless 키) → class_name/type
     (v21/SSAFY 매핑) → fine_class (raw exec_v3).
     """
+    if _is_text_only_node(node):
+        return None
+
     sym = (node.get("symbol_type") or "").strip().upper()
     if sym and sym in _SYMBOL_TYPE_TO_FRONTEND:
         return _SYMBOL_TYPE_TO_FRONTEND[sym]
@@ -393,6 +504,8 @@ def remap_to_frontend_classes(result: dict[str, Any]) -> dict[str, Any]:
     frontend_class: dict[str, str] = {}  # node_id → frontend class name
 
     for node in nodes:
+        if _is_text_only_node(node):
+            continue
         cls = _resolve_frontend_class(node)
         if cls is not None:
             kept_ids.add(node["id"])

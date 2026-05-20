@@ -44,8 +44,12 @@ public partial class DiagramCanvasView : UserControl
     private int _postRenderInitialFitPassCount;
     private double _lastSyncedViewportWidth;
     private double _lastSyncedViewportHeight;
+    private double _lastSyncedViewportOriginX;
+    private double _lastSyncedViewportOriginY;
     private double _viewportMeasurementOverrideWidth;
     private double _viewportMeasurementOverrideHeight;
+    private double _viewportMeasurementOverrideOriginX;
+    private double _viewportMeasurementOverrideOriginY;
     private bool _hasViewportMeasurementOverride;
     private string _pendingViewportSyncReason = "layout";
 
@@ -69,21 +73,31 @@ public partial class DiagramCanvasView : UserControl
         set => SetValue(ShowLoadingOverlayProperty, value);
     }
 
-    public void SetViewportMeasurementOverride(double viewportWidth, double viewportHeight)
+    public void SetViewportMeasurementOverride(
+        double viewportWidth,
+        double viewportHeight,
+        double viewportOriginX = 0d,
+        double viewportOriginY = 0d)
     {
         if (viewportWidth <= MinimumUsableViewportDimension
             || viewportHeight <= MinimumUsableViewportDimension
             || double.IsNaN(viewportWidth)
             || double.IsNaN(viewportHeight)
+            || double.IsNaN(viewportOriginX)
+            || double.IsNaN(viewportOriginY)
             || double.IsInfinity(viewportWidth)
-            || double.IsInfinity(viewportHeight))
+            || double.IsInfinity(viewportHeight)
+            || double.IsInfinity(viewportOriginX)
+            || double.IsInfinity(viewportOriginY))
         {
             return;
         }
 
         if (_hasViewportMeasurementOverride
             && Math.Abs(viewportWidth - _viewportMeasurementOverrideWidth) < ViewportSyncChangeThreshold
-            && Math.Abs(viewportHeight - _viewportMeasurementOverrideHeight) < ViewportSyncChangeThreshold)
+            && Math.Abs(viewportHeight - _viewportMeasurementOverrideHeight) < ViewportSyncChangeThreshold
+            && Math.Abs(viewportOriginX - _viewportMeasurementOverrideOriginX) < ViewportSyncChangeThreshold
+            && Math.Abs(viewportOriginY - _viewportMeasurementOverrideOriginY) < ViewportSyncChangeThreshold)
         {
             return;
         }
@@ -91,8 +105,12 @@ public partial class DiagramCanvasView : UserControl
         _hasViewportMeasurementOverride = true;
         _viewportMeasurementOverrideWidth = viewportWidth;
         _viewportMeasurementOverrideHeight = viewportHeight;
+        _viewportMeasurementOverrideOriginX = viewportOriginX;
+        _viewportMeasurementOverrideOriginY = viewportOriginY;
         _lastSyncedViewportWidth = 0d;
         _lastSyncedViewportHeight = 0d;
+        _lastSyncedViewportOriginX = double.NaN;
+        _lastSyncedViewportOriginY = double.NaN;
         QueueViewportSync("viewport-override");
     }
 
@@ -509,14 +527,24 @@ public partial class DiagramCanvasView : UserControl
     {
         if (_hasViewportMeasurementOverride)
         {
-            SyncViewportToViewModel(_viewportMeasurementOverrideWidth, _viewportMeasurementOverrideHeight, reason);
+            SyncViewportToViewModel(
+                _viewportMeasurementOverrideWidth,
+                _viewportMeasurementOverrideHeight,
+                _viewportMeasurementOverrideOriginX,
+                _viewportMeasurementOverrideOriginY,
+                reason);
             return;
         }
 
-        SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight, reason);
+        SyncViewportToViewModel(ViewportRoot.ActualWidth, ViewportRoot.ActualHeight, 0d, 0d, reason);
     }
 
-    private void SyncViewportToViewModel(double viewportWidth, double viewportHeight, string reason)
+    private void SyncViewportToViewModel(
+        double viewportWidth,
+        double viewportHeight,
+        double viewportOriginX,
+        double viewportOriginY,
+        string reason)
     {
         if (!IsActiveViewport())
         {
@@ -531,12 +559,18 @@ public partial class DiagramCanvasView : UserControl
 
         if (DataContext is DiagramRendererViewModel renderer)
         {
-            bool hasMeaningfulChange = HasMeaningfulViewportChange(viewportWidth, viewportHeight);
+            bool hasMeaningfulChange = HasMeaningfulViewportChange(
+                viewportWidth,
+                viewportHeight,
+                viewportOriginX,
+                viewportOriginY);
             if (hasMeaningfulChange || !renderer.IsInitialFitReady)
             {
                 _lastSyncedViewportWidth = viewportWidth;
                 _lastSyncedViewportHeight = viewportHeight;
-                renderer.UpdateViewportSize(viewportWidth, viewportHeight, reason);
+                _lastSyncedViewportOriginX = viewportOriginX;
+                _lastSyncedViewportOriginY = viewportOriginY;
+                renderer.UpdateViewportSize(viewportWidth, viewportHeight, viewportOriginX, viewportOriginY, reason);
             }
         }
     }
@@ -588,10 +622,16 @@ public partial class DiagramCanvasView : UserControl
             DispatcherPriority.Render);
     }
 
-    private bool HasMeaningfulViewportChange(double viewportWidth, double viewportHeight)
+    private bool HasMeaningfulViewportChange(
+        double viewportWidth,
+        double viewportHeight,
+        double viewportOriginX,
+        double viewportOriginY)
     {
         return Math.Abs(viewportWidth - _lastSyncedViewportWidth) >= ViewportSyncChangeThreshold
-            || Math.Abs(viewportHeight - _lastSyncedViewportHeight) >= ViewportSyncChangeThreshold;
+            || Math.Abs(viewportHeight - _lastSyncedViewportHeight) >= ViewportSyncChangeThreshold
+            || Math.Abs(viewportOriginX - _lastSyncedViewportOriginX) >= ViewportSyncChangeThreshold
+            || Math.Abs(viewportOriginY - _lastSyncedViewportOriginY) >= ViewportSyncChangeThreshold;
     }
 
     private void ResetViewportSyncState()
@@ -601,6 +641,8 @@ public partial class DiagramCanvasView : UserControl
         _postRenderInitialFitPassCount = 0;
         _lastSyncedViewportWidth = 0d;
         _lastSyncedViewportHeight = 0d;
+        _lastSyncedViewportOriginX = double.NaN;
+        _lastSyncedViewportOriginY = double.NaN;
     }
 
     private bool IsActiveViewport()

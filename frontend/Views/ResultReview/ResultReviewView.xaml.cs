@@ -29,6 +29,7 @@ public partial class ResultReviewView : UserControl
     private const double DiagramHostHeightChangeEpsilon = 0.5d;
     private const double DiagramVisibleViewportBottomMargin = 28d;
     private const double MinimumSettledDiagramHostDimension = 100d;
+    private const double DiagramAspectRatioChangeEpsilon = 0.001d;
     private const int MaxInitialDiagramFitAttempts = 4;
 
     private INotifyPropertyChanged? _observedViewModel;
@@ -37,6 +38,10 @@ public partial class ResultReviewView : UserControl
     private bool _isInitialDiagramFitScheduled;
     private int _fullScreenFitRetryCount;
     private int _initialDiagramFitAttemptCount;
+    private bool _hasLockedDiagramViewportSize;
+    private double _lockedDiagramHostWidth;
+    private double _lockedDiagramHostHeight;
+    private double _lockedDiagramAspectRatio = double.NaN;
 
     public ResultReviewView()
     {
@@ -67,6 +72,7 @@ public partial class ResultReviewView : UserControl
         }
 
         ResetInitialDiagramFitState();
+        ResetDiagramViewportSizeLock();
         ScheduleDiagramHostHeightUpdate();
     }
 
@@ -86,12 +92,18 @@ public partial class ResultReviewView : UserControl
         if (e.PropertyName == nameof(ResultReviewViewModel.DiagramRenderer))
         {
             ResetInitialDiagramFitState();
+            ResetDiagramViewportSizeLock();
         }
 
         if (e.PropertyName is nameof(ResultReviewViewModel.DiagramRenderer)
             or nameof(ResultReviewViewModel.DiagramAspectRatio)
             or nameof(ResultReviewViewModel.HasDiagramRenderer))
         {
+            if (e.PropertyName == nameof(ResultReviewViewModel.DiagramAspectRatio))
+            {
+                ResetDiagramViewportSizeLock();
+            }
+
             ScheduleDiagramHostHeightUpdate();
         }
 
@@ -253,7 +265,7 @@ public partial class ResultReviewView : UserControl
             return;
         }
 
-        double width = viewport.ActualWidth;
+        double width = ResolveDiagramHostReferenceWidth(viewport);
         if (width <= 0d)
         {
             return;
@@ -265,22 +277,34 @@ public partial class ResultReviewView : UserControl
             return;
         }
 
-        double targetHostHeight = Math.Clamp(width / aspectRatio, DiagramHostMinHeight, DiagramHostMaxHeight);
+        if (_hasLockedDiagramViewportSize
+            && Math.Abs(_lockedDiagramAspectRatio - aspectRatio) > DiagramAspectRatioChangeEpsilon)
+        {
+            ResetDiagramViewportSizeLock();
+        }
+
+        double maxHostWidth = ResolveDiagramHostMaxWidth(width);
+        double targetHostWidth = Math.Max(width, ResolveDynamicHostWidth(viewport, aspectRatio, maxHostWidth));
+        targetHostWidth = Math.Clamp(targetHostWidth, DiagramHostMinWidth, maxHostWidth);
+        double targetHostHeight = Math.Clamp(targetHostWidth / aspectRatio, DiagramHostMinHeight, DiagramHostMaxHeight);
+
+        if (_hasLockedDiagramViewportSize)
+        {
+            targetHostWidth = Math.Max(targetHostWidth, _lockedDiagramHostWidth);
+            targetHostHeight = Math.Max(targetHostHeight, _lockedDiagramHostHeight);
+        }
+
         double targetViewportHeight = ResolveVisibleDiagramViewportHeight(viewport, targetHostHeight);
-        // X 차원도 Y 와 같은 분리 패턴으로 동적 계산.
-        //   Y: outer.Width / aspect → clamp [MinH, MaxH] → inner host Height
-        //   X: visibleHeight * aspect → clamp [MinW, MaxW] → inner host Width
-        // 입력이 visibleHeight (스크롤 영역 높이) 라서 window WIDTH 변화에는 무관 —
-        // 가로 스크롤 없는 구조에서도 window 폭 축소 시 inner.Width 가 같이 줄지 않게 됨.
-        double targetHostWidth = ResolveDynamicHostWidth(viewport, aspectRatio);
 
         bool hostHeightChanged = SetHeightIfChanged(host, targetHostHeight);
-        bool viewportHeightChanged = SetHeightIfChanged(viewport, targetViewportHeight);
         bool hostWidthChanged = SetWidthIfChanged(host, targetHostWidth);
-        // 렌더러 측에도 inner host width 를 viewport 폭으로 전달 — Y 와 일관.
-        // 이전엔 outer.ActualWidth (= window 폭) 가 그대로 넘어가 Fit 모드에서
-        // window 축소가 즉시 diagram 재축소로 이어졌음.
-        SyncDiagramCanvasViewportMeasurement(targetHostWidth, targetViewportHeight);
+        bool viewportHeightChanged = SetHeightIfChanged(viewport, targetViewportHeight);
+
+        _hasLockedDiagramViewportSize = true;
+        _lockedDiagramHostWidth = targetHostWidth;
+        _lockedDiagramHostHeight = targetHostHeight;
+        _lockedDiagramAspectRatio = aspectRatio;
+
         UpdateDiagramHostViewportOffset();
 
         if (!hostHeightChanged && !viewportHeightChanged && !hostWidthChanged)
@@ -292,14 +316,49 @@ public partial class ResultReviewView : UserControl
         ScheduleInitialDiagramFitAfterHostSettled();
     }
 
-    private double ResolveDynamicHostWidth(FrameworkElement viewport, double aspectRatio)
+    private static double ResolveDiagramHostReferenceWidth(FrameworkElement viewport)
+    {
+        double viewportWidth = viewport.ActualWidth;
+        double displayMaxWidth = ResolveCurrentDisplayMaxWidth();
+        return Math.Max(viewportWidth, displayMaxWidth);
+    }
+
+    private static double ResolveCurrentDisplayMaxWidth()
+    {
+        double workAreaWidth = SystemParameters.WorkArea.Width;
+        double primaryScreenWidth = SystemParameters.PrimaryScreenWidth;
+
+        if (IsFinitePositive(workAreaWidth) && IsFinitePositive(primaryScreenWidth))
+        {
+            return Math.Max(workAreaWidth, primaryScreenWidth);
+        }
+
+        if (IsFinitePositive(workAreaWidth))
+        {
+            return workAreaWidth;
+        }
+
+        return IsFinitePositive(primaryScreenWidth) ? primaryScreenWidth : DiagramHostMinWidth;
+    }
+
+    private static double ResolveDiagramHostMaxWidth(double referenceWidth)
+    {
+        return Math.Max(DiagramHostMaxWidth, referenceWidth);
+    }
+
+    private static bool IsFinitePositive(double value)
+    {
+        return value > 0d && !double.IsNaN(value) && !double.IsInfinity(value);
+    }
+
+    private double ResolveDynamicHostWidth(FrameworkElement viewport, double aspectRatio, double maxHostWidth)
     {
         double visibleHeight = ResolveAvailableVisibleHeight(viewport);
         if (double.IsNaN(visibleHeight) || visibleHeight <= 0d)
         {
-            return DiagramHostMaxWidth;
+            return maxHostWidth;
         }
-        return Math.Clamp(visibleHeight * aspectRatio, DiagramHostMinWidth, DiagramHostMaxWidth);
+        return Math.Clamp(visibleHeight * aspectRatio, DiagramHostMinWidth, maxHostWidth);
     }
 
     private double ResolveVisibleDiagramViewportHeight(FrameworkElement viewport, double hostHeight)
@@ -369,52 +428,77 @@ public partial class ResultReviewView : UserControl
 
     private void UpdateDiagramHostViewportOffset()
     {
-        // window 가 inner host 보다 넓을 때 inner 를 outer 안에 가로 중앙 정렬한다.
+        // Outer 크기는 유지하고, inner host 를 outer 의 보이는 영역 중앙에 둔다.
         // Canvas 는 자식의 HorizontalAlignment 를 무시하므로 TranslateTransform 으로 처리.
         Border? viewport = DiagramVisibleViewportBorder;
         Border? host = DiagramHostBorder;
         if (viewport is not null && host is not null)
         {
             double outerWidth = viewport.ActualWidth;
+            double outerHeight = viewport.ActualHeight;
             double innerWidth = double.IsNaN(host.Width) ? host.ActualWidth : host.Width;
-            DiagramHostViewportTranslate.X = (outerWidth > innerWidth && innerWidth > 0d)
+            double innerHeight = double.IsNaN(host.Height) ? host.ActualHeight : host.Height;
+            DiagramHostViewportTranslate.X = (outerWidth > 0d && innerWidth > 0d)
                 ? (outerWidth - innerWidth) / 2d
+                : 0d;
+            DiagramHostViewportTranslate.Y = (outerHeight > 0d && innerHeight > 0d)
+                ? (outerHeight - innerHeight) / 2d
                 : 0d;
         }
         else
         {
             DiagramHostViewportTranslate.X = 0d;
+            DiagramHostViewportTranslate.Y = 0d;
         }
-        DiagramHostViewportTranslate.Y = 0d;
         SyncDiagramCanvasViewportMeasurement();
     }
 
     private void SyncDiagramCanvasViewportMeasurement()
     {
-        // 렌더러 viewport 폭은 inner host 의 너비를 사용 (window 폭 변화로부터 분리).
-        double width = DiagramHostBorder.ActualWidth > 0d
-            ? DiagramHostBorder.ActualWidth
-            : (double.IsNaN(DiagramHostBorder.Width) ? DiagramVisibleViewportBorder.ActualWidth : DiagramHostBorder.Width);
-        double height = DiagramVisibleViewportBorder.ActualHeight > 0d
+        double outerWidth = DiagramVisibleViewportBorder.ActualWidth > 0d
+            ? DiagramVisibleViewportBorder.ActualWidth
+            : DiagramVisibleViewportBorder.Width;
+        double outerHeight = DiagramVisibleViewportBorder.ActualHeight > 0d
             ? DiagramVisibleViewportBorder.ActualHeight
             : DiagramVisibleViewportBorder.Height;
+        double innerWidth = DiagramHostBorder.ActualWidth > 0d
+            ? DiagramHostBorder.ActualWidth
+            : (double.IsNaN(DiagramHostBorder.Width) ? outerWidth : DiagramHostBorder.Width);
+        double innerHeight = DiagramHostBorder.ActualHeight > 0d
+            ? DiagramHostBorder.ActualHeight
+            : (double.IsNaN(DiagramHostBorder.Height) ? outerHeight : DiagramHostBorder.Height);
 
-        SyncDiagramCanvasViewportMeasurement(width, height);
+        double originX = Math.Max(0d, -DiagramHostViewportTranslate.X);
+        double originY = Math.Max(0d, -DiagramHostViewportTranslate.Y);
+        double right = Math.Min(innerWidth, outerWidth - DiagramHostViewportTranslate.X);
+        double bottom = Math.Min(innerHeight, outerHeight - DiagramHostViewportTranslate.Y);
+        double width = Math.Max(0d, right - originX);
+        double height = Math.Max(0d, bottom - originY);
+
+        SyncDiagramCanvasViewportMeasurement(width, height, originX, originY);
     }
 
-    private void SyncDiagramCanvasViewportMeasurement(double width, double height)
+    private void SyncDiagramCanvasViewportMeasurement(
+        double width,
+        double height,
+        double originX = 0d,
+        double originY = 0d)
     {
         if (width <= 0d
             || height <= 0d
             || double.IsNaN(width)
             || double.IsNaN(height)
+            || double.IsNaN(originX)
+            || double.IsNaN(originY)
             || double.IsInfinity(width)
-            || double.IsInfinity(height))
+            || double.IsInfinity(height)
+            || double.IsInfinity(originX)
+            || double.IsInfinity(originY))
         {
             return;
         }
 
-        DiagramImageCaptureTarget.SetViewportMeasurementOverride(width, height);
+        DiagramImageCaptureTarget.SetViewportMeasurementOverride(width, height, originX, originY);
     }
 
     private void ScheduleInitialDiagramFitAfterHostSettled()
@@ -463,6 +547,14 @@ public partial class ResultReviewView : UserControl
     {
         _isInitialDiagramFitScheduled = false;
         _initialDiagramFitAttemptCount = 0;
+    }
+
+    private void ResetDiagramViewportSizeLock()
+    {
+        _hasLockedDiagramViewportSize = false;
+        _lockedDiagramHostWidth = 0d;
+        _lockedDiagramHostHeight = 0d;
+        _lockedDiagramAspectRatio = double.NaN;
     }
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)

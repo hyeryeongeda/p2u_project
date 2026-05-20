@@ -100,6 +100,104 @@ def _resolve_alias(class_name: str | None) -> tuple[str, str, str] | None:
     return None
 
 
+_TEXT_ONLY_KEYS = frozenset({
+    "text",
+    "ocr",
+    "ocrtext",
+    "label",
+    "labeltext",
+    "annotation",
+    "note",
+    "textbox",
+    "textblock",
+    "textsymbol",
+    "danglingtext",
+    "danglingtextsymbol",
+})
+
+_GENERIC_OR_PRESSURE_KEYS = frozenset({
+    "symbol",
+    "generic",
+    "unknown",
+    "pressuretransmitter",
+    "pressuretransmitternoalarm",
+    "pt",
+})
+
+
+def _is_text_only_node(node: dict[str, Any]) -> bool:
+    """Detect OCR/text-only boxes before class aliases promote them to symbols."""
+    for field in (
+        "type",
+        "category",
+        "source",
+        "kind",
+        "role",
+        "node_type",
+        "object_type",
+        "class_name",
+        "class_final",
+        "fine_class",
+        "symbol_type",
+    ):
+        if _normalize_alias_key(node.get(field)) in _TEXT_ONLY_KEYS:
+            return True
+
+    return _has_text_match_evidence(node) and _is_text_match_promoted_node(node)
+
+
+def _has_text_match_evidence(node: dict[str, Any]) -> bool:
+    for field in ("source", "kind", "role", "rule", "stage"):
+        key = _normalize_alias_key(node.get(field))
+        if "text" in key or "ocr" in key:
+            return True
+
+    evidence = node.get("class_evidence")
+    if isinstance(evidence, dict):
+        if str(evidence.get("text_match") or "").strip():
+            return True
+        for field in ("rule", "source", "stage"):
+            key = _normalize_alias_key(evidence.get(field))
+            if "text" in key or "ocr" in key:
+                return True
+
+    return False
+
+
+def _is_pressure_key(key: str) -> bool:
+    return (
+        key in _GENERIC_OR_PRESSURE_KEYS
+        or "pressuretransmitter" in key
+        or ("pressure" in key and "transmitter" in key)
+    )
+
+
+def _is_text_match_promoted_node(node: dict[str, Any]) -> bool:
+    for field in ("class_name", "class_final", "fine_class", "symbol_type"):
+        key = _normalize_alias_key(node.get(field))
+        if not key:
+            continue
+        if key in _TEXT_ONLY_KEYS or _is_pressure_key(key):
+            return True
+        if _resolve_alias(str(node.get(field))) is not None:
+            return False
+
+    for field in ("type", "template_key", "templateKey"):
+        key = _normalize_alias_key(node.get(field))
+        if key in _GENERIC_OR_PRESSURE_KEYS or _is_pressure_key(key):
+            return True
+
+    return False
+
+
+def _resolve_text_annotation(node: dict[str, Any]) -> str:
+    for field in ("matched_tag_text", "tag", "label", "text", "content", "class_text"):
+        value = node.get(field)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return str(node.get("node_id") or node.get("id") or "").strip()
+
+
 # template_key → FE 7-카테고리. _resolve_alias 결과를 먼저 보고 fallback 으로 휴리스틱.
 _TEMPLATE_TO_CATEGORY: dict[str, str] = {
     "valve":      "VALVE",
@@ -280,9 +378,29 @@ def normalize_to_backend_schema(
 
     # ---------- nodes ----------
     id_remap: dict[str, str] = {}
+    skipped_text_ids: set[str] = set()
     nodes_out: list[dict[str, Any]] = []
+    annotations_out: list[dict[str, Any]] = []
     for idx, node in enumerate(graph.get("nodes") or []):
         old_id = node.get("node_id") or node.get("id") or ""
+
+        if _is_text_only_node(node):
+            if old_id:
+                skipped_text_ids.add(old_id)
+            x, y, w, h = _bbox_to_xywh(node.get("bbox_px"), scene_h, flip_y)
+            text = _resolve_text_annotation(node)
+            if text:
+                annotations_out.append({
+                    "id": _unify_id(old_id, "T", len(annotations_out)),
+                    "text": text,
+                    "x": x,
+                    "y": y,
+                    "width": w,
+                    "height": h,
+                    "z_index": 40,
+                })
+            continue
+
         new_id = _unify_id(old_id, "S", idx)
         id_remap[old_id] = new_id
 
@@ -342,6 +460,8 @@ def normalize_to_backend_schema(
         nodes_out.append({k: v for k, v in out.items() if v is not None and v != ""})
 
     result["nodes"] = nodes_out
+    if annotations_out:
+        result["annotations"] = annotations_out
 
     # ---------- edges ----------
     edges_out: list[dict[str, Any]] = []
@@ -351,6 +471,9 @@ def normalize_to_backend_schema(
 
         from_raw = edge.get("from_node") or edge.get("from") or edge.get("source") or ""
         to_raw = edge.get("to_node") or edge.get("to") or edge.get("target") or ""
+        if from_raw in skipped_text_ids or to_raw in skipped_text_ids:
+            continue
+
         from_node = id_remap.get(from_raw, from_raw) if from_raw else ""
         to_node = id_remap.get(to_raw, to_raw) if to_raw else ""
 

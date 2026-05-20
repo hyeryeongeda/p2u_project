@@ -275,7 +275,7 @@
         <ScrollViewer x:Name="ResultReviewScrollViewer"
                       Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollBarVisibility="Auto"
                       Padding="32,20,32,32"
                       ScrollChanged="OnResultReviewScrollChanged">
             <ScrollViewer.Style>
@@ -642,6 +642,7 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- 인라인 도면 뷰포트: outer 는 보이는 영역, inner host 는 도면 비율에 맞춘 렌더 영역. -->
                         <Border Grid.Row="3"
                                 x:Name="DiagramVisibleViewportBorder"
                                 Margin="20,20,20,20"
