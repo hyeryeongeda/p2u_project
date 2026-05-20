@@ -2494,11 +2494,57 @@ public sealed class DiagramRendererViewModel : ObservableObject
             node.ApplyAdaptiveRendering(Zoom, LabelDetailLevel);
         }
 
+        HideCollidingLabels();
+
         OnPropertyChanged(nameof(ShouldShowNodeLabel));
         OnPropertyChanged(nameof(ShouldShowMinorLabel));
         OnPropertyChanged(nameof(SymbolDisplayScale));
         NotifySelectionInfoChanged();
         OnPropertyChanged(nameof(DiagnosticsSummary));
+    }
+
+    // 라벨 충돌 회피 — 추정 텍스트 bbox 가 겹치면 면적 작은 쪽(=덜 중요한 심볼) 의
+    // 라벨 숨김. 매 ApplyAdaptiveRendering 사이클 끝에 1회. O(n²) 이지만 노드 ~수백 단위라
+    // 무시 가능.
+    private void HideCollidingLabels()
+    {
+        var items = new List<(DiagramNodeViewModel Node, double X, double Y, double W, double H, double Priority)>();
+        foreach (DiagramNodeViewModel node in Nodes)
+        {
+            if (node.LabelVisibility != Visibility.Visible) continue;
+            if (string.IsNullOrWhiteSpace(node.DisplayLabel)) continue;
+
+            // 추정 텍스트 폭 — 슬롯(LabelMaxWidth) 가 아니라 실제 문자 길이 기반.
+            // 비례 폰트 평균 0.55 char-width × FontSize. 약간 마진(+6) 추가.
+            double estTextW = Math.Min(
+                node.LabelMaxWidth,
+                node.DisplayLabel.Length * node.DisplayLabelFontSize * 0.55 + 6d);
+            double estTextH = node.DisplayLabelFontSize * 1.3d;
+            double textX = node.DisplayX + (node.DisplayWidth - estTextW) / 2d;
+            double textY = node.DisplayY + node.LabelOffsetY;
+            double priority = node.DisplayWidth * node.DisplayHeight; // 큰 심볼 우선
+            items.Add((node, textX, textY, estTextW, estTextH, priority));
+        }
+
+        items.Sort((a, b) => b.Priority.CompareTo(a.Priority));
+
+        var kept = new List<(double X, double Y, double W, double H)>(items.Count);
+        foreach (var item in items)
+        {
+            bool collides = false;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                var k = kept[i];
+                if (item.X < k.X + k.W && item.X + item.W > k.X
+                    && item.Y < k.Y + k.H && item.Y + item.H > k.Y)
+                {
+                    collides = true;
+                    break;
+                }
+            }
+            if (collides) item.Node.HideLabelForCollision();
+            else kept.Add((item.X, item.Y, item.W, item.H));
+        }
     }
 
     private bool TryGetSelectedEdge(out DiagramEdgeViewModel? selectedEdge)
@@ -2909,6 +2955,8 @@ public sealed class DiagramNodeViewModel : ObservableObject
     private double _displayLabelFontSize;
     private double _innerLabelMaxWidth;
     private double _labelMaxWidth;
+    private double _labelOffsetX;
+    private double _labelOffsetY;
     private double _defaultLabelFontSize;
     private double _nodeOpacity = 1d;
     private double _symbolDisplayScale = 1d;
@@ -3117,6 +3165,20 @@ public sealed class DiagramNodeViewModel : ObservableObject
         private set => SetProperty(ref _labelMaxWidth, value);
     }
 
+    // 라벨 Canvas 오버레이의 절대 좌표 — 부모 Grid Width=DisplayWidth 제약 우회용.
+    // TextBlock 을 Canvas 안에 두면 measure 가 infinity 라 LabelMaxWidth 까지 자랄 수 있다.
+    public double LabelOffsetX
+    {
+        get => _labelOffsetX;
+        private set => SetProperty(ref _labelOffsetX, value);
+    }
+
+    public double LabelOffsetY
+    {
+        get => _labelOffsetY;
+        private set => SetProperty(ref _labelOffsetY, value);
+    }
+
     public double DefaultLabelFontSize
     {
         get => _defaultLabelFontSize;
@@ -3139,6 +3201,17 @@ public sealed class DiagramNodeViewModel : ObservableObject
     {
         get => _labelVisibility;
         private set => SetProperty(ref _labelVisibility, value);
+    }
+
+    // collision-hide post-pass 가 호출. 다음 ApplyAdaptiveRendering 사이클에서 다시
+    // ResolveLabelVisibility 로 원복되므로 매 zoom/pan 마다 재계산 OK.
+    internal void HideLabelForCollision()
+    {
+        if (_labelVisibility == Visibility.Visible)
+        {
+            _labelVisibility = Visibility.Collapsed;
+            OnPropertyChanged(nameof(LabelVisibility));
+        }
     }
 
     public Visibility MinorLabelVisibility
@@ -3242,8 +3315,11 @@ public sealed class DiagramNodeViewModel : ObservableObject
         NodeOpacity = ResolveNodeOpacity(labelDetailLevel, isEmphasized);
         DisplayLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, false);
         DefaultLabelFontSize = ResolveDisplayFontSize(LabelFontSize, safeZoom, labelDetailLevel, true);
-        LabelMaxWidth = Math.Max(10d, displayWidth + 18d);
-        InnerLabelMaxWidth = Math.Max(10d, displayWidth - 12d);
+        LabelMaxWidth = Math.Max(90d, displayWidth + 18d);
+        InnerLabelMaxWidth = Math.Max(60d, displayWidth - 12d);
+        // 라벨이 심볼 중심 기준 정렬되도록 음수 X offset 허용 — Canvas 가 부모 폭 제약 무시.
+        LabelOffsetX = (displayWidth - LabelMaxWidth) / 2d;
+        LabelOffsetY = displayHeight + 4d;
     }
 
     private static string BuildDisplayLabel(

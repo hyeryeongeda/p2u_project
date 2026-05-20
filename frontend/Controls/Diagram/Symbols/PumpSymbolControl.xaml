@@ -12,6 +12,7 @@
           Visibility="{Binding Visibility}"
           Opacity="{Binding NodeOpacity}"
           ToolTip="{Binding NodeToolTip}"
+          ClipToBounds="False"
           RenderTransform="{Binding Rotation, Converter={StaticResource RotationTransformConverter}}"
           RenderTransformOrigin="0.5,0.5">
         <Image Source="{Binding AssetImageSource}"
@@ -74,18 +75,23 @@
             </local:AlarmLampControl.Style>
         </local:AlarmLampControl>
 
-        <TextBlock Margin="0,4,0,-16"
-                   VerticalAlignment="Bottom"
-                   HorizontalAlignment="Center"
-                   Text="{Binding DisplayLabel}"
-                   Visibility="{Binding LabelVisibility}"
-                   MaxWidth="{Binding LabelMaxWidth}"
-                   Foreground="{Binding LabelBrush}"
-                   FontFamily="{Binding LabelFontFamily}"
-                   FontWeight="{Binding LabelFontWeight}"
-                   FontSize="{Binding DisplayLabelFontSize}"
-                   TextTrimming="CharacterEllipsis"
-                   TextWrapping="NoWrap"
-                   ToolTip="{Binding Label}" />
+        <!-- Canvas 오버레이: 부모 Grid Width=DisplayWidth 의 measure 제약을 우회.
+             Canvas 자식은 infinity measure 라 LabelMaxWidth 까지 자유롭게 자람. -->
+        <Canvas ClipToBounds="False"
+                IsHitTestVisible="False"
+                Visibility="{Binding LabelVisibility}">
+            <TextBlock Canvas.Left="{Binding LabelOffsetX}"
+                       Canvas.Top="{Binding LabelOffsetY}"
+                       Width="{Binding LabelMaxWidth}"
+                       Text="{Binding DisplayLabel}"
+                       Foreground="{Binding LabelBrush}"
+                       FontFamily="{Binding LabelFontFamily}"
+                       FontWeight="{Binding LabelFontWeight}"
+                       FontSize="{Binding DisplayLabelFontSize}"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="NoWrap"
+                       ToolTip="{Binding Label}" />
+        </Canvas>
     </Grid>
 </UserControl>
