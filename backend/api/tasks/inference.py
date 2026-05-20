@@ -62,6 +62,18 @@ DEMO_SHA256_MAP: dict[str, str] = {
 }
 
 
+def is_demo_sha256_hit(source_file: str | Path | None) -> bool:
+    """원본 파일 sha256 이 DEMO_SHA256_MAP 에 등록된 시연 도면인지.
+
+    enqueue 단계에서 가중치 사전 점검을 건너뛰어야 할지 결정하는 공개 헬퍼.
+    settings.DEMO_SHA256_LOOKUP 가 꺼져 있거나 sha256 계산 실패 시 False.
+    """
+    if not settings.DEMO_SHA256_LOOKUP or not source_file:
+        return False
+    sha = _sha256_of_file(source_file)
+    return bool(sha and sha.lower() in DEMO_SHA256_MAP)
+
+
 # 입력 포맷 → 엔진 입력 변환은 각 engine 의 prepare_input 에서 수행
 # (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, pid 처럼 DXF 가 필요한 엔진이 생기면서 분산).
 
