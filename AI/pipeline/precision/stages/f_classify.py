@@ -108,8 +108,13 @@ def run(render_out: dict, detect_out: dict, text_out: dict, match_out: dict,
         )
 
         # Pass 3: 박스별 fine_class
+        # v3/v5 분류 충돌 (v3=non-valve / v5=valve) 시 v5_non_valve_fallback 으로
+        # 억지 non-valve top 잡으면 fine_conf 가 거의 0 (1e-4 ~ 0). 명백히 분류
+        # 못 한 케이스이므로 임계 미만이면 records 에서 제외.
+        CONFLICT_FALLBACK_MIN_CONF = 0.05
         records = []
         n_valve_path = n_nonvalve_path = n_v5_valve_top1 = 0
+        n_dropped_low_conf_fallback = 0
         for i, b in enumerate(boxes):
             is_valve = is_valve_flags[i]
             valve_conf = valve_confs[i]
@@ -160,6 +165,11 @@ def run(render_out: dict, detect_out: dict, text_out: dict, match_out: dict,
                     source = "v5_fine"
                 n_nonvalve_path += 1
 
+            # v3/v5 충돌 fallback 인데 conf 거의 0 — 분류 신뢰 불가, 노드 만들지 않음.
+            if source == "v5_non_valve_fallback" and fine_conf < CONFLICT_FALLBACK_MIN_CONF:
+                n_dropped_low_conf_fallback += 1
+                continue
+
             fe_cat = FINE_TO_FE_CATEGORY.get(fine_class, "OTHER")
 
             records.append({
@@ -193,19 +203,23 @@ def run(render_out: dict, detect_out: dict, text_out: dict, match_out: dict,
             })
 
         # Pass 4b: 잔여 dangling 노드
+        # prefix 없거나 매칭되는 fine candidate 가 없는 텍스트는 ghost 노드 만들지 않음.
+        # ("Weight", "Kg", "SEMES Confidential", "PTFE(50L)", "CHEMICAL TANK" 같은
+        #  카테고라이저가 UNKNOWN 으로 둔 노이즈 텍스트들이 fine_class="Other" 로 노드화되던 문제)
         absorbed_src_idx = {v["src_idx"] for v in absorbed.values() if v.get("src_idx") is not None}
         n_dangling_added = 0
+        n_dangling_skipped = 0
         for d in dangling:
             ti = d.get("text_idx")
             if ti in absorbed_src_idx:
                 continue
             pfx = extract_prefix(d.get("text"))
             cands = TAG_PREFIX_TO_FINE_CANDIDATES.get(pfx, []) if pfx else []
-            if cands:
-                fine_class = cands[0]
-                fe_cat = FINE_TO_FE_CATEGORY.get(fine_class, "OTHER")
-            else:
-                fine_class = "Other"; fe_cat = "OTHER"
+            if not cands:
+                n_dangling_skipped += 1
+                continue
+            fine_class = cands[0]
+            fe_cat = FINE_TO_FE_CATEGORY.get(fine_class, "OTHER")
             records.append({
                 "node_id": f"dangling_{ti}", "type": "dangling_text_symbol",
                 "box_id": None, "bbox_px": d.get("bbox_px"),
@@ -220,7 +234,9 @@ def run(render_out: dict, detect_out: dict, text_out: dict, match_out: dict,
             n_dangling_added += 1
 
         print(f"  symbol={n_valve_path + n_nonvalve_path} (valve {n_valve_path}, nonvalve {n_nonvalve_path}), "
-              f"standalone={len(standalone_text_ids)}, dangling={n_dangling_added}")
+              f"standalone={len(standalone_text_ids)}, dangling={n_dangling_added}"
+              f"{f', skipped_noise_dangling={n_dangling_skipped}' if n_dangling_skipped else ''}"
+              f"{f', dropped_low_conf_fallback={n_dropped_low_conf_fallback}' if n_dropped_low_conf_fallback else ''}")
 
         out_json = out_dir / "v3v5.json"
         save_json(out_json, {
