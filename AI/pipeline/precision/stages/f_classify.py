@@ -134,6 +134,17 @@ def run(render_out: dict, detect_out: dict, text_out: dict, match_out: dict,
                 fine_class = pick_valve_subtype(effective_tag, no_nc_hint)
                 fine_conf = round(valve_conf, 3)
                 source = "v3_valve+text"
+                # Fallback — tag 매칭 실패해서 generic "Valve" 로 떨어진 박스에 대해
+                # v5 fine classifier 를 추가로 돌려 subclass 결정 시도.
+                # tag 가 있는 valve 는 기존 경로 유지 (text 정보가 더 신뢰성 높음).
+                if fine_class == "Valve" and not effective_tag:
+                    v5_r = v5(crops[i], imgsz=C.CLS_IMGSZ, device=C.GPU_DEVICE, verbose=False)[0]
+                    v5_top1_id = int(v5_r.probs.top1)
+                    v5_top1_class = FINE_CLASSES[v5_top1_id]
+                    if v5_top1_class in VALVE_FINE_CLASSES:
+                        fine_class = v5_top1_class
+                        fine_conf = round(float(v5_r.probs.data[v5_top1_id]), 3)
+                        source = "v3_valve+v5_subtype_fallback"
                 n_valve_path += 1
             else:
                 v5_r = v5(crops[i], imgsz=C.CLS_IMGSZ, device=C.GPU_DEVICE, verbose=False)[0]

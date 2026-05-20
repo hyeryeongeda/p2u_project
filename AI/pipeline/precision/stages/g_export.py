@@ -78,13 +78,34 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
         nodes.append(n)
 
     # edges: pipes
+    # self-loop 노이즈 drop — 큰 심볼(예: equipment) bbox 안에 양쪽 endpoint 가
+    # 모두 떨어지는 polyline 은 심볼 내부 그림 디테일이지 실제 파이프가 아닌 경우 많음.
+    # 두 단계 컷:
+    #   1) 매우 짧은 (<=30px) self-loop  → 무조건 drop (명백한 노이즈)
+    #   2) 단일 직선 + 중간 길이 (<=150px) → drop (심볼 body 가로지르는 내부 라인)
+    # 다중 세그먼트(꺾인 폴리라인) 또는 150px 초과는 유지 — 실제 회수 라인 가능성.
+    SELF_LOOP_DROP_HARD_PX = 30.0
+    SELF_LOOP_DROP_STRAIGHT_PX = 150.0
     edges = []
+    n_dropped_self_loop = 0
     for i, p in enumerate(polylines):
         a = assoc_edges.get(i, {})
         from_sym = a.get("from_symbol")
         to_sym = a.get("to_symbol")
         if from_sym is not None and to_sym is not None:
-            status = "self_loop" if from_sym == to_sym else "connected"
+            if from_sym == to_sym:
+                length_px = p.get("length_px") or 0
+                pts = p.get("points_px") or []
+                is_straight = len(pts) <= 2  # 직선 (꺾임 없음)
+                if length_px <= SELF_LOOP_DROP_HARD_PX:
+                    n_dropped_self_loop += 1
+                    continue
+                if is_straight and length_px <= SELF_LOOP_DROP_STRAIGHT_PX:
+                    n_dropped_self_loop += 1
+                    continue
+                status = "self_loop"
+            else:
+                status = "connected"
         elif from_sym is None and to_sym is None:
             status = "both_dangling"
         else:
@@ -100,6 +121,9 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
             "group_status": poly_status[i] if i < len(poly_status) else None,
             "logical_group_id": pipe_text_groups[i] if i < len(pipe_text_groups) else None,
         })
+    if n_dropped_self_loop > 0:
+        print(f"  dropped {n_dropped_self_loop} short/straight self-loop edges "
+              f"(hard<={SELF_LOOP_DROP_HARD_PX}px, straight<={SELF_LOOP_DROP_STRAIGHT_PX}px)")
 
     # groups
     groups_export = []
