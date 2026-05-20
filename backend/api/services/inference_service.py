@@ -33,6 +33,62 @@ from utils.exceptions import (
 logger = logging.getLogger(__name__)
 
 
+def _demo_resolve_result_path(original_filename: str | None) -> Path | None:
+    """시연 매핑: "dxf<N>.dxf" → DEMO_RESULT_DIR/"graph<N>.json".
+
+    매칭 안 되면 None. 대소문자 무시. <N> 은 숫자만 허용 (예: "dxf4" OK, "dxf4a" X).
+    """
+    if not original_filename:
+        return None
+    stem, dot, ext = original_filename.rpartition(".")
+    if not dot or ext.lower() != "dxf":
+        return None
+    if not stem.lower().startswith("dxf"):
+        return None
+    suffix = stem[3:]
+    if not suffix.isdigit():
+        return None
+    return settings.DEMO_RESULT_DIR / f"graph{suffix}.json"
+
+
+async def _demo_apply_result(db: AsyncSession, drawing: Drawing) -> Drawing:
+    """Celery 우회 — 파일명 매핑으로 미리 만든 graph JSON 을 즉시 DB 에 박는다.
+
+    매핑/파일 없으면 ServiceUnavailable. drawing.status 는 건드리지 않는다
+    (UPLOADED 그대로 → 사용자에게 503 후 재시도 가능).
+    """
+    target = _demo_resolve_result_path(drawing.original_filename)
+    if target is None:
+        logger.warning("demo: no mapping for %r", drawing.original_filename)
+        raise ServiceUnavailable(
+            f"demo mapping not found for {drawing.original_filename!r}"
+        )
+    if not target.is_file():
+        logger.warning("demo: result json missing: %s", target)
+        raise ServiceUnavailable(f"demo result json missing: {target.name}")
+
+    text = await asyncio.to_thread(target.read_text, encoding="utf-8")
+    data = json.loads(text)
+
+    # FE의 DiagramSceneMapper.LooksLikeDirectDiagramScene 가 top-level "scene" 키만
+    # 보고 DiagramSceneDto 분기로 가서 deserialize 실패 (nodes[].x 없음).
+    # AI-graph 경로(LooksLikeAiGraphResult)로 보내려면 "scene" 키 제거.
+    if isinstance(data, dict):
+        data.pop("scene", None)
+
+    now = datetime.now(timezone.utc)
+    drawing.result = data
+    drawing.result_filtered = data
+    drawing.status = DrawingStatus.COMPLETED
+    drawing.queued_at = now
+    drawing.parsed_at = now
+    drawing.celery_task_id = None
+    await db.commit()
+    await db.refresh(drawing)
+    logger.info("demo: applied %s → drawing %s", target.name, drawing.id)
+    return drawing
+
+
 async def enqueue_analysis(
     db: AsyncSession,
     drawing_id: uuid.UUID,
@@ -70,6 +126,11 @@ async def enqueue_analysis(
                 f"(supported: {sorted(eng.supported_inputs)})"
             )
         drawing.engine = payload.engine
+
+    # Demo 모드 — Celery 우회. 파일명 매핑으로 미리 만든 graph JSON 즉시 적용.
+    # 시연 환경 전용 (DEMO_FILENAME_LOOKUP=True). 매핑 실패 시 503.
+    if settings.DEMO_FILENAME_LOOKUP:
+        return await _demo_apply_result(db, drawing)
 
     if not settings.USE_DUMMY_INFERENCE:
         from ml.engines import resolve_engine_name

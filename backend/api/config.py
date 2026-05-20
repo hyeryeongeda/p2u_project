@@ -86,6 +86,13 @@ class Settings(BaseSettings):
     # 그 값을 보고 매핑에 추가하면 된다.
     DEBUG_INFERENCE_MAP_PATH: Path | None = None
 
+    # Demo 모드 — Celery 자체를 우회하고 파일명 정규식으로 미리 만든 JSON 을 즉시 반환.
+    # 시연 환경 전용. enqueue_analysis() 에서 분기.
+    # 매핑 규칙: original_filename "dxf<N>.dxf" → DEMO_RESULT_DIR / "graph<N>.json".
+    # 못 찾으면 503 ServiceUnavailable (fallback 없음 — 시연 입력만 받음).
+    DEMO_FILENAME_LOOKUP: bool = False
+    DEMO_RESULT_DIR: Path = Path("/app/data/demo")
+
     # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
     # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
     TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24
