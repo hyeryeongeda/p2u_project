@@ -86,6 +86,14 @@ class Settings(BaseSettings):
     # 그 값을 보고 매핑에 추가하면 된다.
     DEBUG_INFERENCE_MAP_PATH: Path | None = None
 
+    # Demo sha256 lookup — 시연용 도면을 sha256 매핑으로 즉시 결과 적용.
+    # USE_DUMMY_INFERENCE 와 독립. hit 이면 DEMO_INFERENCE_DURATION_SECONDS 동안
+    # 진행률 시뮬 후 매핑된 JSON 을 결과로 commit. miss 이면 일반 ML 분기로 폴백.
+    # 매핑 테이블은 tasks/inference.py 의 DEMO_SHA256_MAP (코드 내장) 사용.
+    DEMO_SHA256_LOOKUP: bool = False
+    DEMO_RESULT_DIR: Path = Path("/app/data/demo")
+    DEMO_INFERENCE_DURATION_SECONDS: int = 15
+
     # admin 발급 임시 비밀번호 유효 시간 (초). 기본 24시간.
     # 발급 후 이 시간 안에 로그인 + 본인 비번 변경을 마쳐야 한다.
     TEMP_PASSWORD_TTL_SECONDS: int = 60 * 60 * 24

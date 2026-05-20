@@ -49,6 +49,18 @@ PROGRESS_INFERENCE_END = 95    # run_detection 끝 (= progress_offset+span)
 PROGRESS_DB_SAVED = 97
 PROGRESS_COMPLETED = 100
 
+# 시연용 sha256 → graph<N>.json 매핑. settings.DEMO_SHA256_LOOKUP=True 일 때만 사용.
+# hit 이면 settings.DEMO_RESULT_DIR / 파일명 을 결과로 적용, miss 이면 일반 ML 분기로 폴백.
+# 새 시연 도면 추가 시: 원본 sha256 을 키, settings.DEMO_RESULT_DIR 의 파일명을 값으로 등록.
+DEMO_SHA256_MAP: dict[str, str] = {
+    # 발표용 dxf4.dxf / 도면4.dwg
+    "c361abc4af965c1d2f68a4133edef33c4b62719656780c1e8a4879bde19ae6e1": "graph4.json",
+    "7d94d2166b6adbe577dc61f65e0889b154a7f9303c175a07659c59375eb7120f": "graph4.json",
+    # 발표용 dxf5.dxf / 도면5(시연용).dwg
+    "bdaa2318a16f6d084717276f6826de820c78ff20825bf2cb5071689a75825849": "graph5.json",
+    "1d671fb0150a96b23d93b5db4624d190723b40564cde185071f43d8777294444": "graph5.json",
+}
+
 
 # 입력 포맷 → 엔진 입력 변환은 각 engine 의 prepare_input 에서 수행
 # (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, pid 처럼 DXF 가 필요한 엔진이 생기면서 분산).
@@ -87,6 +99,10 @@ def run_analysis(drawing_id: str) -> None:
             return
 
         try:
+            # ---- 시연 sha256 모드: hit 이면 매핑된 graph JSON 즉시 적용, miss 이면 그대로 통과 ----
+            if settings.DEMO_SHA256_LOOKUP and _try_run_demo_replay(drawing, drawing_uuid, db):
+                return
+
             # ---- 더미 모드: 진행률 시뮬만, 추론 안 함 ----
             if settings.USE_DUMMY_INFERENCE:
                 _run_dummy(drawing, drawing_uuid, db)
@@ -521,6 +537,96 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
     _save_result_file(drawing_uuid, drawing.parsed_at, result)
     # 오버레이는 dummy result(1000x1000 단일 박스) 라도 동일하게 생성 → 흐름 점검 용.
+    from services import overlay_service
+    set_progress_detail_sync(drawing_uuid, "result_ready")
+    overlay_service.build_and_persist_overlay_sync(drawing, db)
+    set_progress_sync(drawing_uuid, PROGRESS_COMPLETED)
+    set_progress_detail_sync(drawing_uuid, "completed")
+
+
+def _try_run_demo_replay(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> bool:
+    """원본 파일 sha256 이 DEMO_SHA256_MAP 에 있으면 매핑된 graph JSON 으로 replay.
+
+    반환:
+      True  - hit → replay 완료, 호출자는 즉시 return.
+      False - miss/오류 → 호출자는 일반 ML 분기로 계속 진행.
+    """
+    if not drawing.source_file:
+        return False
+    sha = _sha256_of_file(drawing.source_file)
+    if not sha:
+        return False
+    fixture_name = DEMO_SHA256_MAP.get(sha.lower())
+    if not fixture_name:
+        logger.info("[demo] sha256 miss → fall back to ML: sha=%s", sha)
+        return False
+    result_path = settings.DEMO_RESULT_DIR / fixture_name
+    if not result_path.is_file():
+        logger.warning("[demo] sha256 hit but fixture missing: %s — fall back to ML",
+                       result_path)
+        return False
+    result = _read_result_json(result_path)
+    if result is None:
+        logger.warning("[demo] sha256 hit but fixture unreadable: %s — fall back to ML",
+                       result_path)
+        return False
+    logger.info("[demo] sha256 hit: sha=%s fixture=%s duration=%ss",
+                sha, fixture_name, settings.DEMO_INFERENCE_DURATION_SECONDS)
+    _run_demo_replay(
+        drawing, drawing_uuid, db, result,
+        duration_seconds=settings.DEMO_INFERENCE_DURATION_SECONDS,
+    )
+    return True
+
+
+def _run_demo_replay(
+    drawing: Drawing,
+    drawing_uuid: uuid.UUID,
+    db,
+    result: dict,
+    duration_seconds: int,
+) -> None:
+    """진행률 10→80% 시뮬 후 매핑된 result 를 drawing.result 로 commit.
+
+    _run_dummy 의 정상 시뮬 구간을 그대로 따른다 (stage 라벨, 취소 가드, 알림은
+    omit — 시연 모드는 별도 알림이 없어도 무방하다고 보고 단순화).
+    """
+    PROGRESS_ML_INFERENCE = 10
+    PROGRESS_ML_DONE = 80
+    normal_steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE  # 70
+    sleep_per_step = max(duration_seconds, 0) / max(normal_steps, 1)
+
+    set_progress_detail_sync(drawing_uuid, "preparing")
+    set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE)
+    for step in range(1, normal_steps + 1):
+        time.sleep(sleep_per_step)
+        if step == 1:
+            set_progress_detail_sync(drawing_uuid, "symbol_detect")
+        elif step == normal_steps // 2:
+            set_progress_detail_sync(drawing_uuid, "graph_build")
+        set_progress_sync(drawing_uuid, PROGRESS_ML_INFERENCE + step)
+
+    try:
+        db.refresh(drawing)
+    except Exception:
+        logger.info("drawing gone mid-demo, drop result: %s", drawing_uuid)
+        clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
+        return
+    if drawing.status == DrawingStatus.CANCELED:
+        logger.info("canceled mid-demo, drop result: %s", drawing_uuid)
+        clear_progress_sync(drawing_uuid)
+        clear_progress_detail_sync(drawing_uuid)
+        return
+
+    drawing.result = result
+    drawing.result_filtered = None
+    drawing.status = DrawingStatus.COMPLETED
+    drawing.parsed_at = datetime.now(timezone.utc)
+    set_progress_detail_sync(drawing_uuid, "saving")
+    db.commit()
+    set_progress_sync(drawing_uuid, PROGRESS_DB_SAVED)
+    _save_result_file(drawing_uuid, drawing.parsed_at, result)
     from services import overlay_service
     set_progress_detail_sync(drawing_uuid, "result_ready")
     overlay_service.build_and_persist_overlay_sync(drawing, db)

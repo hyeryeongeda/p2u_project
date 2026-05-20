@@ -1,0 +1,2433 @@
+{
+  "image_size_px": [
+    26924,
+    8000
+  ],
+  "image_path": "full_classify.png",
+  "scene": {
+    "width": 26924,
+    "height": 8000
+  },
+  "dxf_bbox": [
+    3857.968334268699,
+    2117.2862192704342,
+    4709.869305560694,
+    2370.406234391702
+  ],
+  "nodes": [
+    {
+      "node_id": "sym_5",
+      "type": "symbol",
+      "box_id": 5,
+      "bbox_px": [
+        1748.9356994628906,
+        5563.256561279297,
+        1893.0450134277344,
+        5729.525360107422
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 0.999,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 0.999,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV193",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        14,
+        64
+      ],
+      "category": "VALVE",
+      "category_conf": 0.999,
+      "tag": "AV193",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_6",
+      "type": "symbol",
+      "box_id": 6,
+      "bbox_px": [
+        1500.545654296875,
+        5564.663040161133,
+        1644.812744140625,
+        5730.278259277344
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV192",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        64,
+        65
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV192",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_7",
+      "type": "symbol",
+      "box_id": 7,
+      "bbox_px": [
+        1239.3353576660156,
+        5565.569610595703,
+        1380.0777587890625,
+        5729.194000244141
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 0.972,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 0.972,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV191",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        62,
+        65
+      ],
+      "category": "VALVE",
+      "category_conf": 0.972,
+      "tag": "AV191",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_9",
+      "type": "symbol",
+      "box_id": 9,
+      "bbox_px": [
+        2078.393310546875,
+        1336.8358154296875,
+        2237.509033203125,
+        1465.213623046875
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV02",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        5,
+        46
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV02",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_10",
+      "type": "symbol",
+      "box_id": 10,
+      "bbox_px": [
+        1343.18603515625,
+        1336.8358154296875,
+        1502.373291015625,
+        1465.213623046875
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        4,
+        24
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV01",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_11",
+      "type": "symbol",
+      "box_id": 11,
+      "bbox_px": [
+        2078.566650390625,
+        2832.5137939453125,
+        2236.7822265625,
+        2959.8082275390625
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "AV03",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        47,
+        56
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV03",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_33",
+      "type": "symbol",
+      "box_id": 33,
+      "bbox_px": [
+        2080.72021484375,
+        1770.6115112304688,
+        2235.18212890625,
+        1878.302978515625
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "ACV01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        46,
+        47
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "ACV01",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_34",
+      "type": "symbol",
+      "box_id": 34,
+      "bbox_px": [
+        3550.991943359375,
+        1711.9517517089844,
+        3705.033477783203,
+        1818.868896484375
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "ACV02",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        51,
+        52
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "ACV02",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_35",
+      "type": "symbol",
+      "box_id": 35,
+      "bbox_px": [
+        3551.0660552978516,
+        1904.0726928710938,
+        3704.9593658447266,
+        2011.0173950195312
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "ACV03",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        52,
+        53
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "ACV03",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_36",
+      "type": "symbol",
+      "box_id": 36,
+      "bbox_px": [
+        3551.203887939453,
+        2088.3165283203125,
+        3704.821533203125,
+        2195.0096435546875
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "v3_valve+text",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "ACV04",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": true,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        53,
+        58
+      ],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "ACV04",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_45",
+      "type": "symbol",
+      "box_id": 45,
+      "bbox_px": [
+        2066.3974609375,
+        7260.153991699219,
+        2186.6025390625,
+        7338.576354980469
+      ],
+      "fine_class": "Concentrator",
+      "fine_conf": 0.967,
+      "fe_category": "INSTRUMENT",
+      "source": "v5_fine",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.029,
+      "v5_top1_if_used": "Concentrator",
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        48,
+        49,
+        73
+      ],
+      "category": "INSTRUMENT",
+      "category_conf": 0.967,
+      "tag": null,
+      "class_final": "Concentrator",
+      "essential": true
+    },
+    {
+      "node_id": "sym_46",
+      "type": "symbol",
+      "box_id": 46,
+      "bbox_px": [
+        5191.476989746094,
+        7220.039611816406,
+        5305.523010253906,
+        7297.989318847656
+      ],
+      "fine_class": "Concentrator",
+      "fine_conf": 0.975,
+      "fe_category": "INSTRUMENT",
+      "source": "v5_fine",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.031,
+      "v5_top1_if_used": "Concentrator",
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        74,
+        75,
+        77
+      ],
+      "category": "INSTRUMENT",
+      "category_conf": 0.975,
+      "tag": null,
+      "class_final": "Concentrator",
+      "essential": true
+    },
+    {
+      "node_id": "sym_59",
+      "type": "symbol",
+      "box_id": 59,
+      "bbox_px": [
+        625.3829956054688,
+        2083.722412109375,
+        670.4617309570312,
+        2181.4595947265625
+      ],
+      "fine_class": "Chemical_Filter",
+      "fine_conf": 0.564,
+      "fe_category": "EQUIPMENT",
+      "source": "v5_fine",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": "Chemical_Filter",
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [
+        9
+      ],
+      "category": "EQUIPMENT",
+      "category_conf": 0.564,
+      "tag": null,
+      "class_final": "Chemical_Filter",
+      "essential": true
+    },
+    {
+      "node_id": "dangling_44",
+      "type": "symbol",
+      "box_id": 44,
+      "bbox_px": [
+        1322.7796630859375,
+        1810.0,
+        1522.7796630859375,
+        1994.0
+      ],
+      "fine_class": "Heater",
+      "fine_conf": 0.5,
+      "fe_category": "EQUIPMENT",
+      "source": "manual",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "HT01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "EQUIPMENT",
+      "category_conf": 0.5,
+      "tag": "HT01",
+      "class_final": "Heater",
+      "essential": true
+    },
+    {
+      "node_id": "dangling_58",
+      "type": "symbol",
+      "box_id": 58,
+      "bbox_px": [
+        590.92236328125,
+        3586.5,
+        704.92236328125,
+        3633.5
+      ],
+      "fine_class": "Bubble_Cutter",
+      "fine_conf": 0.5,
+      "fe_category": "EQUIPMENT",
+      "source": "manual",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "BC01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "EQUIPMENT",
+      "category_conf": 0.5,
+      "tag": "BC01",
+      "class_final": "Bubble_Cutter",
+      "essential": true
+    },
+    {
+      "node_id": "dangling_65",
+      "type": "symbol",
+      "box_id": 65,
+      "bbox_px": [
+        4271.5,
+        3962,
+        4348.5,
+        4005
+      ],
+      "fine_class": "Bellows_Pump",
+      "fine_conf": 0.5,
+      "fe_category": "PUMP",
+      "source": "manual",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "P01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "PUMP",
+      "category_conf": 0.5,
+      "tag": "P01",
+      "class_final": "Bellows_Pump",
+      "essential": true
+    },
+    {
+      "node_id": "dangling_81",
+      "type": "dangling_text_symbol",
+      "box_id": null,
+      "bbox_px": [
+        1801,
+        3586.0,
+        1915,
+        3634.0
+      ],
+      "fine_class": "Concentrator",
+      "fine_conf": 0.5,
+      "fe_category": "INSTRUMENT",
+      "source": "dangling_text",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "CM01",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "INSTRUMENT",
+      "category_conf": 0.5,
+      "tag": "CM01",
+      "class_final": "Concentrator",
+      "essential": true
+    },
+    {
+      "node_id": "sym_100",
+      "type": "symbol",
+      "box_id": 100,
+      "bbox_px": [
+        2854.45166015625,
+        1336.8358154296875,
+        3013.5673828125,
+        1465.213623046875
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "manual",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV_NEW1",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_101",
+      "type": "symbol",
+      "box_id": 101,
+      "bbox_px": [
+        3548.454849243164,
+        1336.8358154296875,
+        3707.570571899414,
+        1465.213623046875
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "manual",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV_NEW2",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_102",
+      "type": "symbol",
+      "box_id": 102,
+      "bbox_px": [
+        3548.454849243164,
+        3545.8110961914062,
+        3707.570571899414,
+        3674.1889038085938
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "manual",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV_NEW3",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "tank_2",
+      "type": "symbol",
+      "box_id": 200,
+      "bbox_px": [
+        4310.0,
+        4242.0,
+        6187.0,
+        5380.0
+      ],
+      "fine_class": "Tank",
+      "fine_conf": 1.0,
+      "fe_category": "EQUIPMENT",
+      "source": "manual",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "TK02",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "EQUIPMENT",
+      "category_conf": 1.0,
+      "tag": "TK02",
+      "class_final": "Tank",
+      "essential": true
+    },
+    {
+      "node_id": "sym_103",
+      "type": "symbol",
+      "box_id": 103,
+      "bbox_px": [
+        568.364501953125,
+        4472.311096191406,
+        727.480224609375,
+        4600.688903808594
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "manual",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV_NEW4",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "sym_104",
+      "type": "symbol",
+      "box_id": 104,
+      "bbox_px": [
+        568.364501953125,
+        5041.311096191406,
+        727.480224609375,
+        5169.688903808594
+      ],
+      "fine_class": "Normal_Close_Air_Valve",
+      "fine_conf": 1.0,
+      "fe_category": "VALVE",
+      "source": "manual",
+      "v3_is_valve": true,
+      "v3_valve_conf": 1.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": null,
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "VALVE",
+      "category_conf": 1.0,
+      "tag": "AV_NEW5",
+      "class_final": "Normal_Close_Air_Valve",
+      "essential": true
+    },
+    {
+      "node_id": "tank_3",
+      "type": "symbol",
+      "box_id": 300,
+      "bbox_px": [
+        1188.0,
+        4242.0,
+        3065.0,
+        5380.0
+      ],
+      "fine_class": "Tank",
+      "fine_conf": 1.0,
+      "fe_category": "EQUIPMENT",
+      "source": "manual",
+      "v3_is_valve": false,
+      "v3_valve_conf": 0.0,
+      "v5_top1_if_used": null,
+      "matched_tag_text": "TK03",
+      "no_nc_hint": null,
+      "remapped_in": false,
+      "remapped_out": false,
+      "absorbed_in": false,
+      "remap_src_bid": null,
+      "pipe_groups": [],
+      "category": "EQUIPMENT",
+      "category_conf": 1.0,
+      "tag": "TK03",
+      "class_final": "Tank",
+      "essential": true
+    }
+  ],
+  "edges": [
+    {
+      "edge_id": "pipe_0",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1422.7796630859375,
+          670.6517333984375
+        ],
+        [
+          1358.008544921875,
+          15.0
+        ],
+        [
+          1487.008544921875,
+          15.0
+        ],
+        [
+          1487.008544921875,
+          493.0
+        ],
+        [
+          1422.7796630859375,
+          670.6517333984375
+        ]
+      ],
+      "length_px": 1315.8,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 0,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_1",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2157.951171875,
+          676.48828125
+        ],
+        [
+          2093.5513916015625,
+          23.0
+        ],
+        [
+          2222.5513916015625,
+          23.0
+        ],
+        [
+          2222.5513916015625,
+          500.0
+        ],
+        [
+          2157.951171875,
+          676.48828125
+        ]
+      ],
+      "length_px": 1309.6,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 1,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_2",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2934.009521484375,
+          654.2528686523438
+        ],
+        [
+          2867.0,
+          0.0
+        ],
+        [
+          2996.0,
+          0.0
+        ],
+        [
+          2996.0,
+          478.0
+        ],
+        [
+          2934.009521484375,
+          654.2528686523438
+        ]
+      ],
+      "length_px": 1310.8,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 2,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_3",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3628.012710571289,
+          654.896484375
+        ],
+        [
+          3559.0,
+          0.0
+        ],
+        [
+          3688.0,
+          0.0
+        ],
+        [
+          3688.0,
+          478.0
+        ],
+        [
+          3628.012710571289,
+          654.896484375
+        ]
+      ],
+      "length_px": 1332.0,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 3,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_4",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1422.7796630859375,
+          670.6517333984375
+        ],
+        [
+          1422.7796630859375,
+          1401.0247192382812
+        ]
+      ],
+      "length_px": 730.37,
+      "from_node": null,
+      "to_node": "sym_10",
+      "status": "connected",
+      "pipe_group_id": 4,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_5",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2157.951171875,
+          676.48828125
+        ],
+        [
+          2157.951171875,
+          1401.0247192382812
+        ]
+      ],
+      "length_px": 724.54,
+      "from_node": null,
+      "to_node": "sym_9",
+      "status": "connected",
+      "pipe_group_id": 5,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_9",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          647.92236328125,
+          2181.4595947265625
+        ],
+        [
+          647.92236328125,
+          3586.5
+        ]
+      ],
+      "length_px": 1405.04,
+      "from_node": "sym_59",
+      "to_node": "dangling_58",
+      "status": "connected",
+      "pipe_group_id": 9,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_26",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1422.7796630859375,
+          1465.213623046875
+        ],
+        [
+          1422.7796630859375,
+          1810.0
+        ]
+      ],
+      "length_px": 344.79,
+      "from_node": "sym_10",
+      "to_node": "dangling_44",
+      "status": "connected",
+      "pipe_group_id": 24,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_46",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3653.4733276367188,
+          1416.5706787109375
+        ],
+        [
+          3653.4733276367188,
+          1416.5706787109375
+        ]
+      ],
+      "length_px": 6.5,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 40,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_47",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3653.4733276367188,
+          1416.5706787109375
+        ],
+        [
+          3653.4733276367188,
+          1416.5706787109375
+        ]
+      ],
+      "length_px": 6.5,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 41,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "merge_merge_pipe_48_pipe_49_pipe_50",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          648.0,
+          2427.0
+        ],
+        [
+          1567.0,
+          2427.0
+        ],
+        [
+          1628.51904296875,
+          2425.3449096679688
+        ],
+        [
+          1694.0,
+          2426.0
+        ],
+        [
+          1740.0,
+          2426.0
+        ],
+        [
+          1803.6506271362305,
+          2425.407096862793
+        ],
+        [
+          1870.0,
+          2426.0
+        ],
+        [
+          1982.0247497558594,
+          2425.5437927246094
+        ]
+      ],
+      "length_px": 919.0,
+      "from_node": null,
+      "to_node": null,
+      "status": "one_dangling",
+      "pipe_group_id": 9,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_51",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          704.92236328125,
+          3610.0
+        ],
+        [
+          1801,
+          3610.0
+        ]
+      ],
+      "length_px": 1096.08,
+      "from_node": "dangling_58",
+      "to_node": "dangling_81",
+      "status": "connected",
+      "pipe_group_id": 44,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_53",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1422.7796630859375,
+          1994.0
+        ],
+        [
+          1422.7796630859375,
+          2427.0
+        ]
+      ],
+      "length_px": 433.0,
+      "from_node": "dangling_44",
+      "to_node": null,
+      "status": "connected",
+      "pipe_group_id": 9,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_54",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2157.951171875,
+          1770.6115112304688
+        ],
+        [
+          2157.951171875,
+          1465.213623046875
+        ]
+      ],
+      "length_px": 305.4,
+      "from_node": "sym_33",
+      "to_node": "sym_9",
+      "status": "connected",
+      "pipe_group_id": 46,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_55",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2157.951171875,
+          2832.5
+        ],
+        [
+          2157.951171875,
+          1878.302978515625
+        ]
+      ],
+      "length_px": 954.2,
+      "from_node": "sym_11",
+      "to_node": "sym_33",
+      "status": "connected",
+      "pipe_group_id": 47,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_56",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2119.4949913024902,
+          7755.6529541015625
+        ],
+        [
+          2073.4772338867188,
+          7338.6
+        ]
+      ],
+      "length_px": 203.4,
+      "from_node": null,
+      "to_node": "sym_45",
+      "status": "connected",
+      "pipe_group_id": 48,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_57",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2177.4772338867188,
+          7338.6
+        ],
+        [
+          2119.4949913024902,
+          7755.6529541015625
+        ]
+      ],
+      "length_px": 203.4,
+      "from_node": "sym_45",
+      "to_node": null,
+      "status": "connected",
+      "pipe_group_id": 49,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_58",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2119.4949913024902,
+          7755.6529541015625
+        ],
+        [
+          2125.4772338867188,
+          7969.3
+        ],
+        [
+          2119.4949913024902,
+          7755.6529541015625
+        ]
+      ],
+      "length_px": 86.89,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 50,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_59",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3628.012710571289,
+          1711.9517517089844
+        ],
+        [
+          3628.012710571289,
+          1465.213623046875
+        ]
+      ],
+      "length_px": 246.74,
+      "from_node": "sym_34",
+      "to_node": "sym_101",
+      "status": "connected",
+      "pipe_group_id": 51,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_60",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3628.012710571289,
+          1904.0726928710938
+        ],
+        [
+          3628.012710571289,
+          1818.868896484375
+        ]
+      ],
+      "length_px": 85.2,
+      "from_node": "sym_35",
+      "to_node": "sym_34",
+      "status": "connected",
+      "pipe_group_id": 52,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_61",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3628.012710571289,
+          2088.3165283203125
+        ],
+        [
+          3628.012710571289,
+          2011.0173950195312
+        ]
+      ],
+      "length_px": 77.3,
+      "from_node": "sym_36",
+      "to_node": "sym_35",
+      "status": "connected",
+      "pipe_group_id": 53,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_68",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3620.1776733398438,
+          3605.6876068115234
+        ],
+        [
+          3628.012710571289,
+          3605.6876068115234
+        ],
+        [
+          3628.012710571289,
+          2195.0096435546875
+        ]
+      ],
+      "length_px": 1418.51,
+      "from_node": null,
+      "to_node": "sym_36",
+      "status": "connected",
+      "pipe_group_id": 58,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_69",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          4206.0,
+          3932.0
+        ],
+        [
+          4135.0,
+          3888.0
+        ],
+        [
+          4135.0,
+          4127.0
+        ],
+        [
+          4218.0,
+          4074.0
+        ]
+      ],
+      "length_px": 421.01,
+      "from_node": null,
+      "to_node": null,
+      "status": "both_dangling",
+      "pipe_group_id": 59,
+      "group_status": "group_orphan",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_70",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3707.570571899414,
+          3610.0
+        ],
+        [
+          4310.0,
+          3610.0
+        ],
+        [
+          4310.0,
+          3962
+        ]
+      ],
+      "length_px": 954.43,
+      "from_node": "sym_102",
+      "to_node": "dangling_65",
+      "status": "connected",
+      "pipe_group_id": 60,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_73",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          26924.0,
+          5804.0
+        ],
+        [
+          26924.0,
+          4003.0
+        ]
+      ],
+      "length_px": 1801.0,
+      "from_node": null,
+      "to_node": null,
+      "status": "both_dangling",
+      "pipe_group_id": 63,
+      "group_status": "group_orphan",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_75",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1748.9,
+          5693.1
+        ],
+        [
+          1644.8,
+          5694.0
+        ]
+      ],
+      "length_px": 104.1,
+      "from_node": "sym_5",
+      "to_node": "sym_6",
+      "status": "connected",
+      "pipe_group_id": 64,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_76",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1500.5,
+          5694.0
+        ],
+        [
+          1380.1,
+          5694.0
+        ]
+      ],
+      "length_px": 120.4,
+      "from_node": "sym_6",
+      "to_node": "sym_7",
+      "status": "connected",
+      "pipe_group_id": 65,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_78",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1915,
+          3610.0
+        ],
+        [
+          3548.454849243164,
+          3610.0
+        ]
+      ],
+      "length_px": 1633.45,
+      "from_node": "dangling_81",
+      "to_node": "sym_102",
+      "status": "connected",
+      "pipe_group_id": 66,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_87",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          5238.524353027344,
+          7761.6162109375
+        ],
+        [
+          5191.443957519531,
+          7259.0
+        ]
+      ],
+      "length_px": 328.2,
+      "from_node": null,
+      "to_node": "sym_46",
+      "status": "connected",
+      "pipe_group_id": 74,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_88",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          5293.743957519531,
+          7298.0
+        ],
+        [
+          5238.524353027344,
+          7761.6162109375
+        ]
+      ],
+      "length_px": 289.2,
+      "from_node": "sym_46",
+      "to_node": null,
+      "status": "connected",
+      "pipe_group_id": 75,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_89",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          5238.524353027344,
+          7761.6162109375
+        ],
+        [
+          5241.743957519531,
+          7936.0
+        ],
+        [
+          5238.524353027344,
+          7761.6162109375
+        ]
+      ],
+      "length_px": 48.0,
+      "from_node": null,
+      "to_node": null,
+      "status": "self_loop",
+      "pipe_group_id": 76,
+      "group_status": "group_partial",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_100_top",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2934.009521484375,
+          654.2528686523438
+        ],
+        [
+          2934.009521484375,
+          1401.0247192382812
+        ]
+      ],
+      "length_px": 746.77,
+      "from_node": null,
+      "to_node": "sym_100",
+      "status": "connected",
+      "pipe_group_id": 100,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_101",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          3628.012710571289,
+          654.896484375
+        ],
+        [
+          3628.012710571289,
+          1401.0247192382812
+        ]
+      ],
+      "length_px": 746.13,
+      "from_node": null,
+      "to_node": "sym_101",
+      "status": "connected",
+      "pipe_group_id": 102,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_100_to_p78",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2934.009521484375,
+          1465.213623046875
+        ],
+        [
+          2934.009521484375,
+          3610.0
+        ]
+      ],
+      "length_px": 2144.79,
+      "from_node": "sym_100",
+      "to_node": null,
+      "status": "connected",
+      "pipe_group_id": 103,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_d58_s103",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          647.92236328125,
+          3633.5
+        ],
+        [
+          647.92236328125,
+          4472.311096191406
+        ]
+      ],
+      "length_px": 838.81,
+      "from_node": "dangling_58",
+      "to_node": "sym_103",
+      "status": "connected",
+      "pipe_group_id": 110,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_s103_s104",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          647.92236328125,
+          4600.688903808594
+        ],
+        [
+          647.92236328125,
+          5041.311096191406
+        ]
+      ],
+      "length_px": 440.62,
+      "from_node": "sym_103",
+      "to_node": "sym_104",
+      "status": "connected",
+      "pipe_group_id": 111,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_s104_s7",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          647.92236328125,
+          5169.688903808594
+        ],
+        [
+          1309.706558227539,
+          5169.688903808594
+        ],
+        [
+          1309.706558227539,
+          5565.569610595703
+        ]
+      ],
+      "length_px": 1057.66,
+      "from_node": "sym_104",
+      "to_node": "sym_7",
+      "status": "connected",
+      "pipe_group_id": 112,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_tank3_s5",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          1820.9903564453125,
+          5380.0
+        ],
+        [
+          1820.9903564453125,
+          5563.256561279297
+        ]
+      ],
+      "length_px": 183.26,
+      "from_node": "tank_3",
+      "to_node": "sym_5",
+      "status": "connected",
+      "pipe_group_id": 113,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_tank3_s45",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          2126.5,
+          5380.0
+        ],
+        [
+          2126.5,
+          7260.153991699219
+        ]
+      ],
+      "length_px": 1880.15,
+      "from_node": "tank_3",
+      "to_node": "sym_45",
+      "status": "connected",
+      "pipe_group_id": 114,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_d65_t2",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          4310.0,
+          4005
+        ],
+        [
+          4310.0,
+          4242.0
+        ]
+      ],
+      "length_px": 237.0,
+      "from_node": "dangling_65",
+      "to_node": "tank_2",
+      "status": "connected",
+      "pipe_group_id": 115,
+      "group_status": "group_full",
+      "logical_group_id": null
+    },
+    {
+      "edge_id": "pipe_t2_s46",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          5248.5,
+          5380.0
+        ],
+        [
+          5248.5,
+          7220.039611816406
+        ]
+      ],
+      "length_px": 1840.04,
+      "from_node": "tank_2",
+      "to_node": "sym_46",
+      "status": "connected",
+      "pipe_group_id": 116,
+      "group_status": "group_full",
+      "logical_group_id": null
+    }
+  ],
+  "groups": [
+    {
+      "group_id": 0,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_0"
+      ],
+      "symbol_ids": [
+        "sym_22"
+      ]
+    },
+    {
+      "group_id": 1,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_1"
+      ],
+      "symbol_ids": [
+        "sym_18"
+      ]
+    },
+    {
+      "group_id": 2,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_2"
+      ],
+      "symbol_ids": [
+        "sym_24"
+      ]
+    },
+    {
+      "group_id": 3,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_3"
+      ],
+      "symbol_ids": [
+        "sym_31"
+      ]
+    },
+    {
+      "group_id": 4,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_4"
+      ],
+      "symbol_ids": [
+        "sym_10",
+        "sym_22"
+      ]
+    },
+    {
+      "group_id": 5,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_5"
+      ],
+      "symbol_ids": [
+        "sym_9",
+        "sym_18"
+      ]
+    },
+    {
+      "group_id": 6,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_6"
+      ],
+      "symbol_ids": [
+        "sym_20",
+        "sym_24"
+      ]
+    },
+    {
+      "group_id": 7,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_7"
+      ],
+      "symbol_ids": [
+        "sym_4",
+        "sym_31"
+      ]
+    },
+    {
+      "group_id": 9,
+      "status": "group_full",
+      "n_pipes": 3,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_9",
+        "pipe_48",
+        "pipe_53"
+      ],
+      "symbol_ids": [
+        "sym_32",
+        "sym_59"
+      ]
+    },
+    {
+      "group_id": 14,
+      "status": "group_full",
+      "n_pipes": 4,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_14",
+        "pipe_20",
+        "pipe_74",
+        "pipe_91"
+      ],
+      "symbol_ids": [
+        "sym_5",
+        "sym_8"
+      ]
+    },
+    {
+      "group_id": 19,
+      "status": "group_full",
+      "n_pipes": 4,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_19",
+        "pipe_21",
+        "pipe_82",
+        "pipe_92"
+      ],
+      "symbol_ids": [
+        "sym_17",
+        "sym_47"
+      ]
+    },
+    {
+      "group_id": 20,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_22"
+      ],
+      "symbol_ids": [
+        "sym_47"
+      ]
+    },
+    {
+      "group_id": 21,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_23"
+      ],
+      "symbol_ids": [
+        "sym_39",
+        "sym_41"
+      ]
+    },
+    {
+      "group_id": 22,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_24"
+      ],
+      "symbol_ids": [
+        "sym_42",
+        "sym_62"
+      ]
+    },
+    {
+      "group_id": 23,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_25"
+      ],
+      "symbol_ids": [
+        "sym_40",
+        "sym_60"
+      ]
+    },
+    {
+      "group_id": 24,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_26"
+      ],
+      "symbol_ids": [
+        "sym_10"
+      ]
+    },
+    {
+      "group_id": 40,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_46"
+      ],
+      "symbol_ids": [
+        "sym_4"
+      ]
+    },
+    {
+      "group_id": 41,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_47"
+      ],
+      "symbol_ids": [
+        "sym_4"
+      ]
+    },
+    {
+      "group_id": 42,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_49"
+      ],
+      "symbol_ids": [
+        "sym_30",
+        "sym_32"
+      ]
+    },
+    {
+      "group_id": 43,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_50"
+      ],
+      "symbol_ids": [
+        "sym_25",
+        "sym_30"
+      ]
+    },
+    {
+      "group_id": 45,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_52"
+      ],
+      "symbol_ids": [
+        "sym_0",
+        "sym_43"
+      ]
+    },
+    {
+      "group_id": 46,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_54"
+      ],
+      "symbol_ids": [
+        "sym_9",
+        "sym_33"
+      ]
+    },
+    {
+      "group_id": 47,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_55"
+      ],
+      "symbol_ids": [
+        "sym_11",
+        "sym_33"
+      ]
+    },
+    {
+      "group_id": 48,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_56"
+      ],
+      "symbol_ids": [
+        "sym_1",
+        "sym_45"
+      ]
+    },
+    {
+      "group_id": 49,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_57"
+      ],
+      "symbol_ids": [
+        "sym_1",
+        "sym_45"
+      ]
+    },
+    {
+      "group_id": 50,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_58"
+      ],
+      "symbol_ids": [
+        "sym_1"
+      ]
+    },
+    {
+      "group_id": 51,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_59"
+      ],
+      "symbol_ids": [
+        "sym_4",
+        "sym_34"
+      ]
+    },
+    {
+      "group_id": 52,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_60"
+      ],
+      "symbol_ids": [
+        "sym_34",
+        "sym_35"
+      ]
+    },
+    {
+      "group_id": 53,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_61"
+      ],
+      "symbol_ids": [
+        "sym_35",
+        "sym_36"
+      ]
+    },
+    {
+      "group_id": 54,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_62"
+      ],
+      "symbol_ids": [
+        "sym_3",
+        "sym_20"
+      ]
+    },
+    {
+      "group_id": 55,
+      "status": "group_partial",
+      "n_pipes": 3,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_63",
+        "pipe_64",
+        "pipe_65"
+      ],
+      "symbol_ids": [
+        "sym_3"
+      ]
+    },
+    {
+      "group_id": 56,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_66"
+      ],
+      "symbol_ids": [
+        "sym_11",
+        "sym_13"
+      ]
+    },
+    {
+      "group_id": 57,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_67"
+      ],
+      "symbol_ids": [
+        "sym_13",
+        "sym_26"
+      ]
+    },
+    {
+      "group_id": 58,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_68"
+      ],
+      "symbol_ids": [
+        "sym_36",
+        "sym_44"
+      ]
+    },
+    {
+      "group_id": 60,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_70"
+      ],
+      "symbol_ids": [
+        "sym_44"
+      ]
+    },
+    {
+      "group_id": 61,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_71"
+      ],
+      "symbol_ids": [
+        "sym_16",
+        "sym_21"
+      ]
+    },
+    {
+      "group_id": 62,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_72"
+      ],
+      "symbol_ids": [
+        "sym_0",
+        "sym_7"
+      ]
+    },
+    {
+      "group_id": 64,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_75"
+      ],
+      "symbol_ids": [
+        "sym_5",
+        "sym_6"
+      ]
+    },
+    {
+      "group_id": 65,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_76"
+      ],
+      "symbol_ids": [
+        "sym_6",
+        "sym_7"
+      ]
+    },
+    {
+      "group_id": 66,
+      "status": "group_full",
+      "n_pipes": 2,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_77",
+        "pipe_78"
+      ],
+      "symbol_ids": [
+        "sym_3",
+        "sym_44"
+      ]
+    },
+    {
+      "group_id": 67,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_79"
+      ],
+      "symbol_ids": [
+        "sym_8",
+        "sym_28"
+      ]
+    },
+    {
+      "group_id": 68,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_80"
+      ],
+      "symbol_ids": [
+        "sym_8",
+        "sym_12"
+      ]
+    },
+    {
+      "group_id": 69,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_81"
+      ],
+      "symbol_ids": [
+        "sym_12",
+        "sym_27"
+      ]
+    },
+    {
+      "group_id": 70,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_83"
+      ],
+      "symbol_ids": [
+        "sym_15",
+        "sym_17"
+      ]
+    },
+    {
+      "group_id": 71,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_84"
+      ],
+      "symbol_ids": [
+        "sym_14",
+        "sym_17"
+      ]
+    },
+    {
+      "group_id": 72,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_85"
+      ],
+      "symbol_ids": [
+        "sym_14",
+        "sym_29"
+      ]
+    },
+    {
+      "group_id": 73,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_86"
+      ],
+      "symbol_ids": [
+        "sym_12",
+        "sym_45"
+      ]
+    },
+    {
+      "group_id": 74,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_87"
+      ],
+      "symbol_ids": [
+        "sym_2",
+        "sym_46"
+      ]
+    },
+    {
+      "group_id": 75,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_88"
+      ],
+      "symbol_ids": [
+        "sym_2",
+        "sym_46"
+      ]
+    },
+    {
+      "group_id": 76,
+      "status": "group_partial",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "pipe_89"
+      ],
+      "symbol_ids": [
+        "sym_2"
+      ]
+    },
+    {
+      "group_id": 77,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 2,
+      "pipe_ids": [
+        "pipe_90"
+      ],
+      "symbol_ids": [
+        "sym_14",
+        "sym_46"
+      ]
+    }
+  ],
+  "n_nodes": 24,
+  "n_edges": 42,
+  "n_groups": 51,
+  "stats": {
+    "node_types": {
+      "symbol": 77,
+      "dangling_text_symbol": 20
+    },
+    "symbol_category": {
+      "EQUIPMENT": 6,
+      "INSTRUMENT": 35,
+      "VALVE": 31,
+      "OTHER": 4,
+      "FITTING": 1
+    },
+    "edge_status": {
+      "group_partial": 14,
+      "group_full": 48,
+      "group_orphan": 31
+    },
+    "abstraction": {
+      "nodes_total": 97,
+      "nodes_essential": 19,
+      "edges_total": 93,
+      "edges_stitched": 87
+    }
+  }
+}
