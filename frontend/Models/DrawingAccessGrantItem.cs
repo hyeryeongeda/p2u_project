@@ -26,6 +26,8 @@ public sealed class DrawingAccessGrantItem
 
     public string RequestedBy { get; init; } = string.Empty;
 
+    public string RequestedByName { get; init; } = string.Empty;
+
     public string ApproverUserId { get; init; } = string.Empty;
 
     public string Status { get; init; } = string.Empty;

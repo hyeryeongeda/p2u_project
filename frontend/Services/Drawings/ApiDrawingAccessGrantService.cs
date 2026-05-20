@@ -146,6 +146,7 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
             GranteeRole = FirstNotEmpty(value.GranteeRole, value.GranteePosition) ?? string.Empty,
             GranteePosition = value.GranteePosition ?? string.Empty,
             RequestedBy = value.RequestedBy ?? string.Empty,
+            RequestedByName = value.RequestedByName ?? string.Empty,
             ApproverUserId = value.ApproverUserId ?? string.Empty,
             Status = value.Status ?? string.Empty,
             Scope = value.Scope ?? string.Empty,
@@ -459,6 +460,9 @@ public sealed class ApiDrawingAccessGrantService : IDrawingAccessGrantService
 
         [JsonPropertyName("requested_by")]
         public string? RequestedBy { get; init; }
+
+        [JsonPropertyName("requested_by_name")]
+        public string? RequestedByName { get; init; }
 
         [JsonPropertyName("approver_user_id")]
         public string? ApproverUserId { get; init; }

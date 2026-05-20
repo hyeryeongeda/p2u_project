@@ -512,7 +512,9 @@ public sealed class DrawingGrantRequestItemViewModel
             email: item.GranteeEmail,
             departmentName: item.GranteeDepartmentName,
             role: item.GranteeRole);
-        RequesterDisplay = ResolveUserReferenceDisplay(RequestedBy);
+        RequesterDisplay = UserDisplayName.Resolve(
+            name: item.RequestedByName,
+            fallback: RequestedBy);
         ApproverDisplay = ResolveUserReferenceDisplay(ApproverUserId);
 
         StatusLabel = ResolveStatusLabel(Status);
