@@ -49,6 +49,17 @@ PROGRESS_INFERENCE_END = 95    # run_detection 끝 (= progress_offset+span)
 PROGRESS_DB_SAVED = 97
 PROGRESS_COMPLETED = 100
 
+BUILTIN_DEMO_INFERENCE_DURATION_SECONDS = 15
+BUILTIN_DEMO_FIXTURE_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "demo"
+BUILTIN_DEMO_INFERENCE_MAP = {
+    # 발표용 dxf4.dxf / 도면4.dwg
+    "c361abc4af965c1d2f68a4133edef33c4b62719656780c1e8a4879bde19ae6e1": "graph_4.json",
+    "7d94d2166b6adbe577dc61f65e0889b154a7f9303c175a07659c59375eb7120f": "graph_4.json",
+    # 발표용 dxf5.dxf / 도면5(시연용).dwg
+    "bdaa2318a16f6d084717276f6826de820c78ff20825bf2cb5071689a75825849": "graph_5.json",
+    "1d671fb0150a96b23d93b5db4624d190723b40564cde185071f43d8777294444": "graph_5.json",
+}
+
 
 # 입력 포맷 → 엔진 입력 변환은 각 engine 의 prepare_input 에서 수행
 # (이전엔 _resolve_pdf 가 모두 PDF 로 통일했지만, pid 처럼 DXF 가 필요한 엔진이 생기면서 분산).
@@ -360,6 +371,30 @@ def _read_result_json(p: Path) -> dict | None:
     return None
 
 
+def _load_builtin_demo_result(sha: str) -> tuple[dict, int | None] | None:
+    """발표용 도면 해시가 맞으면 repo 내 fixture JSON 을 리플레이한다."""
+    fixture_name = BUILTIN_DEMO_INFERENCE_MAP.get(sha.lower())
+    if not fixture_name:
+        return None
+
+    result_path = BUILTIN_DEMO_FIXTURE_DIR / fixture_name
+    if not result_path.is_file():
+        logger.warning("[debug] built-in demo result missing: %s", result_path)
+        return None
+
+    result = _read_result_json(result_path)
+    if result is None:
+        return None
+
+    logger.info(
+        "[debug] built-in demo mapping hit: sha=%s result=%s duration=%ss",
+        sha,
+        result_path,
+        BUILTIN_DEMO_INFERENCE_DURATION_SECONDS,
+    )
+    return result, BUILTIN_DEMO_INFERENCE_DURATION_SECONDS
+
+
 def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
     """USE_DUMMY_INFERENCE=true 일 때 띄울 결과와 시뮬 시간 override 를 결정.
 
@@ -370,9 +405,10 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
     우선순위:
       1) DB debug_inference_mappings(sha256) — duration 동반 가능
       2) DEBUG_INFERENCE_MAP_PATH JSON 매핑(sha256) — entry 에 duration_seconds 가능
-      3) DEBUG_INFERENCE_JSON_PATH 단일 파일
-      4) 같은 drawing 의 기존 drawing.result (재분석)
-      5) 가장 최근 COMPLETED drawing 의 result
+      3) 발표용 내장 데모 매핑(sha256) — repo fixtures/demo JSON, 약 15초
+      4) DEBUG_INFERENCE_JSON_PATH 단일 파일
+      5) 같은 drawing 의 기존 drawing.result (재분석)
+      6) 가장 최근 COMPLETED drawing 의 result
     """
     sha = _sha256_of_file(drawing.source_file) if drawing.source_file else None
     if sha:
@@ -405,7 +441,12 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
                                     "(duration=%s)", mapped_path, dur)
                         return result, dur
 
-    # 3) 단일 JSON 경로
+        # 3) 발표용 내장 데모 매핑
+        demo_hit = _load_builtin_demo_result(sha)
+        if demo_hit is not None:
+            return demo_hit
+
+    # 4) 단일 JSON 경로
     path = settings.DEBUG_INFERENCE_JSON_PATH
     if path:
         p = Path(path)
@@ -416,7 +457,7 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
         else:
             logger.warning("DEBUG_INFERENCE_JSON_PATH not found: %s", p)
 
-    # 4) 같은 drawing 의 기존 result
+    # 5) 같은 drawing 의 기존 result
     try:
         existing = drawing.result
     except Exception:
@@ -424,7 +465,7 @@ def _load_debug_result(drawing: Drawing, db) -> tuple[dict, int | None] | None:
     if isinstance(existing, dict) and existing:
         return existing, None
 
-    # 5) 최근 COMPLETED
+    # 6) 최근 COMPLETED
     try:
         from sqlalchemy import select
         stmt = (
@@ -461,12 +502,12 @@ def _run_dummy(drawing: Drawing, drawing_uuid: uuid.UUID, db) -> None:
     normal_steps = PROGRESS_ML_DONE - PROGRESS_ML_INFERENCE  # 70
 
     def _sleep_per_step(duration_seconds: int | float | None) -> float:
-        # DUMMY_INFERENCE_SLEEP 가 양수면 그대로 (이전 호환).
-        # 아니면 duration / normal_steps 균등 분배.
+        # 파일별 duration override 가 있으면 우선 적용. 없으면 기존 전역 sleep 호환.
+        if duration_seconds and duration_seconds > 0:
+            return duration_seconds / max(normal_steps, 1)
         if settings.DUMMY_INFERENCE_SLEEP and settings.DUMMY_INFERENCE_SLEEP > 0:
             return settings.DUMMY_INFERENCE_SLEEP
-        eff = duration_seconds if (duration_seconds and duration_seconds > 0) \
-            else settings.DEBUG_INFERENCE_DURATION_SECONDS
+        eff = settings.DEBUG_INFERENCE_DURATION_SECONDS
         return max(eff, 0) / max(normal_steps, 1)
 
     # 결과를 미리 결정. 큰 파일이면 sha256 계산이 몇 초 걸릴 수 있으니 preparing 단계에서 처리.
