@@ -559,7 +559,7 @@ public partial class ResultReviewView : UserControl
 
     private void OnSaveDiagramImageClick(object sender, RoutedEventArgs e)
     {
-        SaveDiagramImage(DiagramImageCaptureTarget);
+        SaveDiagramImage(DiagramImageCaptureTarget.ContentCaptureTarget);
     }
 
     private void OnExportComboBoxSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -583,7 +583,7 @@ public partial class ResultReviewView : UserControl
 
     private void OnSaveDiagramPdfClick(object sender, RoutedEventArgs e)
     {
-        SaveDiagramPdf(DiagramImageCaptureTarget);
+        SaveDiagramPdf(DiagramImageCaptureTarget.ContentCaptureTarget);
     }
 
     private async void OnSaveDiagramJsonClick(object sender, RoutedEventArgs e)
@@ -593,7 +593,7 @@ public partial class ResultReviewView : UserControl
 
     private void OnSaveFullScreenDiagramImageClick(object sender, RoutedEventArgs e)
     {
-        SaveDiagramImage(FullScreenDiagramImageCaptureTarget);
+        SaveDiagramImage(FullScreenDiagramCanvas.ContentCaptureTarget);
     }
 
     private void SaveDiagramImage(FrameworkElement? captureTarget)

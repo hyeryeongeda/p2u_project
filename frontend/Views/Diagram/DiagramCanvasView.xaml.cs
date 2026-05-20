@@ -73,6 +73,9 @@ public partial class DiagramCanvasView : UserControl
         set => SetValue(ShowLoadingOverlayProperty, value);
     }
 
+    // PNG/PDF 저장 시 viewport(테두리·패딩·zoom/pan) 제외한 RenderWidth×RenderHeight 콘텐츠 캔버스.
+    public FrameworkElement ContentCaptureTarget => DiagramContentCaptureRoot;
+
     public void SetViewportMeasurementOverride(
         double viewportWidth,
         double viewportHeight,
