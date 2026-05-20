@@ -173,7 +173,7 @@
       "remap_src_bid": null,
       "pipe_groups": [
         31,
-        37
+        36
       ],
       "category": "VALVE",
       "category_conf": 1.0,
@@ -1428,60 +1428,6 @@
       "logical_group_id": null
     },
     {
-      "edge_id": "pipe_40",
-      "type": "pipe",
-      "polyline_px": [
-        [
-          852.4887390136719,
-          621.5220947265625
-        ],
-        [
-          791.0,
-          1.0
-        ],
-        [
-          914.0,
-          1.0
-        ],
-        [
-          914.0,
-          4.0
-        ],
-        [
-          852.4887390136719,
-          621.5220947265625
-        ]
-      ],
-      "length_px": 1239.4,
-      "from_node": null,
-      "to_node": null,
-      "status": "self_loop",
-      "pipe_group_id": 36,
-      "group_status": "group_partial",
-      "logical_group_id": null
-    },
-    {
-      "edge_id": "pipe_41",
-      "type": "pipe",
-      "polyline_px": [
-        [
-          853.0,
-          1546.0
-        ],
-        [
-          852.4887390136719,
-          621.5220947265625
-        ]
-      ],
-      "length_px": 862.2,
-      "from_node": "sym_12",
-      "to_node": null,
-      "status": "connected",
-      "pipe_group_id": 37,
-      "group_status": "group_full",
-      "logical_group_id": null
-    },
-    {
       "edge_id": "pipe_43",
       "type": "pipe",
       "polyline_px": [
@@ -1504,43 +1450,6 @@
       "status": "connected",
       "pipe_group_id": 39,
       "group_status": "group_full",
-      "logical_group_id": null
-    },
-    {
-      "edge_id": "pipe_46",
-      "type": "pipe",
-      "polyline_px": [
-        [
-          6383.0,
-          1060.0
-        ],
-        [
-          1.0,
-          1060.0
-        ],
-        [
-          1.0,
-          7079.0
-        ],
-        [
-          104.9,
-          7078.0
-        ],
-        [
-          6382.0,
-          7078.0
-        ],
-        [
-          6383.0,
-          1061.0
-        ]
-      ],
-      "length_px": 24799.0,
-      "from_node": null,
-      "to_node": null,
-      "status": "both_dangling",
-      "pipe_group_id": 41,
-      "group_status": "group_orphan",
       "logical_group_id": null
     },
     {
@@ -1852,6 +1761,43 @@
       "pipe_group_id": 69,
       "group_status": "group_full",
       "logical_group_id": null
+    },
+    {
+      "edge_id": "merge_pipe_40_pipe_41",
+      "type": "pipe",
+      "polyline_px": [
+        [
+          853.0,
+          1546.0
+        ],
+        [
+          852.4887390136719,
+          621.5220947265625
+        ],
+        [
+          791.0,
+          1.0
+        ],
+        [
+          914.0,
+          1.0
+        ],
+        [
+          914.0,
+          4.0
+        ],
+        [
+          852.4887390136719,
+          621.5220947265625
+        ]
+      ],
+      "length_px": 2294.62,
+      "from_node": "sym_12",
+      "to_node": null,
+      "status": "connected",
+      "pipe_group_id": 36,
+      "group_status": "group_full",
+      "logical_group_id": null
     }
   ],
   "groups": [
@@ -2035,11 +1981,23 @@
         "dangling_4",
         "sym_13"
       ]
+    },
+    {
+      "group_id": 36,
+      "status": "group_full",
+      "n_pipes": 1,
+      "n_symbols": 1,
+      "pipe_ids": [
+        "merge_pipe_40_pipe_41"
+      ],
+      "symbol_ids": [
+        "sym_12"
+      ]
     }
   ],
   "n_nodes": 29,
-  "n_edges": 38,
-  "n_groups": 14,
+  "n_edges": 36,
+  "n_groups": 15,
   "stats": {
     "node_types": {
       "symbol": 29
@@ -2052,14 +2010,13 @@
     },
     "edge_status": {
       "group_full": 33,
-      "group_orphan": 4,
-      "group_partial": 1
+      "group_orphan": 3
     },
     "abstraction": {
       "nodes_total": 29,
       "nodes_essential": 29,
-      "edges_total": 38,
-      "edges_stitched": 38
+      "edges_total": 36,
+      "edges_stitched": 36
     }
   }
 }

@@ -23,7 +23,14 @@ from services.drawing_service import (
     ensure_owner,
     get_drawing_or_404,
 )
-from utils.progress import get_progress, get_progress_detail, normalize_progress_detail
+from utils.progress import (
+    clear_progress,
+    get_progress,
+    get_progress_detail,
+    normalize_progress_detail,
+    set_progress,
+    set_progress_detail_sync,
+)
 from utils.exceptions import (
     AlreadyProcessing,
     ResultNotReady,
@@ -52,10 +59,10 @@ def _demo_resolve_result_path(original_filename: str | None) -> Path | None:
 
 
 async def _demo_apply_result(db: AsyncSession, drawing: Drawing) -> Drawing:
-    """Celery 우회 — 파일명 매핑으로 미리 만든 graph JSON 을 즉시 DB 에 박는다.
+    """Celery 우회 — 파일명 매핑 검증 후 PROCESSING 으로 commit 하고,
+    background asyncio task 로 진행률 시뮬 + COMPLETED 전이를 비동기 처리.
 
-    매핑/파일 없으면 ServiceUnavailable. drawing.status 는 건드리지 않는다
-    (UPLOADED 그대로 → 사용자에게 503 후 재시도 가능).
+    매핑/파일 없으면 ServiceUnavailable.
     """
     target = _demo_resolve_result_path(drawing.original_filename)
     if target is None:
@@ -67,26 +74,101 @@ async def _demo_apply_result(db: AsyncSession, drawing: Drawing) -> Drawing:
         logger.warning("demo: result json missing: %s", target)
         raise ServiceUnavailable(f"demo result json missing: {target.name}")
 
-    text = await asyncio.to_thread(target.read_text, encoding="utf-8")
-    data = json.loads(text)
-
-    # FE의 DiagramSceneMapper.LooksLikeDirectDiagramScene 가 top-level "scene" 키만
-    # 보고 DiagramSceneDto 분기로 가서 deserialize 실패 (nodes[].x 없음).
-    # AI-graph 경로(LooksLikeAiGraphResult)로 보내려면 "scene" 키 제거.
-    if isinstance(data, dict):
-        data.pop("scene", None)
-
+    # PROCESSING 으로 박고 즉시 리턴 — 진행률 시뮬은 background 에서.
     now = datetime.now(timezone.utc)
-    drawing.result = data
-    drawing.result_filtered = data
-    drawing.status = DrawingStatus.COMPLETED
+    drawing.status = DrawingStatus.PROCESSING
     drawing.queued_at = now
-    drawing.parsed_at = now
+    drawing.parsed_at = None
     drawing.celery_task_id = None
+    drawing.result_filtered = None
     await db.commit()
     await db.refresh(drawing)
-    logger.info("demo: applied %s → drawing %s", target.name, drawing.id)
+
+    # Redis 에 초기 진행률 — FE 폴링 첫 tick 부터 안 빈 값 보이게.
+    await set_progress(drawing.id, 5)
+    await asyncio.to_thread(
+        set_progress_detail_sync, drawing.id, "preparing"
+    )
+
+    # background task — caller 의 db session 이 끝난 뒤에도 살아남게 새 session 으로.
+    asyncio.create_task(_demo_simulate_and_complete(drawing.id, target))
+    logger.info("demo: queued %s for drawing %s (background sim)",
+                target.name, drawing.id)
     return drawing
+
+
+async def _demo_simulate_and_complete(
+    drawing_uuid: uuid.UUID,
+    target: Path,
+) -> None:
+    """15초 동안 progress 5→95% 시뮬 후 COMPLETED 로 commit.
+
+    새 AsyncSession 을 직접 연다 — caller (HTTP 요청) 의 session 이
+    이미 닫혀 있어서 못 씀.
+    """
+    from database import AsyncSessionLocal
+
+    try:
+        # 단계 정의 — (백분율, detail step name).
+        # FE 의 AnalysisProgressStepMapper 가 이 step 명을 한국어 라벨로 변환.
+        stages = [
+            (10, "symbol_detect"),
+            (30, "symbol_detect"),
+            (50, "graph_build"),
+            (70, "graph_build"),
+            (85, "exporting"),
+            (95, "exporting"),
+        ]
+        step_sleep = 15.0 / len(stages)
+
+        for percent, stage in stages:
+            await asyncio.sleep(step_sleep)
+            await set_progress(drawing_uuid, percent)
+            await asyncio.to_thread(
+                set_progress_detail_sync, drawing_uuid, stage
+            )
+
+        # 결과 JSON 로드 + scene 키 제거 (FE DiagramSceneDto 분기 회피).
+        text = await asyncio.to_thread(target.read_text, encoding="utf-8")
+        data = json.loads(text)
+        if isinstance(data, dict):
+            data.pop("scene", None)
+
+        async with AsyncSessionLocal() as session:
+            drawing = await session.get(Drawing, drawing_uuid)
+            if drawing is None:
+                logger.info("demo: drawing %s gone, drop result", drawing_uuid)
+                await clear_progress(drawing_uuid)
+                return
+            if drawing.status == DrawingStatus.CANCELED:
+                logger.info("demo: drawing %s canceled mid-sim", drawing_uuid)
+                await clear_progress(drawing_uuid)
+                return
+
+            now = datetime.now(timezone.utc)
+            drawing.result = data
+            drawing.result_filtered = data
+            drawing.status = DrawingStatus.COMPLETED
+            drawing.parsed_at = now
+            await session.commit()
+
+        await set_progress(drawing_uuid, 100)
+        await asyncio.to_thread(
+            set_progress_detail_sync, drawing_uuid, "completed"
+        )
+        logger.info("demo: applied %s → drawing %s", target.name, drawing_uuid)
+    except Exception:
+        logger.exception("demo: background sim failed for %s", drawing_uuid)
+        # 진행률 정리 + drawing 을 FAILED 로
+        try:
+            async with AsyncSessionLocal() as session:
+                drawing = await session.get(Drawing, drawing_uuid)
+                if drawing is not None and drawing.status == DrawingStatus.PROCESSING:
+                    drawing.status = DrawingStatus.FAILED
+                    await session.commit()
+        except Exception:
+            logger.exception("demo: failed to mark FAILED for %s", drawing_uuid)
+        await clear_progress(drawing_uuid)
 
 
 async def enqueue_analysis(
