@@ -86,16 +86,32 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
     # 다중 세그먼트(꺾인 폴리라인) 또는 150px 초과는 유지 — 실제 회수 라인 가능성.
     SELF_LOOP_DROP_HARD_PX = 30.0
     SELF_LOOP_DROP_STRAIGHT_PX = 150.0
+    # closed-chain orphan loop drop — chain 후 endpoint_a == endpoint_b 인 폴리라인이
+    # 어떤 심볼에도 안 닿으면 도면 frame/title block border 가 LINE 엔티티 여러 개로
+    # split 되어 들어와 chain 단계에서 closed loop 로 묶인 케이스. DXF 의 closed 플래그는
+    # entity 단위라 chain 결과는 잡지 못함.
+    CLOSED_CHAIN_LOOP_TOL_PX = 1.0   # endpoint 동일 판정 허용 오차
     edges = []
     n_dropped_self_loop = 0
+    n_dropped_orphan_loop = 0
     for i, p in enumerate(polylines):
         a = assoc_edges.get(i, {})
         from_sym = a.get("from_symbol")
         to_sym = a.get("to_symbol")
+        pts = p.get("points_px") or []
+        # chain 후 닫힌 loop 인지 (endpoint 좌표 동일) — orphan 일 때만 frame 후보로 drop.
+        # 실제 recirculation line 은 양 endpoint 가 심볼에 닿으므로 from_sym/to_sym 채워짐.
+        is_closed_chain = (
+            len(pts) >= 2
+            and abs(pts[0][0] - pts[-1][0]) <= CLOSED_CHAIN_LOOP_TOL_PX
+            and abs(pts[0][1] - pts[-1][1]) <= CLOSED_CHAIN_LOOP_TOL_PX
+        )
+        if is_closed_chain and from_sym is None and to_sym is None:
+            n_dropped_orphan_loop += 1
+            continue
         if from_sym is not None and to_sym is not None:
             if from_sym == to_sym:
                 length_px = p.get("length_px") or 0
-                pts = p.get("points_px") or []
                 is_straight = len(pts) <= 2  # 직선 (꺾임 없음)
                 if length_px <= SELF_LOOP_DROP_HARD_PX:
                     n_dropped_self_loop += 1
@@ -124,6 +140,9 @@ def _build_graph(pipe_out: dict, classify_out: dict) -> dict:
     if n_dropped_self_loop > 0:
         print(f"  dropped {n_dropped_self_loop} short/straight self-loop edges "
               f"(hard<={SELF_LOOP_DROP_HARD_PX}px, straight<={SELF_LOOP_DROP_STRAIGHT_PX}px)")
+    if n_dropped_orphan_loop > 0:
+        print(f"  dropped {n_dropped_orphan_loop} closed-chain orphan loops "
+              f"(frame/title-block 추정)")
 
     # groups
     groups_export = []
