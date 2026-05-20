@@ -1374,27 +1374,6 @@
       "logical_group_id": null
     },
     {
-      "edge_id": "pipe_73",
-      "type": "pipe",
-      "polyline_px": [
-        [
-          26924.0,
-          5804.0
-        ],
-        [
-          26924.0,
-          4003.0
-        ]
-      ],
-      "length_px": 1801.0,
-      "from_node": null,
-      "to_node": null,
-      "status": "both_dangling",
-      "pipe_group_id": 63,
-      "group_status": "group_orphan",
-      "logical_group_id": null
-    },
-    {
       "edge_id": "pipe_75",
       "type": "pipe",
       "polyline_px": [
