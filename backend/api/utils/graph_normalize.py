@@ -257,6 +257,27 @@ def _unify_id(value: str | None, prefix: str, fallback_idx: int) -> str:
     return f"{prefix}_{fallback_idx:04d}"
 
 
+_POS_INF = float("inf")
+_NEG_INF = float("-inf")
+
+
+def _coerce_finite_float(value: Any, default: float = 0.0) -> float:
+    """value → 유한 float. None/NaN/±Inf/변환 실패는 default.
+
+    C# 프론트가 nodes[*].x 등 좌표 필드를 non-nullable double 로 역직렬화하므로
+    JSON 에 null / NaN / Infinity 가 끼면 System.Text.Json 이 throw 한다.
+    """
+    if value is None:
+        return default
+    try:
+        r = float(value)
+    except (TypeError, ValueError):
+        return default
+    if r != r or r == _POS_INF or r == _NEG_INF:
+        return default
+    return r
+
+
 def _bbox_to_xywh(
     bbox: Any,
     scene_h: int,
@@ -268,10 +289,10 @@ def _bbox_to_xywh(
     """
     if not isinstance(bbox, (list, tuple)) or len(bbox) < 4:
         return 0.0, 0.0, 0.0, 0.0
-    try:
-        x1, y1, x2, y2 = (float(v) for v in bbox[:4])
-    except (TypeError, ValueError):
-        return 0.0, 0.0, 0.0, 0.0
+    x1 = _coerce_finite_float(bbox[0])
+    y1 = _coerce_finite_float(bbox[1])
+    x2 = _coerce_finite_float(bbox[2])
+    y2 = _coerce_finite_float(bbox[3])
     w = max(0.0, x2 - x1)
     h = max(0.0, y2 - y1)
     y_out = (scene_h - y2) if (flip_y and scene_h > 0) else y1
@@ -287,27 +308,41 @@ def _polyline_to_segments(
     if not isinstance(poly, list) or not poly:
         return []
 
+    segments: list[dict[str, float]] = []
+
     # 이미 segments 형
     if isinstance(poly[0], dict):
-        if flip_y and scene_h > 0:
-            return [
-                {**s, "y1": float(scene_h - s["y1"]), "y2": float(scene_h - s["y2"])}
-                for s in poly
-                if "y1" in s and "y2" in s
-            ]
-        return [dict(s) for s in poly]
+        for s in poly:
+            if "x1" not in s or "x2" not in s or "y1" not in s or "y2" not in s:
+                continue
+            out = dict(s)
+            x1 = _coerce_finite_float(s.get("x1"))
+            x2 = _coerce_finite_float(s.get("x2"))
+            y1 = _coerce_finite_float(s.get("y1"))
+            y2 = _coerce_finite_float(s.get("y2"))
+            if flip_y and scene_h > 0:
+                y1 = scene_h - y1
+                y2 = scene_h - y2
+            out["x1"] = x1
+            out["y1"] = y1
+            out["x2"] = x2
+            out["y2"] = y2
+            segments.append(out)
+        return segments
 
     # [[x,y], ...] 형
     if not isinstance(poly[0], (list, tuple)) or len(poly) < 2:
         return []
 
-    segments: list[dict[str, float]] = []
     for a, b in zip(poly, poly[1:]):
-        try:
-            ax, ay_raw = float(a[0]), float(a[1])
-            bx, by_raw = float(b[0]), float(b[1])
-        except (TypeError, ValueError, IndexError):
+        if not isinstance(a, (list, tuple)) or not isinstance(b, (list, tuple)):
             continue
+        if len(a) < 2 or len(b) < 2:
+            continue
+        ax = _coerce_finite_float(a[0])
+        ay_raw = _coerce_finite_float(a[1])
+        bx = _coerce_finite_float(b[0])
+        by_raw = _coerce_finite_float(b[1])
         ay = (scene_h - ay_raw) if (flip_y and scene_h > 0) else ay_raw
         by = (scene_h - by_raw) if (flip_y and scene_h > 0) else by_raw
         segments.append({"x1": ax, "y1": ay, "x2": bx, "y2": by})
@@ -315,13 +350,7 @@ def _polyline_to_segments(
 
 
 def _coerce_rotation(value: Any) -> float:
-    try:
-        r = float(value) if value is not None else 0.0
-        if r != r:  # NaN
-            return 0.0
-        return r
-    except (TypeError, ValueError):
-        return 0.0
+    return _coerce_finite_float(value, default=0.0)
 
 
 def _coerce_confidence(*candidates: Any) -> float | None:
