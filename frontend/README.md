@@ -72,10 +72,10 @@ dotnet run --project frontend/frontend.csproj
 
 - mock demo: `PID_USE_REAL_API=false`인지 확인하고, `PID_API_BASE_URL`은 비우거나 기본값 그대로 둡니다.
 - real API demo: `PID_USE_REAL_API=true`인지 확인하고, `PID_API_BASE_URL`이 `http://localhost:18000` 또는 발표 서버 URL인지 확인합니다.
-- local backend: `run.bat start-backend` 또는 `run.bat start-all` (내부적으로 `docker_exec/*.ps1` 호출) 로 Docker backend stack 을 띄웁니다.
+- local backend: `run.bat start` 또는 `.\exec\start.ps1` (내부적으로 WSL 안 `docker compose up -d` 호출) 로 Docker backend stack 을 띄웁니다.
 - Docker 상태: `docker compose -f backend/docker-compose.yml ps`에서 `api`, `worker`, `db`, `redis`, `rabbitmq` 상태를 확인합니다.
 - API 확인: Swagger `http://localhost:18000/docs` 또는 health `http://localhost:18000/api/v1/health` 응답을 확인합니다.
-- 통합 실행: `run.bat start-all` 은 frontend를 real API mode로 띄우며, 기본 API host port는 `18000`입니다.
+- 통합 실행: `run.bat start` 는 backend 만 띄우고, frontend WPF 는 Visual Studio / `dotnet run` 으로 별도 실행합니다. 기본 API host port 는 `18000`.
 - 보안: 실제 서버 주소, 토큰, 계정, 비밀번호는 README에 기록하지 않고 발표 환경 변수 또는 보안 채널로만 전달합니다.
 
 ## 진단 로그
