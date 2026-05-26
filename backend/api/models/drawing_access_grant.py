@@ -150,6 +150,15 @@ class DrawingAccessGrant(Base):
         drawing = inspect(self).attrs.drawing.loaded_value
         return None if drawing is NO_VALUE else drawing
 
+    def _loaded_requester(self):
+        requester = inspect(self).attrs.requester.loaded_value
+        return None if requester is NO_VALUE else requester
+
+    @property
+    def requested_by_name(self) -> str | None:
+        requester = self._loaded_requester()
+        return requester.name if requester is not None else None
+
     @property
     def grantee_user_name(self) -> str | None:
         grantee = self._loaded_grantee()

@@ -331,30 +331,29 @@ flowchart TD
 <details open>
 <summary>Quick Start</summary>
 
-루트 디렉터리에서 `run.bat`를 실행하면 `docker_exec/`의 실행 스크립트 중 하나를 선택할 수 있습니다. `backend/.env`가 없으면 `backend/.env.example`을 복사해 기본 환경 파일을 준비합니다.
+repo root 에서 `run.bat` 를 더블클릭하거나 인자로 실행하면 `docker_exec/` 안의 8 개 ps1 중 하나가 돌아갑니다. (PowerShell 실행 정책 자동 우회)
 
 | 명령 | 동작 |
 | :-- | :-- |
-| `run.bat start-all` | backend(Windows Docker) + frontend WPF 통합 기동 |
-| `run.bat start-backend` | backend만 기동 |
-| `run.bat stop-all` | backend와 frontend 정리 |
-| `run.bat stop-backend` | backend만 정리 |
-| `run.bat start-all-wsl` | backend(WSL Docker) + frontend WPF 기동 |
-| `run.bat stop-all-wsl` | WSL backend와 frontend 정리 |
-| `run.bat start-backend-wsl` | WSL backend만 기동 |
-| `run.bat stop-backend-wsl` | WSL backend만 정리 |
+| `run.bat start-all` | backend(Windows Docker) + frontend WPF 통합 기동 (모델 자동 다운/풀기 + GPU 검출) |
+| `run.bat start-backend` | backend 만 기동 |
+| `run.bat stop-all` | 둘 다 정리 (frontend 자식 프로세스 포함) |
+| `run.bat stop-backend` | backend 만 정리 (볼륨 유지) |
+| `run.bat start-all-wsl` | backend(WSL Docker) + frontend WPF — 코드 자동 rsync |
+| `run.bat stop-all-wsl` | WSL backend + frontend 정리 |
+| `run.bat start-backend-wsl` | WSL backend 만 기동 |
+| `run.bat stop-backend-wsl` | WSL backend 만 정리 |
 
-```powershell
-run.bat start-all
-```
+번호 매핑은 `run.bat` 더블클릭 메뉴 또는 `docker_exec/README.md` 참조. `backend/.env` 가 없으면 `backend/.env.example` 을 자동 복사합니다. backend health 60초 폴링 후 응답이 없어도 frontend 는 그대로 진행합니다.
 
-PowerShell에서 직접 실행할 때:
+PowerShell 에서 직접 실행하고 싶을 때만 한 번 정책 완화:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-cd docker_exec
-.\start-all.ps1
+.\exec\start.ps1
 ```
+
+> 최초 1회 셋업(`worker-gpu-all.tar.gz` docker load, `ai-models-v2.tar.gz` 풀기, `.env` 채우기, 시연 시나리오) 은 [`exec/README.md`](exec/README.md) 참고. GPU 환경 셋업은 [`exec/GPU_SETUP.md`](exec/GPU_SETUP.md).
 
 </details>
 
@@ -512,10 +511,16 @@ dotnet run --project frontend/frontend.csproj
 
 환경 변수를 바꾼 뒤에는 실행 중인 WPF 앱을 종료하고 다시 실행해야 새 값이 적용됩니다.
 
-</details>
+### 발표 전 Frontend 체크리스트
 
-<details>
-<summary>Backend 환경 변수</summary>
+- mock demo: `PID_USE_REAL_API=false`인지 확인하고, `PID_API_BASE_URL`은 비우거나 기본값 그대로 둡니다.
+- real API demo: `PID_USE_REAL_API=true`인지 확인하고, `PID_API_BASE_URL`이 `http://localhost:18000` 또는 발표 서버 URL인지 확인합니다.
+- backend demo: Docker Desktop 실행 여부와 `docker compose -f backend/docker-compose.yml ps` 상태를 확인합니다.
+- local backend: Swagger `http://localhost:18000/docs` 또는 health `http://localhost:18000/api/v1/health` 응답을 확인합니다.
+- 통합 실행: `run.bat start-all` (또는 `docker_exec/start-all.ps1`) 은 frontend를 real API mode로 띄우며, 기본 API host port는 `18000`입니다.
+- 실제 토큰, 계정, 비밀번호, 서버 확정 주소는 README에 기록하지 않고 발표 환경 변수 또는 보안 채널로만 전달합니다.
+
+### Backend
 
 `backend/.env.example`을 복사해 `backend/.env`를 만든 뒤 값을 채웁니다. 아래 값은 예시이며 실제 운영 비밀번호가 아닙니다.
 

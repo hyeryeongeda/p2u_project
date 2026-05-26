@@ -786,6 +786,14 @@ internal static class DiagramSceneMapper
 
     private static bool LooksLikeDirectDiagramScene(JsonElement root)
     {
+        // AI graph 응답(시연용 graph4/5.json 포함)도 'scene' 키를 갖기 때문에 hasScene 만으로
+        // legacy 로 단정하면 DiagramSceneDto 역직렬화에서 nodes[*].x 가 전부 0 으로 떨어져
+        // 심볼이 좌상단에 겹쳐 안 보이는 것처럼 된다. AI graph 시그너처가 보이면 양보한다.
+        if (LooksLikeAiGraphPayload(root))
+        {
+            return false;
+        }
+
         JsonElement? scene = FindElement(root, "scene");
         bool hasScene = scene is { ValueKind: JsonValueKind.Object };
         bool hasNodes = LooksLikeDiagramNodeArray(FindElement(root, "nodes"));
@@ -794,6 +802,43 @@ internal static class DiagramSceneMapper
         bool hasAnnotations = FindElement(root, "annotations") is { ValueKind: JsonValueKind.Array };
 
         return hasScene || hasNodes || hasEdges || hasPanels || hasAnnotations;
+    }
+
+    private static bool LooksLikeAiGraphPayload(JsonElement root)
+    {
+        if (FindElement(root, "image_size_px") is not { ValueKind: JsonValueKind.Array })
+        {
+            return false;
+        }
+
+        JsonElement? nodes = FindElement(root, "nodes");
+        if (nodes is { ValueKind: JsonValueKind.Array } && ArrayItemHasNonNullProperty(nodes.Value, "bbox_px"))
+        {
+            return true;
+        }
+
+        JsonElement? edges = FindElement(root, "edges");
+        return edges is { ValueKind: JsonValueKind.Array }
+            && ArrayItemHasNonNullProperty(edges.Value, "polyline_px");
+    }
+
+    private static bool ArrayItemHasNonNullProperty(JsonElement array, string propertyName)
+    {
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            JsonElement? property = FindElement(item, propertyName);
+            if (property is not null && property.Value.ValueKind != JsonValueKind.Null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string ResolveLegacyTemplateKey(DiagramNodeDto dto, string type)

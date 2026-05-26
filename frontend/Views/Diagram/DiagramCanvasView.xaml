@@ -166,7 +166,8 @@
                     </TransformGroup>
                 </Grid.RenderTransform>
 
-                <Canvas Width="{Binding RenderWidth}"
+                <Canvas x:Name="DiagramContentCaptureRoot"
+                        Width="{Binding RenderWidth}"
                         Height="{Binding RenderHeight}"
                         Background="{Binding BackgroundBrush}"
                         SnapsToDevicePixels="True">
@@ -276,6 +277,7 @@
                                                FontWeight="{Binding FontWeight}"
                                                FontSize="{Binding DisplayFontSize}"
                                                Opacity="{Binding DisplayOpacity}"
+                                               TextTrimming="CharacterEllipsis"
                                                TextWrapping="NoWrap"
                                                ToolTip="{Binding Text}" />
                                 </DataTemplate>

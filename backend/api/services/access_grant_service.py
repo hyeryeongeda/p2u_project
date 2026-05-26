@@ -979,6 +979,7 @@ async def list_incoming(
         base.options(
             selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
             selectinload(DrawingAccessGrant.drawing),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.asc())
         .offset(skip)
@@ -1008,6 +1009,7 @@ async def list_outgoing(
         base.options(
             selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
             selectinload(DrawingAccessGrant.drawing),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)
@@ -1058,6 +1060,7 @@ async def list_for_drawing(
         base.options(
             selectinload(DrawingAccessGrant.grantee).selectinload(User.department),
             selectinload(DrawingAccessGrant.drawing),
+            selectinload(DrawingAccessGrant.requester),
         )
         .order_by(DrawingAccessGrant.created_at.desc())
         .offset(skip)

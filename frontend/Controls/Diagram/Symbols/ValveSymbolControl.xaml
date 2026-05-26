@@ -12,7 +12,6 @@
           Visibility="{Binding Visibility}"
           Opacity="{Binding NodeOpacity}"
           ToolTip="{Binding NodeToolTip}"
-          ClipToBounds="False"
           RenderTransform="{Binding Rotation, Converter={StaticResource RotationTransformConverter}}"
           RenderTransformOrigin="0.5,0.5">
         <Image Source="{Binding AssetImageSource}"
@@ -69,21 +68,18 @@
             </local:AlarmLampControl.Style>
         </local:AlarmLampControl>
 
-        <Canvas ClipToBounds="False"
-                IsHitTestVisible="False"
-                Visibility="{Binding LabelVisibility}">
-            <TextBlock Canvas.Left="{Binding LabelOffsetX}"
-                       Canvas.Top="{Binding LabelOffsetY}"
-                       Width="{Binding LabelMaxWidth}"
-                       Text="{Binding DisplayLabel}"
-                       Foreground="{Binding LabelBrush}"
-                       FontFamily="{Binding LabelFontFamily}"
-                       FontWeight="{Binding LabelFontWeight}"
-                       FontSize="{Binding DisplayLabelFontSize}"
-                       TextAlignment="Center"
-                       TextTrimming="CharacterEllipsis"
-                       TextWrapping="NoWrap"
-                       ToolTip="{Binding Label}" />
-        </Canvas>
+        <TextBlock Margin="0,4,0,-16"
+                   VerticalAlignment="Bottom"
+                   HorizontalAlignment="Center"
+                   Text="{Binding DisplayLabel}"
+                   Visibility="{Binding LabelVisibility}"
+                   MaxWidth="{Binding LabelMaxWidth}"
+                   Foreground="{Binding LabelBrush}"
+                   FontFamily="{Binding LabelFontFamily}"
+                   FontWeight="{Binding LabelFontWeight}"
+                   FontSize="{Binding DisplayLabelFontSize}"
+                   TextTrimming="CharacterEllipsis"
+                   TextWrapping="NoWrap"
+                   ToolTip="{Binding Label}" />
     </Grid>
 </UserControl>

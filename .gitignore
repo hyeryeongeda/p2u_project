@@ -30,18 +30,14 @@ backend/.env
 # 개발자 로컬 docker-compose override (포트 충돌 등 임시 변경)
 backend/docker-compose.override.yml
 
-# docker_exec/start-all*.ps1 가 저장하는 frontend 프로세스 PID (ephemeral)
+# exec/start.ps1 등이 만들 수 있는 ephemeral PID 파일
 .frontend.pid
-
-# docker_exec/start-all-wsl.ps1 가 띄우는 WSL keep-alive wsl.exe PID (ephemeral)
 .wsl-keepalive.pid
 
-# docker_exec/start-*.ps1 의 tar.gz 추출 skip sentinel (SHA256 캐시).
-# tar.gz 본체는 ai-models-v2.tar.gz 등 패턴으로 이미 ignore.
-docker_exec/*.tar.gz.sha256
-
-# 모델 패키지 체크섬 매니페스트 (빌드/패키징 산출물 — 자동 생성).
-docker_exec/*.manifest.sha256
+# 외부 자산 tar.gz / tar — exec/README.md "외부 서비스 정보" 절 참고
+# (worker-gpu-all.tar.gz, ai-models-v2.tar.gz 등은 git 추적 X)
+*.tar.gz
+*.tar
 
 # backend 업로드/결과물 (디렉터리 구조는 유지, 내용물만 무시)
 # NOTE: 디렉터리 unignore 만으론 그 안의 파일이 추적됨. 각 디렉터리 안 와일드카드도 ignore.
@@ -69,5 +65,3 @@ backend/api/inference_kits/pid_extract/.venv/
 
 # pp 가 만드는 캐시
 backend/api/inference_kits/pid_extract/uv.lock
-
-worker-baked-gpu.tar

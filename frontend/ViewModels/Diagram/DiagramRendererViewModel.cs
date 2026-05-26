@@ -4101,7 +4101,7 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         double screenSize = Math.Clamp(FontSize * safeZoom, minScreenSize, maxScreenSize);
 
         DisplayVisibility = Visibility.Visible;
-        DisplayText = Text;
+        DisplayText = labelDetailLevel == DiagramLabelDetailLevel.Detail ? Text : BuildDisplayText(Text);
         DisplayOpacity = labelDetailLevel == DiagramLabelDetailLevel.Detail ? 1d : 0.78d;
         DisplayFontSize = screenSize / safeZoom;
         DisplayForeground = ResolveDisplayForeground();
@@ -4112,6 +4112,17 @@ public sealed class DiagramAnnotationViewModel : ObservableObject
         return _backgroundMode == DiagramBackgroundMode.Light
             ? DiagramVisualHelper.EnsureContrastBrush(Foreground, "#111827")
             : Foreground;
+    }
+
+    private static string BuildDisplayText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = text.Trim();
+        return trimmed.Length <= 18 ? trimmed : trimmed[..18] + "...";
     }
 
 }

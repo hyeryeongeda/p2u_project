@@ -75,9 +75,20 @@ async def enqueue_analysis(
         from ml.engines import resolve_engine_name
 
         effective_engine = resolve_engine_name(drawing.engine, drawing.input_format)
+
+        # 시연용 sha256 매핑에 hit 하는 도면은 worker 의 demo replay 분기로 처리되어
+        # ML 가중치를 사용하지 않는다. 따라서 enqueue 단계 사전 점검도 건너뛴다.
+        # (이 검사 없이는 weights 미설치 환경에서 시연 도면이 503 으로 차단됨.)
+        demo_hit = False
+        if settings.DEMO_SHA256_LOOKUP and drawing.source_file:
+            from tasks.inference import is_demo_sha256_hit
+            demo_hit = await asyncio.to_thread(
+                is_demo_sha256_hit, drawing.source_file
+            )
+
         # models_dir 가 없으면 baked worker 이미지 환경 — worker 컨테이너에만
         # 모델이 있으므로 API 컨테이너에서 체크 불가. worker 실행 시 검증.
-        if settings.PP_WEIGHTS.parent.exists():
+        if not demo_hit and settings.PP_WEIGHTS.parent.exists():
             missing_weights = _missing_required_weights(effective_engine)
             if missing_weights:
                 names = ", ".join(str(p) for p in missing_weights)

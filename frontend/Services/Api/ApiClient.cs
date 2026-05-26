@@ -19,6 +19,7 @@ public sealed class ApiClient
     {
         PropertyNameCaseInsensitive = true,
         NumberHandling = JsonNumberHandling.AllowReadingFromString
+            | JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
 
     private readonly HttpClient _httpClient;
